@@ -1,5 +1,6 @@
 package com.meyouww.feature.chat
 
+import com.meyouww.core.designsystem.component.skyHalo
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -531,14 +532,7 @@ fun ChatScreen(
                         if (mine) WhityPetStore.earn(whityContext, WhityEarn.Message)
                     }
                     // The plain version: the Column around this Box would otherwise claim it.
-                    if (crayon.living) {
-                        WhityBuddy(
-                            width = 92.dp,
-                            cue = whityCue,
-                            description = if (here) peekLabel else null,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp).offset(y = 18.dp),
-                        )
-                    } else androidx.compose.animation.AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = here,
                         enter = if (LocalReducedMotion.current) fadeIn() else fadeIn() + slideInVertically { it },
                         exit = if (LocalReducedMotion.current) fadeOut() else fadeOut() + slideOutVertically { it },
@@ -801,9 +795,7 @@ internal fun ChatTimeline(
             }
         }
         if (peerTyping) {
-            item(key = "typing", contentType = "typing") {
-                if (crayon.living) SkyTypingBubble(stringResource(R.string.chat_peer_typing, name)) else TypingRow(name)
-            }
+            item(key = "typing", contentType = "typing") { TypingRow(name) }
         }
     }
 }
@@ -2306,7 +2298,12 @@ private fun TypingRow(name: String) {
             .semantics(mergeDescendants = true) { contentDescription = label },
     ) {
         Sticker(WhitySticker.Typing, size = 56.dp, decorative = true, modifier = Modifier.graphicsLayer { translationY = bob.dp.toPx() })
-        Text(stringResource(R.string.chat_status_typing), style = MaterialTheme.typography.labelMedium, color = MeyouwwTheme.crayon.textSoft)
+        Text(
+            stringResource(R.string.chat_status_typing),
+            style = MaterialTheme.typography.labelMedium.copy(shadow = skyHalo()),
+            // Living Sky: the words sit on the sky, so they take the sky's soft colour.
+            color = if (MeyouwwTheme.crayon.living) SkyInk.onSkySoft else MeyouwwTheme.crayon.textSoft,
+        )
     }
 }
 

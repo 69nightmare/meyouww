@@ -1,10 +1,5 @@
 package com.meyouww.feature.chat
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,7 +75,6 @@ import com.meyouww.core.designsystem.component.WhitySticker
 import com.meyouww.core.designsystem.component.fill
 import com.meyouww.core.designsystem.component.skyGlass
 import com.meyouww.core.designsystem.component.skySurface
-import com.meyouww.core.designsystem.theme.LocalReducedMotion
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.Friend
 import com.meyouww.core.model.RelationshipLevel
@@ -238,37 +232,6 @@ internal fun SkyQuote(who: String, text: String, ink: Color) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
             Text(who, style = SkyType.pill.copy(lineHeight = 16.sp), color = SkyInk.berryOnPink, maxLines = 1)
             Text(text, style = SkyType.body.copy(fontSize = 14.sp, lineHeight = 19.sp), color = if (ink == SkyInk.onPastel) ink else Color(0xFF33263A), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/** They're typing (.ty): three dots bobbing in one of their bubbles. */
-@Composable
-internal fun SkyTypingBubble(label: String) {
-    val reducedMotion = LocalReducedMotion.current
-    val soft = MeyouwwTheme.crayon.textSoft
-    Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            modifier = Modifier
-                .skyBubble(mine = false)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .semantics(mergeDescendants = true) { contentDescription = label },
-        ) {
-            val transition = rememberInfiniteTransition(label = "typing")
-            listOf(0, 350, 700).forEach { delay ->
-                val y = if (reducedMotion) {
-                    0f
-                } else {
-                    transition.animateFloat(
-                        0f,
-                        -4f,
-                        infiniteRepeatable(tween(550, delayMillis = 0), RepeatMode.Reverse, initialStartOffset = androidx.compose.animation.core.StartOffset(delay)),
-                        label = "dot",
-                    ).value
-                }
-                Box(Modifier.size(8.dp).graphicsLayer { translationY = y.dp.toPx() }.background(soft, CircleShape))
-            }
         }
     }
 }

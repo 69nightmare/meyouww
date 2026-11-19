@@ -1,5 +1,6 @@
 package com.meyouww.feature.alarms
 
+import com.meyouww.core.designsystem.pet.whityGreeting
 import com.meyouww.core.designsystem.component.SkyType
 import com.meyouww.core.designsystem.component.SkyTone
 import com.meyouww.core.designsystem.component.SkySectionHeading
@@ -159,7 +160,7 @@ fun AlarmsScreen(
             CrayonCard(modifier = Modifier.fillMaxWidth(), fill = crayon.blue, seed = 118) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.alarms_none_body), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Sticker(WhitySticker.GreetGM, decorative = true, size = 96.dp)
+                    Sticker(whityGreeting(), decorative = true, size = 96.dp)
                 }
                 CrayonButton(stringResource(R.string.alarms_set_for_me), onClick = onSetForMe, modifier = Modifier.fillMaxWidth())
             }
@@ -285,7 +286,7 @@ private fun NextUp(next: LocalAlarm?) {
                 )
             }
         }
-        Sticker(WhitySticker.GreetGM, decorative = true, size = 112.dp, modifier = Modifier.align(Alignment.CenterEnd))
+        Sticker(whityGreeting(), decorative = true, size = 112.dp, modifier = Modifier.align(Alignment.CenterEnd))
     }
 }
 
@@ -474,7 +475,7 @@ private fun SkyNextUp(next: LocalAlarm?) {
                 )
             }
         }
-        Sticker(WhitySticker.GreetGM, decorative = true, size = 112.dp, modifier = Modifier.align(Alignment.CenterEnd))
+        Sticker(whityGreeting(), decorative = true, size = 112.dp, modifier = Modifier.align(Alignment.CenterEnd))
     }
 }
 

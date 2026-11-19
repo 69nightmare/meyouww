@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import com.meyouww.core.designsystem.theme.MeyouwwTextStyles
 import kotlinx.coroutines.delay
 import java.time.LocalDate
-import java.time.LocalTime
 
 /** Makes Whity react from outside (a treat given, a message arrived). A new [id] plays it again. */
 data class WhityCue(val reaction: WhityReaction, val id: Long = System.nanoTime())
@@ -174,8 +173,9 @@ fun WhityBuddy(
     }
 
     val today = LocalDate.now()
-    val hour = LocalTime.now().hour
-    val resting = idle ?: if (hour >= 22 || hour < 6 || pet.level == WhityMood.Sleepy) WhityReaction.Sleepy else WhityReaction.Watch
+    // She naps at night (the Living Sky's night when that look is on) and when she's sleepy.
+    val night = whityTime() == WhityTime.Night
+    val resting = idle ?: if (night || pet.level == WhityMood.Sleepy) WhityReaction.Sleepy else WhityReaction.Watch
     val describe = stringResource(R.string.whity_pet_description, stringResource(moodLabel(pet.level))) +
         description?.let { ". $it" }.orEmpty()
     val petLabel = stringResource(R.string.whity_pet_action)
