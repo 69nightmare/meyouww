@@ -138,6 +138,7 @@ dependencies {
     implementation(project(":feature:studio"))
     implementation(project(":feature:chat"))
     implementation(project(":feature:alarms"))
+    implementation(project(":feature:cycle"))
     implementation(project(":core:alarm"))
     implementation(project(":core:chat"))
 

@@ -26,6 +26,7 @@ class AccountSession @Inject constructor(
     private val prefs: AppPreferences,
     private val friends: FriendsRepository,
     private val activities: ActivityRepository,
+    private val cycles: com.meyouww.core.data.cycle.CycleRepository,
 ) {
     /**
      * Right after the code is verified: record the age-gate answers given
@@ -73,6 +74,7 @@ class AccountSession @Inject constructor(
         profiles.clear()
         friends.clear()
         activities.clear()
+        cycles.clear()
         prefs.clearAccountData()
         NicknameBook.clear(context)
     }
@@ -89,6 +91,7 @@ class AccountSession @Inject constructor(
         profiles.clear()
         friends.clear()
         activities.clear()
+        cycles.clear()
         prefs.clearAccountData()
         NicknameBook.clear(context)
     }

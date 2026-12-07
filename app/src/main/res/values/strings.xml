@@ -4,7 +4,7 @@
     <string name="tab_home">Home</string>
     <string name="tab_friends">Friends</string>
     <string name="tab_chats">People</string>
-    <string name="tab_create">Create</string>
+    <string name="tab_create">Space</string>
     <plurals name="tab_badge">
         <item quantity="one">%d new</item>
         <item quantity="other">%d new</item>

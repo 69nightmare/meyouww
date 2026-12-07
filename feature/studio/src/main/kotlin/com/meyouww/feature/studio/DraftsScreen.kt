@@ -109,12 +109,16 @@ class DraftsViewModel @Inject constructor(private val store: DraftStore) : ViewM
     fun delete(id: String) = viewModelScope.launch { store.delete(id) }
 }
 
-/** The Create tab: start a doodle or pick up a draft. */
+/**
+ * Doodles in the Space tab: start a doodle or pick up a draft. [switcher], when given, is Space's
+ * switch between Doodles and the cycle sections, drawn under the title.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DraftsScreen(
     onNew: () -> Unit,
     onOpen: (String) -> Unit,
+    switcher: (@Composable () -> Unit)? = null,
     viewModel: DraftsViewModel = hiltViewModel(),
 ) {
     val drafts by viewModel.drafts.collectAsStateWithLifecycle()
@@ -122,12 +126,13 @@ fun DraftsScreen(
 
     val living = MeyouwwTheme.crayon.living
     if (living) {
-        SkyCreate(drafts, onNew, onOpen, onDuplicate = viewModel::duplicate, onDelete = { confirmDelete = it })
+        SkyCreate(drafts, onNew, onOpen, onDuplicate = viewModel::duplicate, onDelete = { confirmDelete = it }, switcher = switcher)
     } else CrayonScreen(
         title = stringResource(R.string.create_title),
         // Living Sky: the one main button floats at the bottom, within reach of a thumb.
         floating = { CrayonButton(stringResource(R.string.create_new), onClick = onNew, icon = PastelIcons.Plus) },
     ) {
+        switcher?.invoke()
         val list = drafts
         if (living) {
             // Living Sky: Whity in her flower crown on the sky, saying what Create is for.
@@ -237,6 +242,7 @@ private fun SkyCreate(
     onOpen: (String) -> Unit,
     onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit,
+    switcher: (@Composable () -> Unit)?,
 ) {
     val crayon = MeyouwwTheme.crayon
     Box(Modifier.fillMaxSize()) {
@@ -270,6 +276,7 @@ private fun SkyCreate(
                     )
                 }
             }
+            if (switcher != null) Box(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) { switcher() }
             // Whity with her line, on the right.
             Box(Modifier.fillMaxWidth().height(110.dp)) {
                 Text(

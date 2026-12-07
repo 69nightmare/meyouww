@@ -90,6 +90,8 @@ import com.meyouww.feature.settings.LegalLinks
 import com.meyouww.feature.settings.LicensesScreen
 import com.meyouww.feature.settings.SettingsScreen
 import com.meyouww.feature.settings.SystemSettings
+import com.meyouww.core.designsystem.component.SkyIcons
+import com.meyouww.feature.cycle.SpaceTab
 import com.meyouww.feature.studio.DraftsScreen
 import com.meyouww.feature.studio.PreviewScreen
 import com.meyouww.feature.studio.StudioScreen
@@ -307,7 +309,13 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                                 onAddFriend = { nav.navigate(AddFriendRoute()) },
                                 onManageFriends = { nav.navigate(FriendsRoute) },
                             )
-                            else -> DraftsScreen(onNew = { nav.navigate(StudioRoute()) }, onOpen = { nav.navigate(StudioRoute(it)) })
+                            else -> SpaceTab(
+                                doodles = { switcher ->
+                                    DraftsScreen(onNew = { nav.navigate(StudioRoute()) }, onOpen = { nav.navigate(StudioRoute(it)) }, switcher = switcher)
+                                },
+                                onDoodleFor = { nav.navigate(StudioRoute(friendId = it)) },
+                                onPlan = { nav.navigate(AddEventRoute(it.toString())) },
+                            )
                         }
                     }
                 }
@@ -458,7 +466,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                     ),
                     TabBarItem(
                         label = stringResource(R.string.tab_create),
-                        icon = PastelIcons.Pencil,
+                        icon = if (MeyouwwTheme.crayon.living) SkyIcons.Spark else PastelIcons.Pencil,
                         selected = onTabs && tabs.currentPage == TAB_CREATE,
                         onClick = { openTab(TAB_CREATE) },
                     ),

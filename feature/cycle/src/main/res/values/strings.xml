@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="space_title">Space</string>
+    <string name="space_doodles">Doodles</string>
+    <string name="space_my_cycle">My cycle</string>
+    <string name="space_hers">%1$s\'s cycle</string>
+    <string name="space_sub_mine">Your doodles and your cycle</string>
+    <string name="space_sub_hers">Your doodles and %1$s\'s cycle</string>
+    <string name="space_sections">Space sections</string>
+
+    <string name="cycle_today">Today</string>
+    <string name="cycle_day">Day</string>
+    <string name="cycle_of">/ %1$d</string>
+    <string name="cycle_phase_period">Period</string>
+    <string name="cycle_phase_follicular">Follicular</string>
+    <string name="cycle_phase_fertile">Fertile</string>
+    <string name="cycle_phase_luteal">Luteal</string>
+    <string name="cycle_phase_late">Late</string>
+    <string name="cycle_ring_desc">Day %1$d of a %2$d day cycle: %3$s.</string>
+    <string name="cycle_next">Next period</string>
+    <string name="cycle_her_next">Her next period</string>
+    <plurals name="cycle_in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <string name="cycle_due_today">Due today</string>
+    <plurals name="cycle_late_by">
+        <item quantity="one">%1$d day late</item>
+        <item quantity="other">%1$d days late</item>
+    </plurals>
+    <plurals name="cycle_usually">
+        <item quantity="one">usually %1$d day</item>
+        <item quantity="other">usually %1$d days</item>
+    </plurals>
+    <plurals name="cycle_learned">
+        <item quantity="one">Learned from the last %1$d cycle</item>
+        <item quantity="other">Learned from the last %1$d cycles</item>
+    </plurals>
+    <string name="cycle_learning">From what you told us, until 3 cycles are marked</string>
+    <string name="cycle_mark">Mark period</string>
+    <string name="cycle_calendar">Calendar</string>
+    <string name="cycle_rhythm">Your rhythm</string>
+    <string name="cycle_rhythm_her">Her rhythm</string>
+    <string name="cycle_personal">Personal</string>
+    <string name="cycle_days_apart">days apart</string>
+    <string name="cycle_days_long">days long</string>
+    <string name="cycle_ovulation">likely ovulation</string>
+    <string name="cycle_recent">Recent cycles: %1$s days</string>
+    <string name="cycle_rhythm_note">Your first 3 months use the gap you told us. After that, meyouww works out your own rhythm from the days you mark.</string>
+    <string name="cycle_tip_period">Take it easy. Warmth, water and rest help.</string>
+    <string name="cycle_tip_follicular">Energy often picks up now. A good week for plans.</string>
+    <string name="cycle_tip_fertile">The fertile window. Ovulation is likely on %1$s.</string>
+    <string name="cycle_tip_luteal">Some people feel tired or moody before a period. Be kind to yourself.</string>
+    <string name="cycle_tip_late">Later than usual. If it has started, mark it.</string>
+    <string name="cycle_shared_with">Shared with %1$s</string>
+    <string name="cycle_share_with">Share with %1$s</string>
+    <string name="cycle_share_detail">He sees your dates and can mark days for you.</string>
+    <string name="cycle_share_off">Off until you turn it on.</string>
+    <string name="cycle_change">Change my numbers</string>
+    <string name="cycle_forget">Delete my cycle data</string>
+    <string name="cycle_forget_title">Delete your cycle data?</string>
+    <string name="cycle_forget_body">Every day you marked and your numbers go, for good. This can\'t be undone.</string>
+    <string name="cycle_forget_yes">Delete</string>
+    <string name="cycle_cancel">Cancel</string>
+    <string name="cycle_failed">Couldn\'t save. Check your connection and try again.</string>
+    <string name="cycle_loading">Opening your cycle</string>
+    <string name="cycle_load_failed">Couldn\'t open your cycle. Check your connection and try again.</string>
+    <string name="cycle_retry">Try again</string>
+
+    <string name="cycle_setup_title">Let\'s learn your rhythm</string>
+    <string name="cycle_setup_sub">Three quick questions. Change them any time.</string>
+    <string name="cycle_q_start">When did your last period start?</string>
+    <string name="cycle_q_gap">How many days from one period to the next?</string>
+    <string name="cycle_q_gap_hint">Count from the first day of one period to the first day of the next. Not sure? 28 is a good start.</string>
+    <string name="cycle_q_length">How long does it usually last?</string>
+    <string name="cycle_days_unit">days</string>
+    <string name="cycle_value">%1$d days</string>
+    <string name="cycle_fewer">One day fewer</string>
+    <string name="cycle_more">One day more</string>
+    <string name="cycle_another_date">Another date</string>
+    <string name="cycle_not_sure">Not sure</string>
+    <string name="cycle_setup_note">Predictions start from these answers. After 3 cycles, meyouww uses the days you mark instead.</string>
+    <string name="cycle_start">Start tracking</string>
+    <string name="cycle_save_numbers">Save</string>
+    <string name="cycle_ok">OK</string>
+
+    <string name="cycle_mark_title">Mark your period</string>
+    <string name="cycle_mark_title_hers">Mark %1$s\'s period</string>
+    <string name="cycle_mark_hint">Tap the days you had your period. Tap again to unmark.</string>
+    <string name="cycle_mark_hint_hers">Tap the days she had her period. She sees what you mark.</string>
+    <string name="cycle_legend_period">Period</string>
+    <string name="cycle_legend_expected">Expected</string>
+    <string name="cycle_legend_fertile">Fertile</string>
+    <string name="cycle_legend_by">Marked by %1$s</string>
+    <string name="cycle_started_today">Started today</string>
+    <string name="cycle_ended_today">Ended today</string>
+    <string name="cycle_save">Save</string>
+    <string name="cycle_close">Close</string>
+    <string name="cycle_prev_month">Previous month</string>
+    <string name="cycle_next_month">Next month</string>
+    <string name="cycle_cell_period">%1$s, period</string>
+    <string name="cycle_cell_by">%1$s, period, marked by %2$s</string>
+    <string name="cycle_cell_expected">%1$s, period expected</string>
+    <string name="cycle_cell_fertile">%1$s, fertile</string>
+    <string name="cycle_cell_today">%1$s, today</string>
+
+    <string name="cycle_shared_by">Shared by %1$s</string>
+    <string name="cycle_care_title">Be there for her</string>
+    <string name="cycle_care_body">The days before a period can bring cramps or low energy. A little care goes a long way.</string>
+    <string name="cycle_send_doodle">Send a doodle</string>
+    <string name="cycle_plan_cosy">Plan a cosy night</string>
+    <string name="cycle_remind_on">Remind me on %1$s</string>
+    <string name="cycle_mark_for">Mark a day for %1$s</string>
+    <string name="cycle_mark_for_note">%1$s sees every day you mark, with your name on it, and can change it.</string>
+    <string name="cycle_her_choice">%1$s chose to share this with you. She can stop any time.</string>
+    <string name="cycle_not_shared_body">%1$s hasn\'t shared her cycle with you. If she wants to, she can turn it on in her Space.</string>
+    <string name="cycle_not_set_up_hers">%1$s hasn\'t started tracking yet.</string>
+</resources>
