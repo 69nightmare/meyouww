@@ -22,6 +22,16 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.27.1: who's online, what your relationship allows, Desi & festive stickers (8 Dec)
+
+- People shows the friends who are online right now, in green rings at the top (those you chat with most come first). Tap one to open your chat. A chat's header shows a green dot while they have meyouww open.
+- Tap a relationship ("Girlfriend", "Best Friend", "Friend") in People or a chat to see what it lets the two of you do for each other: chat, wallpapers, alarms, reminders and the phone's sound.
+- The round button on People now makes a group.
+- Living Sky chats show the traffic light again (red, yellow, green) next to the time, with its words on your latest message and on wallpapers.
+- Whity follows the time of day: she naps at night (under the Living Sky's night sky), and the Alarms greeting fits the hour.
+- In a chat, Whity peeks in only while they have the chat open, and sits at her laptop while they type.
+- New sticker pack: Desi & festive.
+
 ## v0.27.0: Living Sky screens laid out exactly as their designs (19 Nov)
 
 - Every screen in the Living Sky look now follows its design board: Home, People, chats and the "Send something" sheet, the inbox and wallpaper history, alarms and the alarm for a friend (with a time wheel), a new plan, friends and a friend's page, adding a friend, blocked people, what a friend may do on your phone, Create, the doodle studio, the wallpaper preview, Whity's corner, Settings, and the welcome, sign-in, ID and permission screens.
