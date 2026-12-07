@@ -34,8 +34,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -571,7 +576,12 @@ class ChatListViewModel @Inject constructor(
     private val chat: ChatRepository,
     private val friends: FriendsRepository,
     private val scheduler: ChatScheduler,
+    private val presence: PresenceRepository,
 ) : ViewModel() {
+    companion object {
+        const val ONLINE_POLL_MS = 20_000L
+    }
+
     init {
         // No chat is open here, so anything already seen (and not saved) can go.
         viewModelScope.launch { runCatching { chat.clearAllSeen() } }
@@ -581,6 +591,27 @@ class ChatListViewModel @Inject constructor(
         chat.conversations().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val friendList = friends.friends
+
+    /**
+     * Friends who are online right now (meyouww open in the last 45 s), asked again every
+     * [ONLINE_POLL_MS] while People is on screen. A friend whose answer fails counts as offline.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val onlineFriends: StateFlow<Set<String>> = friends.friends
+        .map { list -> list.orEmpty().map { it.id }.sorted() }
+        .distinctUntilChanged()
+        .flatMapLatest { ids ->
+            flow {
+                while (true) {
+                    val online = coroutineScope {
+                        ids.map { id -> async { id.takeIf { (presence.peer(id) as? Outcome.Success)?.value?.online == true } } }.awaitAll()
+                    }
+                    emit(online.filterNotNull().toSet())
+                    delay(ONLINE_POLL_MS)
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     private val _newGroup = MutableStateFlow(NewGroupState())
 

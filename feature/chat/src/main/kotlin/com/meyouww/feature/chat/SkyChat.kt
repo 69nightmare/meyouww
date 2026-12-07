@@ -137,7 +137,7 @@ internal fun SkyChatHeader(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                     )
-                    if (peer != null && groupSubtitle == null) SkyPill(skyLevelLabel(peer), tone = skyLevelTone(peer.levelValue))
+                    if (peer != null && groupSubtitle == null) SkyLevelPill(peer, name)
                 }
                 val tap = stringResource(if (muted) R.string.chat_sky_muted_tap else R.string.chat_sky_tap)
                 Text(
@@ -238,7 +238,14 @@ internal fun SkyQuote(who: String, text: String, ink: Color) {
 
 /** A wallpaper in the chat, as on the board: the picture in a bubble, then when and how it went. */
 @Composable
-internal fun SkyWallpaperBubble(mine: Boolean, picture: ImageBitmap?, title: String, meta: String, onOpen: (() -> Unit)?) {
+internal fun SkyWallpaperBubble(
+    mine: Boolean,
+    picture: ImageBitmap?,
+    title: String,
+    meta: String,
+    onOpen: (() -> Unit)?,
+    status: (@Composable () -> Unit)? = null,
+) {
     Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, modifier = Modifier.fillMaxWidth()) {
         Column(
             Modifier
@@ -260,11 +267,72 @@ internal fun SkyWallpaperBubble(mine: Boolean, picture: ImageBitmap?, title: Str
                     Text("🎨", fontSize = 28.sp, modifier = Modifier.semantics { contentDescription = title })
                 }
             }
-            Text(
-                meta,
-                style = SkyType.pill.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 16.sp),
-                color = skyMetaInk(mine),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 modifier = Modifier.align(Alignment.End).padding(horizontal = 4.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    meta,
+                    style = SkyType.pill.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 16.sp),
+                    color = skyMetaInk(mine),
+                )
+                status?.invoke()
+            }
+        }
+    }
+}
+
+/**
+ * The traffic light in the Living Sky look: three lamps in a small glossy capsule, the current one
+ * lit and glowing (red = not delivered yet, yellow = delivered, green = read), the others dimmed but
+ * still showing their colour so you can tell which is which on any sky. [lamps] is colour to lit.
+ */
+@Composable
+internal fun SkyDeliveryLight(lamps: List<Pair<Color, Boolean>>, label: String, color: Color, error: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) { },
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xFF2A2238))
+                .padding(horizontal = 4.dp, vertical = 3.dp),
+        ) {
+            lamps.forEach { (lamp, on) ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(if (on) 12.dp else 8.dp)
+                        .background(if (on) lamp.copy(alpha = 0.35f) else Color.Transparent, CircleShape),
+                ) {
+                    Box(
+                        Modifier
+                            .size(8.dp)
+                            .background(if (on) lamp else lamp.copy(alpha = 0.32f), CircleShape),
+                    ) {
+                        // A tiny shine on the lit lamp.
+                        if (on) {
+                            Box(
+                                Modifier
+                                    .padding(start = 1.5.dp, top = 1.5.dp)
+                                    .size(2.5.dp)
+                                    .background(Color.White.copy(alpha = 0.85f), CircleShape),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (label.isNotEmpty()) {
+            Text(
+                label,
+                style = SkyType.pill.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 16.sp),
+                color = if (error) MeyouwwTheme.crayon.onError else color,
             )
         }
     }

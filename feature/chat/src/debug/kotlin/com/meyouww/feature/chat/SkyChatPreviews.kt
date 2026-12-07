@@ -32,7 +32,7 @@ fun SkyPeopleGoldPreview() = SkySample(SkyPhase.Gold) {
         ChatConversation("c3", "goa", "Goa trip", "Kabir: Which beach first?", "text", false, now - 3 * 86_400_000L, unread = 1, muted = true, isGroup = true),
         ChatConversation("c4", "arjun", "Arjun", "see you at 6", "text", true, now - 4 * 86_400_000L, unread = 0, muted = false),
     )
-    SkyPeopleScreen(chats, friends, "", {}, {}, {}, {}, {}, {}, {})
+    SkyPeopleScreen(chats, friends, online = setOf("riya", "meera", "kabir"), "", {}, {}, {}, {}, {}, {})
 }
 
 @Preview(name = "Living Sky · chat · dusk", widthDp = 390, heightDp = 844, apiLevel = 37)

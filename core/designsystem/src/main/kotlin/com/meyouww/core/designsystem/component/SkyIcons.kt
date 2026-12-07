@@ -38,6 +38,8 @@ object SkyIcons {
     val Wallpaper by lazy { icon("Wallpaper", "M8.5 3h7a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-7a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5zM6 15l3.5-3.5 3 3 2-2L18 16") }
     val Search by lazy { icon("Search", "M5 11a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M20 20l-4.5-4.5") }
     val AddPerson by lazy { icon("AddPerson", "M6 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M3 20c.7-3.6 3.4-5.5 7-5.5s6.3 1.9 7 5.5M19 7v6M16 10h6") }
+    /** Two people and a plus: make a group. */
+    val NewGroup by lazy { icon("NewGroup", "M4 9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M1.5 19c.5-2.8 2.6-4.3 5.5-4.3s5 1.5 5.5 4.3M12.3 6.3a3 3 0 0 1 0 5.4M14.5 14.9c1.8.5 3 1.9 3.4 4.1M19 2.5v5M16.5 5h5") }
     val Group by lazy { icon("Group", "M5.5 9a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2.5 19c.6-3 2.9-4.6 6.5-4.6s5.9 1.6 6.5 4.6M16 5.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.6 2.7 2 3 4.2") }
     val Lock by lazy { icon("Lock", "M7.5 11h9a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1 -2.5 2.5h-9a2.5 2.5 0 0 1 -2.5 -2.5v-4a2.5 2.5 0 0 1 2.5 -2.5zM8 11V8a4 4 0 0 1 8 0v3") }
     val Shield by lazy { icon("Shield", "M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z") }

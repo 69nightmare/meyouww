@@ -51,9 +51,16 @@ import com.meyouww.core.designsystem.component.CountBadge
 import com.meyouww.core.designsystem.component.CrayonButton
 import com.meyouww.core.designsystem.component.CrayonCard
 import com.meyouww.core.designsystem.component.CardLevel
-import com.meyouww.core.designsystem.component.skyBob
-import com.meyouww.core.designsystem.component.skyHalo
-import com.meyouww.core.designsystem.pet.SkyStage
+import com.meyouww.core.designsystem.component.SkyIcons
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
@@ -120,18 +127,19 @@ fun ChatListScreen(
         )
     }
 
+    val online by viewModel.onlineFriends.collectAsStateWithLifecycle()
     if (crayon.living) {
         // Living Sky: your people laid out as their design board.
         SkyPeopleScreen(
             conversations = conversations,
             friends = friends.orEmpty(),
+            online = online,
             query = listQuery,
             onQuery = { listQuery = it },
             onOpenChat = onOpenChat,
             onStartChat = onStartChat,
             onNewGroup = { makingGroup = true },
             onManageFriends = onManageFriends,
-            onAddFriend = onAddFriend,
             onPin = { conversation ->
                 viewModel.setPinned(conversation.id, !conversation.pinned) {
                     Toast.makeText(listContext, pinLimit, Toast.LENGTH_SHORT).show()
@@ -140,6 +148,9 @@ fun ChatListScreen(
         )
         return
     }
+    // Crayon and Pastel Whity: the same parts as Living Sky (online friends in green rings at the
+    // top, the round "make a group" button at the bottom), drawn in this look.
+    Box(Modifier.fillMaxSize()) {
     CrayonScreen(
         title = stringResource(R.string.people_title),
         trailing = {
@@ -165,13 +176,6 @@ fun ChatListScreen(
                 label = stringResource(R.string.people_search_hint),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
-        } else if (crayon.living) {
-            // Living Sky: Whity on the sky stage, then your people as coins floating on the sky.
-            SkyStage(
-                text = stringResource(R.string.people_subtitle),
-                idle = if (conversations.orEmpty().any { it.unread > 0 }) WhityReaction.Love else null,
-            )
-            PeopleCoins(conversations.orEmpty(), friends.orEmpty(), onOpenChat)
         } else {
             CrayonCard(modifier = Modifier.fillMaxWidth(), fill = crayon.peach, seed = 612) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -181,8 +185,8 @@ fun ChatListScreen(
                 }
             }
         }
+        if (!searching) OnlineCircles(conversations.orEmpty(), friends.orEmpty(), online, onOpenChat, onStartChat)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CrayonChip(stringResource(R.string.group_new), fill = crayon.blue, onClick = { makingGroup = true })
             CrayonChip(stringResource(R.string.people_friends_requests), fill = crayon.bubblegum, onClick = onManageFriends)
         }
         SectionTitle(stringResource(R.string.people_conversations))
@@ -209,46 +213,77 @@ fun ChatListScreen(
             )
         }
         Text(stringResource(R.string.chat_list_e2ee), style = MaterialTheme.typography.bodySmall, color = crayon.textSoft)
+        // Room under the last chat for the round button.
+        Spacer(Modifier.height(64.dp))
+    }
+        // The round button: make a group.
+        RoundButton(
+            fill = crayon.bubblegum,
+            label = stringResource(R.string.group_new),
+            onClick = { makingGroup = true },
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 16.dp),
+        ) {
+            Icon(SkyIcons.NewGroup, contentDescription = stringResource(R.string.group_new), tint = crayon.onFill, modifier = Modifier.size(28.dp))
+        }
     }
 }
 
-/** Living Sky: the first few chats as round coins on the sky, bobbing gently; tap one to open it. */
+/**
+ * Crayon and Pastel Whity: only the friends who are online right now, as round faces in green
+ * rings (as in Living Sky). Those with a chat come first. Nothing shows while nobody is online.
+ */
 @Composable
-private fun PeopleCoins(conversations: List<ChatConversation>, friends: List<Friend>, onOpenChat: (String) -> Unit) {
-    if (conversations.isEmpty()) return
-    val byId = remember(friends) { friends.associateBy { it.id } }
+private fun OnlineCircles(
+    conversations: List<ChatConversation>,
+    friends: List<Friend>,
+    online: Set<String>,
+    onOpenChat: (String) -> Unit,
+    onStartChat: (String) -> Unit,
+) {
+    val people = remember(conversations, friends, online) { onlinePeople(conversations, friends, online) }
+    if (people.isEmpty()) return
+    val onlineLabel = stringResource(R.string.chat_status_online)
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
     ) {
-        conversations.take(8).forEachIndexed { i, conversation ->
-            val friend = byId[conversation.peerId]
-            val name = conversation.nickname?.ifBlank { null }
-                ?: friend?.card?.name?.ifBlank { null }
-                ?: conversation.peerName.ifBlank { stringResource(if (conversation.isGroup) R.string.group_default_name else R.string.chat_friend) }
+        people.forEach { (friend, conversation) ->
+            val name = conversation?.nickname?.ifBlank { null } ?: friend.card.name
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
-                    .width(64.dp)
-                    .skyBob(i)
+                    .width(68.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .clickable(onClickLabel = stringResource(R.string.chat_list_open, name), role = Role.Button) { onOpenChat(conversation.id) },
+                    .clickable(onClickLabel = stringResource(R.string.chat_list_open, name), role = Role.Button) {
+                        if (conversation != null) onOpenChat(conversation.id) else onStartChat(friend.id)
+                    }
+                    .padding(top = 4.dp),
             ) {
-                Box {
-                    PersonAvatar(name.take(1).uppercase(), conversation.peerId.hashCode(), size = 56.dp, photo = friend?.card?.avatar)
-                    CountBadge(conversation.unread, modifier = Modifier.align(Alignment.TopEnd))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .border(3.dp, OnlineGreen, CircleShape)
+                        .semantics { contentDescription = "$name, $onlineLabel" },
+                ) {
+                    PersonAvatar(name.take(1).uppercase(), friend.id.hashCode(), size = 54.dp, photo = friend.card.avatar)
                 }
-                Text(
-                    name,
-                    style = MaterialTheme.typography.labelMedium.copy(shadow = skyHalo()),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
+}
+
+/** Online friends, those I chat with first (in chat order), each with their chat if there is one. */
+internal fun onlinePeople(conversations: List<ChatConversation>, friends: List<Friend>, online: Set<String>): List<Pair<Friend, ChatConversation?>> {
+    val direct = conversations.filter { !it.isGroup }
+    val chatByPeer = direct.associateBy { it.peerId }
+    val order = direct.withIndex().associate { (i, c) -> c.peerId to i }
+    return friends
+        .filter { it.id in online }
+        .sortedBy { order[it.id] ?: Int.MAX_VALUE }
+        .map { it to chatByPeer[it.id] }
 }
 
 internal class PeopleMatches(
@@ -324,7 +359,11 @@ private fun ConversationRow(conversation: ChatConversation, friend: Friend?, onC
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PersonAvatar(name.take(1).uppercase(), conversation.peerId.hashCode(), size = 48.dp, photo = friend?.card?.avatar)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    // Tap for what this relationship lets you do (as in Living Sky).
+                    if (friend != null && !conversation.isGroup) LevelTag(friend, name)
+                }
                 Text(
                     conversationPreview(conversation.lastText, conversation.lastKind, conversation.lastFromMe),
                     style = MaterialTheme.typography.bodyMedium,

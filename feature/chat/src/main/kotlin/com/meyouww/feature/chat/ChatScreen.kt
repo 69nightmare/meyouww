@@ -962,6 +962,8 @@ internal fun ChatHeader(
                     .clickable(onClickLabel = stringResource(R.string.chat_view_photo), role = Role.Button, onClick = onPhoto),
             ) {
                 PersonAvatar(name.take(1).uppercase(), peerId.hashCode(), size = 40.dp, photo = peer?.avatar)
+                // They have meyouww open right now: the same green dot as in Living Sky.
+                if (online) OnlineDot(Modifier.align(Alignment.BottomEnd))
             }
         }
         // Tap the name: Best Friend / girlfriend / boyfriend, their phone's sound, mute, profile.
@@ -980,8 +982,10 @@ internal fun ChatHeader(
                 modifier = Modifier.semantics { heading() },
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    groupSubtitle ?: peer?.let { levelName(it) } ?: stringResource(R.string.chat_friend),
+                // Tap the relationship for what it lets you do (as in Living Sky).
+                if (peer != null && groupSubtitle == null) LevelTag(peer, name, text = levelName(peer), fill = mood.accent)
+                else Text(
+                    groupSubtitle ?: stringResource(R.string.chat_friend),
                     style = MaterialTheme.typography.labelMedium,
                     color = crayon.onFill,
                     maxLines = 1,
@@ -1371,13 +1375,22 @@ private fun MetaLine(
 ) {
     val failed = message.status == ChatRepository.STATUS_FAILED
     if (MeyouwwTheme.crayon.living) {
-        val words = if (message.fromMe && (showStatus || failed)) deliveryOf(message, peerName).second else ""
-        Text(
-            metaText(message, showSaved) + if (words.isNotEmpty()) " · $words" else "",
-            style = SkyType.pill.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 16.sp),
-            color = if (failed) MeyouwwTheme.crayon.onError else color,
+        // Living Sky: the time, then (for your messages) the traffic light and, on the latest, its words.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = modifier.padding(top = 2.dp),
-        )
+        ) {
+            Text(
+                metaText(message, showSaved),
+                style = SkyType.pill.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 16.sp),
+                color = color,
+            )
+            if (message.fromMe) {
+                val (light, label) = deliveryOf(message, peerName)
+                DeliveryLight(light, if (showStatus || failed) label else "", color = color, error = failed, sky = true)
+            }
+        }
         return
     }
     Row(
@@ -1412,9 +1425,13 @@ private fun deliveryOf(message: ChatMessage, peerName: String): Pair<Light, Stri
  * Red = not delivered yet, yellow = delivered, green = read. Grey = didn't go through.
  */
 @Composable
-private fun DeliveryLight(light: Light, label: String, color: Color = MeyouwwTheme.crayon.textSoft, error: Boolean = false) {
+private fun DeliveryLight(light: Light, label: String, color: Color = MeyouwwTheme.crayon.textSoft, error: Boolean = false, sky: Boolean = false) {
     val crayon = MeyouwwTheme.crayon
     val lamps = listOf(Light.Red to Color(0xFFE23D2D), Light.Yellow to Color(0xFFFFC72C), Light.Green to Color(0xFF3DB24A))
+    if (sky) {
+        SkyDeliveryLight(lamps.map { (which, lamp) -> lamp to (which == light) }, label, color, error)
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1538,7 +1555,9 @@ private fun WallpaperRow(item: TimelineItem.Wallpaper, peerName: String, mood: C
     }
     if (crayon.living) {
         val time = remember(item.at) { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(item.at)) }
-        SkyWallpaperBubble(item.fromMe, thumb, title, "$time · $label", onOpen = if (thumb != null) ({ full = true }) else null)
+        SkyWallpaperBubble(item.fromMe, thumb, title, time, onOpen = if (thumb != null) ({ full = true }) else null) {
+            DeliveryLight(light, label, color = skyMetaInk(item.fromMe), sky = true)
+        }
         return
     }
     Column(horizontalAlignment = if (item.fromMe) Alignment.End else Alignment.Start, modifier = Modifier.fillMaxWidth()) {

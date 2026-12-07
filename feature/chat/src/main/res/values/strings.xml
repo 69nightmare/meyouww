@@ -18,8 +18,6 @@
     <string name="chat_sky_tile_group_reminder">Reminder for everyone</string>
     <string name="people_sky_friends">Friends and requests</string>
     <string name="people_sky_search">Search your people</string>
-    <string name="people_sky_find">Find or add a person</string>
-    <string name="people_sky_new_group">New group</string>
     <string name="people_sky_e2ee">End-to-end encrypted. Only you and them can read.</string>
     <string name="people_sky_muted">Muted</string>
     <string name="people_sky_pinned">Pinned</string>
@@ -334,4 +332,27 @@
     <string name="chat_voice_too_short">Too short. Tap the microphone and talk a little longer.</string>
     <string name="chat_voice_failed">The microphone is busy. Try again.</string>
     <string name="chat_voice_permission">meyouww needs the microphone to record voice messages. You can allow it in the phone\'s settings.</string>
+
+    <!-- Tapping the relationship pill: what that level lets you do for each other. -->
+    <string name="perks_open">See what you can do</string>
+    <string name="perks_title">You and %1$s</string>
+    <string name="perks_intro">What this lets the two of you do for each other</string>
+    <string name="perks_chat">Chat</string>
+    <string name="perks_chat_detail">Messages, photos, voice notes, stickers and doodles</string>
+    <string name="perks_wallpaper">Wallpapers</string>
+    <string name="perks_wallpaper_auto">Go on their phone by themselves</string>
+    <string name="perks_wallpaper_ask">They see it first and say yes</string>
+    <string name="perks_alarm">Alarms</string>
+    <string name="perks_alarm_auto">Set on their phone by themselves (with a Remove button)</string>
+    <string name="perks_alarm_ask">They have to accept each one</string>
+    <string name="perks_reminder">Reminders</string>
+    <string name="perks_reminder_auto">Added straight to their calendar</string>
+    <string name="perks_reminder_ask">They have to accept each one</string>
+    <string name="perks_sound">Phone sound</string>
+    <string name="perks_sound_yes">Switch their phone to ring, vibrate or mute</string>
+    <string name="perks_sound_no">Only for a girlfriend / boyfriend</string>
+    <string name="perks_yes">Allowed</string>
+    <string name="perks_not_yet">Not at this level</string>
+    <string name="perks_footer">Either of you can still turn any of these off for the other, in their profile. A closer level unlocks more; %1$s has to say yes.</string>
+    <string name="perks_done">Got it</string>
 </resources>

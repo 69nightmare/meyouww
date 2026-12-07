@@ -220,6 +220,15 @@ enum class WhitySticker(@param:DrawableRes val drawable: Int, @param:StringRes v
     ToonGrrWatching(R.drawable.whity_p21_08, R.string.whity_p21_08, pack = 21),
     ToonGrrNuhUh(R.drawable.whity_p21_09, R.string.whity_p21_09, pack = 21),
     ToonGrrTch(R.drawable.whity_p21_10, R.string.whity_p21_10, pack = 21),
+    // The owner's desi & festive sheet (Whity_8_Individual_Cutouts.zip, Extras_8).
+    DesiAyega(R.drawable.whity_p22_01, R.string.whity_p22_01, pack = 22),
+    DesiAyegaTohModiHi(R.drawable.whity_p22_02, R.string.whity_p22_02, pack = 22),
+    DesiModiModi(R.drawable.whity_p22_03, R.string.whity_p22_03, pack = 22),
+    DesiAbkiBaar400Par(R.drawable.whity_p22_04, R.string.whity_p22_04, pack = 22),
+    DesiModiHaiTohMumkinHai(R.drawable.whity_p22_05, R.string.whity_p22_05, pack = 22),
+    DesiKyaTakleefHai(R.drawable.whity_p22_06, R.string.whity_p22_06, pack = 22),
+    DesiHappyKusurimas(R.drawable.whity_p22_07, R.string.whity_p22_07, pack = 22),
+    DesiJaiDiwali(R.drawable.whity_p22_08, R.string.whity_p22_08, pack = 22),
     // /Sticker packs
 
 }
@@ -271,6 +280,7 @@ object WhityPacks {
         19 -> R.string.whity_pack_19
         20 -> R.string.whity_pack_20
         21 -> R.string.whity_pack_21
+        22 -> R.string.whity_pack_22
         else -> R.string.whity_pack_00
     }
 }
