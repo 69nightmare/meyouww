@@ -6,9 +6,11 @@ Updated: 9 November 2026. Current target: **v0.15.0** (v0.14.0 published).
 
 - 8 Dec 2026 (Claude, after v0.27.1): period tracker built in the Space tab (was Create):
   `feature/cycle`, `core/data/cycle`, `CycleMath` in core/model. Server side is
-  `supabase/migrations/20261208120000_cycle_tracker.sql` (+ pgTAP `20_cycle_tracker`):
-  **NOT deployed** — the owner must run it in Supabase before releasing a version with
-  the tracker. Without it, women see "Couldn't open your cycle" with Try again.
+  `supabase/migrations/20261208120000_cycle_tracker.sql` (+ pgTAP `20_cycle_tracker`,
+  passing in CI run 47935561903). **Deployed 8 Dec 2026** through the dashboard SQL
+  editor (owner signed in) and recorded in `supabase_migrations.schema_migrations`;
+  checked live: both tables with RLS, 6 `cycle_*` functions (authenticated only), 3 triggers.
+  The repo's "Deploy backend" workflow can't deploy: no `SUPABASE_ACCESS_TOKEN` secret.
 - Implementation complete, including owner's v0.13 logic. The sections below
   are reference/history; `.git/CODEX_RELEASE_STATE.md` has the latest live outcome.
 - Remote UI branch `codex/crayon-people-ui`, local `codex/full-app-crayon-refresh`,
