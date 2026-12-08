@@ -146,4 +146,16 @@
     <string name="cycle_fc_ovulation">Ovulation is likely {when}.</string>
     <string name="cycle_fc_next">Your next period is due {when}.</string>
     <string name="cycle_fc_late">Your period is {when}.</string>
+    <string name="cycle_ring_hint">Tap a colour on the ring to see its dates</string>
+    <string name="cycle_phase_now">happening now</string>
+    <string name="cycle_phase_done">done for this cycle</string>
+    <string name="cycle_phase_starts_tomorrow">starts tomorrow</string>
+    <plurals name="cycle_phase_starts_in">
+        <item quantity="one">starts in %1$d day</item>
+        <item quantity="other">starts in %1$d days</item>
+    </plurals>
+    <plurals name="cycle_phase_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>

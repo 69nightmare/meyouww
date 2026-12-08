@@ -170,6 +170,9 @@ private fun SignedOutNav() {
         exitTransition = { if (reducedMotion) ExitTransition.None else slideOutHorizontally(screenSlide()) { -it } },
         popEnterTransition = { if (reducedMotion) EnterTransition.None else slideInHorizontally(screenSlide()) { -it } },
         popExitTransition = { if (reducedMotion) ExitTransition.None else slideOutHorizontally(screenSlide()) { it } },
+        // The back swipe plays the same slide (Navigation's own default shrinks the screen over the one behind).
+        predictivePopEnterTransition = { _ -> if (reducedMotion) EnterTransition.None else slideInHorizontally(screenSlide()) { -it } },
+        predictivePopExitTransition = { _ -> if (reducedMotion) ExitTransition.None else slideOutHorizontally(screenSlide()) { it } },
     ) {
         composable<WelcomeRoute> {
             // Sign in with Google: its birthday is the age check.
@@ -258,7 +261,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             // Screens slide in from the right and back out as you swipe back (the predictive
-            // back gesture plays the pop transition along with your finger). Screens are see-through
+            // back gesture plays the same slide along with your finger). Screens are see-through
             // over the shared sky, so the two always sit side by side, full width, never on top of
             // each other: a short slide with a cross-fade showed both screens at once mid-gesture.
             // Living Sky: short jobs (a new plan, adding a friend) rise from the bottom as sheets
@@ -290,6 +293,23 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                     }
                 },
                 popExitTransition = {
+                    when {
+                        reducedMotion -> ExitTransition.None
+                        sheet(initialState) -> slideOutVertically(sheetRise()) { it / 2 } + fadeOut(tween(180))
+                        else -> slideOutHorizontally(screenSlide()) { it }
+                    }
+                },
+                // The back swipe follows your finger with the same slides. Navigation's own default
+                // shrinks the leaving screen over the one behind, and as both are see-through over
+                // the sky, a chat showed through People mid-swipe.
+                predictivePopEnterTransition = { _ ->
+                    when {
+                        reducedMotion -> EnterTransition.None
+                        sheet(initialState) -> fadeIn(tween(220))
+                        else -> slideInHorizontally(screenSlide()) { -it }
+                    }
+                },
+                predictivePopExitTransition = { _ ->
                     when {
                         reducedMotion -> ExitTransition.None
                         sheet(initialState) -> slideOutVertically(sheetRise()) { it / 2 } + fadeOut(tween(180))

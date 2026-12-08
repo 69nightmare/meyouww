@@ -3,15 +3,25 @@ package com.meyouww.core.chat
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** A poll's choices and everyone's votes (user ID -> chosen option indexes). Kept on the phone. */
+/**
+ * A poll's choices and everyone's votes (user ID -> chosen option indexes). Kept on the phone.
+ * [endsAt] (epoch ms, the creator's clock) is when voting closes; null keeps it open.
+ */
 @Serializable
 data class PollState(
     val options: List<String>,
     val multi: Boolean = false,
     val votes: Map<String, List<Int>> = emptyMap(),
+    @SerialName("ends") val endsAt: Long? = null,
 ) {
     /** How many people chose each option. */
     fun counts(): List<Int> = options.indices.map { i -> votes.values.count { i in it } }
+
+    /** Who chose option [index], in the order they voted. */
+    fun voters(index: Int): List<String> = votes.filterValues { index in it }.keys.toList()
+
+    /** Voting is still open at [now] (epoch ms). */
+    fun isOpen(now: Long): Boolean = endsAt == null || now < endsAt
 
     fun encode(): String = ChatJson.encodeToString(serializer(), this)
 
@@ -60,31 +70,71 @@ data class ChatGroupMember(
 )
 
 /**
- * Group receipts: who one of my messages went to, each with their furthest receipt
- * (sent, delivered, read). The light is yellow once it reached all their phones and
- * green once all of them have seen it. People added later don't hold it back.
+ * One person's furthest receipt for one of my messages: sent, delivered or read, and when it
+ * reached their phone and when they saw it (their phone's clock; null if not known, as for
+ * receipts from before the times were kept).
+ */
+@Serializable
+data class MemberReceipt(
+    @SerialName("s") val status: String = ChatRepository.STATUS_SENT,
+    @SerialName("d") val deliveredAt: Long? = null,
+    @SerialName("r") val readAt: Long? = null,
+) {
+    val read: Boolean get() = status == ChatRepository.STATUS_READ
+    val delivered: Boolean get() = status == ChatRepository.STATUS_DELIVERED || read
+}
+
+/**
+ * Receipts for one of my messages: who it went to (each member of a group; the other person in a
+ * 1:1 chat), each with their furthest receipt and its times. In a group the message counts as
+ * delivered once it reached all of their phones and read once all of them have seen it. People
+ * added later don't hold it back.
  */
 object GroupReceipts {
     private val RANK = mapOf(ChatRepository.STATUS_DELIVERED to 1, ChatRepository.STATUS_READ to 2)
 
-    fun decode(json: String?): Map<String, String> = json?.let {
-        runCatching { ChatJson.decodeFromString<Map<String, String>>(it) }.getOrNull()
-    }.orEmpty()
+    /** Reads both forms: the old one (user ID -> status) and the new one with times. */
+    fun decode(json: String?): Map<String, MemberReceipt> {
+        if (json.isNullOrBlank()) return emptyMap()
+        val obj = runCatching { ChatJson.parseToJsonElement(json) as? kotlinx.serialization.json.JsonObject }.getOrNull() ?: return emptyMap()
+        return obj.mapNotNull { (user, value) ->
+            val receipt = when (value) {
+                is kotlinx.serialization.json.JsonPrimitive -> value.takeIf { it.isString }?.let { MemberReceipt(it.content) }
+                is kotlinx.serialization.json.JsonObject -> runCatching { ChatJson.decodeFromJsonElement(MemberReceipt.serializer(), value) }.getOrNull()
+                else -> null
+            }
+            receipt?.let { user to it }
+        }.toMap()
+    }
 
-    fun encode(map: Map<String, String>): String = ChatJson.encodeToString(map)
+    fun encode(map: Map<String, MemberReceipt>): String = ChatJson.encodeToString(map)
 
-    /** [current] with [from]'s receipt moved forward (never back); ignored if it didn't go to them. */
-    fun advance(current: Map<String, String>, from: String, status: String): Map<String, String> {
-        if (from !in current) return current
-        val before = RANK[current[from]] ?: 0
+    /** Who a message went to: [reached], keeping any receipt already in [before]. */
+    fun audience(before: Map<String, MemberReceipt>, reached: Collection<String>): Map<String, MemberReceipt> =
+        reached.associateWith { before[it] ?: MemberReceipt() }
+
+    /**
+     * [current] with [from]'s receipt moved forward (never back) at [at]; ignored if it didn't go
+     * to them. A read also counts as delivered, at the same time if that wasn't known.
+     */
+    fun advance(current: Map<String, MemberReceipt>, from: String, status: String, at: Long? = null): Map<String, MemberReceipt> {
+        val mine = current[from] ?: return current
+        val before = RANK[mine.status] ?: 0
         val after = RANK[status] ?: return current
-        return if (after > before) current + (from to status) else current
+        if (after <= before) return current
+        val next = MemberReceipt(
+            status = status,
+            // Delivered at [at] only if this is when it got there (an older "delivered" has no time).
+            deliveredAt = mine.deliveredAt ?: at.takeIf { before == 0 },
+            readAt = if (status == ChatRepository.STATUS_READ) at else mine.readAt,
+        )
+        return current + (from to next)
     }
 
     /** The message's status once these receipts are in ([fallback] until everyone has it). */
-    fun status(receipts: Map<String, String>, fallback: String): String {
+    fun status(receipts: Map<String, MemberReceipt>, fallback: String): String {
         if (receipts.isEmpty()) return fallback
-        val ranks = receipts.values.map { RANK[it] ?: 0 }
+        val ranks = receipts.values.map { RANK[it.status] ?: 0 }
         return when {
             ranks.all { it >= 2 } -> ChatRepository.STATUS_READ
             ranks.all { it >= 1 } -> ChatRepository.STATUS_DELIVERED

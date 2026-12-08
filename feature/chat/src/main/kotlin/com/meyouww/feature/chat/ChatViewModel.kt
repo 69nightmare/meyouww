@@ -349,12 +349,18 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /** A poll for everyone in the chat. */
-    fun sendPoll(question: String, options: List<String>, multi: Boolean) {
+    /** A poll for everyone in the chat; voting closes at [endsAt] (epoch ms) if given. */
+    fun sendPoll(question: String, options: List<String>, multi: Boolean, endsAt: Long? = null) {
         val id = _state.value.conversation?.id ?: return
         viewModelScope.launch {
-            if (chat.sendPoll(id, question, options, multi) == null) _state.update { it.copy(note = R.string.group_note_poll_failed) }
+            if (chat.sendPoll(id, question, options, multi, endsAt) == null) _state.update { it.copy(note = R.string.group_note_poll_failed) }
         }
+    }
+
+    /** My poll: voting closes at [endsAt] (epoch ms; now closes it straight away). */
+    fun setPollEnd(message: ChatMessage, endsAt: Long) {
+        val id = _state.value.conversation?.id ?: return
+        viewModelScope.launch { chat.setPollEnd(id, message.id, endsAt) }
     }
 
     /** My choices in a poll (empty takes my vote back). */

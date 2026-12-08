@@ -282,6 +282,9 @@ fun Modifier.skySurface(
     /** A tighter bottom corner on the start or end side (a chat bubble's "tail" corner). */
     bottomStart: Dp? = null,
     bottomEnd: Dp? = null,
+    /** A tighter top corner (bubbles in the middle of a run from one person). */
+    topStart: Dp? = null,
+    topEnd: Dp? = null,
 ): Modifier = this.drawWithCache {
     val w = size.width
     val hgt = size.height
@@ -291,10 +294,12 @@ fun Modifier.skySurface(
     val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
     val bs = bottomStart?.toPx()?.coerceAtMost(r) ?: r
     val be = bottomEnd?.toPx()?.coerceAtMost(r) ?: r
+    val ts = topStart?.toPx()?.coerceAtMost(r) ?: r
+    val te = topEnd?.toPx()?.coerceAtMost(r) ?: r
     val faceRect = RoundRect(
         0f, 0f, w, hgt,
-        topLeftCornerRadius = CornerRadius(r),
-        topRightCornerRadius = CornerRadius(r),
+        topLeftCornerRadius = CornerRadius(if (rtl) te else ts),
+        topRightCornerRadius = CornerRadius(if (rtl) ts else te),
         bottomRightCornerRadius = CornerRadius(if (rtl) bs else be),
         bottomLeftCornerRadius = CornerRadius(if (rtl) be else bs),
     )

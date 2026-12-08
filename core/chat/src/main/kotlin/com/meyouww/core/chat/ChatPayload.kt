@@ -13,7 +13,7 @@ data class ChatPayload(
     val v: Int = 1,
     /** Unique per payload; for text and stickers it is also the message ID. */
     val id: String,
-    /** text, sticker, file, poll, vote, reminder, group_meta, reaction, edit, delete, receipt, save */
+    /** text, sticker, file, poll, vote, poll_end, reminder, group_meta, reaction, edit, delete, receipt, save */
     val kind: String,
     val text: String? = null,
     val sticker: String? = null,
@@ -36,6 +36,8 @@ data class ChatPayload(
     val multi: Boolean? = null,
     /** For "vote": the chosen options of poll [target] (empty takes the vote back). */
     val choices: List<Int>? = null,
+    /** For "poll" and "poll_end": when voting on the poll closes (epoch ms, the creator's clock). */
+    val ends: Long? = null,
     /** For "reminder": when, as a local date-time ("2026-11-20T18:30"); [text] is what. */
     val start: String? = null,
     /** In a group: its ID, checked against the envelope so a message can't be moved to another chat. */
@@ -52,6 +54,8 @@ data class ChatPayload(
         const val KIND_FILE = "file"
         const val KIND_POLL = "poll"
         const val KIND_VOTE = "vote"
+        /** The poll's creator sets when voting closes ([target] is the poll, [ends] the time). */
+        const val KIND_POLL_END = "poll_end"
         const val KIND_REMINDER = "reminder"
         const val KIND_GROUP_META = "group_meta"
         const val KIND_REACTION = "reaction"

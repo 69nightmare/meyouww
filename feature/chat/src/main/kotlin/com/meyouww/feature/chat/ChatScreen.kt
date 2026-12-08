@@ -152,6 +152,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meyouww.core.chat.ChatAttachment
+import com.meyouww.core.chat.ChatGroupMember
 import com.meyouww.core.chat.ChatMessage
 import com.meyouww.core.chat.ChatRepository
 import com.meyouww.core.chat.MediaKind
@@ -170,6 +171,7 @@ import com.meyouww.core.designsystem.component.SkyIconButton
 import com.meyouww.core.designsystem.component.SkyIconSize
 import com.meyouww.core.designsystem.component.SkyIconTone
 import com.meyouww.core.designsystem.component.SkyTone
+import com.meyouww.core.designsystem.component.fill
 import com.meyouww.core.designsystem.component.SkyType
 import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.Sticker
@@ -375,9 +377,9 @@ fun ChatScreen(
         )
     }
     if (showPoll) {
-        PollDialog(onDismiss = { showPoll = false }, onSend = { question, options, multi ->
+        PollDialog(onDismiss = { showPoll = false }, onSend = { question, options, multi, endsIn ->
             showPoll = false
-            viewModel.sendPoll(question, options, multi)
+            viewModel.sendPoll(question, options, multi, endsIn?.let { System.currentTimeMillis() + it })
         })
     }
     if (showGroupReminder) {
@@ -509,6 +511,14 @@ fun ChatScreen(
                         onStar = viewModel::toggleStar,
                         highlightKey = if (searching) matches.getOrNull(hit) else null,
                         modifier = Modifier.fillMaxSize(),
+                        people = remember(members, conversation.peerId, name, peer) {
+                            if (isGroup) {
+                                members.associateBy { it.userId }
+                            } else {
+                                mapOf(conversation.peerId to ChatGroupMember(conversation.peerId, name, peer?.username, peer?.avatar, admin = false))
+                            }
+                        },
+                        onSetPollEnd = viewModel::setPollEnd,
                     )
                     // A tiny Whity peeks in while they have this chat open (and aren't typing). She
                     // watches the chat, hops when you send something and gets heart eyes when they do.
@@ -659,6 +669,10 @@ internal fun ChatTimeline(
     /** The search match to bring into view and light up. */
     highlightKey: String? = null,
     modifier: Modifier = Modifier,
+    /** Everyone in the chat by user ID (faces for who has seen a message, info, poll votes). */
+    people: ChatPeople = emptyMap(),
+    /** My poll: when voting closes (epoch ms). */
+    onSetPollEnd: (ChatMessage, Long) -> Unit = { _, _ -> },
 ) {
     val crayon = MeyouwwTheme.crayon
     val rows = remember(timeline, group) { chatRows(timeline, group) }
@@ -704,6 +718,24 @@ internal fun ChatTimeline(
         if (index >= 0) listState.animateScrollToItem(index + 1)
     }
     val byId = remember(timeline) { timeline.filterIsInstance<TimelineItem.Message>().associateBy { it.message.id } }
+    // A message's info, a poll's votes, a poll's timer: kept by ID so they follow live changes.
+    var infoFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var votesFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var timerFor by rememberSaveable { mutableStateOf<String?>(null) }
+    infoFor?.let { id -> byId[id]?.message?.let { MessageInfoSheet(it, people, onDismiss = { infoFor = null }) } }
+    votesFor?.let { id ->
+        byId[id]?.message?.let { m -> m.poll?.let { poll -> PollVotesSheet(m.text.orEmpty(), poll, people, myId, onDismiss = { votesFor = null }) } }
+    }
+    timerFor?.let { id ->
+        byId[id]?.message?.let { m ->
+            m.poll?.let { poll ->
+                PollTimerSheet(poll, onDismiss = { timerFor = null }) { at ->
+                    timerFor = null
+                    onSetPollEnd(m, at)
+                }
+            }
+        }
+    }
     // About four fifths of the screen, whatever the phone.
     val maxBubble = (LocalConfiguration.current.screenWidthDp * 0.78f).dp.coerceIn(220.dp, 440.dp)
     val reducedMotion = LocalReducedMotion.current
@@ -778,6 +810,12 @@ internal fun ChatTimeline(
                                     onStar = { onStar(item.message) },
                                     mood = mood,
                                     tail = row.tail,
+                                    first = row.first,
+                                    group = group,
+                                    people = people,
+                                    onInfo = { infoFor = item.message.id },
+                                    onShowVotes = { votesFor = item.message.id },
+                                    onSetTimer = { timerFor = item.message.id },
                                     showStatus = item.key == lastMine,
                                     maxBubble = maxBubble,
                                     disappearing = disappearing,
@@ -819,7 +857,8 @@ private sealed interface ChatRow {
             is TimelineItem.Wallpaper -> "wallpaper"
             is TimelineItem.Message -> if (item.message.sticker != null) "sticker" else "message"
         }
-        override val gapAbove: Dp get() = if (first) 10.dp else 3.dp
+        // A clear gap between people, a small one inside a run (bubbles kept apart, not stacked).
+        override val gapAbove: Dp get() = if (first) 12.dp else 4.dp
     }
 }
 
@@ -1146,6 +1185,14 @@ private fun MessageRow(
     myId: String? = null,
     onVote: (List<Int>) -> Unit = {},
     onStar: () -> Unit = {},
+    /** The first bubble of a run from one person. */
+    first: Boolean = true,
+    /** In a group: faces of who has seen my message instead of the traffic light. */
+    group: Boolean = false,
+    people: ChatPeople = emptyMap(),
+    onInfo: () -> Unit = {},
+    onShowVotes: () -> Unit = {},
+    onSetTimer: () -> Unit = {},
 ) {
     val crayon = MeyouwwTheme.crayon
     val grain = LocalCrayonGrain.current
@@ -1216,7 +1263,10 @@ private fun MessageRow(
                         )
                     }
                     Sticker(sticker, size = 120.dp)
-                    MetaLine(message, peerName, showStatus, if (crayon.living) SkyInk.onSkySoft else crayon.textSoft, showSaved = disappearing)
+                    MetaLine(
+                        message, peerName, showStatus, if (crayon.living) SkyInk.onSkySoft else crayon.textSoft, showSaved = disappearing,
+                        group = group, people = people, ring = Color.Transparent, onInfo = onInfo,
+                    )
                 }
             } else {
                 Column(
@@ -1229,7 +1279,7 @@ private fun MessageRow(
                         .then(
                             if (crayon.living) {
                                 // Living Sky: the board's round bubble with one tight corner, no tail.
-                                Modifier.skyBubble(mine).clip(RoundedCornerShape(22.dp)).then(click).padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp)
+                                Modifier.skyBubble(mine, first).clip(RoundedCornerShape(20.dp)).then(click).padding(start = 14.dp, end = 12.dp, top = 8.dp, bottom = 6.dp)
                             } else {
                                 Modifier
                                     .speechBubble(
@@ -1279,14 +1329,31 @@ private fun MessageRow(
                     } else if (attachment != null) {
                         FileContent(attachment, ink, maxBubble, message.id)
                     } else if (message.poll != null) {
-                        PollContent(message.text.orEmpty(), requireNotNull(message.poll), myId, ink, onVote)
+                        PollContent(
+                            message.text.orEmpty(), requireNotNull(message.poll), myId, ink, onVote,
+                            madeByMe = mine, onShowVotes = onShowVotes, onSetTimer = onSetTimer,
+                        )
                     } else if (message.reminder != null) {
                         ReminderContent(message.text.orEmpty(), requireNotNull(message.reminder), ink)
-                    } else {
-                        LinkedText(message.text.orEmpty(), ink)
-                        message.linkPreview?.let { LinkPreviewCard(it, ink) }
                     }
-                    MetaLine(message, peerName, showStatus, if (crayon.living) skyMetaInk(mine) else ink.copy(alpha = 0.78f), Modifier.align(Alignment.End), showSaved = disappearing)
+                    val metaInk = if (crayon.living) skyMetaInk(mine) else ink.copy(alpha = 0.78f)
+                    val meta: @Composable () -> Unit = {
+                        MetaLine(
+                            message, peerName, showStatus, metaInk, showSaved = disappearing,
+                            group = group, people = people, ring = if (!crayon.living) fill else if (mine) SkyTone.Pink.fill() else crayon.card, onInfo = onInfo,
+                        )
+                    }
+                    val plainText = !message.deleted && attachment == null && message.poll == null && message.reminder == null
+                    if (plainText && crayon.living && message.linkPreview == null) {
+                        // Living Sky: a short message keeps its time beside it, not on a line of its own.
+                        TextWithMeta(message.text.orEmpty(), ink, meta)
+                    } else {
+                        if (plainText) {
+                            LinkedText(message.text.orEmpty(), ink)
+                            message.linkPreview?.let { LinkPreviewCard(it, ink) }
+                        }
+                        Box(Modifier.align(Alignment.End)) { meta() }
+                    }
                 }
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -1336,6 +1403,11 @@ private fun MessageRow(
                     })
                 }
                 if (message.fromMe) {
+                    // Who it reached and who has seen it, and when.
+                    DropdownMenuItem(text = { Text(stringResource(R.string.chat_info)) }, onClick = {
+                        menu = false
+                        onInfo()
+                    })
                     DropdownMenuItem(text = { Text(stringResource(R.string.chat_delete)) }, onClick = {
                         menu = false
                         onDelete()
@@ -1372,8 +1444,33 @@ private fun MetaLine(
     color: Color,
     modifier: Modifier = Modifier,
     showSaved: Boolean = false,
+    group: Boolean = false,
+    people: ChatPeople = emptyMap(),
+    /** The bubble's colour, as a ring around the faces of who has seen it. */
+    ring: Color = Color.Transparent,
+    onInfo: (() -> Unit)? = null,
 ) {
     val failed = message.status == ChatRepository.STATUS_FAILED
+    if (group && message.fromMe) {
+        // A group: the faces of who has seen it (not a traffic light); its words on my latest.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = modifier.padding(top = 2.dp),
+        ) {
+            val style = if (MeyouwwTheme.crayon.living) {
+                SkyType.pill.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, lineHeight = 16.sp)
+            } else {
+                MaterialTheme.typography.labelSmall
+            }
+            Text(metaText(message, showSaved), style = style, color = color)
+            SeenByFaces(message, people, ring, color, onClick = onInfo)
+            if (showStatus || failed) {
+                Text(seenByLabel(message), style = style, color = if (failed) MaterialTheme.colorScheme.error else color, maxLines = 1)
+            }
+        }
+        return
+    }
     if (MeyouwwTheme.crayon.living) {
         // Living Sky: the time, then (for your messages) the traffic light and, on the latest, its words.
         Row(

@@ -2,6 +2,11 @@ package com.meyouww.feature.cycle
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -242,7 +247,7 @@ internal fun ColumnScope.HerCycle(
             }
         }
         if (outlook != null) {
-            CycleRing(outlook, Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
+            RingWithDetails(outlook)
         } else {
             Text(stringResource(R.string.cycle_not_set_up_hers, name), style = CycleType.body)
         }
@@ -274,13 +279,21 @@ internal fun ColumnScope.HerCycle(
     }
 }
 
-/** "Be there for her": a doodle, a cosy night the day before, a reminder on the day. */
+/**
+ * "Be there for her": a doodle, a cosy night the day before, a reminder on the day. The three
+ * buttons wrap side by side, so the card fits on the screen with the ring above it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CareCard(outlook: CycleOutlook, today: LocalDate, onDoodle: () -> Unit, onPlan: (LocalDate) -> Unit) {
     CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Lilac.fill(), contentPadding = PaddingValues(16.dp)) {
         Text(stringResource(R.string.cycle_care_title), style = CycleType.title, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.cycle_care_body), style = CycleType.body)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 4.dp),
+        ) {
             CycleButton(stringResource(R.string.cycle_send_doodle), onClick = onDoodle, kind = CycleButtonKind.Pink, icon = SkyIcons.Pencil, small = true)
             CycleButton(
                 stringResource(R.string.cycle_plan_cosy),
@@ -312,10 +325,110 @@ private fun TodayCard(outlook: CycleOutlook) {
             Text(stringResource(R.string.cycle_today), style = CycleType.title, modifier = Modifier.weight(1f).semantics { heading() })
             Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE d MMM", locale)), style = CycleType.label, color = MeyouwwTheme.crayon.textSoft)
         }
-        CycleRing(outlook, Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
-        Legend()
-        Text(forecast(outlook), style = CycleType.body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+        RingWithDetails(outlook, forecast = forecast(outlook))
     }
+}
+
+/**
+ * The ring, what its colours mean, and (after tapping a colour on the ring or in the key) that
+ * phase's dates in a box right under it, so it shows without scrolling. Tapping the middle or
+ * the same colour again goes back to today.
+ */
+@Composable
+private fun ColumnScope.RingWithDetails(outlook: CycleOutlook, forecast: AnnotatedString? = null) {
+    var picked by rememberSaveable(outlook.lastStart, outlook.cycleDays) { mutableStateOf<CyclePhase?>(null) }
+    val segments = remember(outlook) { ringSegments(outlook) }
+    val segment = segments.firstOrNull { it.phase == picked }
+    CycleRing(
+        outlook,
+        Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
+        selected = segment,
+        onSelect = { phase -> picked = if (phase == picked) null else phase },
+    )
+    Legend(segments.map { it.phase }.distinct(), picked) { phase -> picked = if (phase == picked) null else phase }
+    if (segment != null) {
+        PhaseDetails(outlook, segment)
+    } else {
+        if (forecast != null) Text(forecast, style = CycleType.body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+        Text(
+            stringResource(R.string.cycle_ring_hint),
+            style = CycleType.tiny,
+            color = MeyouwwTheme.crayon.textSoft,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** One phase of the ring: its days of the cycle (from 1) and so its dates. */
+internal data class RingSegment(val phase: CyclePhase, val fromDay: Int, val toDay: Int) {
+    fun from(outlook: CycleOutlook): LocalDate = outlook.lastStart.plusDays((fromDay - 1).toLong())
+    fun to(outlook: CycleOutlook): LocalDate = outlook.lastStart.plusDays((toDay - 1).toLong())
+}
+
+/** The ring's phases, the same days it draws (the period, the days after it, the fertile window to ovulation, the rest, and any late days). */
+internal fun ringSegments(outlook: CycleOutlook): List<RingSegment> {
+    val total = maxOf(outlook.cycleDays, outlook.day)
+    val period = outlook.periodDays.coerceIn(1, total)
+    val fertileFrom = outlook.fertileFromDay.coerceIn(period + 1, maxOf(period + 1, total))
+    val ovulation = outlook.ovulationDay.coerceIn(fertileFrom, maxOf(fertileFrom, total))
+    return listOf(
+        RingSegment(CyclePhase.Period, 1, period),
+        RingSegment(CyclePhase.Follicular, period + 1, fertileFrom - 1),
+        RingSegment(CyclePhase.Fertile, fertileFrom, ovulation),
+        RingSegment(CyclePhase.Luteal, ovulation + 1, outlook.cycleDays),
+        RingSegment(CyclePhase.Late, outlook.cycleDays + 1, total),
+    ).filter { it.toDay >= it.fromDay && it.fromDay <= total }
+}
+
+/** The tapped phase: its name and dates, how far off it is, and what it tends to mean. */
+@Composable
+private fun PhaseDetails(outlook: CycleOutlook, segment: RingSegment) {
+    val today = LocalDate.now()
+    val from = segment.from(outlook)
+    val to = segment.to(outlook)
+    val days = ChronoUnit.DAYS.between(today, from).toInt()
+    val whenText = when {
+        !today.isBefore(from) && !today.isAfter(to) -> stringResource(R.string.cycle_phase_now)
+        today.isAfter(to) -> stringResource(R.string.cycle_phase_done)
+        days == 1 -> stringResource(R.string.cycle_phase_starts_tomorrow)
+        else -> pluralStringResource(R.plurals.cycle_phase_starts_in, days, days)
+    }
+    val tip = when (segment.phase) {
+        CyclePhase.Period -> stringResource(R.string.cycle_tip_period)
+        CyclePhase.Follicular -> stringResource(R.string.cycle_tip_follicular)
+        CyclePhase.Fertile -> stringResource(R.string.cycle_tip_fertile, shortDate(outlook.ovulation))
+        CyclePhase.Luteal -> stringResource(R.string.cycle_tip_luteal)
+        CyclePhase.Late -> stringResource(R.string.cycle_tip_late)
+    }
+    val color = phaseColor(segment.phase)
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(color.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Box(Modifier.padding(top = 4.dp).size(14.dp).background(color, CircleShape))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.cycle_phase_title, phaseName(segment.phase)), style = CycleType.item)
+            Text(
+                (if (from == to) shortDate(from) else dateRange(from, to)) + " · " + whenText,
+                style = CycleType.body.copy(fontWeight = FontWeight.Bold),
+            )
+            Text(tip, style = CycleType.sub, color = MeyouwwTheme.crayon.textSoft)
+        }
+    }
+}
+
+internal fun phaseColor(phase: CyclePhase): Color = when (phase) {
+    CyclePhase.Period -> CycleColors.period
+    CyclePhase.Follicular -> CycleColors.follicular
+    CyclePhase.Fertile -> CycleColors.fertile
+    CyclePhase.Luteal -> CycleColors.luteal
+    CyclePhase.Late -> CycleColors.periodSoft
 }
 
 /** "Your fertile window starts tomorrow." and the like, with the when in bold. */
@@ -354,34 +467,47 @@ private fun forecast(outlook: CycleOutlook): AnnotatedString {
     }
 }
 
+/** What the ring's colours mean; each one is also a button that shows that phase's dates. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Legend() {
+private fun Legend(phases: List<CyclePhase>, picked: CyclePhase?, onPick: (CyclePhase) -> Unit) {
+    val crayon = MeyouwwTheme.crayon
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        listOf(
-            CycleColors.period to R.string.cycle_phase_period,
-            CycleColors.follicular to R.string.cycle_phase_follicular,
-            CycleColors.fertile to R.string.cycle_phase_fertile,
-            CycleColors.luteal to R.string.cycle_phase_luteal,
-        ).forEach { (color, label) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(12.dp).background(color, CircleShape))
-                Text(stringResource(label), style = CycleType.tiny.copy(fontWeight = FontWeight.ExtraBold), color = MeyouwwTheme.crayon.textSoft)
+        phases.forEach { phase ->
+            val on = phase == picked
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (on) phaseColor(phase).copy(alpha = 0.3f) else Color.Transparent)
+                    .selectable(selected = on, role = Role.Button) { onPick(phase) }
+                    .padding(horizontal = 8.dp),
+            ) {
+                Box(Modifier.size(12.dp).background(phaseColor(phase), CircleShape))
+                Text(phaseName(phase), style = CycleType.tiny.copy(fontWeight = FontWeight.ExtraBold), color = if (on) MaterialTheme.colorScheme.onSurface else crayon.textSoft)
             }
         }
     }
 }
 
 /**
- * The board's ring (240 dp): the cycle's days in phase colours on a 26 dp band, a ring on the
+ * The board's ring (224 dp): the cycle's days in phase colours on a 26 dp band, a ring on the
  * likely ovulation, a knob on today, and a raised disc in the middle with the day and phase.
+ * Tap a colour to pick that phase (the others dim and the middle shows its dates); tap the
+ * middle to go back to today.
  */
 @Composable
-internal fun CycleRing(outlook: CycleOutlook, modifier: Modifier = Modifier) {
+internal fun CycleRing(
+    outlook: CycleOutlook,
+    modifier: Modifier = Modifier,
+    selected: RingSegment? = null,
+    onSelect: ((CyclePhase?) -> Unit)? = null,
+) {
     val crayon = MeyouwwTheme.crayon
     val track = crayon.line
     val knob = crayon.red
@@ -389,31 +515,54 @@ internal fun CycleRing(outlook: CycleOutlook, modifier: Modifier = Modifier) {
     val phase = phaseName(outlook.phase)
     val description = stringResource(R.string.cycle_ring_desc, outlook.day, outlook.cycleDays, phase)
     val card = MaterialTheme.colorScheme.surface
-    Box(modifier.size(240.dp).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+    val segments = remember(outlook) { ringSegments(outlook) }
+    val tap = if (onSelect == null) {
+        Modifier
+    } else {
+        Modifier.pointerInput(outlook) {
+            detectTapGestures { point ->
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val d = point - c
+                val distance = d.getDistance()
+                val unit = size.width / 224f
+                when {
+                    // The middle: back to today.
+                    distance < 70f * unit -> onSelect(null)
+                    distance <= 112f * unit -> {
+                        val angle = (Math.toDegrees(kotlin.math.atan2(d.y, d.x).toDouble()) + 90.0 + 360.0) % 360.0
+                        val day = (angle / (360.0 / total)).toInt() + 1
+                        segments.firstOrNull { day in it.fromDay..it.toDay }?.let { onSelect(it.phase) }
+                    }
+                }
+            }
+        }
+    }
+    Box(modifier.size(224.dp).semantics { contentDescription = description }.then(tap), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val unit = size.width / 240f
-            val stroke = 26f * unit
-            val r = 96f * unit
+            val unit = size.width / 224f
+            val stroke = 24f * unit
+            val r = 90f * unit
             val c = Offset(size.width / 2, size.height / 2)
             val topLeft = Offset(c.x - r, c.y - r)
             val arcSize = Size(r * 2, r * 2)
             val perDay = 360f / total
             val gap = 0.14f * perDay
-            fun arc(fromDay: Int, toDay: Int, color: Color) {
+            fun arc(fromDay: Int, toDay: Int, color: Color, width: Float) {
                 if (toDay < fromDay) return
                 val start = -90f + (fromDay - 1) * perDay
                 val sweep = (toDay - fromDay + 1) * perDay - gap
-                drawArc(color, start, sweep, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
+                drawArc(color, start, sweep, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(width, cap = StrokeCap.Butt))
             }
             drawCircle(track, r, c, style = Stroke(stroke))
+            segments.forEach { seg ->
+                val on = selected == null || seg.phase == selected.phase
+                val color = phaseColor(seg.phase)
+                // The picked phase stands out a little thicker; the others fade back.
+                arc(seg.fromDay, seg.toDay, if (on) color else color.copy(alpha = 0.3f), if (selected != null && on) stroke + 8f * unit else stroke)
+            }
             val period = outlook.periodDays.coerceAtMost(total)
-            val fertileFrom = outlook.fertileFromDay.coerceIn(period + 1, total)
-            val ovulation = outlook.ovulationDay.coerceIn(fertileFrom, total)
-            arc(1, period, CycleColors.period)
-            arc(period + 1, fertileFrom - 1, CycleColors.follicular)
-            arc(fertileFrom, ovulation, CycleColors.fertile)
-            arc(ovulation + 1, outlook.cycleDays, CycleColors.luteal)
-            if (total > outlook.cycleDays) arc(outlook.cycleDays + 1, total, CycleColors.periodSoft) // late
+            val fertileFrom = outlook.fertileFromDay.coerceIn(period + 1, maxOf(period + 1, total))
+            val ovulation = outlook.ovulationDay.coerceIn(fertileFrom, maxOf(fertileFrom, total))
             fun at(day: Int): Offset {
                 val a = Math.toRadians((-90f + (day - 0.5f) * perDay).toDouble())
                 return Offset(c.x + r * Math.cos(a).toFloat(), c.y + r * Math.sin(a).toFloat())
@@ -429,22 +578,37 @@ internal fun CycleRing(outlook: CycleOutlook, modifier: Modifier = Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             modifier = Modifier
-                .size(160.dp)
+                .size(148.dp)
                 .then(
                     if (crayon.living) {
-                        Modifier.skySurface(card, crayon.pressShadowFor(card), Color.Transparent, crayon.sunX, cornerRadius = 80.dp, depth = 4.dp, lift = 0.dp, blur = 0.dp)
+                        Modifier.skySurface(card, crayon.pressShadowFor(card), Color.Transparent, crayon.sunX, cornerRadius = 74.dp, depth = 4.dp, lift = 0.dp, blur = 0.dp)
                     } else {
                         Modifier.background(card, CircleShape)
                     },
                 )
                 .clearAndSetSemantics { },
         ) {
-            Text(stringResource(R.string.cycle_day), style = CycleType.label, color = crayon.textSoft)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(outlook.day.toString(), style = CycleType.huge)
-                Text(stringResource(R.string.cycle_of, outlook.cycleDays), style = CycleType.label.copy(fontSize = 14.sp), color = crayon.textSoft, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+            if (selected != null) {
+                // The picked phase: its name and dates in the middle.
+                SkyPill(phaseName(selected.phase), tone = phaseTone(selected.phase))
+                val from = selected.from(outlook)
+                val to = selected.to(outlook)
+                Text(
+                    if (from == to) shortDate(from) else dateRange(from, to),
+                    style = CycleType.item,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                val length = selected.toDay - selected.fromDay + 1
+                Text(pluralStringResource(R.plurals.cycle_phase_days, length, length), style = CycleType.tiny, color = crayon.textSoft)
+            } else {
+                Text(stringResource(R.string.cycle_day), style = CycleType.label, color = crayon.textSoft)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(outlook.day.toString(), style = CycleType.huge)
+                    Text(stringResource(R.string.cycle_of, outlook.cycleDays), style = CycleType.label.copy(fontSize = 14.sp), color = crayon.textSoft, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+                }
+                SkyPill(phase, tone = phaseTone(outlook.phase))
             }
-            SkyPill(phase, tone = phaseTone(outlook.phase))
         }
     }
 }

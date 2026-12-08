@@ -122,6 +122,8 @@ data class ChatMessage(
     val reminder: ReminderState? = null,
     /** Starred by me (only on this phone). */
     val starred: Boolean = false,
+    /** Mine: who it went to, and when each person got it and saw it (empty for theirs). */
+    val receipts: Map<String, MemberReceipt> = emptyMap(),
 )
 
 /** A photo, video or PDF as the UI sees it. [file] is null until it has been fetched and decrypted. */
@@ -489,25 +491,45 @@ class ChatRepository @Inject constructor(
         return id
     }
 
-    /** A poll with 2 to 8 choices. */
-    suspend fun sendPoll(conversationId: String, question: String, options: List<String>, multi: Boolean): String? = io {
+    /** A poll with 2 to 8 choices; voting closes at [endsAt] (epoch ms) if given. */
+    suspend fun sendPoll(conversationId: String, question: String, options: List<String>, multi: Boolean, endsAt: Long? = null): String? = io {
         val q = question.trim().take(MAX_QUESTION)
         val choices = cleanOptions(options) ?: return@io null
         if (q.isEmpty()) return@io null
+        val ends = endsAt?.takeIf { it > now() }
         queueRich(
             conversationId,
-            ChatPayload(id = newId(), kind = ChatPayload.KIND_POLL, text = q, options = choices, multi = multi, sentAt = now()),
-            PollState(choices, multi).encode(),
+            ChatPayload(id = newId(), kind = ChatPayload.KIND_POLL, text = q, options = choices, multi = multi, ends = ends, sentAt = now()),
+            PollState(choices, multi, endsAt = ends).encode(),
         )
     }
 
-    /** My choices in a poll; empty takes my vote back. */
+    /** My choices in a poll; empty takes my vote back. Nothing once voting has closed. */
     suspend fun vote(conversationId: String, pollId: String, choices: List<Int>): Unit = io {
         val me = myId() ?: return@io
         val poll = messages.message(pollId) ?: return@io
         if (poll.conversationId != conversationId || poll.kind != ChatPayload.KIND_POLL || poll.deleted) return@io
-        val mine = applyVote(pollId, me, choices) ?: return@io
-        queueControl(conversationId, ChatPayload(id = newId(), kind = ChatPayload.KIND_VOTE, target = pollId, choices = mine, sentAt = now()))
+        val at = now()
+        val mine = applyVote(pollId, me, choices, at) ?: return@io
+        queueControl(conversationId, ChatPayload(id = newId(), kind = ChatPayload.KIND_VOTE, target = pollId, choices = mine, sentAt = at))
+    }
+
+    /**
+     * My poll: voting closes at [endsAt] (epoch ms; now or earlier closes it straight away). Only
+     * while it is still open, so a closed poll stays closed.
+     */
+    suspend fun setPollEnd(conversationId: String, pollId: String, endsAt: Long): Unit = io {
+        val poll = messages.message(pollId) ?: return@io
+        if (poll.conversationId != conversationId || poll.kind != ChatPayload.KIND_POLL || poll.deleted || !poll.fromMe) return@io
+        val at = now()
+        val ends = endsAt.coerceAtLeast(at)
+        val changed = pollLock.withLock {
+            val state = PollState.decode(messages.message(pollId)?.extra) ?: return@withLock false
+            if (!state.isOpen(at)) return@withLock false
+            messages.setExtra(pollId, state.copy(endsAt = ends).encode())
+            true
+        }
+        if (changed) queueControl(conversationId, ChatPayload(id = newId(), kind = ChatPayload.KIND_POLL_END, target = pollId, ends = ends, sentAt = at))
     }
 
     /** A reminder for everyone in the chat: it goes into each person's calendar, mine too. */
@@ -676,10 +698,14 @@ class ChatRepository @Inject constructor(
         return payload.id
     }
 
-    /** Sets [userId]'s choices in a poll; returns what was kept (null if it is not a poll). */
-    private suspend fun applyVote(pollId: String, userId: String, choices: List<Int>): List<Int>? = pollLock.withLock {
+    /**
+     * Sets [userId]'s choices in a poll, cast at [at] (epoch ms); returns what was kept (null if it
+     * is not a poll, or the vote came after voting closed).
+     */
+    private suspend fun applyVote(pollId: String, userId: String, choices: List<Int>, at: Long): List<Int>? = pollLock.withLock {
         val poll = messages.message(pollId) ?: return@withLock null
         val state = PollState.decode(poll.extra) ?: return@withLock null
+        if (!state.isOpen(at)) return@withLock null
         val picked = choices.distinct().filter { it in state.options.indices }.let { if (state.multi) it.sorted() else it.take(1) }
         val votes = if (picked.isEmpty()) state.votes - userId else state.votes + (userId to picked)
         messages.setExtra(pollId, state.copy(votes = votes).encode())
@@ -907,10 +933,9 @@ class ChatRepository @Inject constructor(
                 }
             }
             if (envelopes.isEmpty()) return Step.PeerNotReady
-            // Who it goes to, so the light turns yellow and green once all of them have it.
+            // Who it goes to, so it shows as delivered and read once all of them have it.
             messages.message(row.messageId)?.takeIf { it.fromMe }?.let { mine ->
-                val before = GroupReceipts.decode(mine.receipts)
-                messages.setAudience(mine.id, GroupReceipts.encode(reached.associateWith { before[it] ?: STATUS_SENT }))
+                messages.setAudience(mine.id, GroupReceipts.encode(GroupReceipts.audience(GroupReceipts.decode(mine.receipts), reached)))
             }
             val reply = callRetrying(
                 "send_group_message",
@@ -1290,7 +1315,14 @@ class ChatRepository @Inject constructor(
                     else -> return null
                 }
                 if (ids.isEmpty()) return null
-                if (conv.isGroup) applyGroupReceipts(conv.id, env.senderId, ids, status) else messages.advanceStatus(conv.id, ids, status)
+                // When they got it or saw it, by their phone's clock (never in the future).
+                val time = p.sentAt.coerceAtMost(at)
+                if (conv.isGroup) {
+                    applyGroupReceipts(conv.id, env.senderId, ids, status, time)
+                } else {
+                    applyDirectReceipts(conv.id, env.senderId, ids, status, time)
+                    messages.advanceStatus(conv.id, ids, status)
+                }
             }
             ChatPayload.KIND_POLL -> {
                 if (messages.message(p.id) != null) return null
@@ -1301,7 +1333,7 @@ class ChatRepository @Inject constructor(
                         id = p.id, conversationId = conv.id, fromMe = false, senderId = env.senderId, kind = ChatPayload.KIND_POLL,
                         text = question, sticker = null, replyTo = null, status = STATUS_RECEIVED, seq = env.seq,
                         sentAt = p.sentAt.coerceAtMost(at), editedAt = null, deleted = false, reactions = "{}",
-                        extra = PollState(options, p.multi == true).encode(),
+                        extra = PollState(options, p.multi == true, endsAt = p.ends?.takeIf { it > 0 }).encode(),
                     ),
                 )
                 messages.touch(conv.id, question, ChatPayload.KIND_POLL, false, at, 1)
@@ -1310,7 +1342,20 @@ class ChatRepository @Inject constructor(
             ChatPayload.KIND_VOTE -> {
                 val target = p.target?.let { messages.message(it) } ?: return null
                 if (target.conversationId == conv.id && target.kind == ChatPayload.KIND_POLL && !target.deleted) {
-                    applyVote(target.id, env.senderId, p.choices.orEmpty().take(PollState.MAX_OPTIONS))
+                    applyVote(target.id, env.senderId, p.choices.orEmpty().take(PollState.MAX_OPTIONS), p.sentAt.coerceAtMost(at))
+                }
+            }
+            ChatPayload.KIND_POLL_END -> {
+                val target = p.target?.let { messages.message(it) } ?: return null
+                val ends = p.ends ?: return null
+                // Only the poll's creator, and only while it is still open.
+                if (target.conversationId == conv.id && target.kind == ChatPayload.KIND_POLL && !target.deleted &&
+                    !target.fromMe && target.senderId == env.senderId
+                ) {
+                    pollLock.withLock {
+                        val state = PollState.decode(messages.message(target.id)?.extra) ?: return@withLock
+                        if (state.isOpen(at)) messages.setExtra(target.id, state.copy(endsAt = ends).encode())
+                    }
                 }
             }
             ChatPayload.KIND_REMINDER -> {
@@ -1348,14 +1393,30 @@ class ChatRepository @Inject constructor(
         return null
     }
 
-    /** One member's receipt for my group messages: the light moves once everyone it went to has it. */
-    private suspend fun applyGroupReceipts(groupId: String, from: String, ids: List<String>, status: String) {
+    /** One member's receipt for my group messages: it shows as delivered or read once everyone it went to has it. */
+    private suspend fun applyGroupReceipts(groupId: String, from: String, ids: List<String>, status: String, at: Long) {
         for (id in ids) {
             val row = messages.message(id) ?: continue
             if (row.conversationId != groupId || !row.fromMe) continue
-            val receipts = GroupReceipts.advance(GroupReceipts.decode(row.receipts), from, status)
+            val receipts = GroupReceipts.advance(GroupReceipts.decode(row.receipts), from, status, at)
             val next = if (row.status == STATUS_READ) STATUS_READ else GroupReceipts.status(receipts, row.status)
             messages.setReceipts(id, GroupReceipts.encode(receipts), next)
+        }
+    }
+
+    /** The other person's receipt in a 1:1 chat: keeps when they got and saw each message, for its info. */
+    private suspend fun applyDirectReceipts(conversationId: String, from: String, ids: List<String>, status: String, at: Long) {
+        for (id in ids) {
+            val row = messages.message(id) ?: continue
+            if (row.conversationId != conversationId || !row.fromMe) continue
+            // A message from before times were kept starts from what it showed (its time unknown).
+            val known = when (row.status) {
+                STATUS_DELIVERED, STATUS_READ -> row.status
+                else -> STATUS_SENT
+            }
+            val before = GroupReceipts.decode(row.receipts).ifEmpty { mapOf(from to MemberReceipt(known)) }
+            val after = GroupReceipts.advance(before, from, status, at)
+            if (after != before) messages.setAudience(id, GroupReceipts.encode(after))
         }
     }
 
@@ -1487,6 +1548,7 @@ class ChatRepository @Inject constructor(
         poll = if (kind == ChatPayload.KIND_POLL) PollState.decode(extra) else null,
         reminder = if (kind == ChatPayload.KIND_REMINDER) ReminderState.decode(extra) else null,
         starred = starred,
+        receipts = if (fromMe && receipts != null) GroupReceipts.decode(receipts) else emptyMap(),
     )
 
     private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

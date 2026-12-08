@@ -51,7 +51,7 @@ internal fun openLink(context: Context, link: String, noApp: String) {
 
 /** A message's text with its web links underlined; tapping one opens it. */
 @Composable
-internal fun LinkedText(text: String, ink: Color) {
+internal fun LinkedText(text: String, ink: Color, onTextLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit = {}) {
     val context = LocalContext.current
     val noApp = stringResource(R.string.chat_file_no_app)
     val annotated = remember(text, ink) {
@@ -72,7 +72,7 @@ internal fun LinkedText(text: String, ink: Color) {
             append(text.substring(at))
         }
     }
-    Text(annotated, style = MaterialTheme.typography.bodyLarge, color = ink)
+    Text(annotated, style = MaterialTheme.typography.bodyLarge, color = ink, onTextLayout = onTextLayout)
 }
 
 /** The preview card under a message with a link: picture, title, a line about it and the site. */

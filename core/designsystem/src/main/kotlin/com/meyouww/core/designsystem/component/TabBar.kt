@@ -168,11 +168,12 @@ private fun SkyDock(items: List<TabBarItem>, modifier: Modifier) {
                 val to = maxOf(lead, trail)
                 val left = pad + from * (cell + gap)
                 val right = pad + to * (cell + gap) + cell
-                val raise = 7.dp.toPx()
+                // Raised a little, but kept inside the dock: poking out over its rim read as two borders.
+                val raise = 3.dp.toPx()
                 val top = pad - raise
                 val bottom = size.height - pad - raise
                 val r = CornerRadius(30.dp.toPx())
-                drawRoundRect(blobEdge, Offset(left, top + 5.dp.toPx()), Size(right - left, bottom - top), r)
+                drawRoundRect(blobEdge, Offset(left, top + 4.dp.toPx()), Size(right - left, bottom - top), r)
                 drawRoundRect(blob, Offset(left, top), Size(right - left, bottom - top), r)
                 drawRoundRect(Color.White.copy(alpha = 0.7f), Offset(left + r.x * 0.5f, top + 1.dp.toPx()), Size((right - left - r.x).coerceAtLeast(0f), 2.dp.toPx()), CornerRadius(1.dp.toPx()))
             }
@@ -180,7 +181,7 @@ private fun SkyDock(items: List<TabBarItem>, modifier: Modifier) {
             .selectableGroup(),
     ) {
         items.forEach { item ->
-            val raise by animateDpAsState(if (item.selected) (-7).dp else 0.dp, if (reducedMotion) snap() else spring(dampingRatio = 0.55f, stiffness = 500f), label = "dock-raise")
+            val raise by animateDpAsState(if (item.selected) (-3).dp else 0.dp, if (reducedMotion) snap() else spring(dampingRatio = 0.55f, stiffness = 500f), label = "dock-raise")
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),

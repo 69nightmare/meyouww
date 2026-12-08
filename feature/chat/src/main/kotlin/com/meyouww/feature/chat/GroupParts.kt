@@ -4,6 +4,9 @@ import com.meyouww.core.designsystem.component.PastelIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -324,12 +327,15 @@ internal fun RenameGroupDialog(current: String, onDismiss: () -> Unit, onSave: (
     )
 }
 
-/** Writing a poll: a question and 2 to 8 choices, one answer or several. */
+/** Writing a poll: a question and 2 to 8 choices, one answer or several, and when voting closes. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun PollDialog(onDismiss: () -> Unit, onSend: (question: String, options: List<String>, multi: Boolean) -> Unit) {
+internal fun PollDialog(onDismiss: () -> Unit, onSend: (question: String, options: List<String>, multi: Boolean, endsIn: Long?) -> Unit) {
     val crayon = MeyouwwTheme.crayon
     var question by rememberSaveable { mutableStateOf("") }
     var multi by rememberSaveable { mutableStateOf(false) }
+    // How long voting stays open (null: until you close it, or never).
+    var endsIn by rememberSaveable { mutableStateOf<Long?>(null) }
     val options = rememberSaveable(saver = stringListSaver()) { mutableStateListOf("", "") }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CrayonCard(modifier = Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth(), seed = 915) {
@@ -371,10 +377,21 @@ internal fun PollDialog(onDismiss: () -> Unit, onSend: (question: String, option
                     fill = if (multi) crayon.blue else MaterialTheme.colorScheme.surface,
                     onClick = { multi = !multi },
                 )
+                Text(stringResource(R.string.group_poll_timer_label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf<Pair<Int, Long?>>(R.string.group_poll_timer_none to null) + POLL_DURATIONS).forEach { (label, ms) ->
+                        val on = endsIn == ms
+                        CrayonChip(
+                            text = (if (on) "✓ " else "") + stringResource(label),
+                            fill = if (on) crayon.blue else MaterialTheme.colorScheme.surface,
+                            onClick = { endsIn = ms },
+                        )
+                    }
+                }
                 val ready = question.isNotBlank() && ChatRepository.cleanOptions(options) != null
                 CrayonButton(
                     stringResource(R.string.group_poll_send),
-                    onClick = { onSend(question.trim(), options.toList(), multi) },
+                    onClick = { onSend(question.trim(), options.toList(), multi, endsIn) },
                     enabled = ready,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -468,13 +485,29 @@ internal fun GroupReminderDialog(onDismiss: () -> Unit, onSend: (what: String, s
     }
 }
 
-/** A poll inside its bubble: tap a choice to vote (again to take it back); bars show how it's going. */
+/**
+ * A poll inside its bubble: tap a choice to vote (again to take it back); bars show how it's
+ * going. Under it: how many voted and how long is left, who voted for what, and (for whoever made
+ * it, while it's open) a timer after which nobody can vote.
+ */
 @Composable
-internal fun PollContent(question: String, poll: PollState, myId: String?, ink: Color, onVote: (List<Int>) -> Unit) {
+internal fun PollContent(
+    question: String,
+    poll: PollState,
+    myId: String?,
+    ink: Color,
+    onVote: (List<Int>) -> Unit,
+    /** I made this poll: I can set when voting closes. */
+    madeByMe: Boolean = false,
+    onShowVotes: () -> Unit = {},
+    onSetTimer: () -> Unit = {},
+) {
     val crayon = MeyouwwTheme.crayon
     val counts = poll.counts()
     val voters = poll.votes.size
     val mine = myId?.let { poll.votes[it] }.orEmpty()
+    val now = pollNow(poll)
+    val open = poll.isOpen(now)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.widthIn(min = 200.dp)) {
         Text(stringResource(R.string.group_poll_label), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
         Text(question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink)
@@ -489,7 +522,7 @@ internal fun PollContent(question: String, poll: PollState, myId: String?, ink: 
                     .clip(RoundedCornerShape(12.dp))
                     .border(1.5.dp, crayon.outline, RoundedCornerShape(12.dp))
                     .drawBehind { drawRect(ink.copy(alpha = 0.14f), size = Size(size.width * share, size.height)) }
-                    .toggleable(value = picked, role = if (poll.multi) Role.Checkbox else Role.RadioButton) {
+                    .toggleable(value = picked, enabled = open, role = if (poll.multi) Role.Checkbox else Role.RadioButton) {
                         val next = when {
                             poll.multi && picked -> mine - i
                             poll.multi -> mine + i
@@ -505,15 +538,38 @@ internal fun PollContent(question: String, poll: PollState, myId: String?, ink: 
                 Text(counts[i].toString(), style = MaterialTheme.typography.labelLarge, color = ink)
             }
         }
-        Text(
+        val status = listOfNotNull(
             when {
-                voters == 0 -> stringResource(if (poll.multi) R.string.group_poll_tap_multi else R.string.group_poll_tap)
-                else -> pluralStringResource(R.plurals.group_poll_votes, voters, voters)
+                voters > 0 -> pluralStringResource(R.plurals.group_poll_votes, voters, voters)
+                open -> stringResource(if (poll.multi) R.string.group_poll_tap_multi else R.string.group_poll_tap)
+                else -> null
             },
-            style = MaterialTheme.typography.labelSmall,
-            color = ink.copy(alpha = 0.78f),
-        )
+            pollTimeLine(poll, now),
+        ).joinToString(" · ")
+        Text(status, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.78f))
+        // Who voted for what, and (mine, still open) when voting closes.
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (voters > 0) PollLink(stringResource(R.string.group_poll_see_votes), ink, onShowVotes)
+            if (madeByMe && open) {
+                PollLink(stringResource(if (poll.endsAt == null) R.string.group_poll_timer_add else R.string.group_poll_timer_change), ink, onSetTimer)
+            }
+        }
     }
+}
+
+/** A small text action under a poll, with a finger-sized touch area. */
+@Composable
+private fun PollLink(text: String, ink: Color, onClick: () -> Unit) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+        color = ink,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+    )
 }
 
 /** A reminder inside its bubble: what, when, and whether it is in this phone's calendar. */

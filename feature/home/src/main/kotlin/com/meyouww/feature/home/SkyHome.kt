@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -91,7 +92,6 @@ import com.meyouww.core.designsystem.component.skyHalo
 import com.meyouww.core.designsystem.component.skySurface
 import com.meyouww.core.designsystem.pet.WhityBuddy
 import com.meyouww.core.designsystem.pet.WhityPetStore
-import com.meyouww.core.designsystem.theme.LocalSky
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.AlarmInfo
 import com.meyouww.core.model.AlarmTimes
@@ -266,26 +266,43 @@ private fun SkyProfileCoin(profile: Profile?, uploading: Boolean, actions: SkyHo
     }
 }
 
-/** Whity's stage: Whity on the right (her line pops up above her head), her treats and a hint on the left. */
+/**
+ * Whity's stage: Whity on the right (her line pops up above her head); her treats and how to play
+ * with her on the left, kept clear of her so nothing runs under her and gets cut off.
+ */
 @Composable
 private fun SkyStage(state: HomeUiState) {
     val context = LocalContext.current
     val pet by remember(context) { WhityPetStore.state(context) }.collectAsState()
-    Box(Modifier.fillMaxWidth().height(130.dp).zIndex(1f)) {
+    val crayon = MeyouwwTheme.crayon
+    Box(Modifier.fillMaxWidth().height(124.dp).zIndex(1f)) {
         if (pet.shown) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 18.dp, end = WHITY_WIDTH + 28.dp, bottom = 16.dp),
             ) {
                 SkyPill(pluralStringResource(R.plurals.home_sky_treats, pet.treats, pet.treats), tone = SkyTone.Butter, icon = SkyIcons.Cookie)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SpinRing()
-                    Text(stringResource(R.string.home_sky_hint), style = SkyType.cap.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, shadow = skyHalo()), color = SkyInk.onSkySoft)
+                // On a small glass chip, so it reads on any sky (it used to sit straight on the clouds).
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .background(crayon.card.copy(alpha = 0.78f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Icon(SkyIcons.Heart, contentDescription = null, tint = crayon.red, modifier = Modifier.size(14.dp))
+                    Text(
+                        stringResource(R.string.home_sky_hint),
+                        style = SkyType.cap.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }
         WhityBuddy(
-            width = 136.dp,
+            width = WHITY_WIDTH,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).offset(y = 14.dp),
             chatty = true,
             next = whityNext(state.events),
@@ -293,21 +310,7 @@ private fun SkyStage(state: HomeUiState) {
     }
 }
 
-/** The little turning ring before the hint (.hint .dotr). */
-@Composable
-private fun SpinRing() {
-    val sky = LocalSky.current
-    val color = SkyInk.onSkySoft
-    Box(
-        Modifier
-            .size(16.dp)
-            .graphicsLayer { rotationZ = ((sky?.millis ?: 0L) % 2_400L) / 2_400f * 360f }
-            .drawBehind {
-                drawArc(color, -90f, 270f, false, style = Stroke(2.5.dp.toPx()))
-            }
-            .clearAndSetSemantics { },
-    )
-}
+private val WHITY_WIDTH = 136.dp
 
 /** The Today card: its header (Today, the date, the month chip), the week strip or the whole month, and the day's rows. */
 @Composable

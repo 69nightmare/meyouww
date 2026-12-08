@@ -34,6 +34,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -189,24 +190,32 @@ internal fun SkyDayChip(text: String, icon: ImageVector? = null, onClick: (() ->
     }
 }
 
-/** A bubble's face (.bb): yours pink, theirs the card, round with one tight corner at the bottom on your side. */
+/**
+ * A bubble's face (.bb): yours pink, theirs the card, with a tight bottom corner on the sender's
+ * side. In a run from one person the top corner on that side is tight too ([first] is false), so
+ * the run reads as one block. A small edge and a short shadow, so bubbles close together don't
+ * smudge into each other.
+ */
 @Composable
-internal fun Modifier.skyBubble(mine: Boolean): Modifier {
+internal fun Modifier.skyBubble(mine: Boolean, first: Boolean = true): Modifier {
     val crayon = MeyouwwTheme.crayon
     val fill = if (mine) SkyTone.Pink.fill() else crayon.card
     val edge = if (mine) crayon.pressShadowFor(fill) else crayon.hardShadow
+    val tight = 6.dp
     return this.skySurface(
         fill = fill,
         edge = edge,
-        shadow = crayon.shadow,
-        sunX = crayon.sunX * 0.5f,
-        cornerRadius = 22.dp,
-        depth = 3.dp,
-        lift = 8.dp,
-        blur = 14.dp,
+        shadow = crayon.shadow.copy(alpha = crayon.shadow.alpha * 0.6f),
+        sunX = crayon.sunX * 0.3f,
+        cornerRadius = 20.dp,
+        depth = 2.dp,
+        lift = 3.dp,
+        blur = 6.dp,
         belly = false,
-        bottomStart = if (mine) null else 8.dp,
-        bottomEnd = if (mine) 8.dp else null,
+        bottomStart = if (!mine) tight else null,
+        bottomEnd = if (mine) tight else null,
+        topStart = if (!mine && !first) tight else null,
+        topEnd = if (mine && !first) tight else null,
     )
 }
 
@@ -487,6 +496,50 @@ internal fun SkyChatTray(
             }
             Text(hint, style = SkyType.hp, color = crayon.textSoft, modifier = Modifier.padding(top = 8.dp))
             extra()
+        }
+    }
+}
+
+/**
+ * A text message with its time (and receipt) tucked in after the last line when it fits there,
+ * the way a short "Okay" stays one line high; otherwise the time sits under the text on the right.
+ */
+@Composable
+internal fun TextWithMeta(text: String, ink: Color, meta: @Composable () -> Unit) {
+    // The text's layout, read while measuring (Text reports it as it measures).
+    val lines = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            LinkedText(text, ink, onTextLayout = { lines[0] = it })
+            meta()
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val body = measurables[0].measure(loose)
+        val stamp = measurables[1].measure(loose)
+        val gap = 8.dp.roundToPx()
+        val result = lines[0]
+        val last = result?.let { it.lineCount - 1 }
+        // Only beside a last line running the same way as the screen (not under right-to-left text).
+        val sameWay = result != null && last != null &&
+            (result.getParagraphDirection(result.getLineStart(last)) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl) ==
+            (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl)
+        val lastWidth = if (result != null && last != null) kotlin.math.ceil(result.getLineRight(last) - result.getLineLeft(last)).toInt() else body.width
+        val inline = sameWay && lastWidth + gap + stamp.width <= constraints.maxWidth
+        if (inline) {
+            val width = maxOf(body.width, lastWidth + gap + stamp.width).coerceIn(constraints.minWidth, constraints.maxWidth)
+            val height = maxOf(body.height, stamp.height)
+            layout(width, height) {
+                body.placeRelative(0, 0)
+                stamp.placeRelative(width - stamp.width, height - stamp.height)
+            }
+        } else {
+            val width = maxOf(body.width, stamp.width).coerceIn(constraints.minWidth, constraints.maxWidth)
+            val height = body.height + stamp.height
+            layout(width, height) {
+                body.placeRelative(0, 0)
+                stamp.placeRelative(width - stamp.width, body.height)
+            }
         }
     }
 }

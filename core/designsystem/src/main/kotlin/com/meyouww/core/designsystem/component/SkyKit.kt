@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +53,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -206,7 +206,7 @@ fun SkyButton(
         SkyButtonTone.Blue -> Triple(crayon.blue, crayon.pressShadowFor(crayon.blue), SkyInk.onPastel)
         SkyButtonTone.Butter -> Triple(crayon.yellow, crayon.pressShadowFor(crayon.yellow), SkyInk.onPastel)
         SkyButtonTone.Lilac -> Triple(crayon.lilac, crayon.pressShadowFor(crayon.lilac), SkyInk.onPastel)
-        SkyButtonTone.Quiet -> Triple(crayon.card, crayon.hardShadow, MaterialTheme.colorScheme.onSurface)
+        SkyButtonTone.Quiet -> Triple(crayon.card, quietEdge(crayon.card, crayon.hardShadow), MaterialTheme.colorScheme.onSurface)
         SkyButtonTone.Danger -> Triple(Color(0xFFFFE1DC), Color(0xFFE9A79C), Color(0xFF8E1B1B))
         SkyButtonTone.Text -> Triple(Color.Transparent, Color.Transparent, SkyInk.link)
     }
@@ -246,8 +246,9 @@ fun SkyButton(
                         sunX = crayon.sunX,
                         cornerRadius = PILL,
                         depth = 6.dp - push,
-                        lift = 16.dp,
-                        blur = 22.dp,
+                        // A short, soft shadow: a longer one ran into the next button and read as a second border.
+                        lift = 8.dp,
+                        blur = 12.dp,
                     )
                 },
             )
@@ -298,8 +299,8 @@ fun SkyIconButton(
 ) {
     val crayon = MeyouwwTheme.crayon
     val (face, base, ink) = when (tone) {
-        SkyIconTone.Card -> Triple(crayon.card, crayon.hardShadow, MaterialTheme.colorScheme.onSurface)
-        SkyIconTone.Glass -> Triple(crayon.card.copy(alpha = 0.86f), crayon.hardShadow, MaterialTheme.colorScheme.onSurface)
+        SkyIconTone.Card -> Triple(crayon.card, quietEdge(crayon.card, crayon.hardShadow), MaterialTheme.colorScheme.onSurface)
+        SkyIconTone.Glass -> Triple(crayon.card.copy(alpha = 0.86f), quietEdge(crayon.card, crayon.hardShadow), MaterialTheme.colorScheme.onSurface)
         SkyIconTone.Accent -> Triple(crayon.red, crayon.berryDeep, crayon.onRed)
         SkyIconTone.Pink -> Triple(crayon.bubblegum, crayon.pressShadowFor(crayon.bubblegum), SkyInk.onPastel)
         SkyIconTone.Mint -> Triple(crayon.green, crayon.pressShadowFor(crayon.green), SkyInk.onPastel)
@@ -309,7 +310,7 @@ fun SkyIconButton(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(size.size)
-                .skySurface(face, base, crayon.shadow, crayon.sunX, cornerRadius = size.size / 2, depth = 5.dp, lift = 12.dp, blur = 18.dp, belly = false)
+                .skySurface(face, base, crayon.shadow, crayon.sunX, cornerRadius = size.size / 2, depth = 5.dp, lift = 7.dp, blur = 12.dp, belly = false)
                 .clip(CircleShape)
                 .then(
                     if (onClick != null) {
@@ -325,6 +326,13 @@ fun SkyIconButton(
         if (badge > 0) SkyBadge(badge, Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp))
     }
 }
+
+/**
+ * The edge under a white or card-coloured face: a deeper shade of the face itself. (The card edge
+ * colour is tinted for the sky, so on a pastel card a white button sat on a blue line.)
+ */
+internal fun quietEdge(face: Color, dark: Color): Color =
+    if (face.luminance() > 0.5f) androidx.compose.ui.graphics.lerp(face, Color(0xFF3A2A32), 0.13f) else dark
 
 /** The board's count badge (.bdg): the accent, its deeper edge, bold small numbers. */
 @Composable
@@ -375,7 +383,7 @@ fun SkyChip(
     val base = when {
         on -> Color.Black.copy(alpha = 0.4f)
         tone != null -> crayon.pressShadowFor(face)
-        else -> crayon.hardShadow
+        else -> quietEdge(face, crayon.hardShadow)
     }
     val ink = when {
         on -> crayon.card

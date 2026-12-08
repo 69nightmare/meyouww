@@ -355,4 +355,56 @@
     <string name="perks_not_yet">Not at this level</string>
     <string name="perks_footer">Either of you can still turn any of these off for the other, in their profile. A closer level unlocks more; %1$s has to say yes.</string>
     <string name="perks_done">Got it</string>
+
+    <!-- Message info, seen by (groups), poll votes and timers -->
+    <string name="chat_info">Info</string>
+    <string name="chat_info_title">Message info</string>
+    <string name="chat_info_sent">Sent %1$s</string>
+    <string name="chat_info_seen_by">Seen by</string>
+    <string name="chat_info_delivered_to">Delivered to</string>
+    <string name="chat_info_waiting">Not delivered yet</string>
+    <string name="chat_info_waiting_detail">It reaches their phone once it\'s online.</string>
+    <string name="chat_info_seen_at">Seen %1$s</string>
+    <string name="chat_info_delivered_at">Delivered %1$s</string>
+    <string name="chat_info_seen">Seen</string>
+    <string name="chat_info_delivered">Delivered</string>
+    <string name="chat_info_nobody_seen">Nobody has seen it yet.</string>
+    <string name="chat_info_sending">Still sending. It goes once you\'re online.</string>
+    <string name="chat_info_failed">Not sent. Tap the message to try again.</string>
+    <string name="chat_info_receipts_note">Someone with read receipts turned off shows as delivered, not seen.</string>
+    <string name="chat_info_at">%1$s, %2$s</string>
+    <plurals name="chat_seen_by_count">
+        <item quantity="one">seen by %1$d</item>
+        <item quantity="other">seen by %1$d</item>
+    </plurals>
+    <string name="chat_seen_by_all">seen by everyone</string>
+    <string name="chat_seen_by_names">Seen by %1$s. Tap for message info.</string>
+    <string name="chat_seen_by_nobody">%1$s. Tap for message info.</string>
+
+    <string name="group_poll_see_votes">See votes</string>
+    <string name="group_poll_votes_title">Votes</string>
+    <string name="group_poll_no_votes">No votes yet</string>
+    <string name="group_poll_closed">Voting closed</string>
+    <string name="group_poll_closed_at">Voting closed %1$s</string>
+    <string name="group_poll_closes_at">Voting closes %1$s</string>
+    <string name="group_poll_left_min">%1$d min left</string>
+    <string name="group_poll_left_hours">%1$d h %2$d min left</string>
+    <plurals name="group_poll_left_days">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <string name="group_poll_timer_add">Add a timer</string>
+    <string name="group_poll_timer_change">Change timer</string>
+    <string name="group_poll_timer_title">When should voting close?</string>
+    <string name="group_poll_timer_note">After that, nobody can vote or change their vote.</string>
+    <string name="group_poll_timer_none">No timer</string>
+    <string name="group_poll_timer_label">Voting closes</string>
+    <string name="group_poll_close_now">Close voting now</string>
+    <string name="group_poll_15m">In 15 min</string>
+    <string name="group_poll_1h">In 1 hour</string>
+    <string name="group_poll_6h">In 6 hours</string>
+    <string name="group_poll_1d">In 1 day</string>
+    <string name="group_poll_3d">In 3 days</string>
+    <string name="group_poll_1w">In 1 week</string>
+    <string name="group_poll_you_voted">You voted</string>
 </resources>
