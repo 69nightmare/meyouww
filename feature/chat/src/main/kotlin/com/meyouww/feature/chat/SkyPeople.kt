@@ -224,15 +224,17 @@ private fun OnlineCoinRow(
                 onClickLabel = stringResource(R.string.chat_list_open, name),
                 onClick = { if (conversation != null) onOpenChat(conversation.id) else onStartChat(friend.id) },
             ) {
+                // The board's coin (52 dp) with its ring 3 dp out (.a3.ring), green for online.
                 Box(
                     Modifier
+                        .padding(6.dp)
                         .semantics { contentDescription = "$name, $onlineLabel" }
                         .drawBehind {
                             val w = 3.dp.toPx()
                             drawCircle(OnlineGreen, radius = size.minDimension / 2 + 3.dp.toPx() + w / 2, style = Stroke(w))
                         },
                 ) {
-                    PersonAvatar(name.take(1).uppercase(), friend.id.hashCode(), size = 60.dp, photo = friend.card.avatar)
+                    PersonAvatar(name.take(1).uppercase(), friend.id.hashCode(), size = 52.dp, photo = friend.card.avatar, tint = skyLevelTone(friend.levelValue).fill())
                 }
             }
         }
@@ -323,7 +325,13 @@ private fun ChatCard(conversation: ChatConversation, friend: Friend?, onClick: (
                 if (conversation.isGroup) {
                     IconCoin(SkyIcons.Group, SkyTone.Butter.fill(), 52.dp)
                 } else {
-                    PersonAvatar(name.take(1).uppercase(), conversation.peerId.hashCode(), size = 52.dp, photo = friend?.card?.avatar)
+                    PersonAvatar(
+                        name.take(1).uppercase(),
+                        conversation.peerId.hashCode(),
+                        size = 52.dp,
+                        photo = friend?.card?.avatar,
+                        tint = friend?.let { skyLevelTone(it.levelValue).fill() },
+                    )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -54,7 +54,7 @@
     <string name="cycle_tip_late">Later than usual. If it has started, mark it.</string>
     <string name="cycle_shared_with">Shared with %1$s</string>
     <string name="cycle_share_with">Share with %1$s</string>
-    <string name="cycle_share_detail">He sees your dates and can mark days for you.</string>
+    <string name="cycle_share_detail">He sees your dates and can mark days for you</string>
     <string name="cycle_share_off">Off until you turn it on.</string>
     <string name="cycle_change">Change my numbers</string>
     <string name="cycle_forget">Delete my cycle data</string>
@@ -115,4 +115,25 @@
     <string name="cycle_her_choice">%1$s chose to share this with you. She can stop any time.</string>
     <string name="cycle_not_shared_body">%1$s hasn\'t shared her cycle with you. If she wants to, she can turn it on in her Space.</string>
     <string name="cycle_not_set_up_hers">%1$s hasn\'t started tracking yet.</string>
+    <string name="cycle_settings">Cycle settings</string>
+    <string name="cycle_your_cycle">Your cycle</string>
+    <string name="cycle_back">Back</string>
+    <string name="cycle_share_first">He\'ll see your dates and can mark days for you. Off until you turn it on.</string>
+    <string name="cycle_phase_title">%1$s phase</string>
+    <string name="cycle_cell_ovulation">%1$s, likely ovulation</string>
+    <string name="cycle_when_today">today</string>
+    <string name="cycle_when_tomorrow">tomorrow</string>
+    <plurals name="cycle_when_in_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
+    <plurals name="cycle_fc_period_day">
+        <item quantity="one">day %1$d of your period</item>
+        <item quantity="other">day %1$d of your period</item>
+    </plurals>
+    <string name="cycle_fc_period">This is {when}.</string>
+    <string name="cycle_fc_fertile">Your fertile window starts {when}.</string>
+    <string name="cycle_fc_ovulation">Ovulation is likely {when}.</string>
+    <string name="cycle_fc_next">Your next period is due {when}.</string>
+    <string name="cycle_fc_late">Your period is {when}.</string>
 </resources>

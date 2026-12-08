@@ -312,10 +312,12 @@ fun PersonAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
     photo: String? = null,
+    /** A set colour (Living Sky People colours a coin by relationship); otherwise one picked from [seed]. */
+    tint: Color? = null,
 ) {
     val crayon = MeyouwwTheme.crayon
     val fills = listOf(crayon.yellow, crayon.blue, crayon.green, crayon.peach, crayon.bubblegum, crayon.lilac, crayon.tangerine)
-    val fill = fills[Math.floorMod(seed, fills.size)]
+    val fill = tint ?: fills[Math.floorMod(seed, fills.size)]
     val loader = LocalAvatarLoader.current
     val image by produceState<ImageBitmap?>(null, photo, loader) {
         value = if (photo != null && loader != null) loader.load(photo) else null

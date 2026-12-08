@@ -15,16 +15,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,154 +46,155 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.meyouww.core.designsystem.component.ButtonKind
+import androidx.compose.ui.unit.sp
 import com.meyouww.core.designsystem.component.CardLevel
-import com.meyouww.core.designsystem.component.CrayonButton
 import com.meyouww.core.designsystem.component.CrayonCard
+import com.meyouww.core.designsystem.component.PastelSwitch
 import com.meyouww.core.designsystem.component.PersonAvatar
 import com.meyouww.core.designsystem.component.SkyIcons
+import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkyPill
 import com.meyouww.core.designsystem.component.SkyTone
 import com.meyouww.core.designsystem.component.SkyType
-import com.meyouww.core.designsystem.component.SwitchRow
 import com.meyouww.core.designsystem.component.WhityLoading
 import com.meyouww.core.designsystem.component.fill
+import com.meyouww.core.designsystem.component.skySurface
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
+import com.meyouww.core.model.CycleInfo
 import com.meyouww.core.model.CycleMath
 import com.meyouww.core.model.CycleOutlook
 import com.meyouww.core.model.CyclePhase
+import com.meyouww.core.model.Friend
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
 
 /** The phase colours (the boards'): the same in every look, so the ring reads the same everywhere. */
 internal object CycleColors {
     val period = Color(0xFFF27BA0)
     val periodDeep = Color(0xFFD8456F)
     val periodSoft = Color(0xFFF4AFC4)
+    val periodInk = Color(0xFFC93D66)
     val follicular = Color(0xFFFFC4A6)
     val fertile = Color(0xFFBDA9F2)
+    val fertileSoft = Color(0xFFE6DCFF)
     val luteal = Color(0xFFF6D77E)
-    val ovulation = Color(0xFF7A5BD0)
+    val ovulation = Color(0xFF8E6FD8)
+    val ovulationDot = Color(0xFF7A5BD0)
+    val expected = Color(0xFFE0567F)
+    val expectedInk = Color(0xFF7E1F45)
+    val markedBy = Color(0xFFCFF0DC)
+    val ink = Color(0xFF3A2A32)
+    val inkSoft = Color(0xFF5E4853)
 }
 
 /** Living Sky type on the boards, the app's own type in the other looks. */
 internal object CycleType {
-    val title: TextStyle @Composable get() = if (MeyouwwTheme.crayon.living) SkyType.h3 else MaterialTheme.typography.titleLarge
-    val big: TextStyle @Composable get() = if (MeyouwwTheme.crayon.living) SkyType.h2 else MaterialTheme.typography.headlineSmall
-    val huge: TextStyle @Composable get() = if (MeyouwwTheme.crayon.living) SkyType.big else MaterialTheme.typography.displaySmall
-    val item: TextStyle @Composable get() = if (MeyouwwTheme.crayon.living) SkyType.t else MaterialTheme.typography.titleMedium
-    val body: TextStyle @Composable get() = if (MeyouwwTheme.crayon.living) SkyType.sm else MaterialTheme.typography.bodyMedium
-    val label: TextStyle @Composable get() = if (MeyouwwTheme.crayon.living) SkyType.cap else MaterialTheme.typography.labelLarge
-    val small: TextStyle @Composable get() = if (MeyouwwTheme.crayon.living) SkyType.hp else MaterialTheme.typography.bodySmall
+    private val living: Boolean @Composable get() = MeyouwwTheme.crayon.living
+    val title: TextStyle @Composable get() = if (living) SkyType.h3 else MaterialTheme.typography.titleLarge
+    val big: TextStyle @Composable get() = if (living) SkyType.h2 else MaterialTheme.typography.headlineSmall
+    val huge: TextStyle @Composable get() = if (living) SkyType.t.copy(fontSize = 40.sp, lineHeight = 40.sp) else MaterialTheme.typography.displaySmall
+    val stat: TextStyle @Composable get() = if (living) SkyType.t.copy(fontSize = 22.sp, lineHeight = 26.sp) else MaterialTheme.typography.titleLarge
+    val item: TextStyle @Composable get() = if (living) SkyType.tt else MaterialTheme.typography.titleMedium
+    val body: TextStyle @Composable get() = if (living) SkyType.sm else MaterialTheme.typography.bodyMedium
+    val label: TextStyle @Composable get() = if (living) SkyType.cap else MaterialTheme.typography.labelLarge
+    val small: TextStyle @Composable get() = if (living) SkyType.hp else MaterialTheme.typography.bodySmall
+    /** The boards' 12 sp bold captions (legends, stat labels, bar labels). */
+    val tiny: TextStyle @Composable get() = if (living) SkyType.cap.copy(fontSize = 12.sp, lineHeight = 16.sp) else MaterialTheme.typography.labelSmall
+    val sub: TextStyle @Composable get() = if (living) SkyType.sb else MaterialTheme.typography.bodyMedium
 }
 
 // ---------------------------------------------------------------------------------------------
-// Hers, in her own Space
+// Hers, in her own Space (set up; the setup has its own page)
 
 @Composable
 internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState, viewModel: CycleViewModel) {
     val info = section.info
-    var editing by rememberSaveable { mutableStateOf(false) }
     var marking by rememberSaveable { mutableStateOf(false) }
-    var forgetting by rememberSaveable { mutableStateOf(false) }
-    val danger = MeyouwwTheme.crayon.onError
     when {
         info == null && state.loadFailed -> CrayonCard(modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.cycle_load_failed), style = CycleType.body, modifier = Modifier.padding(bottom = 12.dp))
-            CrayonButton(stringResource(R.string.cycle_retry), onClick = viewModel::refresh, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.cycle_load_failed), style = CycleType.body)
+            CycleButton(stringResource(R.string.cycle_retry), onClick = viewModel::refresh, kind = CycleButtonKind.Pink, block = true)
         }
         info == null -> WhityLoading(stringResource(R.string.cycle_loading), Modifier.fillMaxWidth().padding(top = 32.dp))
-        !info.setUp || editing -> CycleSetup(
-            editing = info.setUp,
-            cycleDays = info.cycleDays,
-            periodDays = info.periodDays,
-            partner = section.partner.takeIf { !info.setUp },
-            busy = state.busy,
-            onCancel = { editing = false },
-            onDone = { cycle, period, start, share ->
-                viewModel.setup(cycle, period, start, if (share) section.partner?.id else null)
-                editing = false
-            },
-        )
         else -> {
             val today = LocalDate.now()
             val outlook = remember(info, today) { CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today) }
             if (outlook == null) {
-                // Set up, but no day marked (she wasn't sure, or unmarked them all): start from the calendar.
+                // Set up, but no day marked (she unmarked them all): start from the calendar.
                 CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised) {
                     Text(stringResource(R.string.cycle_q_start), style = CycleType.title)
-                    Text(stringResource(R.string.cycle_mark_hint), style = CycleType.body, color = MeyouwwTheme.crayon.textSoft, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-                    CrayonButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.cycle_mark_hint), style = CycleType.sub)
+                    CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
                 }
             } else {
                 TodayCard(outlook)
-                NextPeriodCard(outlook, title = stringResource(R.string.cycle_next))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CrayonButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, modifier = Modifier.weight(1f))
-                    CrayonButton(stringResource(R.string.cycle_calendar), onClick = { marking = true }, kind = ButtonKind.Quiet, icon = SkyIcons.Calendar)
+                NextPeriodCard(outlook, title = stringResource(R.string.cycle_next), learnedPill = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, modifier = Modifier.weight(1f))
+                    CycleButton(stringResource(R.string.cycle_calendar), onClick = { marking = true }, kind = CycleButtonKind.Quiet, icon = SkyIcons.Calendar)
                 }
-                RhythmCard(outlook, mine = true)
+                RhythmCard(outlook, info)
                 PhaseCard(outlook)
             }
             section.partner?.let { partner ->
                 val shared = info.sharedWith?.id == partner.id
-                CrayonCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
-                    SwitchRow(
-                        title = stringResource(if (shared) R.string.cycle_shared_with else R.string.cycle_share_with, partner.card.name),
-                        detail = stringResource(if (shared) R.string.cycle_share_detail else R.string.cycle_share_off),
-                        checked = shared,
-                        enabled = !state.busy,
-                        onCheckedChange = { on -> viewModel.share(if (on) partner.id else null) },
-                    )
-                }
+                ShareCard(
+                    partner = partner,
+                    title = stringResource(if (shared) R.string.cycle_shared_with else R.string.cycle_share_with, partner.card.name),
+                    detail = stringResource(if (shared) R.string.cycle_share_detail else R.string.cycle_share_off),
+                    checked = shared,
+                    enabled = !state.busy,
+                    onChange = { on -> viewModel.share(if (on) partner.id else null) },
+                )
             }
-            Links(onChange = { editing = true }, onForget = { forgetting = true }, danger = danger)
             if (marking) {
                 MarkSheet(info = info, outlook = outlook, herName = null, busy = state.busy, onDismiss = { marking = false }) { add, remove ->
                     viewModel.save(null, add, remove)
                     marking = false
                 }
             }
-            if (forgetting) {
-                AlertDialog(
-                    onDismissRequest = { forgetting = false },
-                    title = { Text(stringResource(R.string.cycle_forget_title)) },
-                    text = { Text(stringResource(R.string.cycle_forget_body)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            forgetting = false
-                            viewModel.forget()
-                        }) { Text(stringResource(R.string.cycle_forget_yes), color = danger) }
-                    },
-                    dismissButton = { TextButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cycle_cancel)) } },
-                )
-            }
         }
     }
     if (state.failed) Failed()
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Links(onChange: () -> Unit, onForget: () -> Unit, danger: Color) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-        TextButton(onClick = onChange) { Text(stringResource(R.string.cycle_change), style = CycleType.label, color = MeyouwwTheme.crayon.link) }
-        TextButton(onClick = onForget) { Text(stringResource(R.string.cycle_forget), style = CycleType.label, color = danger) }
-    }
-}
-
-@Composable
-private fun Failed() {
+internal fun Failed() {
     Text(
         stringResource(R.string.cycle_failed),
-        style = CycleType.body,
-        color = MeyouwwTheme.crayon.onError,
+        style = CycleType.body.copy(fontWeight = FontWeight.Bold),
+        color = SkyInk.onSky,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
+}
+
+/** The board's sharing row: her boyfriend's coin, what sharing means, and the switch. */
+@Composable
+internal fun ShareCard(partner: Friend, title: String, detail: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    CrayonCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(vertical = 9.dp),
+        ) {
+            PersonAvatar(partner.card.initial, partner.id.hashCode(), size = 38.dp, photo = partner.avatar)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = CycleType.item)
+                Text(detail, style = CycleType.sub, color = MeyouwwTheme.crayon.textSoft)
+            }
+            PastelSwitch(checked = checked, enabled = enabled, onCheckedChange = onChange)
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -219,7 +220,7 @@ internal fun ColumnScope.HerCycle(
         // Not shared (or not started): say so, and how she can, without nudging her.
         CrayonCard(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PersonAvatar(friend.card.initial, friend.id.hashCode(), size = 44.dp, photo = friend.avatar)
+                PersonAvatar(friend.card.initial, friend.id.hashCode(), size = 38.dp, photo = friend.avatar)
                 Text(
                     stringResource(if (info.status != "ok") R.string.cycle_not_shared_body else R.string.cycle_not_set_up_hers, name),
                     style = CycleType.body,
@@ -231,31 +232,37 @@ internal fun ColumnScope.HerCycle(
     }
     val today = LocalDate.now()
     val outlook = remember(info, today) { CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today) }
-    CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised) {
+    CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised, contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PersonAvatar(friend.card.initial, friend.id.hashCode(), size = 40.dp, photo = friend.avatar)
+            PersonAvatar(friend.card.initial, friend.id.hashCode(), size = 38.dp, photo = friend.avatar)
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.space_hers, name), style = CycleType.title, modifier = Modifier.semantics { heading() })
-                Text(stringResource(R.string.cycle_shared_by, name), style = CycleType.small, color = MeyouwwTheme.crayon.textSoft)
+                Text(stringResource(R.string.space_hers, name), style = CycleType.item, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.cycle_shared_by, name), style = CycleType.sub, color = MeyouwwTheme.crayon.textSoft)
             }
         }
         if (outlook != null) {
-            CycleRing(outlook, Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
-            Legend()
+            CycleRing(outlook, Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
         } else {
-            Text(stringResource(R.string.cycle_not_set_up_hers, name), style = CycleType.body, modifier = Modifier.padding(top = 10.dp))
+            Text(stringResource(R.string.cycle_not_set_up_hers, name), style = CycleType.body)
         }
     }
     if (outlook != null) {
-        NextPeriodCard(outlook, title = stringResource(R.string.cycle_her_next))
+        NextPeriodCard(outlook, title = stringResource(R.string.cycle_her_next), learnedPill = false)
         CareCard(outlook, today, onDoodle = { onDoodleFor(friend.id) }, onPlan = onPlan)
-        RhythmCard(outlook, mine = false)
     }
-    CrayonButton(stringResource(R.string.cycle_mark_for, name), onClick = { marking = true }, kind = ButtonKind.Secondary, icon = SkyIcons.Calendar, modifier = Modifier.fillMaxWidth())
-    Text(stringResource(R.string.cycle_mark_for_note, name), style = CycleType.small, color = MeyouwwTheme.crayon.textSoft)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(SkyIcons.Lock, contentDescription = null, tint = MeyouwwTheme.crayon.textSoft, modifier = Modifier.size(16.dp))
-        Text(stringResource(R.string.cycle_her_choice, name), style = CycleType.small, color = MeyouwwTheme.crayon.textSoft)
+    CycleButton(
+        stringResource(R.string.cycle_mark_for, name),
+        onClick = { marking = true },
+        kind = CycleButtonKind.Quiet,
+        icon = SkyIcons.Calendar,
+        block = true,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 2.dp)) {
+        Text(stringResource(R.string.cycle_mark_for_note, name), style = CycleType.body.copy(fontWeight = FontWeight.Bold), color = SkyInk.onSkySoft)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(SkyIcons.Lock, contentDescription = null, tint = SkyInk.onSkySoft, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.cycle_her_choice, name), style = CycleType.body, color = SkyInk.onSkySoft)
+        }
     }
     if (state.failed) Failed()
     if (marking) {
@@ -267,25 +274,26 @@ internal fun ColumnScope.HerCycle(
 }
 
 /** "Be there for her": a doodle, a cosy night the day before, a reminder on the day. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CareCard(outlook: CycleOutlook, today: LocalDate, onDoodle: () -> Unit, onPlan: (LocalDate) -> Unit) {
-    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Lilac.fill()) {
-        Text(stringResource(R.string.cycle_care_title), style = CycleType.title)
-        Text(stringResource(R.string.cycle_care_body), style = CycleType.body, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CrayonButton(stringResource(R.string.cycle_send_doodle), onClick = onDoodle, icon = SkyIcons.Pencil)
-            CrayonButton(
+    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Lilac.fill(), contentPadding = PaddingValues(16.dp)) {
+        Text(stringResource(R.string.cycle_care_title), style = CycleType.title, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.cycle_care_body), style = CycleType.body)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+            CycleButton(stringResource(R.string.cycle_send_doodle), onClick = onDoodle, kind = CycleButtonKind.Pink, icon = SkyIcons.Pencil, small = true)
+            CycleButton(
                 stringResource(R.string.cycle_plan_cosy),
                 onClick = { onPlan(maxOf(today, outlook.nextStart.minusDays(1))) },
-                kind = ButtonKind.Quiet,
+                kind = CycleButtonKind.Quiet,
                 icon = SkyIcons.Heart,
+                small = true,
             )
-            CrayonButton(
+            CycleButton(
                 stringResource(R.string.cycle_remind_on, shortDate(outlook.nextStart)),
                 onClick = { onPlan(maxOf(today, outlook.nextStart)) },
-                kind = ButtonKind.Quiet,
+                kind = CycleButtonKind.Quiet,
                 icon = SkyIcons.Bell,
+                small = true,
             )
         }
     }
@@ -294,17 +302,54 @@ private fun CareCard(outlook: CycleOutlook, today: LocalDate, onDoodle: () -> Un
 // ---------------------------------------------------------------------------------------------
 // Parts
 
-/** The board's "Today" card: the ring with today's day and phase, and what the colours mean. */
+/** The board's "Today" card: the ring, what the colours mean, and what's coming next. */
 @Composable
 private fun TodayCard(outlook: CycleOutlook) {
     val locale = LocalConfiguration.current.locales[0]
-    CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised) {
+    CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.cycle_today), style = CycleType.title, modifier = Modifier.weight(1f).semantics { heading() })
             Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE d MMM", locale)), style = CycleType.label, color = MeyouwwTheme.crayon.textSoft)
         }
-        CycleRing(outlook, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp))
+        CycleRing(outlook, Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
         Legend()
+        Text(forecast(outlook), style = CycleType.body, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
+    }
+}
+
+/** "Your fertile window starts tomorrow." and the like, with the when in bold. */
+@Composable
+private fun forecast(outlook: CycleOutlook): AnnotatedString {
+    val today = LocalDate.now()
+    val target: LocalDate? = when (outlook.phase) {
+        CyclePhase.Follicular -> outlook.fertileFrom
+        CyclePhase.Fertile -> outlook.ovulation
+        CyclePhase.Luteal -> outlook.nextStart
+        else -> null
+    }
+    val days = target?.let { ChronoUnit.DAYS.between(today, it).toInt() } ?: 0
+    val soon = when {
+        days <= 0 -> stringResource(R.string.cycle_when_today)
+        days == 1 -> stringResource(R.string.cycle_when_tomorrow)
+        else -> pluralStringResource(R.plurals.cycle_when_in_days, days, days)
+    }
+    val (template, bold) = when (outlook.phase) {
+        CyclePhase.Period -> stringResource(R.string.cycle_fc_period) to pluralStringResource(R.plurals.cycle_fc_period_day, outlook.day, outlook.day)
+        CyclePhase.Follicular -> stringResource(R.string.cycle_fc_fertile) to soon
+        CyclePhase.Fertile -> stringResource(R.string.cycle_fc_ovulation) to soon
+        CyclePhase.Luteal -> stringResource(R.string.cycle_fc_next) to soon
+        CyclePhase.Late -> stringResource(R.string.cycle_fc_late) to pluralStringResource(R.plurals.cycle_late_by, outlook.lateBy, outlook.lateBy)
+    }
+    // The sentences hold {when} where the bold part goes.
+    val at = template.indexOf("{when}")
+    return buildAnnotatedString {
+        if (at < 0) {
+            append(template)
+        } else {
+            append(template.substring(0, at))
+            withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(bold) }
+            append(template.substring(at + "{when}".length))
+        }
     }
 }
 
@@ -312,9 +357,9 @@ private fun TodayCard(outlook: CycleOutlook) {
 @Composable
 private fun Legend() {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { },
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clearAndSetSemantics { },
     ) {
         listOf(
             CycleColors.period to R.string.cycle_phase_period,
@@ -324,36 +369,42 @@ private fun Legend() {
         ).forEach { (color, label) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(12.dp).background(color, CircleShape))
-                Text(stringResource(label), style = CycleType.small, color = MeyouwwTheme.crayon.textSoft)
+                Text(stringResource(label), style = CycleType.tiny.copy(fontWeight = FontWeight.ExtraBold), color = MeyouwwTheme.crayon.textSoft)
             }
         }
     }
 }
 
-/** The ring: the cycle's days in phase colours, a ring on the likely ovulation, a knob on today, the day in the middle. */
+/**
+ * The board's ring (240 dp): the cycle's days in phase colours on a 26 dp band, a ring on the
+ * likely ovulation, a knob on today, and a raised disc in the middle with the day and phase.
+ */
 @Composable
-private fun CycleRing(outlook: CycleOutlook, modifier: Modifier = Modifier) {
+internal fun CycleRing(outlook: CycleOutlook, modifier: Modifier = Modifier) {
     val crayon = MeyouwwTheme.crayon
     val track = crayon.line
     val knob = crayon.red
     val total = maxOf(outlook.cycleDays, outlook.day)
     val phase = phaseName(outlook.phase)
     val description = stringResource(R.string.cycle_ring_desc, outlook.day, outlook.cycleDays, phase)
-    Box(modifier.size(224.dp).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+    val card = MaterialTheme.colorScheme.surface
+    Box(modifier.size(240.dp).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 26.dp.toPx()
-            val inset = stroke / 2 + 16.dp.toPx()
-            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-            val topLeft = Offset(inset, inset)
+            val unit = size.width / 240f
+            val stroke = 26f * unit
+            val r = 96f * unit
+            val c = Offset(size.width / 2, size.height / 2)
+            val topLeft = Offset(c.x - r, c.y - r)
+            val arcSize = Size(r * 2, r * 2)
             val perDay = 360f / total
-            val gap = 0.8f
+            val gap = 0.14f * perDay
             fun arc(fromDay: Int, toDay: Int, color: Color) {
                 if (toDay < fromDay) return
-                val start = -90f + (fromDay - 1) * perDay + gap / 2
+                val start = -90f + (fromDay - 1) * perDay
                 val sweep = (toDay - fromDay + 1) * perDay - gap
-                drawArc(color, start, sweep, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+                drawArc(color, start, sweep, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
             }
-            drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
+            drawCircle(track, r, c, style = Stroke(stroke))
             val period = outlook.periodDays.coerceAtMost(total)
             val fertileFrom = outlook.fertileFromDay.coerceIn(period + 1, total)
             val ovulation = outlook.ovulationDay.coerceIn(fertileFrom, total)
@@ -362,75 +413,98 @@ private fun CycleRing(outlook: CycleOutlook, modifier: Modifier = Modifier) {
             arc(fertileFrom, ovulation, CycleColors.fertile)
             arc(ovulation + 1, outlook.cycleDays, CycleColors.luteal)
             if (total > outlook.cycleDays) arc(outlook.cycleDays + 1, total, CycleColors.periodSoft) // late
-            val r = arcSize.width / 2
-            val c = Offset(size.width / 2, size.height / 2)
             fun at(day: Int): Offset {
                 val a = Math.toRadians((-90f + (day - 0.5f) * perDay).toDouble())
                 return Offset(c.x + r * Math.cos(a).toFloat(), c.y + r * Math.sin(a).toFloat())
             }
-            drawCircle(Color.White, 6.dp.toPx(), at(ovulation))
-            drawCircle(CycleColors.ovulation, 6.dp.toPx(), at(ovulation), style = Stroke(3.dp.toPx()))
+            drawCircle(Color.White, 6f * unit, at(ovulation))
+            drawCircle(CycleColors.ovulation, 6f * unit, at(ovulation), style = Stroke(3f * unit))
             val todayAt = at(outlook.day.coerceIn(1, total))
-            drawCircle(Color.Black.copy(alpha = 0.14f), 17.dp.toPx(), todayAt + Offset(0f, 3.dp.toPx()))
-            drawCircle(Color.White, 16.dp.toPx(), todayAt)
-            drawCircle(knob, 7.dp.toPx(), todayAt)
+            drawCircle(Color(0x40965023), 16f * unit, todayAt + Offset(0f, 3f * unit))
+            drawCircle(Color.White, 16f * unit, todayAt)
+            drawCircle(knob, 7f * unit, todayAt)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics { }) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            modifier = Modifier
+                .size(160.dp)
+                .then(
+                    if (crayon.living) {
+                        Modifier.skySurface(card, crayon.pressShadowFor(card), Color.Transparent, crayon.sunX, cornerRadius = 80.dp, depth = 4.dp, lift = 0.dp, blur = 0.dp)
+                    } else {
+                        Modifier.background(card, CircleShape)
+                    },
+                )
+                .clearAndSetSemantics { },
+        ) {
             Text(stringResource(R.string.cycle_day), style = CycleType.label, color = crayon.textSoft)
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(outlook.day.toString(), style = CycleType.huge)
-                Text(" " + stringResource(R.string.cycle_of, outlook.cycleDays), style = CycleType.label, color = crayon.textSoft, modifier = Modifier.padding(bottom = 8.dp))
+                Text(stringResource(R.string.cycle_of, outlook.cycleDays), style = CycleType.label.copy(fontSize = 14.sp), color = crayon.textSoft, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
             }
             SkyPill(phase, tone = phaseTone(outlook.phase))
         }
     }
 }
 
-/** The pink card: the next period's dates, how soon, and where the numbers come from. */
+/** The pink card: the next period's dates, how soon, and (hers) where the numbers come from. */
 @Composable
-private fun NextPeriodCard(outlook: CycleOutlook, title: String) {
-    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Pink.fill()) {
+private fun NextPeriodCard(outlook: CycleOutlook, title: String, learnedPill: Boolean) {
+    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Pink.fill(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(44.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(SkyIcons.Calendar, contentDescription = null, tint = CycleColors.periodDeep, modifier = Modifier.size(22.dp))
-            }
+            IconCoin(CycleIcons.Drop, face = Color.White, edge = CycleColors.periodSoft, tint = CycleColors.periodInk)
             Column(Modifier.weight(1f)) {
-                Text(title, style = CycleType.label)
-                Text(shortDate(outlook.nextStart) + " – " + shortDate(outlook.nextEnd), style = CycleType.big)
+                Text(title, style = CycleType.label, color = CycleColors.inkSoft)
+                Text(shortDate(outlook.nextStart) + " – " + shortDate(outlook.nextEnd), style = CycleType.big, color = CycleColors.ink)
                 val soon = when {
                     outlook.lateBy > 0 -> pluralStringResource(R.plurals.cycle_late_by, outlook.lateBy, outlook.lateBy)
                     outlook.daysUntil <= 0 -> stringResource(R.string.cycle_due_today)
                     else -> pluralStringResource(R.plurals.cycle_in_days, outlook.daysUntil, outlook.daysUntil)
                 }
-                Text(soon + " · " + pluralStringResource(R.plurals.cycle_usually, outlook.periodDays, outlook.periodDays), style = CycleType.body)
+                Text(soon + " · " + pluralStringResource(R.plurals.cycle_usually, outlook.periodDays, outlook.periodDays), style = CycleType.body, color = CycleColors.ink)
             }
         }
-        Text(
-            if (outlook.learned) {
-                pluralStringResource(R.plurals.cycle_learned, outlook.recentCycles.size, outlook.recentCycles.size)
-            } else {
-                stringResource(R.string.cycle_learning)
-            },
-            style = CycleType.small,
-            color = LocalContentColor.current.copy(alpha = 0.8f),
-            modifier = Modifier.padding(top = 10.dp),
-        )
+        if (learnedPill) {
+            SkyPill(
+                if (outlook.learned) pluralStringResource(R.plurals.cycle_learned, outlook.recentCycles.size, outlook.recentCycles.size) else stringResource(R.string.cycle_learning),
+                tone = null,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
 
-/** The rhythm: how far apart, how long, the likely ovulation, and the recent cycles as bars. */
+/** A 38 dp coin with an icon: the board's small avatar coin used as an icon holder. */
 @Composable
-private fun RhythmCard(outlook: CycleOutlook, mine: Boolean) {
+internal fun IconCoin(icon: ImageVector, face: Color, edge: Color, tint: Color) {
     val crayon = MeyouwwTheme.crayon
-    CrayonCard(modifier = Modifier.fillMaxWidth()) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .padding(bottom = 4.dp)
+            .size(38.dp)
+            .then(
+                if (crayon.living) {
+                    Modifier.skySurface(face, edge, crayon.shadow, crayon.sunX, cornerRadius = 19.dp, depth = 4.dp, lift = 10.dp, blur = 14.dp)
+                } else {
+                    Modifier.background(face, CircleShape)
+                },
+            ),
+    ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp)) }
+}
+
+/** Her rhythm: how far apart, how long, the likely ovulation, and her recent cycles as bars. */
+@Composable
+private fun RhythmCard(outlook: CycleOutlook, info: CycleInfo) {
+    val crayon = MeyouwwTheme.crayon
+    val field = if (crayon.living) Color.White.copy(alpha = if (crayon.isDark) 0.06f else 1f) else crayon.line.copy(alpha = 0.55f)
+    CrayonCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(if (mine) R.string.cycle_rhythm else R.string.cycle_rhythm_her), style = CycleType.title, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(stringResource(R.string.cycle_rhythm), style = CycleType.title, modifier = Modifier.weight(1f).semantics { heading() })
             if (outlook.learned) SkyPill(stringResource(R.string.cycle_personal), tone = SkyTone.Mint)
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(IntrinsicSize.Max),
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(IntrinsicSize.Max)) {
             listOf(
                 outlook.cycleDays.toString() to stringResource(R.string.cycle_days_apart),
                 outlook.periodDays.toString() to stringResource(R.string.cycle_days_long),
@@ -441,47 +515,65 @@ private fun RhythmCard(outlook: CycleOutlook, mine: Boolean) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(crayon.line.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                        .padding(vertical = 10.dp, horizontal = 6.dp),
+                        .then(
+                            if (crayon.living) {
+                                Modifier.skySurface(field, crayon.line, Color.Transparent, 0f, cornerRadius = 18.dp, depth = 0.dp, lift = 0.dp, blur = 0.dp, outline = crayon.line, strokeWidth = 1.5.dp, belly = false)
+                            } else {
+                                Modifier.background(field, RoundedCornerShape(18.dp))
+                            },
+                        )
+                        .padding(vertical = 10.dp, horizontal = 8.dp),
                 ) {
-                    Text(big, style = CycleType.title, maxLines = 1)
-                    Text(small, style = CycleType.small, color = crayon.textSoft, textAlign = TextAlign.Center)
+                    Text(big, style = CycleType.stat, maxLines = 1)
+                    Text(small, style = CycleType.tiny, color = crayon.textSoft, textAlign = TextAlign.Center)
                 }
             }
         }
-        val recent = outlook.recentCycles.takeLast(4)
-        if (recent.isNotEmpty()) {
-            val max = recent.max().coerceAtLeast(1)
+        val cycles = remember(info) { recentCycleBars(info) }.takeLast(3)
+        if (cycles.isNotEmpty()) {
+            val max = cycles.maxOf { it.second }.coerceAtLeast(1)
+            val locale = LocalConfiguration.current.locales[0]
+            val month = DateTimeFormatter.ofPattern("MMM", locale)
+            val description = stringResource(R.string.cycle_recent, cycles.joinToString(", ") { it.second.toString() })
             Row(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp, start = 6.dp, end = 6.dp)
-                    .height(80.dp)
-                    .clearAndSetSemantics { },
+                    .padding(top = 4.dp, start = 6.dp, end = 6.dp)
+                    .height(64.dp)
+                    .semantics { contentDescription = description },
             ) {
-                recent.forEachIndexed { i, length ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                cycles.forEachIndexed { i, (start, length) ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f).clearAndSetSemantics { }) {
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .height((56f * length / max).dp)
-                                .background(if (i == recent.lastIndex) CycleColors.period else CycleColors.periodSoft, RoundedCornerShape(10.dp)),
+                                .height((48f * length / max).dp)
+                                .background(
+                                    if (i == cycles.lastIndex) CycleColors.period else CycleColors.periodSoft,
+                                    RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                                ),
                         )
-                        Text(length.toString(), style = CycleType.small, color = crayon.textSoft)
+                        Text(start.format(month) + " · " + length, style = CycleType.tiny, color = crayon.textSoft, maxLines = 1)
                     }
                 }
             }
-            Text(stringResource(R.string.cycle_recent, recent.joinToString(", ")), style = CycleType.small, color = crayon.textSoft, modifier = Modifier.padding(top = 6.dp))
         }
-        if (mine && !outlook.learned) {
-            Text(stringResource(R.string.cycle_rhythm_note), style = CycleType.small, color = crayon.textSoft, modifier = Modifier.padding(top = 10.dp))
+        if (!outlook.learned) {
+            Text(stringResource(R.string.cycle_rhythm_note), style = CycleType.small, color = crayon.textSoft)
         }
     }
 }
 
-/** A line about the phase she's in, on its colour. */
+/** Each of her recent whole cycles: the day it started and how long it was. */
+private fun recentCycleBars(info: CycleInfo): List<Pair<LocalDate, Int>> {
+    val starts = CycleMath.periods(info.dates).map { it.start }.sorted()
+    return starts.zipWithNext { a, b -> a to ChronoUnit.DAYS.between(a, b).toInt() }
+        .filter { it.second in CycleMath.MIN_CYCLE..CycleMath.MAX_CYCLE }
+}
+
+/** The phase she's in, on its colour, with a line about it. */
 @Composable
 private fun PhaseCard(outlook: CycleOutlook) {
     val tip = when (outlook.phase) {
@@ -491,10 +583,23 @@ private fun PhaseCard(outlook: CycleOutlook) {
         CyclePhase.Luteal -> stringResource(R.string.cycle_tip_luteal)
         CyclePhase.Late -> stringResource(R.string.cycle_tip_late)
     }
-    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = phaseTone(outlook.phase).fill(), level = CardLevel.Flat) {
-        Text(phaseName(outlook.phase), style = CycleType.item)
-        Text(tip, style = CycleType.body, modifier = Modifier.padding(top = 2.dp))
+    val tone = phaseTone(outlook.phase)
+    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = tone.fill(), level = CardLevel.Flat, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconCoin(phaseIcon(outlook.phase), face = tone.fill(), edge = MeyouwwTheme.crayon.pressShadowFor(tone.fill()), tint = CycleColors.ink)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.cycle_phase_title, phaseName(outlook.phase)), style = CycleType.item, color = CycleColors.ink)
+                Text(tip, style = CycleType.body, color = CycleColors.ink)
+            }
+        }
     }
+}
+
+private fun phaseIcon(phase: CyclePhase): ImageVector = when (phase) {
+    CyclePhase.Period, CyclePhase.Late -> CycleIcons.Drop
+    CyclePhase.Follicular -> SkyIcons.Sun
+    CyclePhase.Fertile -> SkyIcons.Heart
+    CyclePhase.Luteal -> SkyIcons.Moon
 }
 
 @Composable
@@ -522,3 +627,4 @@ internal fun shortDate(date: LocalDate): String =
 @Composable
 internal fun longDate(date: LocalDate): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(LocalConfiguration.current.locales[0]))
+

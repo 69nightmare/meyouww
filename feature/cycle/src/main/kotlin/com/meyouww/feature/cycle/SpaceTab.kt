@@ -1,5 +1,6 @@
 package com.meyouww.feature.cycle
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,14 +9,25 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +49,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meyouww.core.designsystem.component.CrayonChip
 import com.meyouww.core.designsystem.component.CrayonScreen
 import com.meyouww.core.designsystem.component.MAX_CONTENT_WIDTH
+import com.meyouww.core.designsystem.component.SkyIconButton
+import com.meyouww.core.designsystem.component.SkyIconSize
+import com.meyouww.core.designsystem.component.SkyIcons
 import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkySegmented
 import com.meyouww.core.designsystem.component.SkyType
@@ -61,6 +76,9 @@ fun SpaceTab(
     LaunchedEffect(state.sections.size) { viewModel.refresh() }
     val sections = state.sections
     var selected by rememberSaveable { mutableStateOf("doodles") }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var forgetting by rememberSaveable { mutableStateOf(false) }
     if (sections.isEmpty()) {
         doodles(null)
         return
@@ -79,14 +97,101 @@ fun SpaceTab(
         doodles(switcher)
         return
     }
+    // Her first visit (or "Change my numbers"): the setup, on a page of its own.
+    if (section is CycleSection.Mine && section.info != null && (!section.info.setUp || editing)) {
+        val info = section.info
+        CycleSetup(
+            editing = info.setUp,
+            cycleDays = info.cycleDays,
+            periodDays = info.periodDays,
+            partner = section.partner.takeIf { !info.setUp },
+            busy = state.busy,
+            onBack = { if (info.setUp) editing = false else selected = "doodles" },
+            onDone = { cycle, period, start, share ->
+                viewModel.setup(cycle, period, start, if (share) section.partner?.id else null)
+                editing = false
+            },
+        )
+        return
+    }
     val subtitle = when (section) {
         is CycleSection.Mine -> stringResource(R.string.space_sub_mine)
         is CycleSection.Hers -> stringResource(R.string.space_sub_hers, section.friend.card.name)
     }
-    SpaceScaffold(subtitle, switcher) {
+    val trailing: (@Composable () -> Unit)? = if (section is CycleSection.Mine && section.info?.setUp == true) {
+        { SettingsButton { settings = true } }
+    } else {
+        null
+    }
+    SpaceScaffold(subtitle, switcher, trailing) {
         when (section) {
             is CycleSection.Mine -> MyCycle(section, state, viewModel)
             is CycleSection.Hers -> HerCycle(section, state, viewModel, onDoodleFor, onPlan)
+        }
+    }
+    if (settings) {
+        CycleSettingsSheet(
+            onDismiss = { settings = false },
+            onChange = {
+                settings = false
+                editing = true
+            },
+            onForget = {
+                settings = false
+                forgetting = true
+            },
+        )
+    }
+    if (forgetting) {
+        val danger = MeyouwwTheme.crayon.onError
+        AlertDialog(
+            onDismissRequest = { forgetting = false },
+            title = { Text(stringResource(R.string.cycle_forget_title)) },
+            text = { Text(stringResource(R.string.cycle_forget_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    forgetting = false
+                    viewModel.forget()
+                }) { Text(stringResource(R.string.cycle_forget_yes), color = danger) }
+            },
+            dismissButton = { TextButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cycle_cancel)) } },
+        )
+    }
+}
+
+/** The board's round settings button (sliders) in Space's top bar. */
+@Composable
+private fun SettingsButton(onClick: () -> Unit) {
+    val label = stringResource(R.string.cycle_settings)
+    if (MeyouwwTheme.crayon.living) {
+        SkyIconButton(CycleIcons.Sliders, contentDescription = label, onClick = onClick, size = SkyIconSize.Small, iconSize = 20.dp)
+    } else {
+        IconButton(onClick = onClick) { Icon(CycleIcons.Sliders, contentDescription = label) }
+    }
+}
+
+/** Behind the settings button: change her numbers, or delete everything. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CycleSettingsSheet(onDismiss: () -> Unit, onChange: () -> Unit, onForget: () -> Unit) {
+    val crayon = MeyouwwTheme.crayon
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = if (crayon.living) crayon.card else MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+        dragHandle = {
+            Box(Modifier.padding(top = 12.dp, bottom = 10.dp).size(width = 46.dp, height = 5.dp).background(crayon.line, RoundedCornerShape(3.dp)))
+        },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 18.dp, end = 18.dp, bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.cycle_settings), style = CycleType.big, modifier = Modifier.semantics { heading() })
+            CycleButton(stringResource(R.string.cycle_change), onClick = onChange, kind = CycleButtonKind.Quiet, icon = CycleIcons.Sliders, block = true)
+            CycleButton(stringResource(R.string.cycle_forget), onClick = onForget, kind = CycleButtonKind.Danger, icon = SkyIcons.Trash, block = true)
         }
     }
 }
@@ -107,11 +212,14 @@ private fun SpaceSwitcher(labels: List<String>, selected: Int, onSelect: (Int) -
     }
 }
 
-/** A cycle section's page: Space's title (as the doodles section has it), the switch, then the content. */
+/**
+ * A cycle section's page, as on the boards: "Space" (h1) with its line under it and the settings
+ * button, the switch, then the cards 16 dp in from the edges, 14 dp apart, above the dock.
+ */
 @Composable
-private fun SpaceScaffold(subtitle: String, switcher: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun SpaceScaffold(subtitle: String, switcher: @Composable () -> Unit, trailing: (@Composable () -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     if (!MeyouwwTheme.crayon.living) {
-        CrayonScreen(title = stringResource(R.string.space_title)) {
+        CrayonScreen(title = stringResource(R.string.space_title), trailing = trailing) {
             switcher()
             content()
         }
@@ -125,11 +233,18 @@ private fun SpaceScaffold(subtitle: String, switcher: @Composable () -> Unit, co
                 .widthIn(max = MAX_CONTENT_WIDTH)
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 28.dp),
+                .padding(bottom = 112.dp),
         ) {
-            Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 8.dp)) {
-                Text(stringResource(R.string.space_title), style = SkyType.h1.copy(shadow = skyHalo()), color = SkyInk.onSky, modifier = Modifier.semantics { heading() })
-                Text(subtitle, style = SkyType.sm.copy(fontWeight = FontWeight.Bold, shadow = skyHalo()), color = SkyInk.onSkySoft)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 8.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.space_title), style = SkyType.h1.copy(shadow = skyHalo()), color = SkyInk.onSky, modifier = Modifier.semantics { heading() })
+                    Text(subtitle, style = SkyType.sm.copy(fontWeight = FontWeight.Bold, shadow = skyHalo()), color = SkyInk.onSkySoft)
+                }
+                trailing?.invoke()
             }
             Box(Modifier.padding(horizontal = 18.dp)) { switcher() }
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)

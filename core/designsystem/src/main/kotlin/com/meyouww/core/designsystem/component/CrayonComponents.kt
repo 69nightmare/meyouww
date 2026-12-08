@@ -96,6 +96,35 @@ fun CrayonButton(
     fill: Color? = null,
 ) {
     val crayon = MeyouwwTheme.crayon
+    if (crayon.living) {
+        // Living Sky: exactly the boards' button (.b3): 54 dp on a 6 dp base, 24 dp in, Fredoka 17,
+        // the 6 dp under it kept free for the base; quiet and danger without an outline.
+        val pastel = fill?.let { skyToneOf(it) }?.let { tone ->
+            when (tone) {
+                SkyTone.Pink, SkyTone.Peach -> SkyButtonTone.Pink
+                SkyTone.Butter -> SkyButtonTone.Butter
+                SkyTone.Mint -> SkyButtonTone.Mint
+                SkyTone.Blue -> SkyButtonTone.Blue
+                SkyTone.Lilac -> SkyButtonTone.Lilac
+            }
+        }
+        SkyButton(
+            text = text,
+            onClick = onClick,
+            modifier = modifier,
+            tone = when (kind) {
+                ButtonKind.Primary -> SkyButtonTone.Accent
+                ButtonKind.Secondary -> pastel ?: SkyButtonTone.Pink
+                ButtonKind.Quiet -> pastel ?: SkyButtonTone.Quiet
+                ButtonKind.Danger -> SkyButtonTone.Danger
+            },
+            icon = icon,
+            enabled = enabled,
+            loading = loading,
+            loadingDescription = loadingDescription,
+        )
+        return
+    }
     val labelStyle = MaterialTheme.typography.labelLarge
     // Convert each line before multiplying: Android's accessibility font scaling
     // is nonlinear, so converting twice the sp value underestimates two lines.

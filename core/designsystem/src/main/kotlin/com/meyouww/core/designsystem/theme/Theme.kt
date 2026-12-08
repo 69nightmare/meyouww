@@ -339,13 +339,13 @@ private val ClassicDarkScheme: ColorScheme = darkColorScheme(
 
 /** The looks a person can pick in Settings. */
 enum class MeyouwwLook {
-    /** Strawberry-milk pastels and white sticker cards (the default). */
+    /** Strawberry-milk pastels and white sticker cards. */
     Pastel,
 
     /** The earlier crayon look: sky blue, cream paper and crayon ink. */
     Crayon,
 
-    /** Living Sky: a 3D sky that follows the time of day, with moving scenery and a touchable Whity. */
+    /** Living Sky: a 3D sky that follows the time of day, with moving scenery and a touchable Whity (the default). */
     Sky,
 }
 
@@ -374,7 +374,7 @@ object LookStore {
     private fun read(context: Context): MeyouwwLook = runCatching {
         val saved = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null)
         MeyouwwLook.entries.firstOrNull { it.name == saved }
-    }.getOrNull() ?: MeyouwwLook.Pastel
+    }.getOrNull() ?: MeyouwwLook.Sky // Living Sky unless they picked another look in Settings.
 }
 
 val LocalCrayonColors = staticCompositionLocalOf { LightCrayon }
