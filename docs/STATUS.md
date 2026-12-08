@@ -22,6 +22,17 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.29.0: who has seen it in groups, message info, poll timers, and a tidier Living Sky (9 Dec)
+
+- Groups: under your messages, the little round faces of who has seen it take the place of the traffic light. Before anyone has, a small ring shows it's on its way (filled once it reached everyone). Your latest message says "seen by 2" or "seen by everyone".
+- Message info: hold one of your messages and tap Info (or tap the faces) to see who has seen it and when, who it reached and when, and who it hasn't reached yet. It works in one-to-one chats too. Times are kept for messages from now on.
+- Polls: "See votes" shows who picked each choice. Whoever made a poll can add a timer, when making it or later (15 minutes to a week, or close it now). After that nobody can vote or change their vote, and the poll says how long is left.
+- Period tracker: tap a colour on the ring (or in its key) to see that phase and its dates right under the ring: when it starts and ends, how far off it is, and what it tends to mean. Tap the middle to go back to today. The ring is a little smaller and her cycle's "Be there for her" buttons sit two to a row, so the ring, her next period and those buttons take far less room.
+- Chats are less crowded: bubbles from one person sit close together as one block with a clear gap between people, shadows are shorter so bubbles don't smudge into each other, and a short message keeps its time beside it instead of on a line of its own.
+- Buttons: shorter, softer shadows so stacked buttons don't run into each other, and white buttons sit on a matching edge instead of a blue line. The pink tab in the bottom bar stays inside the bar.
+- Home: your treats and "Tap to pet · hold to visit her" sit on a small card that reads on any sky and no longer runs under Whity.
+- Swiping back from a chat slides it away as before; it no longer shrinks over People with both screens showing through each other.
+
 ## v0.28.1: a new period setup with reminders, and Living Sky tidied up (8 Dec)
 
 - My cycle starts with new questions: when your last period started and when it ended (or that it's still going), how long one usually lasts, and the gap between them. Under them you see when your next period is expected.
