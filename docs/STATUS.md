@@ -22,6 +22,19 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.28.1: a new period setup with reminders, and Living Sky tidied up (8 Dec)
+
+- My cycle starts with new questions: when your last period started and when it ended (or that it's still going), how long one usually lasts, and the gap between them. Under them you see when your next period is expected.
+- If you set up My cycle before, it asks these once more, with your answers filled in, so your last period's real dates are used.
+- A reminder two days before your next period is due, at 9 in the morning. On the lock screen it only says "A reminder from meyouww". Turn it off with the settings button next to "Space".
+- Predictions use your answers until 3 cycles are marked; after that, the average of the cycles and periods you mark.
+- A person's circle has the same colour everywhere in Living Sky: People, the chat header, your friends list, their page and My cycle (girlfriend or boyfriend pink, best friend lilac, friend mint).
+- Space: with My cycle or her cycle there, the line under "Space" says so on Doodles too.
+- My cycle: next period dates read "13 – 17 Dec" within a month; the "learned from your last cycles" note and the first-months note match the design; the stat tiles are soft white wells.
+- First-time questions: the chosen number is a plain dark chip, so all the quick picks fit on one line; Whity peeks over the first card.
+- Marking days: days still to come look normal (they just can't be marked yet).
+- Settings: Living Sky is labelled as the default look.
+
 ## v0.28.0: Living Sky for everyone, and a period tracker that matches its design (8 Dec)
 
 - Living Sky is now the look for everyone who hasn't picked one. If you chose Pastel Whity or Crayon, you keep it, and you can switch any time in Profile and settings → Look.
