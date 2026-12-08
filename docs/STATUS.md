@@ -22,6 +22,15 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.27.2: a period tracker in Space (8 Dec)
+
+- Create is now called Space. Your doodles are still there, under Doodles.
+- For women, Space has "My cycle". The first time, it asks when your last period started, how many days there usually are from one period to the next (28 if you're not sure) and how long it lasts.
+- A ring shows today's day of your cycle and its phase (period, follicular, fertile, luteal), with your next period's dates, how soon it is, and a tip for the phase you're in.
+- Mark period days on a month calendar (tap a day, tap again to unmark), or use "Started today" and "Ended today". For the first three months predictions use your answers; after that, meyouww works them out from the days you mark.
+- You can share your cycle with your girlfriend/boyfriend partner. It's off until you turn it on. He then sees it in his Space, can mark days for you (they show his name) and gets "Be there for her" ideas: send a doodle, plan a cosy night, a reminder on the day. Sharing stops by itself if you're no longer partners or one of you blocks the other.
+- Only dates are kept, and only you (and your partner, while you share) can see them. "Delete my cycle data" removes everything.
+
 ## v0.27.1: who's online, what your relationship allows, Desi & festive stickers (8 Dec)
 
 - People shows the friends who are online right now, in green rings at the top (those you chat with most come first). Tap one to open your chat. A chat's header shows a green dot while they have meyouww open.
