@@ -22,6 +22,17 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.28.0: Living Sky for everyone, and a period tracker that matches its design (8 Dec)
+
+- Living Sky is now the look for everyone who hasn't picked one. If you chose Pastel Whity or Crayon, you keep it, and you can switch any time in Profile and settings → Look.
+- In Living Sky, every button now looks exactly like the designs: the same height, roundness, lettering and the soft 3D base it presses into.
+- My cycle follows its design: a bigger ring with a raised centre, a line about what's coming next ("Your fertile window starts tomorrow"), a card for the phase you're in, and your recent cycles by month.
+- The round settings button next to "Space" holds "Change my numbers" and "Delete my cycle data".
+- The first-time questions have a page of their own, with the week to tap your start day, round − and + buttons, and "Start tracking" at the bottom.
+- Marking days: period days stand out, expected days are dashed, fertile days are lilac, and a day your partner marked shows his initial.
+- Her boyfriend's view is simpler: her ring, her next period, ideas to be there for her, and "Mark a day".
+- People: each person's circle takes their relationship's colour (girlfriend pink, best friend lilac, friend mint), and the online circles are the design's size.
+
 ## v0.27.2: a period tracker in Space (8 Dec)
 
 - Create is now called Space. Your doodles are still there, under Doodles.
