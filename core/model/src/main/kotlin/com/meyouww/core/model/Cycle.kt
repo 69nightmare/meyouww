@@ -187,6 +187,30 @@ object CycleMath {
         return outlook.copy(phase = phase)
     }
 
+    /** Days before the expected start that the reminder comes. */
+    const val REMIND_BEFORE = 2
+
+    /**
+     * The days to mark when she tells us her last period ran from [start] to [end] ([end] null:
+     * still going): every day between, none after [today], at most [MAX_PERIOD] days.
+     */
+    fun rangeDays(start: LocalDate, end: LocalDate?, today: LocalDate): List<LocalDate> {
+        val last = minOf(end ?: today, today, start.plusDays((MAX_PERIOD - 1).toLong()))
+        if (last.isBefore(start)) return listOf(start).filter { !it.isAfter(today) }
+        return generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
+    }
+
+    /**
+     * The day of the next reminder, [REMIND_BEFORE] days before a period: the expected [nextStart],
+     * or a later one a whole [cycleDays] on, whichever is the first on or after [notBefore].
+     */
+    fun reminderDay(nextStart: LocalDate, cycleDays: Int, notBefore: LocalDate): LocalDate {
+        val step = cycleDays.coerceIn(MIN_CYCLE, MAX_CYCLE).toLong()
+        var start = nextStart
+        while (start.minusDays(REMIND_BEFORE.toLong()).isBefore(notBefore)) start = start.plusDays(step)
+        return start.minusDays(REMIND_BEFORE.toLong())
+    }
+
     /** The days to mark when she tells us her last period started on [start]: [periodDays] days, none after [today]. */
     fun setupDays(start: LocalDate, periodDays: Int, today: LocalDate): List<LocalDate> =
         (0 until periodDays.coerceIn(MIN_PERIOD, MAX_PERIOD)).map { start.plusDays(it.toLong()) }.filter { !it.isAfter(today) }

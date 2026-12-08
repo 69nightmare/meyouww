@@ -103,4 +103,28 @@ class CycleMathTest {
         assertThat(CycleMath.setupDays(d("2026-12-06"), 5, d("2026-12-08")))
             .containsExactly(d("2026-12-06"), d("2026-12-07"), d("2026-12-08")).inOrder()
     }
+
+    @Test
+    fun rangeDaysMarksStartToEndAndStopsAtToday() {
+        val today = LocalDate.of(2026, 12, 8)
+        assertThat(CycleMath.rangeDays(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 4), today))
+            .containsExactly(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 4)).inOrder()
+        // Still going: up to today.
+        assertThat(CycleMath.rangeDays(LocalDate.of(2026, 12, 6), null, today)).hasSize(3)
+        // An end before the start: just the start.
+        assertThat(CycleMath.rangeDays(LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 2), today)).containsExactly(LocalDate.of(2026, 12, 6))
+        // Never more than 14 days.
+        assertThat(CycleMath.rangeDays(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1), today)).hasSize(CycleMath.MAX_PERIOD)
+    }
+
+    @Test
+    fun reminderComesTwoDaysBeforeTheNextStart() {
+        val next = LocalDate.of(2026, 12, 29)
+        assertThat(CycleMath.reminderDay(next, 29, LocalDate.of(2026, 12, 8))).isEqualTo(LocalDate.of(2026, 12, 27))
+        // On the day itself it still counts.
+        assertThat(CycleMath.reminderDay(next, 29, LocalDate.of(2026, 12, 27))).isEqualTo(LocalDate.of(2026, 12, 27))
+        // Too late for this one (or she's late): the period after.
+        assertThat(CycleMath.reminderDay(next, 29, LocalDate.of(2026, 12, 28))).isEqualTo(LocalDate.of(2027, 1, 25))
+        assertThat(CycleMath.reminderDay(next, 29, LocalDate.of(2027, 1, 3))).isEqualTo(LocalDate.of(2027, 1, 25))
+    }
 }

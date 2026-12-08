@@ -33,8 +33,8 @@
         <item quantity="other">usually %1$d days</item>
     </plurals>
     <plurals name="cycle_learned">
-        <item quantity="one">Learned from the last %1$d cycle</item>
-        <item quantity="other">Learned from the last %1$d cycles</item>
+        <item quantity="one">Learned from your last %1$d cycle</item>
+        <item quantity="other">Learned from your last %1$d cycles</item>
     </plurals>
     <string name="cycle_learning">From what you told us, until 3 cycles are marked</string>
     <string name="cycle_mark">Mark period</string>
@@ -68,7 +68,7 @@
     <string name="cycle_retry">Try again</string>
 
     <string name="cycle_setup_title">Let\'s learn your rhythm</string>
-    <string name="cycle_setup_sub">Three quick questions. Change them any time.</string>
+    <string name="cycle_setup_sub">Four quick questions. Change them any time.</string>
     <string name="cycle_q_start">When did your last period start?</string>
     <string name="cycle_q_gap">How many days from one period to the next?</string>
     <string name="cycle_q_gap_hint">Count from the first day of one period to the first day of the next. Not sure? 28 is a good start.</string>
@@ -79,7 +79,7 @@
     <string name="cycle_more">One day more</string>
     <string name="cycle_another_date">Another date</string>
     <string name="cycle_not_sure">Not sure</string>
-    <string name="cycle_setup_note">Predictions start from these answers. After 3 cycles, meyouww uses the days you mark instead.</string>
+    <string name="cycle_setup_note">Predictions start from these answers. After 3 cycles, meyouww uses the average of the days you mark instead.</string>
     <string name="cycle_start">Start tracking</string>
     <string name="cycle_save_numbers">Save</string>
     <string name="cycle_ok">OK</string>
@@ -115,6 +115,16 @@
     <string name="cycle_her_choice">%1$s chose to share this with you. She can stop any time.</string>
     <string name="cycle_not_shared_body">%1$s hasn\'t shared her cycle with you. If she wants to, she can turn it on in her Space.</string>
     <string name="cycle_not_set_up_hers">%1$s hasn\'t started tracking yet.</string>
+    <string name="cycle_q_end">When did it end?</string>
+    <string name="cycle_still_going">Still going</string>
+    <string name="cycle_expected_next">Your next period is expected</string>
+    <string name="cycle_expected_remind">We\'ll remind you on %1$s, two days before.</string>
+    <string name="cycle_setup_again">We now ask when your last period ended too. Check your answers and tap Save.</string>
+    <string name="cycle_remind_title">Your period may start in 2 days</string>
+    <string name="cycle_remind_body">Expected around %1$s. Tap to open your cycle.</string>
+    <string name="cycle_remind_public">A reminder from meyouww</string>
+    <string name="cycle_remind_setting">Remind me 2 days before</string>
+    <string name="cycle_remind_setting_detail">A quiet notification at 9 in the morning, two days before your next period is due</string>
     <string name="cycle_settings">Cycle settings</string>
     <string name="cycle_your_cycle">Your cycle</string>
     <string name="cycle_back">Back</string>

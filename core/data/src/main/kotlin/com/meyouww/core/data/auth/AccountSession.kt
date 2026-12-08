@@ -1,5 +1,6 @@
 package com.meyouww.core.data.auth
 
+import com.meyouww.core.data.cycle.CycleRepository
 import com.meyouww.core.data.activity.ActivityRepository
 import com.meyouww.core.data.friends.FriendsRepository
 import android.content.Context
@@ -26,7 +27,7 @@ class AccountSession @Inject constructor(
     private val prefs: AppPreferences,
     private val friends: FriendsRepository,
     private val activities: ActivityRepository,
-    private val cycles: com.meyouww.core.data.cycle.CycleRepository,
+    private val cycles: CycleRepository,
 ) {
     /**
      * Right after the code is verified: record the age-gate answers given
@@ -75,6 +76,7 @@ class AccountSession @Inject constructor(
         friends.clear()
         activities.clear()
         cycles.clear()
+        CycleRepository.forgetOnPhone(context)
         prefs.clearAccountData()
         NicknameBook.clear(context)
     }
@@ -92,6 +94,7 @@ class AccountSession @Inject constructor(
         friends.clear()
         activities.clear()
         cycles.clear()
+        CycleRepository.forgetOnPhone(context)
         prefs.clearAccountData()
         NicknameBook.clear(context)
     }

@@ -362,6 +362,8 @@ fun SkyChip(
     icon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
     height: Dp = 42.dp,
+    /** The tick on a selected chip; off where the board shows a choice as just the dark chip. */
+    tick: Boolean = true,
 ) {
     val crayon = MeyouwwTheme.crayon
     val on = selected == true
@@ -392,8 +394,8 @@ fun SkyChip(
             .then(if (selected != null) Modifier.semantics { this.selected = on } else Modifier)
             .padding(horizontal = if (height < 42.dp) 12.dp else 16.dp),
     ) {
-        if (on) Icon(SkyIcons.Check, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
-        if (icon != null && !on) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+        if (on && tick) Icon(SkyIcons.Check, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+        if (icon != null && !(on && tick)) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
         Text(text, style = SkyType.chip, color = ink, maxLines = 1)
         if (trailingIcon != null) Icon(trailingIcon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
     }

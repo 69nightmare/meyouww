@@ -310,8 +310,8 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                                 onManageFriends = { nav.navigate(FriendsRoute) },
                             )
                             else -> SpaceTab(
-                                doodles = { switcher ->
-                                    DraftsScreen(onNew = { nav.navigate(StudioRoute()) }, onOpen = { nav.navigate(StudioRoute(it)) }, switcher = switcher)
+                                doodles = { switcher, subtitle ->
+                                    DraftsScreen(onNew = { nav.navigate(StudioRoute()) }, onOpen = { nav.navigate(StudioRoute(it)) }, switcher = switcher, subtitle = subtitle)
                                 },
                                 onDoodleFor = { nav.navigate(StudioRoute(friendId = it)) },
                                 onPlan = { nav.navigate(AddEventRoute(it.toString())) },

@@ -4,6 +4,7 @@ import com.meyouww.core.designsystem.component.skySurface
 import com.meyouww.core.designsystem.component.skyGlass
 import com.meyouww.core.designsystem.component.SkyType
 import com.meyouww.core.designsystem.component.SkyTone
+import com.meyouww.core.designsystem.component.fill
 import com.meyouww.core.designsystem.component.SkyPill
 import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkyIcons
@@ -539,6 +540,7 @@ private fun SkyFriendPage(
                     friend.id.hashCode(),
                     size = 104.dp,
                     photo = friend.card.avatar,
+                    tint = levelTint(level),
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable(enabled = friend.card.avatar != null, onClickLabel = stringResource(R.string.detail_view_photo), role = Role.Button, onClick = onPhoto),
@@ -699,3 +701,11 @@ private fun SkyLinkRow(title: String, detail: String, onClick: () -> Unit, first
         Icon(SkyIcons.Next, contentDescription = null, tint = crayon.textSoft, modifier = Modifier.size(18.dp))
     }
 }
+
+/** Living Sky colours a person's coin by relationship, as People does: girlfriend pink, best friend lilac, friend mint. */
+@Composable
+internal fun levelTint(level: RelationshipLevel): Color = when (level) {
+    RelationshipLevel.Partner -> SkyTone.Pink
+    RelationshipLevel.BestFriend -> SkyTone.Lilac
+    RelationshipLevel.Friend -> SkyTone.Mint
+}.fill()

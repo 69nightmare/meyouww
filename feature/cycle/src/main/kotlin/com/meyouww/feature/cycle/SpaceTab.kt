@@ -55,8 +55,10 @@ import com.meyouww.core.designsystem.component.SkyIcons
 import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkySegmented
 import com.meyouww.core.designsystem.component.SkyType
+import com.meyouww.core.designsystem.component.SwitchRow
 import com.meyouww.core.designsystem.component.skyHalo
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
+import com.meyouww.core.model.CycleMath
 import java.time.LocalDate
 
 /**
@@ -66,7 +68,7 @@ import java.time.LocalDate
  */
 @Composable
 fun SpaceTab(
-    doodles: @Composable (switcher: (@Composable () -> Unit)?) -> Unit,
+    doodles: @Composable (switcher: (@Composable () -> Unit)?, subtitle: String?) -> Unit,
     onDoodleFor: (friendId: String) -> Unit,
     onPlan: (LocalDate) -> Unit,
     viewModel: CycleViewModel = hiltViewModel(),
@@ -80,7 +82,7 @@ fun SpaceTab(
     var settings by rememberSaveable { mutableStateOf(false) }
     var forgetting by rememberSaveable { mutableStateOf(false) }
     if (sections.isEmpty()) {
-        doodles(null)
+        doodles(null, null)
         return
     }
     val keys = listOf("doodles") + sections.map { it.key }
@@ -94,23 +96,34 @@ fun SpaceTab(
     val switcher: @Composable () -> Unit = { SpaceSwitcher(labels, index) { selected = keys[it] } }
     val section = sections.getOrNull(index - 1)
     if (section == null) {
-        doodles(switcher)
+        // The line under "Space" names what the switch holds, as on the boards.
+        val mine = sections.any { it is CycleSection.Mine }
+        val hers = sections.filterIsInstance<CycleSection.Hers>().firstOrNull()
+        val subtitle = when {
+            mine -> stringResource(R.string.space_sub_mine)
+            hers != null -> stringResource(R.string.space_sub_hers, hers.friend.card.name)
+            else -> null
+        }
+        doodles(switcher, subtitle)
         return
     }
-    // Her first visit (or "Change my numbers"): the setup, on a page of its own.
-    if (section is CycleSection.Mine && section.info != null && (!section.info.setUp || editing)) {
+    // Her first visit (or "Change my numbers", or the newer questions once): the setup, on a page of its own.
+    if (section is CycleSection.Mine && section.info != null && (!section.info.setUp || editing || state.askSetupAgain)) {
         val info = section.info
+        val again = info.setUp && state.askSetupAgain && !editing
         CycleSetup(
-            editing = info.setUp,
+            editing = info.setUp && !again,
             cycleDays = info.cycleDays,
             periodDays = info.periodDays,
-            partner = section.partner.takeIf { !info.setUp },
+            partner = section.partner.takeIf { !info.setUp || (again && info.sharedWith == null) },
             busy = state.busy,
-            onBack = { if (info.setUp) editing = false else selected = "doodles" },
-            onDone = { cycle, period, start, share ->
-                viewModel.setup(cycle, period, start, if (share) section.partner?.id else null)
+            onBack = { if (info.setUp && !again) editing = false else selected = "doodles" },
+            onDone = { cycle, period, start, end, share ->
+                viewModel.setup(cycle, period, start, end, if (share) section.partner?.id else null)
                 editing = false
             },
+            again = again,
+            lastPeriod = if (again) CycleMath.periods(info.dates).lastOrNull() else null,
         )
         return
     }
@@ -131,6 +144,8 @@ fun SpaceTab(
     }
     if (settings) {
         CycleSettingsSheet(
+            remindOn = state.remindOn,
+            onRemind = viewModel::setReminder,
             onDismiss = { settings = false },
             onChange = {
                 settings = false
@@ -161,7 +176,7 @@ fun SpaceTab(
 
 /** The board's round settings button (sliders) in Space's top bar. */
 @Composable
-private fun SettingsButton(onClick: () -> Unit) {
+internal fun SettingsButton(onClick: () -> Unit) {
     val label = stringResource(R.string.cycle_settings)
     if (MeyouwwTheme.crayon.living) {
         SkyIconButton(CycleIcons.Sliders, contentDescription = label, onClick = onClick, size = SkyIconSize.Small, iconSize = 20.dp)
@@ -173,7 +188,7 @@ private fun SettingsButton(onClick: () -> Unit) {
 /** Behind the settings button: change her numbers, or delete everything. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CycleSettingsSheet(onDismiss: () -> Unit, onChange: () -> Unit, onForget: () -> Unit) {
+private fun CycleSettingsSheet(remindOn: Boolean, onRemind: (Boolean) -> Unit, onDismiss: () -> Unit, onChange: () -> Unit, onForget: () -> Unit) {
     val crayon = MeyouwwTheme.crayon
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -190,6 +205,12 @@ private fun CycleSettingsSheet(onDismiss: () -> Unit, onChange: () -> Unit, onFo
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.cycle_settings), style = CycleType.big, modifier = Modifier.semantics { heading() })
+            SwitchRow(
+                title = stringResource(R.string.cycle_remind_setting),
+                detail = stringResource(R.string.cycle_remind_setting_detail),
+                checked = remindOn,
+                onCheckedChange = onRemind,
+            )
             CycleButton(stringResource(R.string.cycle_change), onClick = onChange, kind = CycleButtonKind.Quiet, icon = CycleIcons.Sliders, block = true)
             CycleButton(stringResource(R.string.cycle_forget), onClick = onForget, kind = CycleButtonKind.Danger, icon = SkyIcons.Trash, block = true)
         }
@@ -198,7 +219,7 @@ private fun CycleSettingsSheet(onDismiss: () -> Unit, onChange: () -> Unit, onFo
 
 /** Doodles / My cycle / Riya's cycle: the board's segmented switch in Living Sky, chips elsewhere. */
 @Composable
-private fun SpaceSwitcher(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun SpaceSwitcher(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val label = stringResource(R.string.space_sections)
     if (MeyouwwTheme.crayon.living) {
         SkySegmented(labels, selected, onSelect, Modifier.fillMaxWidth().semantics { contentDescription = label })
@@ -217,7 +238,7 @@ private fun SpaceSwitcher(labels: List<String>, selected: Int, onSelect: (Int) -
  * button, the switch, then the cards 16 dp in from the edges, 14 dp apart, above the dock.
  */
 @Composable
-private fun SpaceScaffold(subtitle: String, switcher: @Composable () -> Unit, trailing: (@Composable () -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+internal fun SpaceScaffold(subtitle: String, switcher: @Composable () -> Unit, trailing: (@Composable () -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     if (!MeyouwwTheme.crayon.living) {
         CrayonScreen(title = stringResource(R.string.space_title), trailing = trailing) {
             switcher()

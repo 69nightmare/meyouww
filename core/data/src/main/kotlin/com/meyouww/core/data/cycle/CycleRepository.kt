@@ -1,5 +1,7 @@
 package com.meyouww.core.data.cycle
 
+import android.content.Context
+import androidx.work.WorkManager
 import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.common.RpcJson
 import com.meyouww.core.data.common.outcomeOf
@@ -87,5 +89,17 @@ class CycleRepository @Inject constructor(
     fun clear() {
         mineState.value = null
         sharedState.value = null
+    }
+
+    companion object {
+        /** The reminder's WorkManager name and the phone's cycle settings (feature/cycle CycleReminders uses them). */
+        const val REMINDER_WORK = "cycle-reminder"
+        const val PREFS = "meyouww_cycle"
+
+        /** Signing out: no reminder of hers stays booked, and her choices on this phone go. */
+        fun forgetOnPhone(context: Context) {
+            runCatching { WorkManager.getInstance(context).cancelUniqueWork(REMINDER_WORK) }
+            runCatching { context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply() }
+        }
     }
 }

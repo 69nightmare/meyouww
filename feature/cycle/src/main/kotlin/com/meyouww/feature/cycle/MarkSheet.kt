@@ -93,10 +93,6 @@ internal fun MarkSheet(
     val pickedSet = remember(picked) { picked.mapTo(HashSet()) { LocalDate.ofEpochDay(it) } }
     var monthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     val month = YearMonth.parse(monthText)
-    val earliest = today.minusDays(HISTORY_DAYS)
-    val latest = today.plusDays(AHEAD_DAYS)
-    val byOthers: Map<LocalDate, CycleMark> = remember(info) { info.days.filter { !it.byOwner }.mapNotNull { m -> m.date?.let { it to m } }.toMap() }
-    val other = byOthers.values.firstNotNullOfOrNull { it.markedBy }
     fun set(days: Set<LocalDate>) { picked = days.map { it.toEpochDay() }.sorted().toLongArray() }
     val add = pickedSet - original
     val remove = original - pickedSet
@@ -111,6 +107,44 @@ internal fun MarkSheet(
             Box(Modifier.padding(top = 12.dp, bottom = 10.dp).size(width = 46.dp, height = 5.dp).background(crayon.line, RoundedCornerShape(3.dp)))
         },
     ) {
+        MarkSheetContent(
+            info = info,
+            outlook = outlook,
+            herName = herName,
+            busy = busy,
+            today = today,
+            pickedSet = pickedSet,
+            month = month,
+            onMonth = { monthText = it.toString() },
+            onPicked = { set(it) },
+            onDismiss = onDismiss,
+            onSave = { onSave(add, remove) },
+            canSave = add.isNotEmpty() || remove.isNotEmpty(),
+        )
+    }
+}
+
+/** The sheet's content (its own function so previews can show it without the sheet). */
+@Composable
+internal fun MarkSheetContent(
+    info: CycleInfo,
+    outlook: CycleOutlook?,
+    herName: String?,
+    busy: Boolean,
+    today: LocalDate,
+    pickedSet: Set<LocalDate>,
+    month: YearMonth,
+    onMonth: (YearMonth) -> Unit,
+    onPicked: (Set<LocalDate>) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    canSave: Boolean,
+) {
+    val crayon = MeyouwwTheme.crayon
+    val earliest = today.minusDays(HISTORY_DAYS)
+    val latest = today.plusDays(AHEAD_DAYS)
+    val byOthers: Map<LocalDate, CycleMark> = remember(info) { info.days.filter { !it.byOwner }.mapNotNull { m -> m.date?.let { it to m } }.toMap() }
+    val other = byOthers.values.firstNotNullOfOrNull { it.markedBy }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -137,7 +171,7 @@ internal fun MarkSheet(
                 RoundButton(
                     SkyIcons.Back,
                     stringResource(R.string.cycle_prev_month),
-                    onClick = { monthText = month.minusMonths(1).toString() }.takeIf { month.atDay(1).isAfter(earliest) },
+                    onClick = { onMonth(month.minusMonths(1)) }.takeIf { month.atDay(1).isAfter(earliest) },
                 )
                 Text(
                     month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale) + " " + month.year,
@@ -148,7 +182,7 @@ internal fun MarkSheet(
                 RoundButton(
                     SkyIcons.Next,
                     stringResource(R.string.cycle_next_month),
-                    onClick = { monthText = month.plusMonths(1).toString() }.takeIf { month.atEndOfMonth().isBefore(latest) },
+                    onClick = { onMonth(month.plusMonths(1)) }.takeIf { month.atEndOfMonth().isBefore(latest) },
                 )
             }
             MonthGrid(
@@ -159,15 +193,15 @@ internal fun MarkSheet(
                 picked = pickedSet,
                 outlook = outlook,
                 byOthers = byOthers,
-                onToggle = { day -> set(if (day in pickedSet) pickedSet - day else pickedSet + day) },
+                onToggle = { day -> onPicked(if (day in pickedSet) pickedSet - day else pickedSet + day) },
             )
             Legend(other?.name, other?.initial)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 14.dp)) {
                 CycleButton(
                     stringResource(R.string.cycle_started_today),
                     onClick = {
-                        set(pickedSet + today)
-                        monthText = YearMonth.from(today).toString()
+                        onPicked(pickedSet + today)
+                        onMonth(YearMonth.from(today))
                     },
                     kind = CycleButtonKind.Pink,
                     small = true,
@@ -179,8 +213,8 @@ internal fun MarkSheet(
                         // Fill in from the last marked day (if it was recent) to today.
                         val last = pickedSet.filter { !it.isAfter(today) }.maxOrNull()
                         val from = if (last != null && ChronoUnit.DAYS.between(last, today) <= 10) last else today
-                        set(pickedSet + generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(today) })
-                        monthText = YearMonth.from(today).toString()
+                        onPicked(pickedSet + generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(today) })
+                        onMonth(YearMonth.from(today))
                     },
                     kind = CycleButtonKind.Quiet,
                     small = true,
@@ -189,14 +223,13 @@ internal fun MarkSheet(
             }
             CycleButton(
                 stringResource(R.string.cycle_save),
-                onClick = { onSave(add, remove) },
-                enabled = !busy && (add.isNotEmpty() || remove.isNotEmpty()),
+                onClick = onSave,
+                enabled = !busy && canSave,
                 loading = busy,
                 block = true,
                 modifier = Modifier.padding(top = 18.dp),
             )
         }
-    }
 }
 
 /** The board's small round button (44 dp) in Living Sky; a plain icon button elsewhere. Null [onClick]: can't go further. */
@@ -296,7 +329,7 @@ private fun DayCell(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(40.dp)
-                .alpha(if (faded) (if (on) 0.7f else 0.55f) else if (!allowed) 0.4f else 1f)
+                .alpha(if (faded) (if (on) 0.7f else 0.55f) else if (!allowed && date.isBefore(LocalDate.now())) 0.4f else 1f)
                 .then(if (today && !on) Modifier.border(3.dp, accent, CircleShape) else Modifier)
                 .then(
                     when {

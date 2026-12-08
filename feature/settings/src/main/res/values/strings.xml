@@ -211,7 +211,7 @@
     <string name="settings_look_crayon">Crayon</string>
     <string name="settings_look_crayon_detail">Sky blue, cream paper and crayon ink (the earlier look)</string>
     <string name="settings_look_sky">Living Sky</string>
-    <string name="settings_look_sky_detail">A 3D sky that follows your day, with moving clouds and a Whity you can pet (new)</string>
+    <string name="settings_look_sky_detail">A 3D sky that follows your day, with moving clouds and a Whity you can pet (the default)</string>
     <string name="settings_sky_follow">Follow the time of day</string>
     <string name="settings_sky_follow_detail">Dawn, day, golden hour, dusk and night change by themselves, with the sun and tonight\'s real moon.</string>
     <string name="settings_sky_hold">Keep this sky all day</string>
@@ -231,7 +231,7 @@
     <string name="settings_sky_google">signed in with Google</string>
     <string name="settings_sky_edit">Edit</string>
     <string name="settings_sky_fix">Fix</string>
-    <string name="settings_sky_new">New: Living Sky</string>
+    <string name="settings_sky_new">Default: Living Sky</string>
     <string name="settings_sky_or_hold">Or hold one time all day:</string>
     <string name="settings_sky_chats_backup">Chats and backup</string>
     <string name="settings_sky_about">About</string>

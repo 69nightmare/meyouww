@@ -123,7 +123,7 @@ internal fun SkyChatHeader(
                 if (groupSubtitle != null) {
                     IconCoin(SkyIcons.Group, SkyTone.Butter.fill(), 44.dp)
                 } else {
-                    PersonAvatar(name.take(1).uppercase(), (peerId ?: name).hashCode(), size = 44.dp, photo = peer?.avatar)
+                    PersonAvatar(name.take(1).uppercase(), (peerId ?: name).hashCode(), size = 44.dp, photo = peer?.avatar, tint = peer?.let { skyLevelTone(it.levelValue).fill() })
                 }
                 if (online) OnlineDot(Modifier.align(Alignment.BottomEnd))
             }

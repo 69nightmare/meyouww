@@ -464,7 +464,7 @@ private fun SkyFriends(
                                 .heightIn(min = 66.dp)
                                 .padding(vertical = 9.dp),
                         ) {
-                            PersonAvatar(card.initial, friend.id.hashCode(), size = 38.dp, photo = card.avatar)
+                            PersonAvatar(card.initial, friend.id.hashCode(), size = 38.dp, photo = card.avatar, tint = levelTint(friend.levelValue))
                             Column(Modifier.weight(1f)) {
                                 Text(card.name + " · " + levelName(friend.levelValue, friend.label), style = SkyType.tt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(

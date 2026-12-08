@@ -12,6 +12,7 @@ import com.meyouww.core.designsystem.component.SkyIconButton
 import com.meyouww.core.designsystem.component.SkyFab
 import com.meyouww.core.designsystem.component.MAX_CONTENT_WIDTH
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -119,6 +120,8 @@ fun DraftsScreen(
     onNew: () -> Unit,
     onOpen: (String) -> Unit,
     switcher: (@Composable () -> Unit)? = null,
+    /** Living Sky: the line under "Space" when it has a switch ("Your doodles and your cycle"). */
+    subtitle: String? = null,
     viewModel: DraftsViewModel = hiltViewModel(),
 ) {
     val drafts by viewModel.drafts.collectAsStateWithLifecycle()
@@ -126,7 +129,7 @@ fun DraftsScreen(
 
     val living = MeyouwwTheme.crayon.living
     if (living) {
-        SkyCreate(drafts, onNew, onOpen, onDuplicate = viewModel::duplicate, onDelete = { confirmDelete = it }, switcher = switcher)
+        SkyCreate(drafts, onNew, onOpen, onDuplicate = viewModel::duplicate, onDelete = { confirmDelete = it }, switcher = switcher, subtitle = subtitle)
     } else CrayonScreen(
         title = stringResource(R.string.create_title),
         // Living Sky: the one main button floats at the bottom, within reach of a thumb.
@@ -243,6 +246,7 @@ private fun SkyCreate(
     onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit,
     switcher: (@Composable () -> Unit)?,
+    subtitle: String?,
 ) {
     val crayon = MeyouwwTheme.crayon
     Box(Modifier.fillMaxSize()) {
@@ -262,7 +266,7 @@ private fun SkyCreate(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.create_title), style = SkyType.h1.copy(shadow = skyHalo()), color = SkyInk.onSky, modifier = Modifier.semantics { heading() })
-                    Text(stringResource(R.string.create_sky_sub), style = SkyType.sm.copy(shadow = skyHalo()), color = SkyInk.onSkySoft)
+                    Text(subtitle ?: stringResource(R.string.create_sky_sub), style = SkyType.sm.copy(fontWeight = if (subtitle != null) FontWeight.Bold else null, shadow = skyHalo()), color = SkyInk.onSkySoft)
                 }
                 if (!drafts.isNullOrEmpty()) {
                     Text(

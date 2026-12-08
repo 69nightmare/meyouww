@@ -404,7 +404,7 @@ private fun NewFriendCard(friend: Friend, onClick: () -> Unit) {
         onClickLabel = stringResource(R.string.chat_list_open, card.name),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PersonAvatar(card.initial, friend.id.hashCode(), size = 52.dp, photo = card.avatar)
+            PersonAvatar(card.initial, friend.id.hashCode(), size = 52.dp, photo = card.avatar, tint = skyLevelTone(friend.levelValue).fill())
             Column(Modifier.weight(1f)) {
                 Text(card.name, style = SkyType.tt, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.chat_list_empty_preview), style = SkyType.sb, color = MeyouwwTheme.crayon.textSoft)

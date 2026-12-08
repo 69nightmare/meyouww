@@ -1,6 +1,9 @@
 package com.meyouww.feature.cycle
 
 import androidx.compose.foundation.background
+import com.meyouww.core.designsystem.component.fill
+import com.meyouww.core.designsystem.component.SkyTone
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,9 +86,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 
 /**
- * Her first visit (and "Change my numbers"), as the setup board: when her last period started,
- * how far apart they are and how long they last; sharing with her boyfriend stays off unless she
- * turns it on. Its own page, with a back button and "Start tracking" floating at the bottom.
+ * Her first visit (and "Change my numbers"), as the setup board: when her last period started
+ * and ended, how long one usually lasts and how far apart they are, then when the next one is
+ * expected; sharing with her boyfriend stays off unless she turns it on. Its own page, with a
+ * back button and "Start tracking" floating at the bottom. [again]: she set up before these
+ * questions; her answers so far are filled in.
  */
 @Composable
 internal fun CycleSetup(
@@ -95,25 +100,38 @@ internal fun CycleSetup(
     partner: Friend?,
     busy: Boolean,
     onBack: () -> Unit,
-    onDone: (cycleDays: Int, periodDays: Int, lastStart: LocalDate?, share: Boolean) -> Unit,
+    onDone: (cycleDays: Int, periodDays: Int, lastStart: LocalDate?, lastEnd: LocalDate?, share: Boolean) -> Unit,
+    again: Boolean = false,
+    lastPeriod: ClosedRange<LocalDate>? = null,
 ) {
     val today = remember { LocalDate.now() }
     var gap by rememberSaveable { mutableIntStateOf(cycleDays) }
     var gapNotSure by rememberSaveable { mutableStateOf(false) }
     var length by rememberSaveable { mutableIntStateOf(periodDays) }
-    var start by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    var start by rememberSaveable { mutableStateOf((lastPeriod?.start ?: today.minusDays(2)).toEpochDay()) }
+    // Epoch day the period ended; NO_END while it's still going.
+    var end by rememberSaveable {
+        mutableStateOf(lastPeriod?.endInclusive?.takeIf { it.isBefore(today) }?.toEpochDay() ?: defaultEnd(LocalDate.ofEpochDay(start), periodDays, today))
+    }
     var share by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    val done = { onDone(gap, length, if (editing) null else LocalDate.ofEpochDay(start), share) }
-    val button = stringResource(if (editing) R.string.cycle_save_numbers else R.string.cycle_start)
+    val startDate = LocalDate.ofEpochDay(start)
+    val endDate = end.takeIf { it != NO_END }?.let { LocalDate.ofEpochDay(it) }
+    fun pickStart(day: LocalDate) {
+        start = day.toEpochDay()
+        end = defaultEnd(day, length, today)
+    }
+    val done = { onDone(gap, length, if (editing) null else startDate, if (editing) null else endDate, share) }
+    val button = stringResource(if (editing || again) R.string.cycle_save_numbers else R.string.cycle_start)
 
     val content: @Composable ColumnScope.() -> Unit = {
+        var n = 0 // the questions' numbers, counted afresh on every pass
         if (!editing) {
-            Question(1, stringResource(R.string.cycle_q_start)) {
-                WeekStrip(today, LocalDate.ofEpochDay(start)) { start = it.toEpochDay() }
+            Question(++n, stringResource(R.string.cycle_q_start)) {
+                WeekStrip(today, startDate) { pickStart(it) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
                     Text(
-                        LocalDate.ofEpochDay(start).format(DateTimeFormatter.ofPattern("EEE d MMM", LocalConfiguration.current.locales[0])),
+                        startDate.format(DateTimeFormatter.ofPattern("EEE d MMM", LocalConfiguration.current.locales[0])),
                         style = CycleType.sub,
                         color = MeyouwwTheme.crayon.textSoft,
                         modifier = Modifier.weight(1f),
@@ -121,8 +139,24 @@ internal fun CycleSetup(
                     SetupChip(stringResource(R.string.cycle_another_date), selected = null, icon = SkyIcons.Calendar) { picking = true }
                 }
             }
+            Question(++n, stringResource(R.string.cycle_q_end)) {
+                EndStrip(startDate, endDate, today) { end = it?.toEpochDay() ?: NO_END }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                    Text(
+                        endDate?.format(DateTimeFormatter.ofPattern("EEE d MMM", LocalConfiguration.current.locales[0])).orEmpty(),
+                        style = CycleType.sub,
+                        color = MeyouwwTheme.crayon.textSoft,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SetupChip(stringResource(R.string.cycle_still_going), selected = endDate == null) { end = NO_END }
+                }
+            }
         }
-        Question(if (editing) null else 2, stringResource(R.string.cycle_q_gap)) {
+        Question(if (editing) null else ++n, stringResource(R.string.cycle_q_length)) {
+            Stepper(length, CycleMath.MIN_PERIOD, CycleMath.MAX_PERIOD) { length = it }
+            QuickPicks(listOf(3, 4, 5, 6, 7), length, notSure = null, onNotSure = {}) { length = it }
+        }
+        Question(if (editing) null else ++n, stringResource(R.string.cycle_q_gap)) {
             Stepper(gap, CycleMath.MIN_CYCLE, CycleMath.MAX_CYCLE) {
                 gap = it
                 gapNotSure = false
@@ -136,9 +170,10 @@ internal fun CycleSetup(
             }
             Text(stringResource(R.string.cycle_q_gap_hint), style = CycleType.small, color = MeyouwwTheme.crayon.textSoft, modifier = Modifier.padding(top = 2.dp))
         }
-        Question(if (editing) null else 3, stringResource(R.string.cycle_q_length)) {
-            Stepper(length, CycleMath.MIN_PERIOD, CycleMath.MAX_PERIOD) { length = it }
-            QuickPicks(listOf(3, 4, 5, 6, 7), length, notSure = null, onNotSure = {}) { length = it }
+        if (!editing) {
+            // What these answers mean: when her next period is expected.
+            val outlook = remember(start, end, gap, length) { CycleMath.outlook(CycleMath.rangeDays(startDate, endDate, today), gap, length, today) }
+            if (outlook != null) ExpectedCard(outlook)
         }
         if (partner != null && !editing) {
             ShareCard(
@@ -164,7 +199,7 @@ internal fun CycleSetup(
         CrayonScreen(title = stringResource(R.string.cycle_your_cycle), onBack = onBack) {
             if (!editing) {
                 Text(stringResource(R.string.cycle_setup_title), style = CycleType.title, modifier = Modifier.semantics { heading() })
-                Text(stringResource(R.string.cycle_setup_sub), style = CycleType.body)
+                Text(stringResource(if (again) R.string.cycle_setup_again else R.string.cycle_setup_sub), style = CycleType.body)
             }
             content()
             CycleButton(button, onClick = done, loading = busy, enabled = !busy, block = true)
@@ -195,15 +230,15 @@ internal fun CycleSetup(
                 }
                 if (!editing) {
                     Box(Modifier.fillMaxWidth().height(112.dp)) {
-                        Column(Modifier.padding(horizontal = 18.dp).widthIn(max = 230.dp)) {
+                        Column(Modifier.widthIn(max = 230.dp).padding(horizontal = 18.dp)) {
                             Text(stringResource(R.string.cycle_setup_title), style = SkyType.h3.copy(shadow = skyHalo()), color = SkyInk.onSky, modifier = Modifier.semantics { heading() })
-                            Text(stringResource(R.string.cycle_setup_sub), style = SkyType.sm.copy(shadow = skyHalo()), color = SkyInk.onSkySoft, modifier = Modifier.padding(top = 4.dp))
+                            Text(stringResource(if (again) R.string.cycle_setup_again else R.string.cycle_setup_sub), style = SkyType.sm.copy(shadow = skyHalo()), color = SkyInk.onSkySoft, modifier = Modifier.padding(top = 4.dp))
                         }
                         Sticker(
                             WhitySticker.PeekLedge,
                             decorative = true,
                             size = 112.dp,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).offset(y = 16.dp),
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).offset(y = 28.dp),
                         )
                     }
                 }
@@ -233,11 +268,88 @@ internal fun CycleSetup(
             earliest = today.minusDays(CycleMath.MAX_CYCLE * 3L),
             today = today,
             onPick = {
-                start = it.toEpochDay()
+                pickStart(it)
                 picking = false
             },
             onDismiss = { picking = false },
         )
+    }
+}
+
+/** NO_END: the period is still going. */
+private const val NO_END = -1L
+
+/** Where the end starts out: [periodDays] after [start], or "still going" if that's not over yet. */
+private fun defaultEnd(start: LocalDate, periodDays: Int, today: LocalDate): Long {
+    val end = start.plusDays((periodDays - 1).coerceAtLeast(0).toLong())
+    return if (end.isBefore(today)) end.toEpochDay() else NO_END
+}
+
+/** The days her period could have ended on: from the day it started, up to two weeks or today. */
+@Composable
+private fun EndStrip(start: LocalDate, chosen: LocalDate?, today: LocalDate, onPick: (LocalDate?) -> Unit) {
+    val crayon = MeyouwwTheme.crayon
+    val locale = LocalConfiguration.current.locales[0]
+    val last = minOf(today, start.plusDays((CycleMath.MAX_PERIOD - 1).toLong()))
+    val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).horizontalScroll(rememberScrollState()).selectableGroup(),
+    ) {
+        days.forEach { day ->
+            val on = day == chosen
+            val description = longDate(day)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .widthIn(min = 42.dp)
+                    .offset(y = if (on && crayon.living) (-3).dp else 0.dp)
+                    .then(
+                        if (on) {
+                            if (crayon.living) {
+                                Modifier.skySurface(crayon.red, crayon.berryDeep, Color.Transparent, 0f, cornerRadius = 18.dp, depth = 4.dp, lift = 0.dp, blur = 0.dp, belly = false)
+                            } else {
+                                Modifier.background(crayon.red, RoundedCornerShape(18.dp))
+                            }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clip(RoundedCornerShape(18.dp))
+                    .selectable(selected = on, role = Role.RadioButton) { onPick(day) }
+                    .semantics { contentDescription = description }
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
+                    style = SkyType.cap.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.ExtraBold),
+                    color = if (on) crayon.onRed else crayon.textSoft,
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+                Text(
+                    day.dayOfMonth.toString(),
+                    style = SkyType.t.copy(fontSize = 17.sp, lineHeight = 17.sp),
+                    color = if (on) crayon.onRed else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+            }
+        }
+    }
+}
+
+/** The pink card under the questions: when her next period is expected from these answers. */
+@Composable
+private fun ExpectedCard(outlook: com.meyouww.core.model.CycleOutlook) {
+    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Pink.fill(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconCoin(CycleIcons.Drop, face = Color.White, edge = CycleColors.periodSoft, tint = CycleColors.periodInk)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.cycle_expected_next), style = CycleType.label, color = CycleColors.inkSoft)
+                Text(dateRange(outlook.nextStart, outlook.nextEnd), style = CycleType.big, color = CycleColors.ink)
+                Text(stringResource(R.string.cycle_expected_remind, shortDate(outlook.nextStart.minusDays(CycleMath.REMIND_BEFORE.toLong()))), style = CycleType.body, color = CycleColors.ink)
+            }
+        }
     }
 }
 
@@ -361,7 +473,7 @@ private fun QuickPicks(options: List<Int>, value: Int?, notSure: Boolean?, onNot
 @Composable
 private fun SetupChip(text: String, selected: Boolean?, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     if (MeyouwwTheme.crayon.living) {
-        SkyChip(text = text, onClick = onClick, selected = selected, icon = icon)
+        SkyChip(text = text, onClick = onClick, selected = selected, icon = icon, tick = false)
     } else {
         CrayonChip(text, fill = null, selected = selected, onClick = onClick)
     }
