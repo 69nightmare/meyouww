@@ -280,8 +280,8 @@ internal fun ColumnScope.HerCycle(
 }
 
 /**
- * "Be there for her": a doodle, a cosy night the day before, a reminder on the day. The three
- * buttons wrap side by side, so the card fits on the screen with the ring above it.
+ * "Be there for her": a doodle, a cosy night the day before, a reminder on the day. The first two
+ * share a row and the reminder sits under them, so the card stays short under the ring.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -289,27 +289,29 @@ private fun CareCard(outlook: CycleOutlook, today: LocalDate, onDoodle: () -> Un
     CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Lilac.fill(), contentPadding = PaddingValues(16.dp)) {
         Text(stringResource(R.string.cycle_care_title), style = CycleType.title, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.cycle_care_body), style = CycleType.body)
+        // Side by side at their own width; on a narrow phone the second moves under the first
+        // (whole buttons wrap, never the words inside one).
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(top = 4.dp),
         ) {
-            CycleButton(stringResource(R.string.cycle_send_doodle), onClick = onDoodle, kind = CycleButtonKind.Pink, icon = SkyIcons.Pencil, small = true)
+            CycleButton(stringResource(R.string.cycle_send_doodle), onClick = onDoodle, kind = CycleButtonKind.Pink, small = true)
             CycleButton(
                 stringResource(R.string.cycle_plan_cosy),
                 onClick = { onPlan(maxOf(today, outlook.nextStart.minusDays(1))) },
                 kind = CycleButtonKind.Quiet,
-                icon = SkyIcons.Heart,
-                small = true,
-            )
-            CycleButton(
-                stringResource(R.string.cycle_remind_on, shortDate(outlook.nextStart)),
-                onClick = { onPlan(maxOf(today, outlook.nextStart)) },
-                kind = CycleButtonKind.Quiet,
-                icon = SkyIcons.Bell,
                 small = true,
             )
         }
+        CycleButton(
+            stringResource(R.string.cycle_remind_on, shortDate(outlook.nextStart)),
+            onClick = { onPlan(maxOf(today, outlook.nextStart)) },
+            kind = CycleButtonKind.Quiet,
+            icon = SkyIcons.Bell,
+            small = true,
+            block = true,
+        )
     }
 }
 

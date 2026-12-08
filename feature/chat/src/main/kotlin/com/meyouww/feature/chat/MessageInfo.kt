@@ -101,7 +101,7 @@ internal fun SeenByFaces(message: ChatMessage, people: ChatPeople, ring: Color, 
             )
         } else {
             readers.take(MAX_FACES).forEachIndexed { i, (id, _) ->
-                Box(if (i > 0) Modifier.overlapStart(5.dp) else Modifier) { Face(people[id], id, 18.dp, ring) }
+                Box(if (i > 0) Modifier.overlapStart(5.dp) else Modifier) { Face(people[id], id, 18.dp, ring, ink) }
             }
             val more = readers.size - MAX_FACES
             if (more > 0) {
@@ -125,15 +125,21 @@ private fun Modifier.overlapStart(by: Dp): Modifier = layout { measurable, const
     layout((placeable.width - shift).coerceAtLeast(0), placeable.height) { placeable.placeRelative(-shift, 0) }
 }
 
-/** A person's round face with a ring in the bubble's colour, so overlapping faces stay apart. */
+/**
+ * A person's round face: a thin line in the time's colour (so a face the same colour as the
+ * bubble still shows), then a gap in the bubble's colour so overlapping faces stay apart.
+ */
 @Composable
-private fun Face(person: ChatGroupMember?, id: String, size: Dp, ring: Color) {
+private fun Face(person: ChatGroupMember?, id: String, size: Dp, ring: Color, ink: Color) {
     PersonAvatar(
         initial = person?.name?.firstOrNull()?.uppercase() ?: "?",
         seed = id.hashCode(),
         size = size,
         photo = person?.avatar,
-        modifier = Modifier.border(1.5.dp, ring, CircleShape),
+        modifier = Modifier
+            .border(1.dp, ring, CircleShape)
+            .padding(1.dp)
+            .border(1.dp, ink.copy(alpha = 0.55f), CircleShape),
     )
 }
 

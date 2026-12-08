@@ -44,7 +44,10 @@ fun SkyPeopleGoldPreview() = SkySample(SkyPhase.Gold) {
 @Composable
 fun SkyChatDuskPreview() = SkySample(SkyPhase.Dusk) { ChatDesignSample(RelationshipLevel.Partner, wallpaper = null) }
 
-/** A group at night: runs of bubbles, the faces of who has seen my messages, and a poll with a timer. */
+/**
+ * A group at night: runs of bubbles, the faces of who has seen my messages, and a poll whose
+ * timer has run out (an open one ticks every 30 s, which the preview renderer waits on forever).
+ */
 @Preview(name = "Living Sky · group chat · night", widthDp = 390, heightDp = 844, apiLevel = 37)
 @Composable
 fun SkyGroupChatNightPreview() = SkySample(SkyPhase.Night) {
@@ -73,7 +76,7 @@ fun SkyGroupChatNightPreview() = SkySample(SkyPhase.Night) {
             ChatMessage(
                 "6", true, "poll", "kya kal time pr milenge", null, null, ChatRepository.STATUS_READ, now - 20 * 60_000, false, false, emptyMap(),
                 senderId = "me",
-                poll = PollState(listOf("yusss!!", "noo"), votes = mapOf("riya" to listOf(1), "kabir" to listOf(1)), endsAt = now + 3 * 60 * 60_000L + 5 * 60_000L),
+                poll = PollState(listOf("yusss!!", "noo"), votes = mapOf("riya" to listOf(1), "kabir" to listOf(1)), endsAt = now - 60_000L),
                 receipts = mapOf("riya" to read, "kabir" to read, "meera" to read),
             ),
         ),

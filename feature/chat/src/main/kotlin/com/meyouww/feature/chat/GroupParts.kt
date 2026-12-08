@@ -546,13 +546,13 @@ internal fun PollContent(
             },
             pollTimeLine(poll, now),
         ).joinToString(" · ")
-        Text(status, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.78f))
-        // Who voted for what, and (mine, still open) when voting closes.
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // How it's going, then who voted for what and (mine, still open) when voting closes, on one line.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(status, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.78f), modifier = Modifier.weight(1f))
             if (voters > 0) PollLink(stringResource(R.string.group_poll_see_votes), ink, onShowVotes)
-            if (madeByMe && open) {
-                PollLink(stringResource(if (poll.endsAt == null) R.string.group_poll_timer_add else R.string.group_poll_timer_change), ink, onSetTimer)
-            }
+        }
+        if (madeByMe && open) {
+            PollLink(stringResource(if (poll.endsAt == null) R.string.group_poll_timer_add else R.string.group_poll_timer_change), ink, onSetTimer)
         }
     }
 }
