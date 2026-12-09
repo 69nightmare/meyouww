@@ -119,6 +119,14 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash scripts/smoke_test.sh "$(ls apk/*.apk | head -1)" shots
+      - name: Keep drawing control screenshots for visual review
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: drawing-controls
+          path: shots/*_drawing_*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Publish screenshots to the ci-screens branch
         if: always() && github.event_name == 'push'
         run: |
