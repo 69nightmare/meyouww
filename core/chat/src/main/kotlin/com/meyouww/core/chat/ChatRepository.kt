@@ -124,6 +124,8 @@ data class ChatMessage(
     val starred: Boolean = false,
     /** Mine: who it went to, and when each person got it and saw it (empty for theirs). */
     val receipts: Map<String, MemberReceipt> = emptyMap(),
+    val art: ChatArt? = null,
+    val mentions: GroupMentions = GroupMentions(),
 )
 
 /** A photo, video or PDF as the UI sees it. [file] is null until it has been fetched and decrypted. */
@@ -270,6 +272,20 @@ class ChatRepository @Inject constructor(
         }
     }
 
+    private suspend fun mentionsFor(chatId: String, text: String): GroupMentions {
+        val handles = messages.groupMembers(chatId).mapNotNull { member ->
+            member.username?.lowercase()?.let { it to member.userId }
+        }.toMap()
+        return GroupMentions.resolve(text, handles)
+    }
+
+    suspend fun sendArt(chatId: String, art: ChatArt): String? = io {
+        if (!art.valid()) return@io null
+        // Older phones display this ordinary text message.
+        val label = if (art.sticker == null) "Drew on the chat" else "Placed a sticker on the chat"
+        queueVisible(chatId, ChatPayload.KIND_TEXT, label, null, null, art)
+    }
+
     suspend fun sendSticker(conversationId: String, sticker: String, replyTo: String? = null): String? = io {
         queueVisible(conversationId, ChatPayload.KIND_STICKER, null, sticker.take(64), replyTo)
     }
@@ -340,15 +356,16 @@ class ChatRepository @Inject constructor(
         val clean = newText.trim().take(ChatPayload.MAX_TEXT)
         if (!target.fromMe || target.deleted || target.kind != ChatPayload.KIND_TEXT || clean.isEmpty()) return@io
         val at = now()
-        messages.putMessage(target.copy(text = clean, editedAt = at))
-        queueControl(conversationId, ChatPayload(id = newId(), kind = ChatPayload.KIND_EDIT, target = messageId, text = clean, sentAt = at))
+        val mentions = if (messages.conversation(conversationId)?.isGroup == true) mentionsFor(conversationId, clean) else null
+        messages.putMessage(target.copy(text = clean, editedAt = at, mentions = mentions?.encode()))
+        queueControl(conversationId, ChatPayload(id = newId(), kind = ChatPayload.KIND_EDIT, target = messageId, text = clean, mentions = mentions, sentAt = at))
     }
 
     /** Deletes for everyone. */
     suspend fun delete(conversationId: String, messageId: String): Unit = io {
         val target = messages.message(messageId) ?: return@io
         if (!target.fromMe || target.deleted) return@io
-        messages.putMessage(target.copy(deleted = true, text = null, sticker = null, attachment = null))
+        messages.putMessage(target.copy(deleted = true, text = null, sticker = null, attachment = null, mentions = null, extra = null))
         if (target.kind == ChatPayload.KIND_REMINDER) cancelReminderSoon(target)
         val pending = messages.outbox(messageId)
         if (pending != null) {
@@ -469,22 +486,24 @@ class ChatRepository @Inject constructor(
 
     suspend fun setReadReceipts(on: Boolean): Unit = io { crypto.putKv(KvRow(K_READ_RECEIPTS, byteArrayOf(if (on) 1 else 0))) }
 
-    private suspend fun queueVisible(conversationId: String, kind: String, text: String?, sticker: String?, replyTo: String?): String? {
+    private suspend fun queueVisible(conversationId: String, kind: String, text: String?, sticker: String?, replyTo: String?, art: ChatArt? = null): String? {
         val conv = messages.conversation(conversationId) ?: return null
         val me = myId() ?: return null
         val id = newId()
         val at = now()
-        val payload = ChatPayload(id = id, kind = kind, text = text, sticker = sticker, replyTo = replyTo, sentAt = at)
+        val mentions = if (conv.isGroup && text != null && '@' in text) mentionsFor(conversationId, text) else null
+        val localKind = if (art != null) KIND_ART else kind
+        val payload = ChatPayload(id = id, kind = kind, text = text, sticker = sticker, replyTo = replyTo, sentAt = at, art = art, mentions = mentions)
         db.withTransaction {
             messages.putMessage(
                 MessageRow(
-                    id = id, conversationId = conversationId, fromMe = true, senderId = me, kind = kind, text = text,
+                    id = id, conversationId = conversationId, fromMe = true, senderId = me, kind = localKind, text = text, extra = art?.encode(), mentions = mentions?.encode(),
                     sticker = sticker, replyTo = replyTo, status = STATUS_SENDING, seq = null, sentAt = at,
                     editedAt = null, deleted = false, reactions = "{}",
                 ),
             )
             messages.putOutbox(OutboxRow(id, conversationId, conv.peerId, ChatPayload.encode(payload), at, 0))
-            messages.touch(conversationId, text, kind, true, at, 0)
+            messages.touch(conversationId, text, localKind, true, at, 0)
         }
         scheduler.send()
         deliverSoon()
@@ -1253,9 +1272,12 @@ class ChatRepository @Inject constructor(
                 val text = p.text?.take(ChatPayload.MAX_TEXT)
                 if (p.kind == ChatPayload.KIND_TEXT && text.isNullOrBlank()) return null
                 val sticker = p.sticker?.take(64)
+                val art = p.art?.takeIf { p.kind == ChatPayload.KIND_TEXT && it.valid() }
+                val localKind = if (art != null) KIND_ART else p.kind
+                val mentions = if (conv.isGroup && p.kind == ChatPayload.KIND_TEXT) GroupMentions.resolve(text.orEmpty(), p.mentions?.users.orEmpty()) else null
                 messages.putMessage(
                     MessageRow(
-                        id = p.id, conversationId = conv.id, fromMe = false, senderId = env.senderId, kind = p.kind,
+                        id = p.id, conversationId = conv.id, fromMe = false, senderId = env.senderId, kind = localKind, extra = art?.encode(), mentions = mentions?.encode(),
                         text = if (p.kind == ChatPayload.KIND_TEXT) text else null,
                         sticker = if (p.kind == ChatPayload.KIND_STICKER) sticker else null,
                         replyTo = p.replyTo, status = STATUS_RECEIVED, seq = env.seq,
@@ -1263,7 +1285,7 @@ class ChatRepository @Inject constructor(
                         sentAt = p.sentAt.coerceAtMost(at), editedAt = null, deleted = false, reactions = "{}",
                     ),
                 )
-                messages.touch(conv.id, text, p.kind, false, at, 1)
+                messages.touch(conv.id, text, localKind, false, at, 1)
                 return IncomingNotice(conv.id, env.senderId, conv.peerName, p.id, text, sticker, conv.muted)
             }
             ChatPayload.KIND_FILE -> {
@@ -1292,13 +1314,14 @@ class ChatRepository @Inject constructor(
                 if (target.conversationId == conv.id && target.senderId == env.senderId && !target.fromMe &&
                     !target.deleted && target.kind == ChatPayload.KIND_TEXT && !text.isNullOrEmpty()
                 ) {
-                    messages.putMessage(target.copy(text = text, editedAt = p.sentAt.coerceAtMost(at)))
+                    val mentions = if (conv.isGroup) GroupMentions.resolve(text, p.mentions?.users.orEmpty()) else null
+                    messages.putMessage(target.copy(text = text, editedAt = p.sentAt.coerceAtMost(at), mentions = mentions?.encode()))
                 }
             }
             ChatPayload.KIND_DELETE -> {
                 val target = p.target?.let { messages.message(it) } ?: return null
                 if (target.conversationId == conv.id && target.senderId == env.senderId && !target.fromMe) {
-                    messages.putMessage(target.copy(deleted = true, text = null, sticker = null, attachment = null))
+                    messages.putMessage(target.copy(deleted = true, text = null, sticker = null, attachment = null, mentions = null, extra = null))
                     if (target.kind == ChatPayload.KIND_FILE) pruneMediaSoon()
                     if (target.kind == ChatPayload.KIND_REMINDER) cancelReminderSoon(target)
                 }
@@ -1544,6 +1567,8 @@ class ChatRepository @Inject constructor(
             )
         },
         senderId = senderId,
+        mentions = GroupMentions.decode(mentions),
+        art = if (kind == KIND_ART && !deleted) ChatArt.decode(extra) else null,
         linkPreview = if (kind == ChatPayload.KIND_TEXT) LinkPreview.decode(extra) else null,
         poll = if (kind == ChatPayload.KIND_POLL) PollState.decode(extra) else null,
         reminder = if (kind == ChatPayload.KIND_REMINDER) ReminderState.decode(extra) else null,
@@ -1564,6 +1589,7 @@ class ChatRepository @Inject constructor(
         const val STATUS_FAILED = "failed"
         const val STATUS_RECEIVED = "received"
         const val STATUS_SEEN = "seen"
+        const val KIND_ART = "chat_art"
         const val KIND_SYSTEM = "system"
         /** Conversation preview once everything in it has disappeared. */
         const val KIND_OPENED = "opened"

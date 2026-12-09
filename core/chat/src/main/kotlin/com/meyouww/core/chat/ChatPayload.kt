@@ -44,6 +44,8 @@ data class ChatPayload(
     val group: String? = null,
     /** For "link_preview": the card for a link in text message [target], made on the sender's phone. */
     val preview: LinkPreview? = null,
+    val art: ChatArt? = null,
+    val mentions: GroupMentions? = null,
     @SerialName("sent_at") val sentAt: Long,
 ) {
     val visible: Boolean get() = kind == KIND_TEXT || kind == KIND_STICKER || kind == KIND_FILE || kind == KIND_POLL || kind == KIND_REMINDER

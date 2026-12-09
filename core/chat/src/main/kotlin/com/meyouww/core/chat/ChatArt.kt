@@ -1,0 +1,50 @@
+package com.meyouww.core.chat
+
+import kotlinx.serialization.Serializable
+
+/** Points use thousandths of the chat viewport. The anchor keeps the mark with its message when scrolling. */
+@Serializable
+data class ChatPoint(val x: Int, val y: Int)
+
+@Serializable
+data class ChatArt(
+    val points: List<ChatPoint>,
+    val sticker: String? = null,
+    val anchor: String? = null,
+    /** Vertical location of the first point relative to the anchor's top, in thousandths of viewport height. */
+    val offset: Int = 0,
+) {
+    fun valid(): Boolean = points.size in 1..MAX_POINTS && points.all { it.x in 0..1000 && it.y in 0..1000 } &&
+        (anchor == null || anchor.length in 1..80) && offset in -10000..10000 &&
+        (sticker == null || (points.size == 1 && stickerKey.matches(sticker)))
+
+    fun encode(): String = ChatJson.encodeToString(serializer(), this)
+
+    companion object {
+        const val MAX_POINTS = 192
+        private val stickerKey = Regex("whity:[A-Za-z0-9_]{1,56}")
+        fun decode(value: String?): ChatArt? = value?.let {
+            runCatching { ChatJson.decodeFromString(serializer(), it) }.getOrNull()?.takeIf(ChatArt::valid)
+        }
+    }
+}
+
+@Serializable
+data class GroupMentions(val users: Map<String, String> = emptyMap()) {
+    fun encode(): String? = if (users.isEmpty()) null else ChatJson.encodeToString(serializer(), this)
+
+    companion object {
+        // A dot between handle characters belongs to the handle. A sentence-ending dot does not.
+        val token = Regex("""(?<![\w@./])@([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)*)(?![\w@])""")
+        val query = Regex("""(?<![\w@./])@([a-zA-Z0-9._]*)$""")
+
+        fun resolve(text: String, members: Map<String, String>): GroupMentions {
+            val handles = token.findAll(text).map { it.groupValues[1].lowercase() }.toSet()
+            return GroupMentions(members.filter { (handle, id) -> handle.length in 3..20 && id.length in 1..64 && handle in handles })
+        }
+
+        fun decode(value: String?): GroupMentions = value?.let {
+            runCatching { ChatJson.decodeFromString(serializer(), it) }.getOrNull()
+        } ?: GroupMentions()
+    }
+}

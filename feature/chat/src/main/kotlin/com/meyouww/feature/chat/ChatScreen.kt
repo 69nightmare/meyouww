@@ -151,6 +151,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.meyouww.core.chat.ChatArt
+import com.meyouww.core.chat.GroupMentions
 import com.meyouww.core.chat.ChatAttachment
 import com.meyouww.core.chat.ChatGroupMember
 import com.meyouww.core.chat.ChatMessage
@@ -276,6 +278,8 @@ fun ChatScreen(
     val crayon = MeyouwwTheme.crayon
     val conversation = state.conversation
     val isGroup = conversation?.isGroup == true
+    var artTool by rememberSaveable(conversation?.id) { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(artTool != null) { artTool = null }
     val name = conversation?.peerName?.ifBlank { null } ?: stringResource(if (isGroup) R.string.group_default_name else R.string.chat_friend)
     val amAdmin = members.any { it.userId == myId && it.admin }
     if (showPhoto) FullPhotoDialog(photo = peer?.avatar, caption = name, onDismiss = { showPhoto = false })
@@ -493,6 +497,12 @@ fun ChatScreen(
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     ChatTimeline(
                         timeline = timeline,
+                        artTool = artTool,
+                        onChooseSticker = { artTool = it },
+                        onArt = { mark ->
+                            viewModel.sendArt(mark)
+                            if (mark.sticker != null) artTool = null
+                        },
                         name = name,
                         mood = mood,
                         onOpenSafety = { onOpenSafety(conversation.peerId) },
@@ -551,7 +561,16 @@ fun ChatScreen(
                         WhityBuddy(width = 72.dp, cue = whityCue, description = peekLabel)
                     }
                 }
+                if (artTool != null) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(if (artTool == PEN) R.string.chat_draw_hint else R.string.chat_place_hint), modifier = Modifier.weight(1f))
+                        TextButton(onClick = { artTool = null }) { Text(stringResource(R.string.chat_art_done)) }
+                    }
+                }
                 Composer(
+                    mentionMembers = if (isGroup) members.filter { it.userId != myId } else emptyList(),
+                    onChatDraw = { artTool = PEN },
+                    onPlaceSticker = { artTool = it },
                     onMedia = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                     onPdf = { pickPdf.launch(arrayOf("application/pdf", MediaKind.DOCX, MediaKind.DOC)) },
                     onTyping = viewModel::onTyping,
@@ -671,6 +690,9 @@ internal fun ChatTimeline(
     modifier: Modifier = Modifier,
     /** Everyone in the chat by user ID (faces for who has seen a message, info, poll votes). */
     people: ChatPeople = emptyMap(),
+    artTool: String? = null,
+    onChooseSticker: (String) -> Unit = {},
+    onArt: (ChatArt) -> Unit = {},
     /** My poll: when voting closes (epoch ms). */
     onSetPollEnd: (ChatMessage, Long) -> Unit = { _, _ -> },
 ) {
@@ -685,7 +707,7 @@ internal fun ChatTimeline(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = rows.size)
     var shownRows by remember { mutableIntStateOf(rows.size) }
     LaunchedEffect(rows.size) {
-        if (rows.size > shownRows) listState.animateScrollToItem(rows.size)
+        if (rows.size > shownRows && artTool == null && (timeline.lastOrNull() as? TimelineItem.Message)?.message?.art == null) listState.animateScrollToItem(rows.size)
         shownRows = rows.size
     }
     // Show the typing Whity if the newest message was in view.
@@ -739,102 +761,116 @@ internal fun ChatTimeline(
     // About four fifths of the screen, whatever the phone.
     val maxBubble = (LocalConfiguration.current.screenWidthDp * 0.78f).dp.coerceIn(220.dp, 440.dp)
     val reducedMotion = LocalReducedMotion.current
-    LazyColumn(
-        state = listState,
-        modifier = modifier.chatDoodles(mood, crayon.outline),
-        contentPadding = PaddingValues(horizontal = if (crayon.living) 14.dp else 10.dp, vertical = 8.dp),
-    ) {
-        if (crayon.living) {
-            item(key = "e2ee", contentType = "notice") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                    SkyDayChip(
-                        stringResource(if (group) R.string.group_sky_e2ee else R.string.chat_sky_e2ee, name),
-                        icon = SkyIcons.Lock,
+    val marks = remember(timeline) { timeline.filterIsInstance<TimelineItem.Message>().mapNotNull { it.message.art } }
+    val anchorKeys = remember(timeline) {
+        timeline.filterIsInstance<TimelineItem.Message>()
+            .filter { it.message.art == null && it.message.kind != ChatRepository.KIND_SYSTEM }.mapTo(mutableSetOf()) { it.key }
+    }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Box(modifier) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().chatDoodles(mood, crayon.outline),
+            contentPadding = PaddingValues(horizontal = if (crayon.living) 14.dp else 10.dp, vertical = 8.dp),
+        ) {
+            if (crayon.living) {
+                item(key = "e2ee", contentType = "notice") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                        SkyDayChip(
+                            stringResource(if (group) R.string.group_sky_e2ee else R.string.chat_sky_e2ee, name),
+                            icon = SkyIcons.Lock,
+                            onClick = onOpenSafety,
+                        )
+                        if (disappearing) SkyDayChip(stringResource(R.string.chat_disappearing_notice))
+                    }
+                }
+            } else item(key = "e2ee", contentType = "notice") {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                ) {
+                    CrayonChip(
+                        text = stringResource(if (group) R.string.group_e2ee_notice else R.string.chat_e2ee_notice, name),
+                        fill = crayon.yellow,
                         onClick = onOpenSafety,
                     )
-                    if (disappearing) SkyDayChip(stringResource(R.string.chat_disappearing_notice))
+                    Text(
+                        stringResource(if (disappearing) R.string.chat_disappearing_notice else R.string.chat_kept_notice),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = crayon.textSoft,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
+                    )
                 }
             }
-        } else item(key = "e2ee", contentType = "notice") {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-            ) {
-                CrayonChip(
-                    text = stringResource(if (group) R.string.group_e2ee_notice else R.string.chat_e2ee_notice, name),
-                    fill = crayon.yellow,
-                    onClick = onOpenSafety,
-                )
-                Text(
-                    stringResource(if (disappearing) R.string.chat_disappearing_notice else R.string.chat_kept_notice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = crayon.textSoft,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp, start = 12.dp, end = 12.dp),
-                )
-            }
-        }
-        items(rows, key = { it.key }, contentType = { it.contentType }) { row ->
-            val motion = if (reducedMotion) {
-                Modifier
-            } else {
-                Modifier.animateItem(fadeInSpec = tween(220), placementSpec = spring(stiffness = Spring.StiffnessMediumLow), fadeOutSpec = tween(160))
-            }
-            val lit = if (highlightKey != null && row.key == highlightKey) {
-                Modifier.background(crayon.yellow.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-            } else {
-                Modifier
-            }
-            Box(motion.padding(top = row.gapAbove).then(lit)) {
-                when (row) {
-                    is ChatRow.Day -> DayChip(row.at)
-                    is ChatRow.Item -> when (val item = row.item) {
-                        is TimelineItem.Wallpaper -> WallpaperRow(item, name, mood)
-                        is TimelineItem.Message -> if (item.message.kind == ChatRepository.KIND_SYSTEM) {
-                            SystemRow(item.message, name, onOpenSafety = onOpenSafety)
-                        } else {
-                            SwipeToReply(enabled = !item.message.deleted, onReply = { onReply(item.message) }) {
-                                val quoted = item.message.replyTo?.let { byId[it]?.message }
-                                MessageRow(
-                                    message = item.message,
-                                    peerName = name,
-                                    quoted = quoted,
-                                    senderLabel = if (group && !item.message.fromMe && row.first) {
-                                        senderNames[item.message.senderId]?.ifBlank { null } ?: someone
-                                    } else {
-                                        null
-                                    },
-                                    quotedName = if (group) quoted?.let { senderNames[it.senderId] } else null,
-                                    myId = myId,
-                                    onVote = { choices -> onVote(item.message, choices) },
-                                    onStar = { onStar(item.message) },
-                                    mood = mood,
-                                    tail = row.tail,
-                                    first = row.first,
-                                    group = group,
-                                    people = people,
-                                    onInfo = { infoFor = item.message.id },
-                                    onShowVotes = { votesFor = item.message.id },
-                                    onSetTimer = { timerFor = item.message.id },
-                                    showStatus = item.key == lastMine,
-                                    maxBubble = maxBubble,
-                                    disappearing = disappearing,
-                                    onReact = { emoji -> onReact(item.message, emoji) },
-                                    onReply = { onReply(item.message) },
-                                    onEdit = { onEdit(item.message) },
-                                    onDelete = { onDelete(item.message) },
-                                    onRetry = { onRetry(item.message) },
-                                    onSave = { onSave(item.message) },
-                                )
+            items(rows, key = { it.key }, contentType = { it.contentType }) { row ->
+                val motion = if (reducedMotion) {
+                    Modifier
+                } else {
+                    Modifier.animateItem(fadeInSpec = tween(220), placementSpec = spring(stiffness = Spring.StiffnessMediumLow), fadeOutSpec = tween(160))
+                }
+                val lit = if (highlightKey != null && row.key == highlightKey) {
+                    Modifier.background(crayon.yellow.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                } else {
+                    Modifier
+                }
+                Box(motion.padding(top = row.gapAbove).then(lit)) {
+                    when (row) {
+                        is ChatRow.Day -> DayChip(row.at)
+                        is ChatRow.Item -> when (val item = row.item) {
+                            is TimelineItem.Wallpaper -> WallpaperRow(item, name, mood)
+                            is TimelineItem.Message -> if (item.message.kind == ChatRepository.KIND_SYSTEM) {
+                                SystemRow(item.message, name, onOpenSafety = onOpenSafety)
+                            } else {
+                                SwipeToReply(enabled = !item.message.deleted, onReply = { onReply(item.message) }) {
+                                    val quoted = item.message.replyTo?.let { byId[it]?.message }
+                                    MessageRow(
+                                        message = item.message,
+                                        peerName = name,
+                                        quoted = quoted,
+                                        senderLabel = if (group && !item.message.fromMe && row.first) {
+                                            senderNames[item.message.senderId]?.ifBlank { null } ?: someone
+                                        } else {
+                                            null
+                                        },
+                                        quotedName = if (group) quoted?.let { senderNames[it.senderId] } else null,
+                                        myId = myId,
+                                        onVote = { choices -> onVote(item.message, choices) },
+                                        onStar = { onStar(item.message) },
+                                        mood = mood,
+                                        tail = row.tail,
+                                        first = row.first,
+                                        group = group,
+                                        people = people,
+                                        onInfo = { infoFor = item.message.id },
+                                        onShowVotes = { votesFor = item.message.id },
+                                        onLocateArt = {
+                                            val anchor = item.message.art?.anchor
+                                            val index = rows.indexOfFirst { it.key == anchor }
+                                            if (index >= 0 || anchor == "e2ee") scope.launch { listState.scrollToItem(index + 1) }
+                                        },
+                                        onSetTimer = { timerFor = item.message.id },
+                                        showStatus = item.key == lastMine,
+                                        maxBubble = maxBubble,
+                                        disappearing = disappearing,
+                                        onReact = { emoji -> onReact(item.message, emoji) },
+                                        onReply = { onReply(item.message) },
+                                        onEdit = { onEdit(item.message) },
+                                        onDelete = { onDelete(item.message) },
+                                        onRetry = { onRetry(item.message) },
+                                        onSave = { onSave(item.message) },
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+            if (peerTyping) {
+                item(key = "typing", contentType = "typing") { TypingRow(name) }
+            }
         }
-        if (peerTyping) {
-            item(key = "typing", contentType = "typing") { TypingRow(name) }
-        }
+        ChatArtLayer(marks, anchorKeys, listState, artTool, onArt, onChooseSticker)
     }
 }
 
@@ -1191,6 +1227,7 @@ private fun MessageRow(
     group: Boolean = false,
     people: ChatPeople = emptyMap(),
     onInfo: () -> Unit = {},
+    onLocateArt: () -> Unit = {},
     onShowVotes: () -> Unit = {},
     onSetTimer: () -> Unit = {},
 ) {
@@ -1226,6 +1263,7 @@ private fun MessageRow(
                 onClick = {
                     when {
                         message.status == ChatRepository.STATUS_FAILED -> onRetry()
+                        message.art != null -> onLocateArt()
                         attachment == null || local == null -> Unit
                         attachment.kind == MediaKind.Image -> fullImage = true
                         attachment.kind == MediaKind.Audio -> VoicePlayer.toggle(message.id, local)
@@ -1344,12 +1382,15 @@ private fun MessageRow(
                         )
                     }
                     val plainText = !message.deleted && attachment == null && message.poll == null && message.reminder == null
+                    if (group && !mine && myId != null && myId in message.mentions.users.values) {
+                        Text(stringResource(R.string.chat_mentioned_you), color = ink, style = MaterialTheme.typography.labelSmall)
+                    }
                     if (plainText && crayon.living && message.linkPreview == null) {
                         // Living Sky: a short message keeps its time beside it, not on a line of its own.
-                        TextWithMeta(message.text.orEmpty(), ink, meta)
+                        TextWithMeta(message.text.orEmpty(), ink, meta, message.mentions)
                     } else {
                         if (plainText) {
-                            LinkedText(message.text.orEmpty(), ink)
+                            LinkedText(message.text.orEmpty(), ink, mentions = message.mentions)
                             message.linkPreview?.let { LinkPreviewCard(it, ink) }
                         }
                         Box(Modifier.align(Alignment.End)) { meta() }
@@ -1715,6 +1756,9 @@ internal fun Composer(
     onCancelContext: () -> Unit,
     onSend: (String) -> Unit,
     onSticker: (String) -> Unit,
+    onChatDraw: (() -> Unit)? = null,
+    onPlaceSticker: (String) -> Unit = {},
+    mentionMembers: List<ChatGroupMember> = emptyList(),
     /** Null in a group (doodles and wallpapers go to one person). */
     onDraw: (() -> Unit)?,
     onPhoto: (() -> Unit)?,
@@ -1802,12 +1846,28 @@ internal fun Composer(
         // The tray takes the height its contents need, so nothing hides behind a scroll. Only on
         // very short screens (landscape, huge text) does the cap below kick in and let it scroll.
         val trayMax = (LocalConfiguration.current.screenHeightDp * 0.6f).dp.coerceAtLeast(260.dp)
+        val mention = GroupMentions.query.find(text)
+        if (mention != null && mentionMembers.isNotEmpty()) {
+            val query = mention.groupValues[1]
+            val matches = mentionMembers.filter {
+                it.username != null && (it.name.contains(query, true) || it.username.orEmpty().contains(query, true))
+            }
+            if (matches.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(matches, key = { it.userId }) { member ->
+                    CrayonChip("${member.name} @${member.username}", fill = crayon.lilac, onClick = {
+                        val replacement = text.replaceRange(mention.range, "@${member.username} ")
+                        if (replacement.length <= 4000) text = replacement
+                    })
+                }
+            }
+        }
         if (crayon.living && tray) {
             fun go(action: () -> Unit): () -> Unit = {
                 tray = false
                 action()
             }
             val tiles = listOfNotNull(
+                onChatDraw?.let { SkyTrayTile(stringResource(R.string.chat_draw_here), SkyIcons.Pencil, SkyTone.Mint, go(it)) },
                 onMedia?.let { SkyTrayTile(stringResource(R.string.chat_sky_tile_media), SkyIcons.Image, SkyTone.Blue, go(it)) },
                 onPdf?.let { SkyTrayTile(stringResource(R.string.chat_sky_tile_pdf), SkyIcons.File, SkyTone.Butter, go(it)) },
                 onDraw?.let { SkyTrayTile(stringResource(R.string.chat_sky_tile_doodle), SkyIcons.Pencil, SkyTone.Pink, go(it)) },
@@ -1825,6 +1885,7 @@ internal fun Composer(
                     tray = false
                     onSticker("whity:" + sticker.name)
                 },
+                onPlace = { sticker -> tray = false; onPlaceSticker("whity:" + sticker.name) },
                 onDismiss = { tray = false },
             ) {
                 if (showSound) {
@@ -1851,6 +1912,7 @@ internal fun Composer(
                 seed = 87,
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onChatDraw != null) CrayonChip(stringResource(R.string.chat_draw_here), fill = crayon.lilac, onClick = { tray = false; onChatDraw() })
                     if (onMedia != null) {
                         CrayonChip(stringResource(R.string.chat_attach_media), fill = crayon.peach, onClick = {
                             tray = false
@@ -1926,6 +1988,7 @@ internal fun Composer(
         }
         AnimatedVisibility(visible = stickers, enter = panelEnter, exit = panelExit) {
             StickerPicker(
+                onPlace = { sticker -> stickers = false; onPlaceSticker("whity:" + sticker.name) },
                 onPick = { sticker ->
                     stickers = false
                     onSticker("whity:" + sticker.name)
@@ -2425,7 +2488,7 @@ private fun TypingRow(name: String) {
 
 /** Whity packs: a tab per pack (its first sticker and name) and a grid of that pack. */
 @Composable
-private fun StickerPicker(onPick: (WhitySticker) -> Unit) {
+private fun StickerPicker(onPlace: (WhitySticker) -> Unit, onPick: (WhitySticker) -> Unit) {
     val crayon = MeyouwwTheme.crayon
     val packs = WhityPacks.all
     var selected by rememberSaveable { mutableStateOf(packs.first().first) }
@@ -2476,7 +2539,7 @@ private fun StickerPicker(onPick: (WhitySticker) -> Unit) {
                     sticker,
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClickLabel = stringResource(sticker.label)) { onPick(sticker) },
+                        .combinedClickable(onClickLabel = stringResource(sticker.label), onLongClickLabel = stringResource(R.string.chat_place_sticker), onLongClick = { onPlace(sticker) }, onClick = { onPick(sticker) }),
                     size = 72.dp,
                 )
             }
