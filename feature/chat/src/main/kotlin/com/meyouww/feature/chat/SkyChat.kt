@@ -353,6 +353,7 @@ internal fun SkyDeliveryLight(lamps: List<Pair<Color, Boolean>>, label: String, 
 internal fun SkyComposerBar(
     text: String,
     onTextChange: (String) -> Unit,
+    onPencil: (() -> Unit)?,
     onFocused: () -> Unit,
     trayOpen: Boolean,
     onPlus: () -> Unit,
@@ -404,6 +405,9 @@ internal fun SkyComposerBar(
                 .onFocusChanged { if (it.isFocused) onFocused() }
                 .semantics { contentDescription = hint },
         )
+        if (onPencil != null) {
+            SkyIconButton(SkyIcons.Pencil, stringResource(R.string.chat_draw_here), onPencil, size = SkyIconSize.Small)
+        }
         action()
     }
 }

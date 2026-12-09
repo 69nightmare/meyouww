@@ -14,6 +14,38 @@ class ChatArtTest {
         assertThat(art.copy(points = List(193) { ChatPoint(1, 2) }, sticker = null).valid()).isFalse()
     }
 
+    @Test fun drawingKeepsStylesAnchorsAndLegacyMessages() {
+        val dot = ChatArt(listOf(ChatPoint(350, 400)), anchor = "m:x")
+        val blue = dot.copy(color = 0xFF1666CC.toInt(), width = 8, rowY = 500, aspect = 1800)
+        val drawing = ChatDrawing(listOf(dot, blue))
+        val payload = ChatPayload(id = "art", kind = "text", text = "Drew on the chat", art = dot, drawing = drawing, sentAt = 3)
+        assertThat(ChatPayload.decode(ChatPayload.encode(payload))?.drawing).isEqualTo(drawing)
+        assertThat(ChatDrawing.decode(drawing.encode())).isEqualTo(drawing)
+        assertThat(ChatDrawing.decode(dot.encode())?.marks).containsExactly(dot)
+        assertThat(ChatDrawing(listOf(blue.copy(width = 0))).valid()).isFalse()
+        assertThat(ChatDrawing(listOf(blue.copy(color = 0))).valid()).isFalse()
+        assertThat(ChatDrawing(List(ChatDrawing.MAX_MARKS + 1) { dot }).valid()).isFalse()
+    }
+
+    @Test fun largestDrawingFitsExistingEncryptedEnvelope() {
+        val stroke = ChatArt(List(ChatArt.MAX_POINTS) { ChatPoint(1000, 1000) }, anchor = "m:" + "a".repeat(78),
+            offset = -10000, rowY = -100000, aspect = 20000, width = 12)
+        val drawing = ChatDrawing(List(ChatDrawing.MAX_MARKS) { stroke })
+        assertThat(drawing.valid()).isTrue()
+        val message = ChatPayload(id = "a".repeat(36), group = "g".repeat(36), kind = "text", text = "Drew on the chat",
+            art = stroke, drawing = drawing, sentAt = Long.MAX_VALUE)
+        // The database permits 200,000 base64 characters per envelope. Reserve 4 KiB for Signal headers.
+        val bytes = Padding.pad(ChatPayload.encode(message).toByteArray()).size + 4096
+        assertThat(4 * ((bytes + 2) / 3)).isLessThan(200000)
+    }
+
+    @Test fun drawingRemovalIsSilentAndScopedToADrawing() {
+        val control = ChatPayload(id = "d", kind = "delete", group = "g", target = "drawing-id", removeDrawing = true, sentAt = 3)
+        assertThat(ChatPayload.decode(ChatPayload.encode(control))).isEqualTo(control)
+        assertThat(control.visible).isFalse()
+        assertThat(control.copy(removeDrawing = false).removeDrawing).isFalse()
+    }
+
     @Test fun mentionsMatchWholeHandlesAndKeepMemberIdentity() {
         val members = mapOf("sam.k" to "user-a", "sam" to "user-b", "alice" to "user-c")
         val mentions = GroupMentions.resolve("Hi @Sam.K. Email x@alice.org or ask @unknown.", members)

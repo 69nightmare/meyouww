@@ -45,6 +45,8 @@ data class ChatPayload(
     /** For "link_preview": the card for a link in text message [target], made on the sender's phone. */
     val preview: LinkPreview? = null,
     val art: ChatArt? = null,
+    val drawing: ChatDrawing? = null,
+    val removeDrawing: Boolean = false,
     val mentions: GroupMentions? = null,
     @SerialName("sent_at") val sentAt: Long,
 ) {

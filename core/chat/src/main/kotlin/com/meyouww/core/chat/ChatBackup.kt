@@ -254,6 +254,7 @@ class ChatBackup @Inject constructor(
                         } else {
                             m.status
                         }
+                        if (m.kind == ChatRepository.KIND_ART && dao.drawingRemoved(conversation, m.id)) return@mapNotNull null
                         m.copy(conversationId = conversation, status = status)
                     }
                     rows.chunked(400).forEach { chunk -> added += dao.insertMessagesIfNew(chunk).count { it != -1L } }

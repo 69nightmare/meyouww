@@ -414,4 +414,21 @@
     <string name="chat_sticker_gesture">Tap to send · Hold to place on chat</string>
     <string name="chat_place_sticker">Place on chat</string>
     <string name="chat_mentioned_you">Mentioned you</string>
+    <string name="ink_rose">Rose</string>
+    <string name="ink_black">Black</string>
+    <string name="ink_white">White</string>
+    <string name="ink_blue">Blue</string>
+    <string name="ink_green">Green</string>
+    <string name="ink_gold">Gold</string>
+    <string name="ink_pen">Pen</string>
+    <string name="ink_eraser">Eraser</string>
+    <string name="ink_scroll">Scroll</string>
+    <string name="ink_width">%1$d dp</string>
+    <string name="ink_reset">Reset</string>
+    <string name="ink_remove">Delete drawing</string>
+    <string name="ink_for_me">Delete for me</string>
+    <string name="ink_for_all">Delete for everyone</string>
+    <string name="ink_draw_over">Draw over this</string>
+    <string name="ink_erase_hint">Erase draft strokes, or tap a sent drawing for deletion options.</string>
+    <string name="ink_limit">Send this drawing before adding more strokes.</string>
 </resources>
