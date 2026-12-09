@@ -184,7 +184,7 @@ internal fun ChatArtLayer(
         Canvas(Modifier.fillMaxSize()) {
             for (mark in all) {
                 if (mark.sticker != null) continue
-                val row = visibleRows[mark.anchor]
+                val row = mark.anchor?.let { visibleRows[it] }
                 if (row == null && mark.anchor != null) continue
                 val color = Color(mark.color)
                 val line = mark.width.dp.toPx()
@@ -200,7 +200,7 @@ internal fun ChatArtLayer(
         }
         for (mark in all) {
             val sticker = stickerFor(mark.sticker) ?: continue
-            val row = visibleRows[mark.anchor]
+            val row = mark.anchor?.let { visibleRows[it] }
             if (row == null && mark.anchor != null) continue
             val at = mark.position(mark.points.first(), bounds, row, layout.viewportStartOffset)
             Sticker(sticker, size = 60.dp, modifier = Modifier.offset {
