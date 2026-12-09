@@ -22,6 +22,11 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.31.1: chat drawing controls
+
+- The drawing toolbar and deletion options follow the active chat theme. Tool icons, ink swatches and stroke widths show your current choice.
+- The pencil sits next to the message action in all three themes. Opening the editor and pressing buttons respects Reduce Motion.
+
 ## v0.31.0: shared drawing editor
 
 - Tap the pencil in a personal or group chat. Pick a colour and line width, draw on a message, and tap Send to share the finished drawing. Scroll lets you move between messages while composing.

@@ -118,6 +118,18 @@ adb shell cmd uimode night yes
 preview partner; shot 23_chat_partner_phone_dark_mode 4
 adb shell cmd uimode night no
 
+# Open the real drawing controls on each chat skin. Verify both tool switching and return to typing.
+for look in Sky Pastel Crayon; do
+  adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es look "$look" >/dev/null
+  sleep 3
+  tap_text "Draw on chat" || exit 1
+  tap_text "Eraser" || exit 1
+  shot "24_drawing_${look}_eraser" 1
+  tap_text "Pen" || exit 1
+  shot "25_drawing_${look}_pen" 1
+  tap_text "Cancel" || exit 1
+done
+
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION" -A20 "$OUT/logcat.txt" | grep -q "$PKG"; then
   echo "The app crashed:"; grep -E "FATAL EXCEPTION" -A30 "$OUT/logcat.txt"

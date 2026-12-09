@@ -58,6 +58,7 @@ object SkyIcons {
     val Mute by lazy { icon("Mute", "M4 10v4h4l5 4V6L8 10zM17 9.5l4 5M21 9.5l-4 5") }
     val Bars by lazy { icon("Bars", "M6 20V11M12 20V4M18 20v-6") }
     val Marker by lazy { icon("Marker", "M14 4l6 6-8.5 8.5H6v-5.5zM4 21h16") }
+    val Scroll by lazy { icon("Scroll", "M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4") }
     val Eraser by lazy { icon("Eraser", "M4 15l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19H7zM9 10l6 6M12 19h8") }
     val Shapes by lazy { icon("Shapes", "M4 8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M13.5 12h5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1 -1.5 1.5h-5a1.5 1.5 0 0 1 -1.5 -1.5v-5a1.5 1.5 0 0 1 1.5 -1.5z") }
     val Text by lazy { icon("Text", "M5 6h14M12 6v13M9 19h6") }
