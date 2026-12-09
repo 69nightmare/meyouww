@@ -13,18 +13,41 @@ data class ChatArt(
     val anchor: String? = null,
     /** Vertical location of the first point relative to the anchor's top, in thousandths of viewport height. */
     val offset: Int = 0,
+    val color: Int = DEFAULT_INK,
+    val width: Int = 3,
+    /** Row-relative origin and source height / width (thousandths); absent on v0.30 marks. */
+    val rowY: Int? = null,
+    val aspect: Int? = null,
 ) {
     fun valid(): Boolean = points.size in 1..MAX_POINTS && points.all { it.x in 0..1000 && it.y in 0..1000 } &&
         (anchor == null || anchor.length in 1..80) && offset in -10000..10000 &&
+        width in 1..12 && color.ushr(24) == 255 && (aspect == null || aspect in 1..20000) &&
+        (rowY == null || rowY in -100000..100000) &&
         (sticker == null || (points.size == 1 && stickerKey.matches(sticker)))
 
     fun encode(): String = ChatJson.encodeToString(serializer(), this)
 
     companion object {
+        const val DEFAULT_INK = 0xFFBE326C.toInt()
         const val MAX_POINTS = 192
         private val stickerKey = Regex("whity:[A-Za-z0-9_]{1,56}")
         fun decode(value: String?): ChatArt? = value?.let {
             runCatching { ChatJson.decodeFromString(serializer(), it) }.getOrNull()?.takeIf(ChatArt::valid)
+        }
+    }
+}
+
+/** A Send is one message with its own ID. Adding ink over an earlier drawing creates a separate layer. */
+@Serializable
+data class ChatDrawing(val marks: List<ChatArt>) {
+    fun valid() = marks.size in 1..MAX_MARKS && marks.all(ChatArt::valid)
+    fun encode(): String = ChatJson.encodeToString(serializer(), this)
+
+    companion object {
+        const val MAX_MARKS = 24
+        fun decode(raw: String?): ChatDrawing? = raw?.let {
+            runCatching { ChatJson.decodeFromString(serializer(), it) }.getOrNull()?.takeIf(ChatDrawing::valid)
+                ?: ChatArt.decode(it)?.let { mark -> ChatDrawing(listOf(mark)) }
         }
     }
 }

@@ -214,8 +214,21 @@ interface CryptoDao {
     fun deletePeerDevices(peerId: String)
 }
 
+/** A removal can reach this phone before the drawing, especially from a third group member. */
+@Entity(tableName = "drawing_removals", primaryKeys = ["conversationId", "messageId"])
+data class DrawingRemoval(val conversationId: String, val messageId: String)
+
 @Dao
 interface MessageDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun rememberRemoval(row: DrawingRemoval)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM drawing_removals WHERE conversationId = :chat AND messageId = :id)")
+    suspend fun drawingRemoved(chat: String, id: String): Boolean
+
+    @Query("UPDATE messages SET deleted = 1, extra = NULL, text = NULL, sticker = NULL, kind = :kind WHERE conversationId = :chat AND id = :id AND kind = 'chat_art'")
+    suspend fun removeDrawing(chat: String, id: String, kind: String)
+
     /** Pinned chats first, then the newest. */
     @Query("SELECT * FROM conversations ORDER BY CASE WHEN pinnedAt IS NULL THEN 1 ELSE 0 END, lastAt DESC")
     fun observeConversations(): Flow<List<ConversationRow>>
@@ -263,13 +276,13 @@ interface MessageDao {
     suspend fun setMuted(id: String, muted: Boolean)
 
     @Query(
-        "SELECT * FROM messages WHERE conversationId = :conversationId " +
+        "SELECT * FROM messages WHERE conversationId = :conversationId AND kind != 'hidden_art' " +
             "ORDER BY CASE WHEN seq IS NULL THEN 1 ELSE 0 END, seq, sentAt",
     )
     fun observeMessages(conversationId: String): Flow<List<MessageRow>>
 
     @Query(
-        "SELECT * FROM messages WHERE conversationId = :conversationId AND fromMe = 0 AND kind != 'system' " +
+        "SELECT * FROM messages WHERE conversationId = :conversationId AND fromMe = 0 AND kind NOT IN ('system','hidden_art') " +
             "ORDER BY sentAt DESC LIMIT :limit",
     )
     suspend fun recentIncoming(conversationId: String, limit: Int): List<MessageRow>
@@ -320,7 +333,7 @@ interface MessageDao {
     )
     suspend fun purgeSeen(conversationId: String, deliveredBefore: Long, sentBefore: Long): Int
 
-    @Query("SELECT * FROM messages WHERE conversationId = :conversationId AND kind != 'system' ORDER BY sentAt DESC LIMIT 1")
+    @Query("SELECT * FROM messages WHERE conversationId = :conversationId AND kind NOT IN ('system','hidden_art') ORDER BY sentAt DESC LIMIT 1")
     suspend fun newest(conversationId: String): MessageRow?
 
     @Query("UPDATE conversations SET lastText = :text, lastKind = :kind, lastFromMe = :fromMe WHERE id = :id")
@@ -410,9 +423,9 @@ interface MessageDao {
     entities = [
         KvRow::class, PreKeyRow::class, SignedPreKeyRow::class, KyberPreKeyRow::class, SessionRow::class,
         IdentityRow::class, PeerDeviceRow::class, ConversationRow::class, MessageRow::class, OutboxRow::class,
-        GroupMemberRow::class,
+        GroupMemberRow::class, DrawingRemoval::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -447,6 +460,12 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS drawing_removals (conversationId TEXT NOT NULL, messageId TEXT NOT NULL, PRIMARY KEY(conversationId, messageId))")
+            }
+        }
+
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE messages ADD COLUMN mentions TEXT DEFAULT NULL")
@@ -473,7 +492,7 @@ object ChatDatabaseModule {
         System.loadLibrary("sqlcipher")
         return Room.databaseBuilder(context, ChatDatabase::class.java, DatabaseKey.CHAT_DATABASE_NAME)
             .openHelperFactory(SupportOpenHelperFactory(key.passphrase()))
-            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5, ChatDatabase.MIGRATION_5_6)
+            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5, ChatDatabase.MIGRATION_5_6, ChatDatabase.MIGRATION_6_7)
             .build()
     }
 

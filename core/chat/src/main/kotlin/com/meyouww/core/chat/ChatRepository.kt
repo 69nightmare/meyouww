@@ -124,7 +124,7 @@ data class ChatMessage(
     val starred: Boolean = false,
     /** Mine: who it went to, and when each person got it and saw it (empty for theirs). */
     val receipts: Map<String, MemberReceipt> = emptyMap(),
-    val art: ChatArt? = null,
+    val drawing: ChatDrawing? = null,
     val mentions: GroupMentions = GroupMentions(),
 )
 
@@ -279,11 +279,11 @@ class ChatRepository @Inject constructor(
         return GroupMentions.resolve(text, handles)
     }
 
-    suspend fun sendArt(chatId: String, art: ChatArt): String? = io {
-        if (!art.valid()) return@io null
+    suspend fun sendDrawing(chatId: String, drawing: ChatDrawing): String? = io {
+        if (!drawing.valid()) return@io null
         // Older phones display this ordinary text message.
-        val label = if (art.sticker == null) "Drew on the chat" else "Placed a sticker on the chat"
-        queueVisible(chatId, ChatPayload.KIND_TEXT, label, null, null, art)
+        val label = if (drawing.marks.singleOrNull()?.sticker == null) "Drew on the chat" else "Placed a sticker on the chat"
+        queueVisible(chatId, ChatPayload.KIND_TEXT, label, null, null, drawing)
     }
 
     suspend fun sendSticker(conversationId: String, sticker: String, replyTo: String? = null): String? = io {
@@ -361,10 +361,33 @@ class ChatRepository @Inject constructor(
         queueControl(conversationId, ChatPayload(id = newId(), kind = ChatPayload.KIND_EDIT, target = messageId, text = clean, mentions = mentions, sentAt = at))
     }
 
+    suspend fun removeDrawing(chatId: String, id: String, everyone: Boolean): Unit = io {
+        db.withTransaction {
+            val target = messages.message(id) ?: return@withTransaction
+            if (target.conversationId != chatId || target.kind != KIND_ART || target.deleted) return@withTransaction
+            val conv = messages.conversation(chatId) ?: return@withTransaction
+            applyDrawingRemoval(chatId, id, hide = !everyone)
+            if (everyone) {
+                val control = ChatPayload(id = newId(), kind = ChatPayload.KIND_DELETE, target = id, removeDrawing = true, sentAt = now())
+                messages.putOutbox(OutboxRow(control.id, chatId, conv.peerId, ChatPayload.encode(control), now(), 0))
+            }
+        }
+        if (everyone) {
+            scheduler.send()
+            deliverSoon()
+        }
+    }
+
+    private suspend fun applyDrawingRemoval(chatId: String, id: String, hide: Boolean) {
+        messages.rememberRemoval(DrawingRemoval(chatId, id))
+        messages.removeDrawing(chatId, id, if (hide) "hidden_art" else KIND_ART)
+        refreshPreview(chatId)
+    }
+
     /** Deletes for everyone. */
     suspend fun delete(conversationId: String, messageId: String): Unit = io {
         val target = messages.message(messageId) ?: return@io
-        if (!target.fromMe || target.deleted) return@io
+        if (!target.fromMe || target.deleted || target.conversationId != conversationId) return@io
         messages.putMessage(target.copy(deleted = true, text = null, sticker = null, attachment = null, mentions = null, extra = null))
         if (target.kind == ChatPayload.KIND_REMINDER) cancelReminderSoon(target)
         val pending = messages.outbox(messageId)
@@ -445,6 +468,10 @@ class ChatRepository @Inject constructor(
         val removed = messages.purgeSeen(conversationId, deliveredBefore = at - DAY, sentBefore = at - WEEK)
         if (removed == 0) return@io
         pruneMediaSoon()
+        refreshPreview(conversationId)
+    }
+
+    private suspend fun refreshPreview(conversationId: String) {
         val newest = messages.newest(conversationId)
         if (newest == null) {
             messages.setPreview(conversationId, null, KIND_OPENED, false)
@@ -486,18 +513,18 @@ class ChatRepository @Inject constructor(
 
     suspend fun setReadReceipts(on: Boolean): Unit = io { crypto.putKv(KvRow(K_READ_RECEIPTS, byteArrayOf(if (on) 1 else 0))) }
 
-    private suspend fun queueVisible(conversationId: String, kind: String, text: String?, sticker: String?, replyTo: String?, art: ChatArt? = null): String? {
+    private suspend fun queueVisible(conversationId: String, kind: String, text: String?, sticker: String?, replyTo: String?, drawing: ChatDrawing? = null): String? {
         val conv = messages.conversation(conversationId) ?: return null
         val me = myId() ?: return null
         val id = newId()
         val at = now()
         val mentions = if (conv.isGroup && text != null && '@' in text) mentionsFor(conversationId, text) else null
-        val localKind = if (art != null) KIND_ART else kind
-        val payload = ChatPayload(id = id, kind = kind, text = text, sticker = sticker, replyTo = replyTo, sentAt = at, art = art, mentions = mentions)
+        val localKind = if (drawing != null) KIND_ART else kind
+        val payload = ChatPayload(id = id, kind = kind, text = text, sticker = sticker, replyTo = replyTo, sentAt = at, art = drawing?.marks?.first(), drawing = drawing, mentions = mentions)
         db.withTransaction {
             messages.putMessage(
                 MessageRow(
-                    id = id, conversationId = conversationId, fromMe = true, senderId = me, kind = localKind, text = text, extra = art?.encode(), mentions = mentions?.encode(),
+                    id = id, conversationId = conversationId, fromMe = true, senderId = me, kind = localKind, text = text, extra = drawing?.encode(), mentions = mentions?.encode(),
                     sticker = sticker, replyTo = replyTo, status = STATUS_SENDING, seq = null, sentAt = at,
                     editedAt = null, deleted = false, reactions = "{}",
                 ),
@@ -1272,12 +1299,15 @@ class ChatRepository @Inject constructor(
                 val text = p.text?.take(ChatPayload.MAX_TEXT)
                 if (p.kind == ChatPayload.KIND_TEXT && text.isNullOrBlank()) return null
                 val sticker = p.sticker?.take(64)
-                val art = p.art?.takeIf { p.kind == ChatPayload.KIND_TEXT && it.valid() }
-                val localKind = if (art != null) KIND_ART else p.kind
+                val drawing = if (p.kind == ChatPayload.KIND_TEXT) {
+                    p.drawing?.takeIf(ChatDrawing::valid) ?: p.art?.takeIf(ChatArt::valid)?.let { ChatDrawing(listOf(it)) }
+                } else null
+                if (drawing != null && messages.drawingRemoved(conv.id, p.id)) return null
+                val localKind = if (drawing != null) KIND_ART else p.kind
                 val mentions = if (conv.isGroup && p.kind == ChatPayload.KIND_TEXT) GroupMentions.resolve(text.orEmpty(), p.mentions?.users.orEmpty()) else null
                 messages.putMessage(
                     MessageRow(
-                        id = p.id, conversationId = conv.id, fromMe = false, senderId = env.senderId, kind = localKind, extra = art?.encode(), mentions = mentions?.encode(),
+                        id = p.id, conversationId = conv.id, fromMe = false, senderId = env.senderId, kind = localKind, extra = drawing?.encode(), mentions = mentions?.encode(),
                         text = if (p.kind == ChatPayload.KIND_TEXT) text else null,
                         sticker = if (p.kind == ChatPayload.KIND_STICKER) sticker else null,
                         replyTo = p.replyTo, status = STATUS_RECEIVED, seq = env.seq,
@@ -1319,6 +1349,16 @@ class ChatRepository @Inject constructor(
                 }
             }
             ChatPayload.KIND_DELETE -> {
+                if (p.removeDrawing) {
+                    val id = p.target?.takeIf { runCatching { UUID.fromString(it).toString() == it }.getOrDefault(false) } ?: return null
+                    db.withTransaction {
+                        val row = messages.message(id)
+                        if (row == null || (row.conversationId == conv.id && row.kind == KIND_ART)) {
+                            applyDrawingRemoval(conv.id, id, hide = false)
+                        }
+                    }
+                    return null
+                }
                 val target = p.target?.let { messages.message(it) } ?: return null
                 if (target.conversationId == conv.id && target.senderId == env.senderId && !target.fromMe) {
                     messages.putMessage(target.copy(deleted = true, text = null, sticker = null, attachment = null, mentions = null, extra = null))
@@ -1568,7 +1608,7 @@ class ChatRepository @Inject constructor(
         },
         senderId = senderId,
         mentions = GroupMentions.decode(mentions),
-        art = if (kind == KIND_ART && !deleted) ChatArt.decode(extra) else null,
+        drawing = if (kind == KIND_ART && !deleted) ChatDrawing.decode(extra) else null,
         linkPreview = if (kind == ChatPayload.KIND_TEXT) LinkPreview.decode(extra) else null,
         poll = if (kind == ChatPayload.KIND_POLL) PollState.decode(extra) else null,
         reminder = if (kind == ChatPayload.KIND_REMINDER) ReminderState.decode(extra) else null,

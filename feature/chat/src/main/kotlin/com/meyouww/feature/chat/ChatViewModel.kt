@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.meyouww.core.chat.ChatConversation
 import com.meyouww.core.chat.ChatGroupMember
 import com.meyouww.core.chat.GroupChange
+import com.meyouww.core.chat.ChatArt
+import com.meyouww.core.chat.ChatDrawing
 import com.meyouww.core.chat.ChatMessage
 import com.meyouww.core.chat.ChatRepository
 import com.meyouww.core.chat.ChatScheduler
@@ -99,6 +101,7 @@ class ChatViewModel @Inject constructor(
     private val notifications: ChatNotifications,
     private val presence: PresenceRepository,
     private val inbox: ChatInbox,
+    private val saved: androidx.lifecycle.SavedStateHandle,
     prefs: AppPreferences,
 ) : ViewModel() {
 
@@ -322,10 +325,54 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    /** A sticker, as a reply if one was being written. */
-    fun sendArt(art: com.meyouww.core.chat.ChatArt) {
+    val drawingDraft = saved.getStateFlow("drawingDraft", "")
+    private val _sendingDrawing = MutableStateFlow(false)
+    val sendingDrawing = _sendingDrawing.asStateFlow()
+
+    fun addStroke(mark: ChatArt) {
+        updateDraft(ChatDrawing.decode(drawingDraft.value)?.marks.orEmpty() + mark)
+    }
+
+    fun eraseStroke(mark: ChatArt) {
+        val marks = ChatDrawing.decode(drawingDraft.value)?.marks?.toMutableList() ?: return
+        val index = marks.lastIndexOf(mark)
+        if (index >= 0) {
+            marks.removeAt(index)
+            updateDraft(marks)
+        }
+    }
+
+    fun updateDraft(marks: List<ChatArt>) {
+        if (_sendingDrawing.value) return
+        if (marks.size > ChatDrawing.MAX_MARKS) {
+            _state.update { it.copy(note = R.string.ink_limit) }
+        } else {
+            saved["drawingDraft"] = if (marks.isEmpty()) "" else ChatDrawing(marks).encode()
+        }
+    }
+
+    fun sendDrawing(drawing: ChatDrawing, fromEditor: Boolean, onQueued: () -> Unit) {
         val id = _state.value.conversation?.id ?: return
-        viewModelScope.launch { chat.sendArt(id, art) }
+        if (!drawing.valid() || !_sendingDrawing.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                if (chat.sendDrawing(id, drawing) != null) {
+                    if (fromEditor) saved["drawingDraft"] = ""
+                    onQueued()
+                } else _state.update { it.copy(note = R.string.chat_note_failed) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(note = R.string.chat_note_failed) }
+            } finally {
+                _sendingDrawing.value = false
+            }
+        }
+    }
+
+    fun removeDrawing(id: String, everyone: Boolean) {
+        val chatId = _state.value.conversation?.id ?: return
+        viewModelScope.launch { chat.removeDrawing(chatId, id, everyone) }
     }
 
     fun sendSticker(key: String) {

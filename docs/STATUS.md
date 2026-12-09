@@ -22,6 +22,12 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.31.0: shared drawing editor
+
+- Tap the pencil in a personal or group chat. Pick a colour and line width, draw on a message, and tap Send to share the finished drawing. Scroll lets you move between messages while composing.
+- Eraser removes draft strokes, Reset clears the draft. To draw over a sent drawing, long-press its chat entry and choose Draw over this.
+- Either person, or any participant in a group, can delete a sent drawing locally or for everyone. Long-press its entry, or tap it with the eraser, to choose. All participants need v0.31.0 for the full drawing and recipient-initiated deletion.
+
 ## v0.30.0: group mentions and drawing on chats
 
 - In a group, type @ and choose a member. Their phone highlights the mention in the conversation and in its notification preview.

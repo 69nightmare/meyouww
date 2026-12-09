@@ -152,6 +152,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meyouww.core.chat.ChatArt
+import com.meyouww.core.chat.ChatDrawing
 import com.meyouww.core.chat.GroupMentions
 import com.meyouww.core.chat.ChatAttachment
 import com.meyouww.core.chat.ChatGroupMember
@@ -279,7 +280,21 @@ fun ChatScreen(
     val conversation = state.conversation
     val isGroup = conversation?.isGroup == true
     var artTool by rememberSaveable(conversation?.id) { mutableStateOf<String?>(null) }
-    androidx.activity.compose.BackHandler(artTool != null) { artTool = null }
+    var inEditor by rememberSaveable(conversation?.id) { mutableStateOf(false) }
+    var color by rememberSaveable { mutableIntStateOf(ChatArt.DEFAULT_INK) }
+    var width by rememberSaveable { mutableIntStateOf(4) }
+    val rawDraft by viewModel.drawingDraft.collectAsStateWithLifecycle()
+    val pending = remember(rawDraft) { ChatDrawing.decode(rawDraft)?.marks.orEmpty() }
+    val sending by viewModel.sendingDrawing.collectAsStateWithLifecycle()
+    val composerState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    fun closeEditor() { artTool = null; inEditor = false }
+    fun openEditor() { artTool = PEN; inEditor = true }
+    androidx.activity.compose.BackHandler(artTool != null && !sending) { closeEditor() }
+    var removeId by rememberSaveable(conversation?.id) { mutableStateOf<String?>(null) }
+    removeId?.let { id -> RemoveDrawingDialog(onDismiss = { removeId = null }) { everyone ->
+        removeId = null
+        viewModel.removeDrawing(id, everyone)
+    } }
     val name = conversation?.peerName?.ifBlank { null } ?: stringResource(if (isGroup) R.string.group_default_name else R.string.chat_friend)
     val amAdmin = members.any { it.userId == myId && it.admin }
     if (showPhoto) FullPhotoDialog(photo = peer?.avatar, caption = name, onDismiss = { showPhoto = false })
@@ -499,9 +514,17 @@ fun ChatScreen(
                         timeline = timeline,
                         artTool = artTool,
                         onChooseSticker = { artTool = it },
+                        pending = if (inEditor) pending else emptyList(),
+                        ink = color, width = width,
+                        onErase = viewModel::eraseStroke,
+                        onRemoveDrawing = { removeId = it },
+                        onDrawOver = { openEditor() },
                         onArt = { mark ->
-                            viewModel.sendArt(mark)
-                            if (mark.sticker != null) artTool = null
+                            if (!inEditor) viewModel.sendDrawing(ChatDrawing(listOf(mark)), false) { closeEditor() }
+                            else {
+                                viewModel.addStroke(mark)
+                                if (mark.sticker != null) artTool = PEN
+                            }
                         },
                         name = name,
                         mood = mood,
@@ -561,40 +584,46 @@ fun ChatScreen(
                         WhityBuddy(width = 72.dp, cue = whityCue, description = peekLabel)
                     }
                 }
-                if (artTool != null) {
+                if (inEditor) {
+                    DrawingToolbar(artTool, color, width, pending.size, sending,
+                        onTool = { artTool = it }, onColor = { color = it }, onWidth = { width = it },
+                        onReset = { viewModel.updateDraft(emptyList()) }, onClose = { closeEditor() },
+                        onSend = { viewModel.sendDrawing(ChatDrawing(pending), true) { closeEditor() } })
+                } else if (artTool != null) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(if (artTool == PEN) R.string.chat_draw_hint else R.string.chat_place_hint), modifier = Modifier.weight(1f))
-                        TextButton(onClick = { artTool = null }) { Text(stringResource(R.string.chat_art_done)) }
+                        Text(stringResource(R.string.chat_place_hint), modifier = Modifier.weight(1f))
+                        TextButton(onClick = { closeEditor() }) { Text(stringResource(R.string.chat_cancel)) }
                     }
+                } else composerState.SaveableStateProvider(conversation.id) {
+                    Composer(
+                        mentionMembers = if (isGroup) members.filter { it.userId != myId } else emptyList(),
+                        onChatDraw = { openEditor() },
+                        onPlaceSticker = { artTool = it },
+                        onMedia = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                        onPdf = { pickPdf.launch(arrayOf("application/pdf", MediaKind.DOCX, MediaKind.DOC)) },
+                        onTyping = viewModel::onTyping,
+                        peerName = name,
+                        mood = mood,
+                        replyTo = state.replyTo,
+                        editing = state.editing,
+                        onCancelContext = {
+                            viewModel.replyTo(null)
+                            viewModel.startEdit(null)
+                        },
+                        onSend = viewModel::send,
+                        onSticker = viewModel::sendSticker,
+                        // Doodles, wallpapers, alarms and phone sounds are for one person; a group gets polls and reminders.
+                        onDraw = if (isGroup) null else ({ onDraw(conversation.peerId) }),
+                        onPhoto = if (isGroup) null else ({ onSendPhoto(conversation.peerId) }),
+                        onAlarm = if (isGroup) null else onAlarm?.let { alarm -> { alarm(conversation.peerId) } },
+                        onReminder = if (isGroup) null else onReminder?.let { reminder -> { reminder(conversation.peerId) } },
+                        onRinger = if (!isGroup && peer?.levelValue == RelationshipLevel.Partner) viewModel::setRinger else null,
+                        onVoice = viewModel::sendVoice,
+                        onPoll = if (isGroup) ({ showPoll = true }) else null,
+                        onGroupReminder = if (isGroup) ({ showGroupReminder = true }) else null,
+                        showSound = !isGroup,
+                    )
                 }
-                Composer(
-                    mentionMembers = if (isGroup) members.filter { it.userId != myId } else emptyList(),
-                    onChatDraw = { artTool = PEN },
-                    onPlaceSticker = { artTool = it },
-                    onMedia = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-                    onPdf = { pickPdf.launch(arrayOf("application/pdf", MediaKind.DOCX, MediaKind.DOC)) },
-                    onTyping = viewModel::onTyping,
-                    peerName = name,
-                    mood = mood,
-                    replyTo = state.replyTo,
-                    editing = state.editing,
-                    onCancelContext = {
-                        viewModel.replyTo(null)
-                        viewModel.startEdit(null)
-                    },
-                    onSend = viewModel::send,
-                    onSticker = viewModel::sendSticker,
-                    // Doodles, wallpapers, alarms and phone sounds are for one person; a group gets polls and reminders.
-                    onDraw = if (isGroup) null else ({ onDraw(conversation.peerId) }),
-                    onPhoto = if (isGroup) null else ({ onSendPhoto(conversation.peerId) }),
-                    onAlarm = if (isGroup) null else onAlarm?.let { alarm -> { alarm(conversation.peerId) } },
-                    onReminder = if (isGroup) null else onReminder?.let { reminder -> { reminder(conversation.peerId) } },
-                    onRinger = if (!isGroup && peer?.levelValue == RelationshipLevel.Partner) viewModel::setRinger else null,
-                    onVoice = viewModel::sendVoice,
-                    onPoll = if (isGroup) ({ showPoll = true }) else null,
-                    onGroupReminder = if (isGroup) ({ showGroupReminder = true }) else null,
-                    showSound = !isGroup,
-                )
             }
         }
     }
@@ -691,6 +720,12 @@ internal fun ChatTimeline(
     /** Everyone in the chat by user ID (faces for who has seen a message, info, poll votes). */
     people: ChatPeople = emptyMap(),
     artTool: String? = null,
+    pending: List<ChatArt> = emptyList(),
+    ink: Int = ChatArt.DEFAULT_INK,
+    width: Int = 4,
+    onErase: (ChatArt) -> Unit = {},
+    onRemoveDrawing: (String) -> Unit = {},
+    onDrawOver: () -> Unit = {},
     onChooseSticker: (String) -> Unit = {},
     onArt: (ChatArt) -> Unit = {},
     /** My poll: when voting closes (epoch ms). */
@@ -707,7 +742,7 @@ internal fun ChatTimeline(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = rows.size)
     var shownRows by remember { mutableIntStateOf(rows.size) }
     LaunchedEffect(rows.size) {
-        if (rows.size > shownRows && artTool == null && (timeline.lastOrNull() as? TimelineItem.Message)?.message?.art == null) listState.animateScrollToItem(rows.size)
+        if (rows.size > shownRows && artTool == null && (timeline.lastOrNull() as? TimelineItem.Message)?.message?.drawing == null) listState.animateScrollToItem(rows.size)
         shownRows = rows.size
     }
     // Show the typing Whity if the newest message was in view.
@@ -761,10 +796,14 @@ internal fun ChatTimeline(
     // About four fifths of the screen, whatever the phone.
     val maxBubble = (LocalConfiguration.current.screenWidthDp * 0.78f).dp.coerceIn(220.dp, 440.dp)
     val reducedMotion = LocalReducedMotion.current
-    val marks = remember(timeline) { timeline.filterIsInstance<TimelineItem.Message>().mapNotNull { it.message.art } }
+    val marks = remember(timeline) {
+        timeline.filterIsInstance<TimelineItem.Message>().flatMap { item ->
+            item.message.drawing?.marks.orEmpty().map { SentMark(item.message.id, it) }
+        }
+    }
     val anchorKeys = remember(timeline) {
         timeline.filterIsInstance<TimelineItem.Message>()
-            .filter { it.message.art == null && it.message.kind != ChatRepository.KIND_SYSTEM }.mapTo(mutableSetOf()) { it.key }
+            .filter { it.message.kind != ChatRepository.KIND_SYSTEM }.mapTo(mutableSetOf()) { it.key }
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     Box(modifier) {
@@ -844,8 +883,10 @@ internal fun ChatTimeline(
                                         people = people,
                                         onInfo = { infoFor = item.message.id },
                                         onShowVotes = { votesFor = item.message.id },
+                                        onRemoveDrawing = { onRemoveDrawing(item.message.id) },
+                                        onDrawOver = onDrawOver,
                                         onLocateArt = {
-                                            val anchor = item.message.art?.anchor
+                                            val anchor = item.message.drawing?.marks?.firstOrNull()?.anchor
                                             val index = rows.indexOfFirst { it.key == anchor }
                                             if (index >= 0 || anchor == "e2ee") scope.launch { listState.scrollToItem(index + 1) }
                                         },
@@ -870,7 +911,7 @@ internal fun ChatTimeline(
                 item(key = "typing", contentType = "typing") { TypingRow(name) }
             }
         }
-        ChatArtLayer(marks, anchorKeys, listState, artTool, onArt, onChooseSticker)
+        ChatArtLayer(marks, pending, ink, width, onErase, onRemoveDrawing, anchorKeys, listState, artTool, onArt, onChooseSticker)
     }
 }
 
@@ -1227,6 +1268,8 @@ private fun MessageRow(
     group: Boolean = false,
     people: ChatPeople = emptyMap(),
     onInfo: () -> Unit = {},
+    onRemoveDrawing: () -> Unit = {},
+    onDrawOver: () -> Unit = {},
     onLocateArt: () -> Unit = {},
     onShowVotes: () -> Unit = {},
     onSetTimer: () -> Unit = {},
@@ -1263,7 +1306,7 @@ private fun MessageRow(
                 onClick = {
                     when {
                         message.status == ChatRepository.STATUS_FAILED -> onRetry()
-                        message.art != null -> onLocateArt()
+                        message.drawing != null -> onLocateArt()
                         attachment == null || local == null -> Unit
                         attachment.kind == MediaKind.Image -> fullImage = true
                         attachment.kind == MediaKind.Audio -> VoicePlayer.toggle(message.id, local)
@@ -1437,6 +1480,17 @@ private fun MessageRow(
                         clipboard.setText(AnnotatedString(message.text.orEmpty()))
                     })
                 }
+                if (message.drawing != null) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ink_draw_over)) }, onClick = {
+                        menu = false
+                        onLocateArt()
+                        onDrawOver()
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ink_remove)) }, onClick = {
+                        menu = false
+                        onRemoveDrawing()
+                    })
+                }
                 if (message.fromMe && message.kind == "text") {
                     DropdownMenuItem(text = { Text(stringResource(R.string.chat_edit)) }, onClick = {
                         menu = false
@@ -1449,7 +1503,7 @@ private fun MessageRow(
                         menu = false
                         onInfo()
                     })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.chat_delete)) }, onClick = {
+                    if (message.drawing == null) DropdownMenuItem(text = { Text(stringResource(R.string.chat_delete)) }, onClick = {
                         menu = false
                         onDelete()
                     })
@@ -2010,6 +2064,7 @@ internal fun Composer(
                         if (it.isNotBlank()) onTyping()
                     }
                 },
+                onPencil = onChatDraw?.let { { focusManager.clearFocus(); tray = false; it() } },
                 onFocused = { tray = false },
                 trayOpen = tray,
                 onPlus = {
@@ -2058,6 +2113,7 @@ internal fun Composer(
             return@Column
         }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onChatDraw != null) IconButton(onClick = onChatDraw) { Icon(SkyIcons.Pencil, stringResource(R.string.chat_draw_here)) }
             val turn by animateFloatAsState(if (tray) 45f else 0f, if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow), label = "plus")
             val focusManager = LocalFocusManager.current
             RoundButton(
