@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import com.meyouww.core.chat.GroupMentions
 import com.meyouww.core.chat.LinkFinder
 import com.meyouww.core.chat.LinkPreview
 
@@ -51,10 +52,10 @@ internal fun openLink(context: Context, link: String, noApp: String) {
 
 /** A message's text with its web links underlined; tapping one opens it. */
 @Composable
-internal fun LinkedText(text: String, ink: Color, onTextLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit = {}) {
+internal fun LinkedText(text: String, ink: Color, mentions: GroupMentions = GroupMentions(), onTextLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit = {}) {
     val context = LocalContext.current
     val noApp = stringResource(R.string.chat_file_no_app)
-    val annotated = remember(text, ink) {
+    val annotated = remember(text, ink, mentions) {
         val links = LinkFinder.find(text)
         buildAnnotatedString {
             var at = 0
@@ -70,6 +71,11 @@ internal fun LinkedText(text: String, ink: Color, onTextLayout: (androidx.compos
                 at = range.last + 1
             }
             append(text.substring(at))
+            GroupMentions.token.findAll(text).forEach { match ->
+                if (match.groupValues[1].lowercase() in mentions.users) {
+                    addStyle(SpanStyle(fontWeight = FontWeight.Bold, background = ink.copy(alpha = 0.12f)), match.range.first, match.range.last + 1)
+                }
+            }
         }
     }
     Text(annotated, style = MaterialTheme.typography.bodyLarge, color = ink, onTextLayout = onTextLayout)

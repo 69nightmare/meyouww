@@ -407,4 +407,11 @@
     <string name="group_poll_3d">In 3 days</string>
     <string name="group_poll_1w">In 1 week</string>
     <string name="group_poll_you_voted">You voted</string>
+    <string name="chat_draw_here">Draw on chat</string>
+    <string name="chat_draw_hint">Draw on the chat. Lift to send, or hold and drag a sticker.</string>
+    <string name="chat_place_hint">Tap a spot, or drag and lift to place the sticker.</string>
+    <string name="chat_art_done">Done</string>
+    <string name="chat_sticker_gesture">Tap to send · Hold to place on chat</string>
+    <string name="chat_place_sticker">Place on chat</string>
+    <string name="chat_mentioned_you">Mentioned you</string>
 </resources>

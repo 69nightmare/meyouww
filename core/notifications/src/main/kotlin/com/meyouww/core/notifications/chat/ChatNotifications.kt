@@ -53,6 +53,7 @@ class ChatNotifications @Inject constructor(
         unseen: List<ChatMessage>,
         senderNames: Map<String, String> = emptyMap(),
         photos: Map<String, Bitmap> = emptyMap(),
+        myId: String? = null,
     ) {
         if (unseen.isEmpty()) {
             cancel(conversation.id)
@@ -79,6 +80,7 @@ class ChatNotifications @Inject constructor(
         unseen.takeLast(MAX_STACKED).forEach { message ->
             val text = when {
                 message.deleted -> context.getString(R.string.chat_deleted)
+                myId != null && myId in message.mentions.users.values -> context.getString(R.string.chat_mention_preview, message.text.orEmpty())
                 message.kind == "sticker" -> context.getString(R.string.chat_sticker_preview)
                 message.kind == "poll" -> context.getString(R.string.chat_poll_preview, message.text.orEmpty())
                 message.kind == "reminder" -> context.getString(R.string.chat_reminder_preview, message.text.orEmpty())

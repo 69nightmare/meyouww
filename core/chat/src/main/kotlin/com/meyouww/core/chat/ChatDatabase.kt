@@ -119,6 +119,7 @@ data class MessageRow(
     /** For polls and reminders: [PollState] / [ReminderState] as JSON. */
     @ColumnInfo(defaultValue = "NULL") val extra: String? = null,
     /** Mine, in a group: each member's furthest receipt, as JSON (user ID -> delivered / read). */
+    @ColumnInfo(defaultValue = "NULL") val mentions: String? = null,
     @ColumnInfo(defaultValue = "NULL") val receipts: String? = null,
     /** Starred by me, to find again later. Only on this phone; a starred message never disappears. */
     @ColumnInfo(defaultValue = "0") val starred: Boolean = false,
@@ -411,7 +412,7 @@ interface MessageDao {
         IdentityRow::class, PeerDeviceRow::class, ConversationRow::class, MessageRow::class, OutboxRow::class,
         GroupMemberRow::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -446,6 +447,12 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN mentions TEXT DEFAULT NULL")
+            }
+        }
+
         /** v5: pinned chats, nicknames and starred messages (all only on this phone). */
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -466,7 +473,7 @@ object ChatDatabaseModule {
         System.loadLibrary("sqlcipher")
         return Room.databaseBuilder(context, ChatDatabase::class.java, DatabaseKey.CHAT_DATABASE_NAME)
             .openHelperFactory(SupportOpenHelperFactory(key.passphrase()))
-            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5)
+            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3, ChatDatabase.MIGRATION_3_4, ChatDatabase.MIGRATION_4_5, ChatDatabase.MIGRATION_5_6)
             .build()
     }
 

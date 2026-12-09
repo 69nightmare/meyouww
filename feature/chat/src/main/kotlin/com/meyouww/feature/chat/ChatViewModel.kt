@@ -323,6 +323,11 @@ class ChatViewModel @Inject constructor(
     }
 
     /** A sticker, as a reply if one was being written. */
+    fun sendArt(art: com.meyouww.core.chat.ChatArt) {
+        val id = _state.value.conversation?.id ?: return
+        viewModelScope.launch { chat.sendArt(id, art) }
+    }
+
     fun sendSticker(key: String) {
         val id = _state.value.conversation?.id ?: return
         val reply = _state.value.replyTo

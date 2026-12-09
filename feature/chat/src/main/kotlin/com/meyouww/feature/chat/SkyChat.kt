@@ -2,6 +2,7 @@ package com.meyouww.feature.chat
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -422,6 +423,7 @@ internal fun SkyChatTray(
     tiles: List<SkyTrayTile>,
     hint: String,
     onSticker: (WhitySticker) -> Unit,
+    onPlace: (WhitySticker) -> Unit,
     onDismiss: () -> Unit,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -478,6 +480,7 @@ internal fun SkyChatTray(
                     SkyChip(stringResource(WhityPacks.title(pack)), selected = pack == selected, height = 34.dp, onClick = { selected = pack })
                 }
             }
+            Text(stringResource(R.string.chat_sticker_gesture), style = SkyType.hp, modifier = Modifier.padding(top = 6.dp))
             current.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { sticker ->
@@ -487,7 +490,7 @@ internal fun SkyChatTray(
                                 size = 72.dp,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable(onClickLabel = stringResource(sticker.label)) { onSticker(sticker) },
+                                    .combinedClickable(onClickLabel = stringResource(sticker.label), onLongClickLabel = stringResource(R.string.chat_place_sticker), onLongClick = { onPlace(sticker) }, onClick = { onSticker(sticker) }),
                             )
                         }
                     }
@@ -505,12 +508,12 @@ internal fun SkyChatTray(
  * the way a short "Okay" stays one line high; otherwise the time sits under the text on the right.
  */
 @Composable
-internal fun TextWithMeta(text: String, ink: Color, meta: @Composable () -> Unit) {
+internal fun TextWithMeta(text: String, ink: Color, meta: @Composable () -> Unit, mentions: com.meyouww.core.chat.GroupMentions) {
     // The text's layout, read while measuring (Text reports it as it measures).
     val lines = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
     androidx.compose.ui.layout.Layout(
         content = {
-            LinkedText(text, ink, onTextLayout = { lines[0] = it })
+            LinkedText(text, ink, mentions = mentions, onTextLayout = { lines[0] = it })
             meta()
         },
     ) { measurables, constraints ->

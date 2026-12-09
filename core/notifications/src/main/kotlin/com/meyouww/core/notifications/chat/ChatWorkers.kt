@@ -358,7 +358,7 @@ class ChatInbox @Inject constructor(
         val unseen = chat.unseen(id)
         // In a group, the names I gave people in our own chats win.
         val names = if (conversation.isGroup) chat.memberNames(id).mapValues { (user, name) -> NicknameBook.nameFor(context, user, name) } else emptyMap()
-        chatNotifications.showConversation(conversation, unseen, names, photosFor(conversation, unseen))
+        chatNotifications.showConversation(conversation, unseen, names, photosFor(conversation, unseen), if (conversation.isGroup) chat.myUserId() else null)
     }
 
     /**

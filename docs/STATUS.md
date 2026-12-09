@@ -22,6 +22,12 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.30.0: group mentions and drawing on chats
+
+- In a group, type @ and choose a member. Their phone highlights the mention in the conversation and in its notification preview.
+- In any group or personal chat, open + → Draw on chat. Lift your finger to send a stroke. Hold a sticker in the drawing strip and drag it onto the chat.
+- Tap a sticker in the usual picker to send it, or hold it and then tap or drag on the chat to place it. Update both phones to see the artwork in position.
+
 ## v0.29.0: who has seen it in groups, message info, poll timers, and a tidier Living Sky (9 Dec)
 
 - Groups: under your messages, the little round faces of who has seen it take the place of the traffic light. Before anyone has, a small ring shows it's on its way (filled once it reached everyone). Your latest message says "seen by 2" or "seen by everyone".
