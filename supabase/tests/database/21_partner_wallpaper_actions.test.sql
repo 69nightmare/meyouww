@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 create function pg_temp.person(n integer) returns uuid language sql immutable as $$
   select ('aaaabbbb-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid;
@@ -45,5 +45,6 @@ select pg_temp.login(1);
 select is(public.wallpaper_feedback()->pg_temp.person(9)::text->>'hidden','false','sender keeps a copy');
 select is(public.update_wallpaper_feedback(pg_temp.person(9),'everyone')->>'status','ok','sender can remove both copies');
 select is(public.wallpaper_feedback()->pg_temp.person(9)::text->>'hidden','true','sender copy now hidden');
+select is(public.set_gender('male')->>'status','multiple_partners','profile change also respects the single-partner limit');
 select * from finish();
 rollback;

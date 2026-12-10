@@ -92,6 +92,7 @@ class WallpaperHistoryViewModel @Inject constructor(private val wallpapers: Wall
 @Composable
 fun WallpaperHistoryScreen(onBack: () -> Unit, viewModel: WallpaperHistoryViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) { viewModel.load() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.load() }
     val raw by viewModel.state.collectAsStateWithLifecycle()
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
@@ -165,6 +166,7 @@ private fun HistoryRow(seed: Int, initial: String, title: String, line: String, 
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MeyouwwTheme.crayon.textSoft)
             }
+            options()
         }
     }
 }

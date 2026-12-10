@@ -156,12 +156,23 @@ class WallpaperRepository @Inject constructor(
         statusOf(supabase.rpcBody("cancel_wallpaper_command", buildJsonObject { put("p_id", commandId) })) == "ok"
     }
 
-    suspend fun sent(): Outcome<List<SentWallpaper>> = outcomeOf {
-        RpcJson.decodeFromString<List<SentWallpaper>>(supabase.rpcBody("list_sent_wallpapers"))
-    }
+    suspend fun sent(): Outcome<List<SentWallpaper>> = history("list_sent_wallpapers")
 
-    suspend fun received(): Outcome<List<ReceivedWallpaper>> = outcomeOf {
-        RpcJson.decodeFromString<List<ReceivedWallpaper>>(supabase.rpcBody("list_received_wallpapers"))
+    suspend fun received(): Outcome<List<ReceivedWallpaper>> = history("list_received_wallpapers")
+
+    private suspend inline fun <reified T> history(rpc: String): Outcome<List<T>> {
+        val owner = snapshots.account
+        val result = outcomeOf {
+            val body = supabase.rpcBody(rpc)
+            val list = RpcJson.decodeFromString<List<T>>(body)
+            snapshots.write(owner, rpc, body)
+            list
+        }
+        if (result is Outcome.Failure && result.error == com.meyouww.core.data.common.AppError.Network && owner != null) {
+            val cached = snapshots.restore<List<T>>(owner, rpc)
+            if (owner === snapshots.account && cached != null) return Outcome.Success(cached)
+        }
+        return result
     }
 
     /** The signed-in user's ID, to double-check commands are really for this account. */

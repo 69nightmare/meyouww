@@ -191,6 +191,25 @@ begin
 end;
 $$;
 
+-- A profile change and a partner acceptance must agree about the single-partner limit.
+create or replace function public.set_gender(p_gender text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  u uuid := private.require_uid();
+begin
+  if p_gender is not null and p_gender not in ('female', 'male', 'other') then
+    return jsonb_build_object('status', 'invalid');
+  end if;
+  perform 1 from public.profiles where id = u for update;
+  if p_gender = 'male' and (select count(*) from public.friendships
+      where u in (user_a, user_b) and level = 'partner') > 1 then
+    return jsonb_build_object('status', 'multiple_partners');
+  end if;
+  update public.profiles set gender = p_gender where id = u;
+  return jsonb_build_object('status', 'ok');
+end;
+$$;
+
 -- Chat/history presentation is independent of wallpaper delivery, device settings and Undo.
 create table private.wallpaper_feedback (
   command_id uuid primary key references public.wallpaper_commands(id) on delete cascade,

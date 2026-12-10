@@ -522,7 +522,9 @@ fun ChatScreen(
             }
             // Messages still being read from the phone: wait, so the chat opens at the newest one
             // instead of showing the oldest first and then scrolling down.
-            loadedTimeline == null -> Box(Modifier.weight(1f).fillMaxWidth())
+            loadedTimeline == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                WhityLoading(stringResource(R.string.chat_loading))
+            }
             else -> {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     ChatTimeline(

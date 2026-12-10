@@ -189,7 +189,7 @@
     <string name="chat_note_accepted">💗 You and %1$s are official now!</string>
     <string name="chat_note_declined">Okay, nothing changed with %1$s.</string>
     <string name="chat_note_cancelled">Taken back. Nothing changed with %1$s.</string>
-    <string name="chat_note_already_partnered">You already have a girlfriend / boyfriend. Only one at a time.</string>
+    <string name="chat_note_already_partnered">Your current relationship prevents this partner invitation.</string>
     <string name="chat_note_already_asked">You already asked someone else. Take that back first.</string>
     <string name="chat_note_unavailable">%1$s can\'t accept this right now.</string>
     <string name="chat_note_answer_theirs">%1$s already asked you. Answer theirs first.</string>
