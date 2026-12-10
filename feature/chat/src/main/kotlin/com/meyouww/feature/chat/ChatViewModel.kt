@@ -333,15 +333,6 @@ class ChatViewModel @Inject constructor(
         updateDraft(ChatDrawing.decode(drawingDraft.value)?.marks.orEmpty() + mark)
     }
 
-    fun eraseStroke(mark: ChatArt) {
-        val marks = ChatDrawing.decode(drawingDraft.value)?.marks?.toMutableList() ?: return
-        val index = marks.lastIndexOf(mark)
-        if (index >= 0) {
-            marks.removeAt(index)
-            updateDraft(marks)
-        }
-    }
-
     fun updateDraft(marks: List<ChatArt>) {
         if (_sendingDrawing.value) return
         if (marks.size > ChatDrawing.MAX_MARKS) {
@@ -438,6 +429,8 @@ class ChatViewModel @Inject constructor(
     }
 
     fun addMembers(ids: List<String>) = groupChange(R.string.group_note_added) { chat.addGroupMembers(it, ids) }
+
+    fun promoteMember(userId: String) = groupChange(R.string.group_promoted) { chat.promoteGroupMember(it, userId) }
 
     fun removeMember(userId: String) = groupChange(R.string.group_note_removed) { chat.removeGroupMember(it, userId) }
 

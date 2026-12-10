@@ -22,6 +22,13 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.32.0: group admins and drawing tools
+
+- Group admins can promote another member from **Manage**. When the last admin leaves, the longest-standing remaining member takes over.
+- Choose ink from a colour wheel, slide to adjust line thickness, and erase just the section you touch. Send edits to share them in personal and group chats.
+- Pinch a sticker with two fingers while placing it to change its size.
+- Navigation and shared controls give light haptic feedback when system touch feedback is enabled.
+
 ## v0.31.1: chat drawing controls
 
 - The drawing toolbar and deletion options follow the active chat theme. Tool icons, ink swatches and stroke widths show your current choice.

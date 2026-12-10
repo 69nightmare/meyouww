@@ -131,7 +131,7 @@ fun LightSkyScope(content: @Composable () -> Unit) {
             colorScheme = skyScheme(SkyPalette.day, false),
             typography = MaterialTheme.typography,
             shapes = MaterialTheme.shapes,
-            content = content,
+            content = { TouchFeedback(content) },
         )
     }
 }

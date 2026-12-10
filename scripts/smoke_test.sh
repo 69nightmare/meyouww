@@ -127,6 +127,8 @@ for look in Sky Pastel Crayon; do
   shot "24_drawing_${look}_eraser" 1
   tap_text "Pen" exact || exit 1
   shot "25_drawing_${look}_pen" 1
+  tap_text "Colour wheel" exact || exit 1
+  tap_text "Use colour" exact || exit 1
   tap_text "Cancel" exact || exit 1
 done
 

@@ -27,6 +27,19 @@ class ChatArtTest {
         assertThat(ChatDrawing(List(ChatDrawing.MAX_MARKS + 1) { dot }).valid()).isFalse()
     }
 
+    @Test fun eraserAndStickerSizeSurviveStorageAndDelivery() {
+        val dot = ChatArt(listOf(ChatPoint(350, 400)))
+        val erase = dot.copy(eraser = true)
+        val sticker = dot.copy(sticker = "whity:Love", stickerSize = 175)
+        val drawing = ChatDrawing(listOf(dot, erase, sticker))
+        val payload = ChatPayload(id = "layer", kind = "text", art = dot, layeredDrawing = drawing, sentAt = 1)
+        assertThat(ChatPayload.decode(ChatPayload.encode(payload))?.layeredDrawing).isEqualTo(drawing)
+        assertThat(ChatDrawing.decode(drawing.encode())).isEqualTo(drawing)
+        assertThat(sticker.copy(stickerSize = 241).valid()).isFalse()
+        assertThat(sticker.copy(eraser = true).valid()).isFalse()
+        assertThat(ChatArt.decode("""{"points":[{"x":0,"y":0}],"sticker":"whity:Love"}""")?.stickerSize).isEqualTo(60)
+    }
+
     @Test fun largestDrawingFitsExistingEncryptedEnvelope() {
         val stroke = ChatArt(List(ChatArt.MAX_POINTS) { ChatPoint(1000, 1000) }, anchor = "m:" + "a".repeat(78),
             offset = -10000, rowY = -100000, aspect = 20000, width = 12)

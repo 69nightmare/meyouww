@@ -126,6 +126,7 @@ data class ChatMessage(
     val receipts: Map<String, MemberReceipt> = emptyMap(),
     val drawing: ChatDrawing? = null,
     val mentions: GroupMentions = GroupMentions(),
+    val sequence: Long? = null,
 )
 
 /** A photo, video or PDF as the UI sees it. [file] is null until it has been fetched and decrypted. */
@@ -520,7 +521,10 @@ class ChatRepository @Inject constructor(
         val at = now()
         val mentions = if (conv.isGroup && text != null && '@' in text) mentionsFor(conversationId, text) else null
         val localKind = if (drawing != null) KIND_ART else kind
-        val payload = ChatPayload(id = id, kind = kind, text = text, sticker = sticker, replyTo = replyTo, sentAt = at, art = drawing?.marks?.first(), drawing = drawing, mentions = mentions)
+        val layered = drawing?.takeIf { it.marks.any(ChatArt::eraser) }
+        val payload = ChatPayload(id = id, kind = kind, text = text, sticker = sticker, replyTo = replyTo, sentAt = at,
+            art = drawing?.marks?.firstOrNull { !it.eraser }, drawing = drawing.takeIf { layered == null },
+            layeredDrawing = layered, mentions = mentions)
         db.withTransaction {
             messages.putMessage(
                 MessageRow(
@@ -672,6 +676,19 @@ class ChatRepository @Inject constructor(
             val conv = messages.conversation(groupId) ?: error("no group")
             if (conv.peerName.isNotBlank()) queueControl(groupId, groupMeta(conv.peerName))
             GroupChange.Done(conv.toModel())
+        }
+    }
+
+    suspend fun promoteGroupMember(groupId: String, userId: String): Outcome<GroupChange> = io {
+        outcomeOf {
+            val reply = supabase.call("promote_group_member", buildJsonObject {
+                put("p_group", groupId)
+                put("p_user", userId)
+            }).jsonObject
+            val status = reply.str("status") ?: "failed"
+            if (status != "ok") return@outcomeOf GroupChange.Refused(status)
+            refreshGroups()
+            GroupChange.Done(messages.conversation(groupId)?.toModel() ?: error("no group"))
         }
     }
 
@@ -1300,7 +1317,7 @@ class ChatRepository @Inject constructor(
                 if (p.kind == ChatPayload.KIND_TEXT && text.isNullOrBlank()) return null
                 val sticker = p.sticker?.take(64)
                 val drawing = if (p.kind == ChatPayload.KIND_TEXT) {
-                    p.drawing?.takeIf(ChatDrawing::valid) ?: p.art?.takeIf(ChatArt::valid)?.let { ChatDrawing(listOf(it)) }
+                    p.layeredDrawing?.takeIf(ChatDrawing::valid) ?: p.drawing?.takeIf(ChatDrawing::valid) ?: p.art?.takeIf(ChatArt::valid)?.let { ChatDrawing(listOf(it)) }
                 } else null
                 if (drawing != null && messages.drawingRemoved(conv.id, p.id)) return null
                 val localKind = if (drawing != null) KIND_ART else p.kind
@@ -1593,6 +1610,7 @@ class ChatRepository @Inject constructor(
         replyTo = replyTo,
         status = status,
         sentAt = sentAt,
+        sequence = seq,
         edited = editedAt != null,
         deleted = deleted,
         reactions = decodeReactions(reactions),

@@ -46,6 +46,8 @@ data class ChatPayload(
     val preview: LinkPreview? = null,
     val art: ChatArt? = null,
     val drawing: ChatDrawing? = null,
+    /** Eraser operations travel separately so older clients never paint them as ink. */
+    val layeredDrawing: ChatDrawing? = null,
     val removeDrawing: Boolean = false,
     val mentions: GroupMentions? = null,
     @SerialName("sent_at") val sentAt: Long,

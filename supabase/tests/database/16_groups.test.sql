@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'riya@meyouww.test'),
@@ -112,6 +112,20 @@ select is(public.remove_group_member(pg_temp.g(), 'aaaaaaaa-0000-0000-0000-00000
 
 select pg_temp.as_user('cccccccc-0000-0000-0000-000000000003');
 select is(public.list_my_groups() -> 0 -> 'members' -> 0 ->> 'role', 'admin', 'so the longest-standing member becomes admin');
+
+-- A second group exercises manual promotion while two other members remain.
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select set_config('test.group', public.create_group(array['bbbbbbbb-0000-0000-0000-000000000002', 'cccccccc-0000-0000-0000-000000000003']::uuid[]) ->> 'group_id', true);
+select pg_temp.as_user('cccccccc-0000-0000-0000-000000000003');
+select is(public.promote_group_member(pg_temp.g(), 'cccccccc-0000-0000-0000-000000000003') ->> 'status', 'not_admin', 'a member cannot promote themselves');
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select is(public.promote_group_member(pg_temp.g(), 'dddddddd-0000-0000-0000-000000000004') ->> 'status', 'not_member', 'promotion requires active membership');
+select is(public.promote_group_member(pg_temp.g(), 'cccccccc-0000-0000-0000-000000000003') ->> 'status', 'ok', 'admin promotes a member');
+select is(public.promote_group_member(pg_temp.g(), 'cccccccc-0000-0000-0000-000000000003') ->> 'status', 'ok', 'promotion is idempotent');
+select is(public.remove_group_member(pg_temp.g(), 'aaaaaaaa-0000-0000-0000-000000000001') ->> 'status', 'ok', 'one of two admins leaves');
+reset role;
+select is((select count(*) from public.group_members where group_id = pg_temp.g() and left_at is null and role = 'admin'), 1::bigint, 'no extra admin is elected');
+select is((select role from public.group_members where group_id = pg_temp.g() and user_id = 'cccccccc-0000-0000-0000-000000000003'), 'admin', 'promoted admin keeps the role');
 
 select * from finish();
 rollback;

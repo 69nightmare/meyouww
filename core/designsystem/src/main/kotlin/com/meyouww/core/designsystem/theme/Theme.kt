@@ -453,7 +453,7 @@ fun MeyouwwTheme(
                     extraLarge = RoundedCornerShape(32.dp),
                 )
             },
-            content = content,
+            content = { TouchFeedback(content) },
         )
     }
 }
@@ -478,7 +478,7 @@ private fun SkyTheme(systemReducedMotion: Boolean, fixed: SkyPhase?, content: @C
                 large = RoundedCornerShape(28.dp),
                 extraLarge = RoundedCornerShape(36.dp),
             ),
-            content = content,
+            content = { TouchFeedback(content) },
         )
     }
 }
