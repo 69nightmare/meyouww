@@ -14,6 +14,7 @@ enum class ActivityKind(val wire: String) {
     FriendAccepted("friend_accepted"),
     RelationshipInvite("relationship_invite"),
     RelationshipAccepted("relationship_accepted"),
+    GirlfriendAdded("girlfriend_added"),
     WallpaperRequest("wallpaper_request"),
     WallpaperReceived("wallpaper_received"),
     WallpaperApplied("wallpaper_applied"),

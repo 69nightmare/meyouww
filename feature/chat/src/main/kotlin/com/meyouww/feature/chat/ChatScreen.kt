@@ -214,7 +214,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private enum class ChatControls { Message, Drawing, Placement }
+private enum class ChatControls { Message, Drawing }
 
 private val QUICK_REACTIONS = listOf("❤️", "😂", "😮", "😢", "👍", "🙏")
 
@@ -267,7 +267,7 @@ fun ChatScreen(
             emptyList()
         } else {
             timeline.filterIsInstance<TimelineItem.Message>()
-                .filter { !it.message.deleted && it.message.text?.contains(term, ignoreCase = true) == true }
+                .filter { it.message.kind != ChatRepository.KIND_ART && !it.message.deleted && it.message.text?.contains(term, ignoreCase = true) == true }
                 .map { it.key }
         }
     }
@@ -296,6 +296,15 @@ fun ChatScreen(
     fun openEditor() { artTool = PEN; inEditor = true }
     androidx.activity.compose.BackHandler(artTool != null && !sending) { closeEditor() }
     var removeId by rememberSaveable(conversation?.id) { mutableStateOf<String?>(null) }
+    var showArtList by rememberSaveable { mutableStateOf(false) }
+    if (showArtList) AlertDialog(onDismissRequest = { showArtList = false },
+        title = { Text(stringResource(R.string.canvas_layers)) },
+        text = { LazyColumn { items(timeline.filterIsInstance<TimelineItem.Message>().filter { it.message.drawing != null }.asReversed(), key = { it.key }) { item ->
+            val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(item.at))
+            val label = if (item.message.drawing?.marks?.all { it.sticker != null } == true) R.string.canvas_sticker else R.string.canvas_drawing
+            TextButton(onClick = { showArtList = false; removeId = item.message.id }) { Text(stringResource(label, time)) }
+        } } },
+        confirmButton = { TextButton(onClick = { showArtList = false }) { Text(stringResource(R.string.chat_cancel)) } })
     removeId?.let { id -> RemoveDrawingDialog(onDismiss = { removeId = null }) { everyone ->
         removeId = null
         viewModel.removeDrawing(id, everyone)
@@ -377,7 +386,7 @@ fun ChatScreen(
             },
         )
     }
-    if (showGallery) ChatGalleryDialog(timeline, name, onDismiss = { showGallery = false })
+    if (showGallery) ChatGalleryDialog(timeline, name, onWallpaperAction = viewModel::wallpaperAction, onDismiss = { showGallery = false })
     if (showRename && isGroup) {
         RenameGroupDialog(name, onDismiss = { showRename = false }, onSave = {
             showRename = false
@@ -513,7 +522,9 @@ fun ChatScreen(
             }
             // Messages still being read from the phone: wait, so the chat opens at the newest one
             // instead of showing the oldest first and then scrolling down.
-            loadedTimeline == null -> Box(Modifier.weight(1f).fillMaxWidth())
+            loadedTimeline == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                WhityLoading(stringResource(R.string.chat_loading))
+            }
             else -> {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     ChatTimeline(
@@ -524,13 +535,12 @@ fun ChatScreen(
                         ink = color, width = width,
                         onRemoveDrawing = { removeId = it },
                         onDrawOver = { openEditor() },
+                        onWallpaperAction = viewModel::wallpaperAction,
                         onStroke = viewModel::addStrokes,
-                        onArt = { mark ->
-                            if (!inEditor) viewModel.sendDrawing(ChatDrawing(listOf(mark)), false) { closeEditor() }
-                            else {
-                                viewModel.addStroke(mark)
-                                if (mark.sticker != null) artTool = PEN
-                            }
+                        onArt = { mark -> viewModel.addStroke(mark); artTool = ARRANGE },
+                        onEditSticker = { index, mark ->
+                            viewModel.replaceSticker(index, mark)
+                            artTool = ARRANGE
                         },
                         name = name,
                         mood = mood,
@@ -592,7 +602,6 @@ fun ChatScreen(
                 }
                 val controls = when {
                     inEditor -> ChatControls.Drawing
-                    artTool != null -> ChatControls.Placement
                     else -> ChatControls.Message
                 }
                 val reduced = LocalReducedMotion.current
@@ -607,18 +616,16 @@ fun ChatScreen(
                     if (mode == ChatControls.Drawing) {
                         DrawingToolbar(artTool, color, width, pending.size, sending,
                             onTool = { artTool = it }, onColor = { color = it }, onWidth = { width = it },
+                            onManage = if (timeline.any { it is TimelineItem.Message && it.message.drawing != null }) ({
+                                showArtList = true
+                            }) else null,
                             onReset = { viewModel.updateDraft(emptyList()) }, onClose = { closeEditor() },
                             onSend = { viewModel.sendDrawing(ChatDrawing(pending), true) { closeEditor() } })
-                    } else if (mode == ChatControls.Placement) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.chat_place_hint), modifier = Modifier.weight(1f))
-                            TextButton(onClick = { closeEditor() }) { Text(stringResource(R.string.chat_cancel)) }
-                        }
                     } else composerState.SaveableStateProvider(conversation.id) {
                         Composer(
                             mentionMembers = if (isGroup) members.filter { it.userId != myId } else emptyList(),
                             onChatDraw = { openEditor() },
-                            onPlaceSticker = { artTool = it },
+                            onPlaceSticker = { inEditor = true; artTool = it },
                             onMedia = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                             onPdf = { pickPdf.launch(arrayOf("application/pdf", MediaKind.DOCX, MediaKind.DOC)) },
                             onTyping = viewModel::onTyping,
@@ -748,15 +755,18 @@ internal fun ChatTimeline(
     onDrawOver: () -> Unit = {},
     onChooseSticker: (String) -> Unit = {},
     onArt: (ChatArt) -> Unit = {},
+    onWallpaperAction: (String, String, String?) -> Unit = { _, _, _ -> },
+    onEditSticker: (Int, ChatArt) -> Unit = { _, _ -> },
     onStroke: (List<ChatArt>) -> Unit = {},
     /** My poll: when voting closes (epoch ms). */
     onSetPollEnd: (ChatMessage, Long) -> Unit = { _, _ -> },
 ) {
     val crayon = MeyouwwTheme.crayon
-    val rows = remember(timeline, group) { chatRows(timeline, group) }
+    val visibleTimeline = remember(timeline) { timeline.filterNot { it is TimelineItem.Message && it.message.kind == ChatRepository.KIND_ART } }
+    val rows = remember(visibleTimeline, group) { chatRows(visibleTimeline, group) }
     val someone = stringResource(R.string.chat_friend)
     val lastMine = remember(timeline) {
-        timeline.lastOrNull { it is TimelineItem.Message && it.message.fromMe && it.message.kind != ChatRepository.KIND_SYSTEM }?.key
+        visibleTimeline.lastOrNull { it is TimelineItem.Message && it.message.fromMe && it.message.kind != ChatRepository.KIND_SYSTEM }?.key
     }
     // Opens at the newest message straight away (item 0 is the encryption notice, so the last
     // row is item rows.size). Only messages that arrive while the chat is open scroll into view.
@@ -818,14 +828,20 @@ internal fun ChatTimeline(
     val maxBubble = (LocalConfiguration.current.screenWidthDp * 0.78f).dp.coerceIn(220.dp, 440.dp)
     val reducedMotion = LocalReducedMotion.current
     val marks = remember(timeline) {
-        timeline.filterIsInstance<TimelineItem.Message>().map { it.message }.filter { it.drawing != null }
-            .sortedWith(compareBy({ it.sequence ?: Long.MAX_VALUE }, { it.sentAt }, { it.id }))
-            .flatMap { it.drawing?.marks.orEmpty() }
+        val overlays = timeline.filterIsInstance<TimelineItem.Message>().filter { it.message.drawing != null }
+        val legacyAnchors = overlays.associate { it.key to it.message.drawing?.marks?.firstOrNull()?.anchor }
+        overlays.map { it.message }.sortedWith(compareBy({ it.sequence ?: Long.MAX_VALUE }, { it.sentAt }, { it.id }))
+            .flatMap { message -> message.drawing?.marks.orEmpty().map { mark ->
+                var key = mark.anchor
+                val visited = mutableSetOf<String?>()
+                while (key in legacyAnchors && visited.add(key)) key = legacyAnchors[key]
+                if (key == mark.anchor) mark else mark.copy(anchor = key?.takeUnless { it in visited } ?: "e2ee")
+            } }
     }
-    val anchorKeys = remember(timeline) {
-        timeline.filterIsInstance<TimelineItem.Message>()
-            .filter { it.message.kind != ChatRepository.KIND_SYSTEM }.mapTo(mutableSetOf()) { it.key }
-    }
+    val anchorKeys = remember(visibleTimeline) { visibleTimeline.filterNot {
+        it is TimelineItem.Message && it.message.kind == ChatRepository.KIND_SYSTEM
+    }.mapTo(mutableSetOf()) { it.key } }
+
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     Box(modifier) {
         LazyColumn(
@@ -878,7 +894,11 @@ internal fun ChatTimeline(
                     when (row) {
                         is ChatRow.Day -> DayChip(row.at)
                         is ChatRow.Item -> when (val item = row.item) {
-                            is TimelineItem.Wallpaper -> WallpaperRow(item, name, mood)
+                            is TimelineItem.Wallpaper -> Column(Modifier.fillMaxWidth(),
+                                horizontalAlignment = if (item.fromMe) Alignment.End else Alignment.Start) {
+                                WallpaperRow(item, name, mood)
+                                com.meyouww.core.designsystem.component.WallpaperActions(item.id, item.fromMe, item.feedback, onWallpaperAction)
+                            }
                             is TimelineItem.Message -> if (item.message.kind == ChatRepository.KIND_SYSTEM) {
                                 SystemRow(item.message, name, onOpenSafety = onOpenSafety)
                             } else {
@@ -932,7 +952,7 @@ internal fun ChatTimeline(
                 item(key = "typing", contentType = "typing") { TypingRow(name) }
             }
         }
-        ChatArtLayer(marks, pending, ink, width, anchorKeys, remember(rows) { listOf("e2ee") + rows.map { it.key } }, onStroke, listState, artTool, onArt, onChooseSticker)
+        ChatArtLayer(marks, pending, ink, width, anchorKeys, remember(rows) { listOf("e2ee") + rows.map { it.key } }, onStroke, listState, artTool, onArt, onChooseSticker, onEditSticker)
     }
 }
 

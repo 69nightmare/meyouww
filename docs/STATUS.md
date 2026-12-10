@@ -22,6 +22,14 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.33.0: wallpaper reactions and editable stickers
+
+- React to wallpapers or remove them from chat and history. Senders can remove them for both people.
+- Place a sticker, lift your fingers, and touch it again to move, pinch or rotate. Send publishes the draft. Select Pen to resume drawing.
+- Chat artwork appears directly on the conversation. Notifications announce incoming artwork. The pencil now records touch samples between screen updates.
+- Women can accept multiple girlfriends. A girlfriend invitation requires a female recipient profile. Men have one partner. When another woman accepts, the inviter’s boyfriend receives a notification if she has one.
+- Removed the white stripe along the tops of Living Sky controls.
+
 ## v0.32.0: group admins and drawing tools
 
 - Home shows the calendar offline and restores previously loaded events, alarms and contacts. Open screens refresh when the connection returns.

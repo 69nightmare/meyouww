@@ -63,7 +63,7 @@ private val inks = listOf(
 @Composable
 internal fun DrawingToolbar(tool: String?, color: Int, width: Int, count: Int, busy: Boolean,
     onTool: (String) -> Unit, onColor: (Int) -> Unit, onWidth: (Int) -> Unit,
-    onReset: () -> Unit, onClose: () -> Unit, onSend: () -> Unit) {
+    onReset: () -> Unit, onClose: () -> Unit, onSend: () -> Unit, onManage: (() -> Unit)? = null) {
     val theme = MeyouwwTheme.crayon
     var wheel by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
@@ -82,6 +82,7 @@ internal fun DrawingToolbar(tool: String?, color: Int, width: Int, count: Int, b
                         DrawingTool(SkyIcons.Eraser, R.string.ink_eraser, tool == ERASER, !busy) { onTool(ERASER) }
                         DrawingTool(SkyIcons.Scroll, R.string.ink_scroll, tool == SCROLL_CHAT, !busy) { onTool(SCROLL_CHAT) }
                     }
+                    if (onManage != null) DrawingAction(SkyIcons.More, R.string.canvas_layers, !busy, onManage)
                     DrawingAction(SkyIcons.Trash, R.string.ink_reset, count > 0 && !busy, onReset)
                 }
                 DrawingAction(if (theme.living) SkyIcons.Send else PastelIcons.Send,

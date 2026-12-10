@@ -81,6 +81,8 @@ class ChatNotifications @Inject constructor(
             val text = when {
                 message.deleted -> context.getString(R.string.chat_deleted)
                 myId != null && myId in message.mentions.users.values -> context.getString(R.string.chat_mention_preview, message.text.orEmpty())
+                message.drawing != null -> context.getString(if (message.drawing?.marks?.all { it.sticker != null } == true)
+                    R.string.chat_placed_sticker else R.string.chat_added_ink)
                 message.kind == "sticker" -> context.getString(R.string.chat_sticker_preview)
                 message.kind == "poll" -> context.getString(R.string.chat_poll_preview, message.text.orEmpty())
                 message.kind == "reminder" -> context.getString(R.string.chat_reminder_preview, message.text.orEmpty())

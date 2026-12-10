@@ -106,4 +106,6 @@
     <string name="history_pill_declined">you said not now</string>
     <string name="history_pill_they_declined">they said not now</string>
     <string name="history_today_at">Today %1$s</string>
+    <string name="girlfriend_added_detail">%1$s added a girlfriend</string>
+    <string name="wall_update_failed">The wallpaper could not be updated. Check your connection and try again.</string>
 </resources>

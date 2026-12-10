@@ -282,9 +282,7 @@ class ChatRepository @Inject constructor(
 
     suspend fun sendDrawing(chatId: String, drawing: ChatDrawing): String? = io {
         if (!drawing.valid()) return@io null
-        // Older phones display this ordinary text message.
-        val label = if (drawing.marks.singleOrNull()?.sticker == null) "Drew on the chat" else "Placed a sticker on the chat"
-        queueVisible(chatId, ChatPayload.KIND_TEXT, label, null, null, drawing)
+        queueVisible(chatId, ChatPayload.KIND_CANVAS, null, null, null, drawing)
     }
 
     suspend fun sendSticker(conversationId: String, sticker: String, replyTo: String? = null): String? = io {
@@ -1311,14 +1309,15 @@ class ChatRepository @Inject constructor(
         val conv = chatFor(env)
         val at = now()
         when (p.kind) {
-            ChatPayload.KIND_TEXT, ChatPayload.KIND_STICKER -> {
+            ChatPayload.KIND_TEXT, ChatPayload.KIND_STICKER, ChatPayload.KIND_CANVAS -> {
                 if (messages.message(p.id) != null) return null
                 val text = p.text?.take(ChatPayload.MAX_TEXT)
                 if (p.kind == ChatPayload.KIND_TEXT && text.isNullOrBlank()) return null
                 val sticker = p.sticker?.take(64)
-                val drawing = if (p.kind == ChatPayload.KIND_TEXT) {
+                val drawing = if (p.kind == ChatPayload.KIND_TEXT || p.kind == ChatPayload.KIND_CANVAS) {
                     p.layeredDrawing?.takeIf(ChatDrawing::valid) ?: p.drawing?.takeIf(ChatDrawing::valid) ?: p.art?.takeIf(ChatArt::valid)?.let { ChatDrawing(listOf(it)) }
                 } else null
+                if (p.kind == ChatPayload.KIND_CANVAS && drawing == null) return null
                 if (drawing != null && messages.drawingRemoved(conv.id, p.id)) return null
                 val localKind = if (drawing != null) KIND_ART else p.kind
                 val mentions = if (conv.isGroup && p.kind == ChatPayload.KIND_TEXT) GroupMentions.resolve(text.orEmpty(), p.mentions?.users.orEmpty()) else null

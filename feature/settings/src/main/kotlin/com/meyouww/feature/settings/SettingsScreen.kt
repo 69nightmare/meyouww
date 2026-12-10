@@ -197,7 +197,15 @@ class SettingsViewModel @Inject constructor(
         }
 
     /** female, male, other or null ("prefer not to say"). Only this person sees it. */
-    fun setGender(gender: String?) = viewModelScope.launch { profiles.setGender(gender) }
+    private val _genderError = MutableStateFlow<Int?>(null)
+    val genderError = _genderError.asStateFlow()
+    fun dismissGenderError() { _genderError.value = null }
+    fun setGender(gender: String?) = viewModelScope.launch {
+        _genderError.value = when (val result = profiles.setGender(gender)) {
+            is Outcome.Success -> if (result.value) null else R.string.gender_partner_limit
+            is Outcome.Failure -> R.string.gender_update_failed
+        }
+    }
 
     private val _nameChange = MutableStateFlow(NameChange.Idle)
 
@@ -323,6 +331,12 @@ fun SettingsScreen(
     val crayon = MeyouwwTheme.crayon
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var editName by rememberSaveable { mutableStateOf(false) }
+    val genderError by viewModel.genderError.collectAsStateWithLifecycle()
+    genderError?.let { message ->
+        AlertDialog(onDismissRequest = viewModel::dismissGenderError,
+            text = { Text(stringResource(message)) },
+            confirmButton = { TextButton(onClick = viewModel::dismissGenderError) { Text(stringResource(android.R.string.ok)) } })
+    }
     val nameChange by viewModel.nameChange.collectAsStateWithLifecycle()
     val version = remember { appVersion(context) }
     if (editName) {

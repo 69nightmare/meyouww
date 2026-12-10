@@ -189,7 +189,7 @@
     <string name="chat_note_accepted">💗 You and %1$s are official now!</string>
     <string name="chat_note_declined">Okay, nothing changed with %1$s.</string>
     <string name="chat_note_cancelled">Taken back. Nothing changed with %1$s.</string>
-    <string name="chat_note_already_partnered">You already have a girlfriend / boyfriend. Only one at a time.</string>
+    <string name="chat_note_already_partnered">Your current relationship prevents this partner invitation.</string>
     <string name="chat_note_already_asked">You already asked someone else. Take that back first.</string>
     <string name="chat_note_unavailable">%1$s can\'t accept this right now.</string>
     <string name="chat_note_answer_theirs">%1$s already asked you. Answer theirs first.</string>
@@ -440,6 +440,10 @@
     <string name="ink_brightness">Brightness</string>
     <string name="ink_hue">Hue</string>
     <string name="ink_saturation">Saturation</string>
-    <string name="ink_place_hint">Drag to place. Pinch to resize. Lift to add to your drawing.</string>
+    <string name="ink_place_hint">Drag a sticker to move it. Pinch or twist with two fingers. Tap Pen to draw or Send to share.</string>
     <string name="ink_apply">Use colour</string>
+    <string name="canvas_layers">Manage sent artwork</string>
+    <string name="canvas_sticker">Sticker · %1$s</string>
+    <string name="canvas_drawing">Drawing · %1$s</string>
+    <string name="girlfriend_requires_female">A girlfriend invitation requires a female profile on the receiving account.</string>
 </resources>

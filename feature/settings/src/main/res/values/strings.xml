@@ -238,4 +238,6 @@
     <string name="settings_sky_about_body">Privacy policy · Terms of use · Licences</string>
     <string name="backup_sky_now">Back up now</string>
     <string name="backup_sky_restore">Restore</string>
+    <string name="gender_partner_limit">Male profiles can have one partner. Update your relationships before changing this setting.</string>
+    <string name="gender_update_failed">Unable to save the change. Check your connection and try again.</string>
 </resources>

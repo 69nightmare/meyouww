@@ -367,4 +367,13 @@
         <item quantity="one">treat in all</item>
         <item quantity="other">treats in all</item>
     </plurals>
+    <string name="wall_actions">Wallpaper options</string>
+    <string name="wall_react">React to wallpaper</string>
+    <string name="wall_delete_me">Delete for me</string>
+    <string name="wall_delete_all">Delete for everyone</string>
+    <string name="wall_confirm">Remove this wallpaper from %1$s?</string>
+    <string name="wall_scope_me">your chat and history</string>
+    <string name="wall_scope_all">both chats and histories</string>
+    <string name="wall_cancel">Cancel</string>
+    <string name="wall_delete">Delete</string>
 </resources>

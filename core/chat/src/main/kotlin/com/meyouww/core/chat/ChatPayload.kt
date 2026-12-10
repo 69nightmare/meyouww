@@ -52,9 +52,10 @@ data class ChatPayload(
     val mentions: GroupMentions? = null,
     @SerialName("sent_at") val sentAt: Long,
 ) {
-    val visible: Boolean get() = kind == KIND_TEXT || kind == KIND_STICKER || kind == KIND_FILE || kind == KIND_POLL || kind == KIND_REMINDER
+    val visible: Boolean get() = kind == KIND_TEXT || kind == KIND_CANVAS || kind == KIND_STICKER || kind == KIND_FILE || kind == KIND_POLL || kind == KIND_REMINDER
 
     companion object {
+        const val KIND_CANVAS = "canvas"
         const val KIND_TEXT = "text"
         const val KIND_STICKER = "sticker"
         const val KIND_FILE = "file"

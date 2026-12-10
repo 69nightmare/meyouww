@@ -84,7 +84,7 @@ private val LINK = Regex("""(?i)\b(?:https?://|www\.)[^\s<>"']+""")
  * wallpapers and doodles (applied or only suggested), and links. Newest first.
  */
 @Composable
-internal fun ChatGalleryDialog(timeline: List<TimelineItem>, peerName: String, onDismiss: () -> Unit) {
+internal fun ChatGalleryDialog(timeline: List<TimelineItem>, peerName: String, onWallpaperAction: (String, String, String?) -> Unit, onDismiss: () -> Unit) {
     val crayon = MeyouwwTheme.crayon
     val messages = remember(timeline) {
         timeline.filterIsInstance<TimelineItem.Message>().map { it.message }.filter { !it.deleted }.sortedByDescending { it.sentAt }
@@ -126,7 +126,7 @@ internal fun ChatGalleryDialog(timeline: List<TimelineItem>, peerName: String, o
                 when (tab) {
                     0 -> MediaTab(media)
                     1 -> DocsTab(docs)
-                    2 -> WallsTab(walls, peerName)
+                    2 -> WallsTab(walls, peerName, onWallpaperAction)
                     3 -> LinksTab(links, peerName)
                     else -> StarredTab(starred, peerName)
                 }
@@ -244,7 +244,7 @@ private fun DocsTab(items: List<ChatMessage>) {
 }
 
 @Composable
-private fun WallsTab(items: List<TimelineItem.Wallpaper>, peerName: String) {
+private fun WallsTab(items: List<TimelineItem.Wallpaper>, peerName: String, onWallpaperAction: (String, String, String?) -> Unit) {
     if (items.isEmpty()) return Empty(stringResource(R.string.chat_gallery_walls_empty))
     val files = rememberFileActions()
     var open by remember { mutableStateOf<TimelineItem.Wallpaper?>(null) }
@@ -272,6 +272,7 @@ private fun WallsTab(items: List<TimelineItem.Wallpaper>, peerName: String) {
                 ) {
                     if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) else Text("🖼", style = MaterialTheme.typography.headlineMedium)
                 }
+                com.meyouww.core.designsystem.component.WallpaperActions(w.id, w.fromMe, w.feedback, onWallpaperAction)
                 Text(status, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
         }

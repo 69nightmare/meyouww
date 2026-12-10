@@ -480,6 +480,7 @@ private fun headline(item: ActivityItem, name: String): String {
         } else {
             stringResource(R.string.inbox_bestie_invite, name)
         }
+        ActivityKind.GirlfriendAdded -> stringResource(R.string.girlfriend_added_detail, name)
         ActivityKind.RelationshipAccepted -> if (level == RelationshipLevel.Partner) {
             stringResource(R.string.inbox_partner_accepted, name, label)
         } else {

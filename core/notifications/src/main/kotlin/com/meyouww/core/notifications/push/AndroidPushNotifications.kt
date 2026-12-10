@@ -255,6 +255,7 @@ class AndroidPushNotifications @Inject constructor(
         ActivityKind.FriendRequest -> s(R.string.activity_friend_request_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.FriendAccepted -> s(R.string.activity_friend_accepted_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.RelationshipInvite -> s(R.string.activity_relationship_invite_generic) to s(R.string.activity_tap_to_see)
+        ActivityKind.GirlfriendAdded -> s(R.string.girlfriend_added_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.RelationshipAccepted -> s(R.string.activity_relationship_accepted_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.WallpaperRequest -> s(R.string.activity_wallpaper_request_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.WallpaperReceived -> s(R.string.activity_wallpaper_received_generic) to s(R.string.activity_tap_to_see)
@@ -285,6 +286,7 @@ class AndroidPushNotifications @Inject constructor(
             } else {
                 s(R.string.activity_bestie_invite_title, name) to s(R.string.activity_bestie_invite_text)
             }
+            ActivityKind.GirlfriendAdded -> s(R.string.girlfriend_added_detail, name) to s(R.string.activity_tap_to_see)
             ActivityKind.RelationshipAccepted -> if (level == RelationshipLevel.Partner) {
                 s(R.string.activity_partner_accepted_title, name) to s(R.string.activity_partner_accepted_text, label)
             } else {

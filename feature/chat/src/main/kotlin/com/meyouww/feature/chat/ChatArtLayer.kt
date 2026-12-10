@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -46,9 +47,12 @@ import kotlin.math.roundToInt
 internal const val MAX_GESTURE_POINTS = (ChatArt.MAX_POINTS - 1) * com.meyouww.core.chat.ChatDrawing.MAX_MARKS + 1
 
 internal const val PEN = "pen"
+internal const val ARRANGE = "arrange"
 internal const val ERASER = "eraser"
 internal const val SCROLL_CHAT = "scroll"
 
+
+private fun Float.degrees() = ((roundToInt() % 360) + 360) % 360
 
 internal data class InkRow(val offset: Int, val size: Int)
 
@@ -107,6 +111,7 @@ private fun ChatArt.anchored(list: LazyListState, keys: Set<String>, size: IntSi
 }
 
 /** No pointer handler while reading: links, long presses and scrolling reach the underlying chat. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun ChatArtLayer(
     shared: List<ChatArt>,
@@ -120,6 +125,7 @@ internal fun ChatArtLayer(
     tool: String?,
     onSend: (ChatArt) -> Unit,
     onChooseSticker: (String) -> Unit,
+    onEditSticker: (Int, ChatArt) -> Unit,
 ) {
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     var draft by remember(tool) { mutableStateOf<ChatArt?>(null) }
@@ -128,7 +134,17 @@ internal fun ChatArtLayer(
     val keys by rememberUpdatedState(messageKeys)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     var shelfScale by remember { mutableFloatStateOf(60f) }
+    var shelfRotation by remember { mutableFloatStateOf(0f) }
     var dragging by remember(tool) { mutableStateOf(false) }
+    val layout = list.layoutInfo
+    val measured = remember(list, bounds.width, androidx.compose.ui.platform.LocalDensity.current) { mutableMapOf<String, Int>() }
+    val items = layout.visibleItemsInfo
+    val visibleRows = inkRows(rowKeys, items.associate { it.key.toString() to InkRow(it.offset, it.size) },
+        measured, items.firstOrNull()?.index ?: -1, items.lastOrNull()?.index ?: -1, bounds.height * 3)
+    val currentRows by rememberUpdatedState(visibleRows)
+    val currentPending by rememberUpdatedState(pending)
+    val edit by rememberUpdatedState(onEditSticker)
+    var editing by remember(tool) { mutableIntStateOf(-1) }
     val input = if (tool == null || tool == SCROLL_CHAT) Modifier else Modifier.pointerInput(tool, list, ink, width) {
         awaitEachGesture {
             val down = awaitFirstDown()
@@ -138,10 +154,26 @@ internal fun ChatArtLayer(
                 (at.x * 1000 / size.width).roundToInt().coerceIn(0, 1000),
                 (at.y * 1000 / size.height).roundToInt().coerceIn(0, 1000),
             )
-            if (tool != PEN && tool != ERASER) {
-                var center = down.position
-                var diameter = 60f
-                fun placement() = ChatArt(listOf(point(center)), sticker = tool, stickerSize = diameter.roundToInt())
+            fun centerOf(mark: ChatArt): Offset? {
+                val row = mark.anchor?.let(currentRows::get)
+                if (mark.anchor != null && row == null) return null
+                return mark.position(mark.points.first(), size, row, list.layoutInfo.viewportStartOffset)
+            }
+            val index = currentPending.indexOfLast { mark ->
+                mark.sticker != null && centerOf(mark)?.let { at ->
+                    val delta = down.position - at
+                    val half = mark.stickerSize.dp.toPx() / 2
+                    kotlin.math.abs(delta.x) <= half && kotlin.math.abs(delta.y) <= half
+                } == true
+            }
+            val original = currentPending.getOrNull(index)
+            if (tool == ARRANGE && original == null) return@awaitEachGesture
+            if (original != null || (tool != PEN && tool != ERASER)) {
+                editing = index
+                var center = original?.let(::centerOf) ?: down.position
+                var diameter = original?.stickerSize?.toFloat() ?: 60f
+                var angle = original?.rotation?.toFloat() ?: 0f
+                fun placement() = ChatArt(listOf(point(center)), sticker = original?.sticker ?: tool, stickerSize = diameter.roundToInt(), rotation = angle.degrees())
                 draft = placement()
                 try {
                     while (true) {
@@ -149,19 +181,22 @@ internal fun ChatArtLayer(
                         if (event.changes.any { it.isConsumed }) break
                         // Only pointers present in both samples contribute to pan/zoom.
                         // Lifting one finger leaves the sticker where the preview was.
-                        center += event.calculatePan()
+                        val pan = event.calculatePan()
+                        center = Offset((center.x + pan.x).coerceIn(0f, size.width.toFloat()), (center.y + pan.y).coerceIn(0f, size.height.toFloat()))
+                        angle += event.calculateRotation()
                         diameter = (diameter * event.calculateZoom()).coerceIn(24f, 240f)
                         event.changes.forEach { it.consume() }
                         draft = placement()
                         if (event.changes.none { it.pressed }) {
                             if (center.x in 0f..size.width.toFloat() && center.y in 0f..size.height.toFloat()) {
-                                send(placement().anchored(list, keys, size))
+                                val mark = placement().anchored(list, keys, size)
+                                if (original == null) send(mark) else edit(index, mark)
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                             }
                             break
                         }
                     }
-                } finally { draft = null }
+                } finally { draft = null; editing = -1 }
                 return@awaitEachGesture
             }
             val points = mutableListOf(point(down.position))
@@ -175,16 +210,20 @@ internal fun ChatArtLayer(
                 if (move.isConsumed || event.changes.any { it.id != down.id && it.pressed }) break
                 end = move.position
                 move.consume()
-                val next = point(end)
-                if (points.last() != next) {
-                    // Keep the trace in order. Split at the wire limit after lifting the pen.
-                    if (points.size >= MAX_GESTURE_POINTS) {
-                        val reduced = points.filterIndexed { index, _ -> index % 2 == 0 }
-                        points.clear()
-                        points.addAll(reduced)
+                fun sample(at: Offset) {
+                    val next = point(at)
+                    if (points.last() != next) {
+                        // Keep the trace in order. Split at the wire limit after lifting the pen.
+                        if (points.size >= MAX_GESTURE_POINTS) {
+                            val reduced = points.filterIndexed { index, _ -> index % 2 == 0 }
+                            points.clear()
+                            points.addAll(reduced)
+                        }
+                        points.add(next)
                     }
-                    points.add(next)
                 }
+                move.historical.forEach { sample(it.position) }
+                sample(end)
                 draft = stroke()
                 finished = !move.pressed
             } while (!finished)
@@ -196,24 +235,20 @@ internal fun ChatArtLayer(
     }
     var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // The first finger may start inside a shelf cell while the second lands on the canvas.
-    val shelfPinch = if (tool != PEN) Modifier else Modifier.pointerInput(tool) {
+    val shelfPinch = if (tool != PEN && tool != ARRANGE) Modifier else Modifier.pointerInput(tool) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 if (dragging && event.changes.count { it.pressed } >= 2) {
                     shelfScale = (shelfScale * event.calculateZoom()).coerceIn(24f, 240f)
-                    draft = draft?.copy(stickerSize = shelfScale.roundToInt())
+                    shelfRotation += event.calculateRotation()
+                    draft = draft?.copy(stickerSize = shelfScale.roundToInt(), rotation = shelfRotation.degrees())
                 }
             }
         }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { frame = it }.clipToBounds().onSizeChanged { bounds = it }.then(shelfPinch).then(input)) {
-        val layout = list.layoutInfo
-        val measured = remember(list, bounds.width, androidx.compose.ui.platform.LocalDensity.current) { mutableMapOf<String, Int>() }
-        val items = layout.visibleItemsInfo
-        val visibleRows = inkRows(rowKeys, items.associate { it.key.toString() to InkRow(it.offset, it.size) },
-            measured, items.firstOrNull()?.index ?: -1, items.lastOrNull()?.index ?: -1, bounds.height * 3)
-        val all = remember(shared, pending, draft) { shared + pending + listOfNotNull(draft) }
+        val all = shared + pending.filterIndexed { i, _ -> i != editing } + listOfNotNull(draft)
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             for (mark in all) {
                 if (mark.sticker != null) continue
@@ -239,9 +274,9 @@ internal fun ChatArtLayer(
             val at = mark.position(mark.points.first(), bounds, row, layout.viewportStartOffset)
             Sticker(sticker, size = mark.stickerSize.dp, modifier = Modifier.offset {
                 IntOffset((at.x - mark.stickerSize.dp.toPx() / 2).roundToInt(), (at.y - mark.stickerSize.dp.toPx() / 2).roundToInt())
-            })
+            }.graphicsLayer { rotationZ = mark.rotation.toFloat() })
         }
-        if (tool == PEN) {
+        if (tool == PEN || tool == ARRANGE) {
             // Keep the source composed while dragging so the same finger can travel onto the chat.
             LazyRow(Modifier.align(Alignment.BottomStart).fillMaxWidth().alpha(if (dragging) 0f else 1f)
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))) {
@@ -259,11 +294,11 @@ internal fun ChatArtLayer(
                                 if (!source.isAttached || !target.isAttached || bounds.width == 0 || bounds.height == 0) return
                                 val at = target.localPositionOf(source, cursor)
                                 draft = if (at.x in 0f..bounds.width.toFloat() && at.y in 0f..bounds.height.toFloat()) {
-                                    ChatArt(listOf(ChatPoint((at.x * 1000 / bounds.width).roundToInt(), (at.y * 1000 / bounds.height).roundToInt())), key, stickerSize = shelfScale.roundToInt())
+                                    ChatArt(listOf(ChatPoint((at.x * 1000 / bounds.width).roundToInt(), (at.y * 1000 / bounds.height).roundToInt())), key, stickerSize = shelfScale.roundToInt(), rotation = shelfRotation.degrees())
                                 } else null
                             }
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { cursor = it; shelfScale = 60f; dragging = true; update() },
+                                onDragStart = { cursor = it; shelfScale = 60f; shelfRotation = 0f; dragging = true; update() },
                                 onDrag = { move, _ -> move.consume(); cursor = move.position; update() },
                                 onDragEnd = {
                                     draft?.let { send(it.anchored(list, keys, bounds)) }

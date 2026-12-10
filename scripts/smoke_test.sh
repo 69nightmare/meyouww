@@ -143,6 +143,28 @@ for look in Sky Pastel Crayon; do
   shot "25_drawing_${look}_pen" 1
   tap_text "Colour wheel" exact || exit 1
   tap_text "Use colour" exact || exit 1
+  if [ "$look" = "Pastel" ]; then
+    tap_text "Whity says hi" exact || exit 1
+    sleep 1
+    adb shell input tap "$((sw / 2))" "$((sh / 3))"
+    # The shelf also contains this sticker. Locate the placed copy above the shelf.
+    draft_center() {
+      adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+      adb exec-out cat /sdcard/ui.xml | python3 -c '
+import sys, re, xml.etree.ElementTree as ET
+bounds = [list(map(int,re.findall(r"\d+",n.get("bounds")))) for n in ET.parse(sys.stdin).iter("node") if n.get("content-desc") == "Whity says hi"]
+if len(bounds) != 2: sys.exit(1)
+l,t,r,b = min(bounds, key=lambda box: box[1])
+print((l+r)//2, (t+b)//2)'
+    }
+    start=$(draft_center) || exit 1
+    read -r sx sy <<< "$start"
+    adb shell input swipe "$sx" "$sy" "$((sx + sw / 4))" "$sy" 450
+    end=$(draft_center) || exit 1
+    read -r ex ey <<< "$end"
+    (( ex - sx > sw / 5 && ex - sx < sw / 3 )) || { echo "Draft sticker failed to move after retouch ($start to $end)"; exit 1; }
+    shot 27_drawing_sticker_retouch 1
+  fi
   tap_text "Cancel" exact || exit 1
 done
 
