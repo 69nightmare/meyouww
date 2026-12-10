@@ -305,16 +305,24 @@ fun SkyIconButton(
         SkyIconTone.Pink -> Triple(crayon.bubblegum, crayon.pressShadowFor(crayon.bubblegum), SkyInk.onPastel)
         SkyIconTone.Mint -> Triple(crayon.green, crayon.pressShadowFor(crayon.green), SkyInk.onPastel)
     }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reduced = LocalReducedMotion.current
+    val push by animateDpAsState(
+        if (pressed && !reduced && onClick != null) 3.dp else 0.dp,
+        if (reduced) snap() else spring(dampingRatio = 0.8f, stiffness = 900f), label = "sky-icon-press",
+    )
     Box(modifier.padding(bottom = 5.dp)) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(size.size)
-                .skySurface(face, base, crayon.shadow, crayon.sunX, cornerRadius = size.size / 2, depth = 5.dp, lift = 7.dp, blur = 12.dp, belly = false)
+                .graphicsLayer { translationY = push.toPx() }
+                .skySurface(face, base, crayon.shadow, crayon.sunX, cornerRadius = size.size / 2, depth = 5.dp - push, lift = 7.dp, blur = 12.dp, belly = false)
                 .clip(CircleShape)
                 .then(
                     if (onClick != null) {
-                        Modifier.clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
+                        Modifier.clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
                     } else {
                         Modifier
                     },

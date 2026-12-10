@@ -12,6 +12,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
@@ -210,6 +213,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+private enum class ChatControls { Message, Drawing, Placement }
 
 private val QUICK_REACTIONS = listOf("❤️", "😂", "😮", "😢", "👍", "🙏")
 
@@ -584,45 +589,60 @@ fun ChatScreen(
                         WhityBuddy(width = 72.dp, cue = whityCue, description = peekLabel)
                     }
                 }
-                if (inEditor) {
-                    DrawingToolbar(artTool, color, width, pending.size, sending,
-                        onTool = { artTool = it }, onColor = { color = it }, onWidth = { width = it },
-                        onReset = { viewModel.updateDraft(emptyList()) }, onClose = { closeEditor() },
-                        onSend = { viewModel.sendDrawing(ChatDrawing(pending), true) { closeEditor() } })
-                } else if (artTool != null) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.chat_place_hint), modifier = Modifier.weight(1f))
-                        TextButton(onClick = { closeEditor() }) { Text(stringResource(R.string.chat_cancel)) }
+                val controls = when {
+                    inEditor -> ChatControls.Drawing
+                    artTool != null -> ChatControls.Placement
+                    else -> ChatControls.Message
+                }
+                val reduced = LocalReducedMotion.current
+                AnimatedContent(
+                    targetState = controls, label = "chat controls",
+                    transitionSpec = {
+                        if (reduced) (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                        else (fadeIn(tween(130, delayMillis = 50)) togetherWith fadeOut(tween(90)))
+                            .using(SizeTransform { _, _ -> tween(180) })
+                    },
+                ) { mode ->
+                    if (mode == ChatControls.Drawing) {
+                        DrawingToolbar(artTool, color, width, pending.size, sending,
+                            onTool = { artTool = it }, onColor = { color = it }, onWidth = { width = it },
+                            onReset = { viewModel.updateDraft(emptyList()) }, onClose = { closeEditor() },
+                            onSend = { viewModel.sendDrawing(ChatDrawing(pending), true) { closeEditor() } })
+                    } else if (mode == ChatControls.Placement) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.chat_place_hint), modifier = Modifier.weight(1f))
+                            TextButton(onClick = { closeEditor() }) { Text(stringResource(R.string.chat_cancel)) }
+                        }
+                    } else composerState.SaveableStateProvider(conversation.id) {
+                        Composer(
+                            mentionMembers = if (isGroup) members.filter { it.userId != myId } else emptyList(),
+                            onChatDraw = { openEditor() },
+                            onPlaceSticker = { artTool = it },
+                            onMedia = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                            onPdf = { pickPdf.launch(arrayOf("application/pdf", MediaKind.DOCX, MediaKind.DOC)) },
+                            onTyping = viewModel::onTyping,
+                            peerName = name,
+                            mood = mood,
+                            replyTo = state.replyTo,
+                            editing = state.editing,
+                            onCancelContext = {
+                                viewModel.replyTo(null)
+                                viewModel.startEdit(null)
+                            },
+                            onSend = viewModel::send,
+                            onSticker = viewModel::sendSticker,
+                            // Doodles, wallpapers, alarms and phone sounds are for one person; a group gets polls and reminders.
+                            onDraw = if (isGroup) null else ({ onDraw(conversation.peerId) }),
+                            onPhoto = if (isGroup) null else ({ onSendPhoto(conversation.peerId) }),
+                            onAlarm = if (isGroup) null else onAlarm?.let { alarm -> { alarm(conversation.peerId) } },
+                            onReminder = if (isGroup) null else onReminder?.let { reminder -> { reminder(conversation.peerId) } },
+                            onRinger = if (!isGroup && peer?.levelValue == RelationshipLevel.Partner) viewModel::setRinger else null,
+                            onVoice = viewModel::sendVoice,
+                            onPoll = if (isGroup) ({ showPoll = true }) else null,
+                            onGroupReminder = if (isGroup) ({ showGroupReminder = true }) else null,
+                            showSound = !isGroup,
+                        )
                     }
-                } else composerState.SaveableStateProvider(conversation.id) {
-                    Composer(
-                        mentionMembers = if (isGroup) members.filter { it.userId != myId } else emptyList(),
-                        onChatDraw = { openEditor() },
-                        onPlaceSticker = { artTool = it },
-                        onMedia = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-                        onPdf = { pickPdf.launch(arrayOf("application/pdf", MediaKind.DOCX, MediaKind.DOC)) },
-                        onTyping = viewModel::onTyping,
-                        peerName = name,
-                        mood = mood,
-                        replyTo = state.replyTo,
-                        editing = state.editing,
-                        onCancelContext = {
-                            viewModel.replyTo(null)
-                            viewModel.startEdit(null)
-                        },
-                        onSend = viewModel::send,
-                        onSticker = viewModel::sendSticker,
-                        // Doodles, wallpapers, alarms and phone sounds are for one person; a group gets polls and reminders.
-                        onDraw = if (isGroup) null else ({ onDraw(conversation.peerId) }),
-                        onPhoto = if (isGroup) null else ({ onSendPhoto(conversation.peerId) }),
-                        onAlarm = if (isGroup) null else onAlarm?.let { alarm -> { alarm(conversation.peerId) } },
-                        onReminder = if (isGroup) null else onReminder?.let { reminder -> { reminder(conversation.peerId) } },
-                        onRinger = if (!isGroup && peer?.levelValue == RelationshipLevel.Partner) viewModel::setRinger else null,
-                        onVoice = viewModel::sendVoice,
-                        onPoll = if (isGroup) ({ showPoll = true }) else null,
-                        onGroupReminder = if (isGroup) ({ showGroupReminder = true }) else null,
-                        showSound = !isGroup,
-                    )
                 }
             }
         }
@@ -2113,7 +2133,6 @@ internal fun Composer(
             return@Column
         }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onChatDraw != null) IconButton(onClick = onChatDraw) { Icon(SkyIcons.Pencil, stringResource(R.string.chat_draw_here)) }
             val turn by animateFloatAsState(if (tray) 45f else 0f, if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow), label = "plus")
             val focusManager = LocalFocusManager.current
             RoundButton(
@@ -2172,6 +2191,13 @@ internal fun Composer(
                 )
             }
             val ready = text.isNotBlank()
+            if (onChatDraw != null) {
+                RoundButton(crayon.lilac, stringResource(R.string.chat_draw_here), onClick = {
+                    focusManager.clearFocus()
+                    tray = false
+                    onChatDraw()
+                }) { Icon(PastelIcons.Pencil, null, tint = crayon.onFill) }
+            }
             val pop by animateFloatAsState(if (ready || reducedMotion) 1f else 0.94f, if (reducedMotion) snap() else spring(dampingRatio = 0.85f), label = "send")
             // Nothing typed: the round button records a voice message instead.
             if (!ready && onVoice != null) {
@@ -2287,10 +2313,18 @@ internal fun RoundButton(
     content: @Composable () -> Unit,
 ) {
     val crayon = MeyouwwTheme.crayon
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reduced = LocalReducedMotion.current
+    val scale by animateFloatAsState(
+        if (pressed && enabled && !reduced) 0.96f else 1f,
+        if (reduced) snap() else spring(dampingRatio = 0.8f, stiffness = 900f), label = "chat-action-press",
+    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(52.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(
                 if (crayon.living) {
                     // A round 3D button on its own deeper edge.
@@ -2319,7 +2353,7 @@ internal fun RoundButton(
                 },
             )
             .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
     ) { content() }
 }

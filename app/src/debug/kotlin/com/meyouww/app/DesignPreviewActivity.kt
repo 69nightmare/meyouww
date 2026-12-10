@@ -35,8 +35,9 @@ class DesignPreviewActivity : ComponentActivity() {
         )
         val level = RelationshipLevel.fromWire(intent.getStringExtra("level") ?: "partner")
         val wallpaper = sampleWallpaper()
+        val look = com.meyouww.core.designsystem.theme.MeyouwwLook.entries.firstOrNull { it.name == intent.getStringExtra("look") }
         setContent {
-            MeyouwwTheme {
+            MeyouwwTheme(look = look) {
                 // Like the app's root: the Surface gives text its theme colour (dark mode).
                 Surface(modifier = Modifier.fillMaxSize().kasukabeBackdrop(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
                     ChatDesignSample(level, wallpaper)

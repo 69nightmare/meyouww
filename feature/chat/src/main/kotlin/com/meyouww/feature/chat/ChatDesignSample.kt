@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.meyouww.core.chat.ChatMessage
@@ -87,7 +90,11 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
             onSave = {},
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
-        Composer(
+        var tool by remember { mutableStateOf<String?>(null) }
+        var ink by remember { mutableStateOf(com.meyouww.core.chat.ChatArt.DEFAULT_INK) }
+        var width by remember { mutableStateOf(4) }
+        if (tool != null) DrawingToolbar(tool, ink, width, 0, false, { tool = it }, { ink = it }, { width = it }, {}, { tool = null }, {})
+        else Composer(
             peerName = "Riya",
             mood = mood,
             replyTo = null,
@@ -95,6 +102,7 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
             onCancelContext = {},
             onSend = {},
             onSticker = {},
+            onChatDraw = { tool = PEN },
             onDraw = {},
             onPhoto = {},
             onAlarm = {},

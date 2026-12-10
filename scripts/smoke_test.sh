@@ -43,13 +43,13 @@ tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   local xy
-  xy=$(python3 - "$1" <<'PY'
+  xy=$(python3 - "$1" "${2:-contains}" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 needle = sys.argv[1].lower()
 root = ET.parse('/tmp/ui.xml').getroot()
 for node in root.iter('node'):
-    label = (node.get('text') or '') + ' ' + (node.get('content-desc') or '')
-    if needle in label.lower():
+    labels = [(node.get(k) or '').lower() for k in ('text', 'content-desc')]
+    if (needle in labels if sys.argv[2] == 'exact' else any(needle in label for label in labels)):
         x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds')))
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
@@ -117,6 +117,18 @@ preview friend; shot 22_chat_friend 3
 adb shell cmd uimode night yes
 preview partner; shot 23_chat_partner_phone_dark_mode 4
 adb shell cmd uimode night no
+
+# Open the real drawing controls on each chat skin. Verify both tool switching and return to typing.
+for look in Sky Pastel Crayon; do
+  adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es look "$look" >/dev/null
+  sleep 3
+  tap_text "Draw on chat" exact || exit 1
+  tap_text "Eraser" exact || exit 1
+  shot "24_drawing_${look}_eraser" 1
+  tap_text "Pen" exact || exit 1
+  shot "25_drawing_${look}_pen" 1
+  tap_text "Cancel" exact || exit 1
+done
 
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION" -A20 "$OUT/logcat.txt" | grep -q "$PKG"; then
