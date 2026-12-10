@@ -92,7 +92,7 @@ class AlarmsViewModel @Inject constructor(
     private val alarms: AlarmRepository,
     private val sync: AlarmSync,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(AlarmsUiState())
+    private val _state = MutableStateFlow(AlarmsUiState(waiting = alarms.lastMine.filter { it.pending }, sent = alarms.lastSent))
     val state: StateFlow<AlarmsUiState> = _state.asStateFlow()
 
     fun refresh() {
@@ -139,6 +139,7 @@ fun AlarmsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.refresh() }
     val context = LocalContext.current
     val crayon = MeyouwwTheme.crayon
     if (crayon.living) {

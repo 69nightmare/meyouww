@@ -24,6 +24,8 @@ _Updated 9 November 2026._
 
 ## v0.32.0: group admins and drawing tools
 
+- Home shows the calendar offline and restores previously loaded events, alarms and contacts. Open screens refresh when the connection returns.
+- Long scribbles keep their shape and visible ink follows messages past the edge of the screen.
 - Group admins can promote another member from **Manage**. When the last admin leaves, the longest-standing remaining member takes over.
 - Choose ink from a colour wheel, slide to adjust line thickness, and erase just the section you touch. Send edits to share them in personal and group chats.
 - Pinch a sticker with two fingers while placing it to change its size.

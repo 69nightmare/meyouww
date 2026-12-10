@@ -1,5 +1,7 @@
 package com.meyouww.core.data.alarm
 
+import com.meyouww.core.data.common.OfflineSnapshots
+import com.meyouww.core.data.common.restore
 import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.common.RpcJson
 import com.meyouww.core.data.common.outcomeOf
@@ -18,7 +20,27 @@ import javax.inject.Singleton
 @Singleton
 class AlarmRepository @Inject constructor(
     private val supabase: SupabaseProvider,
+    private val snapshots: OfflineSnapshots,
 ) {
+    var lastMine: List<AlarmInfo> = emptyList()
+        private set
+    var lastSent: List<AlarmInfo> = emptyList()
+        private set
+
+    suspend fun restore(owner: OfflineSnapshots.Account) {
+        val mine = snapshots.restore<List<AlarmInfo>>(owner, "list_my_alarms")
+        val sent = snapshots.restore<List<AlarmInfo>>(owner, "list_sent_alarms")
+        if (snapshots.account === owner) {
+            lastMine = mine.orEmpty()
+            lastSent = sent.orEmpty()
+        }
+    }
+
+    fun clear() {
+        lastMine = emptyList()
+        lastSent = emptyList()
+    }
+
     /**
      * Asks [recipientId]'s phone to ring at [ringLocal], a wall-clock time in the
      * RECIPIENT's time zone. Use your own ID for an alarm on this phone.
@@ -70,11 +92,18 @@ class AlarmRepository @Inject constructor(
     }
 
     /** Alarms that belong on this person's phone, and requests waiting for them. */
-    suspend fun mine(): Outcome<List<AlarmInfo>> = outcomeOf {
-        RpcJson.decodeFromString<List<AlarmInfo>>(supabase.rpcBody("list_my_alarms"))
-    }
+    suspend fun mine() = readAlarms("list_my_alarms") { lastMine = it }
 
-    suspend fun sent(): Outcome<List<AlarmInfo>> = outcomeOf {
-        RpcJson.decodeFromString<List<AlarmInfo>>(supabase.rpcBody("list_sent_alarms"))
+    suspend fun sent() = readAlarms("list_sent_alarms") { lastSent = it }
+
+    private suspend fun readAlarms(rpc: String, publish: (List<AlarmInfo>) -> Unit): Outcome<List<AlarmInfo>> = outcomeOf {
+        val owner = snapshots.account
+        val raw = supabase.rpcBody(rpc)
+        val list = RpcJson.decodeFromString<List<AlarmInfo>>(raw)
+        if (owner != null && owner === snapshots.account) {
+            publish(list)
+            snapshots.write(owner, rpc, raw)
+        }
+        list
     }
 }

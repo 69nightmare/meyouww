@@ -27,6 +27,13 @@ data class ChatArt(
         (rowY == null || rowY in -100000..100000) && stickerSize in 24..240 && (!eraser || sticker == null) &&
         (sticker == null || (points.size == 1 && stickerKey.matches(sticker)))
 
+    fun segments(): List<ChatArt> {
+        if (points.size <= MAX_POINTS) return listOf(this)
+        return (0 until points.lastIndex step (MAX_POINTS - 1)).map { start ->
+            copy(points = points.subList(start, minOf(start + MAX_POINTS, points.size)).toList())
+        }
+    }
+
     fun encode(): String = ChatJson.encodeToString(serializer(), this)
 
     companion object {

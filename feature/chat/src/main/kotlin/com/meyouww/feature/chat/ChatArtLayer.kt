@@ -26,7 +26,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -44,13 +43,41 @@ import com.meyouww.core.chat.ChatPoint
 import com.meyouww.core.designsystem.component.Sticker
 import kotlin.math.roundToInt
 
+internal const val MAX_GESTURE_POINTS = (ChatArt.MAX_POINTS - 1) * com.meyouww.core.chat.ChatDrawing.MAX_MARKS + 1
+
 internal const val PEN = "pen"
 internal const val ERASER = "eraser"
 internal const val SCROLL_CHAT = "scroll"
 
 
+internal data class InkRow(val offset: Int, val size: Int)
+
+/** Continue the measured layout beyond the visible rows while ink can still overlap the viewport. */
+internal fun inkRows(keys: List<String>, visible: Map<String, InkRow>, heights: MutableMap<String, Int>,
+    first: Int, last: Int, reach: Int): Map<String, InkRow> {
+    visible.forEach { (key, row) -> heights[key] = row.size }
+    val result = visible.toMutableMap()
+    val head = keys.getOrNull(first)?.let(visible::get) ?: return result
+    var top = head.offset
+    for (i in first - 1 downTo 0) {
+        val h = heights[keys[i]] ?: break
+        if (head.offset - top > reach) break
+        top -= h
+        result[keys[i]] = InkRow(top, h)
+    }
+    val tail = keys.getOrNull(last)?.let(visible::get) ?: return result
+    top = tail.offset + tail.size
+    for (i in last + 1 until keys.size) {
+        val h = heights[keys[i]] ?: break
+        if (top - tail.offset > reach) break
+        result[keys[i]] = InkRow(top, h)
+        top += h
+    }
+    return result
+}
+
 /** The original ink follows the bubble even when the toolbar or keyboard changes viewport height. */
-private fun ChatArt.position(p: ChatPoint, size: IntSize, row: LazyListItemInfo?, start: Int): Offset {
+private fun ChatArt.position(p: ChatPoint, size: IntSize, row: InkRow?, start: Int): Offset {
     val first = points.first()
     val x = p.x * size.width / 1000f
     val top = row?.let { it.offset - start } ?: 0
@@ -87,6 +114,8 @@ internal fun ChatArtLayer(
     ink: Int,
     width: Int,
     messageKeys: Set<String>,
+    rowKeys: List<String>,
+    onStroke: (List<ChatArt>) -> Unit,
     list: LazyListState,
     tool: String?,
     onSend: (ChatArt) -> Unit,
@@ -95,6 +124,7 @@ internal fun ChatArtLayer(
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     var draft by remember(tool) { mutableStateOf<ChatArt?>(null) }
     val send by rememberUpdatedState(onSend)
+    val finishStroke by rememberUpdatedState(onStroke)
     val keys by rememberUpdatedState(messageKeys)
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     var shelfScale by remember { mutableFloatStateOf(60f) }
@@ -147,11 +177,11 @@ internal fun ChatArtLayer(
                 move.consume()
                 val next = point(end)
                 if (points.last() != next) {
-                    // Preserve the whole stroke on long gestures while bounding the wire payload.
-                    if (points.size >= ChatArt.MAX_POINTS) {
-                        val sampled = points.filterIndexed { index, _ -> index % 2 == 0 }
+                    // Keep the trace in order. Split at the wire limit after lifting the pen.
+                    if (points.size >= MAX_GESTURE_POINTS) {
+                        val reduced = points.filterIndexed { index, _ -> index % 2 == 0 }
                         points.clear()
-                        points.addAll(sampled)
+                        points.addAll(reduced)
                     }
                     points.add(next)
                 }
@@ -159,7 +189,7 @@ internal fun ChatArtLayer(
                 finished = !move.pressed
             } while (!finished)
             if (finished && end.x in 0f..size.width.toFloat() && end.y in 0f..size.height.toFloat()) {
-                send(stroke().anchored(list, keys, size))
+                finishStroke(stroke().segments().map { it.anchored(list, keys, size) })
             }
             draft = null
         }
@@ -179,7 +209,10 @@ internal fun ChatArtLayer(
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { frame = it }.clipToBounds().onSizeChanged { bounds = it }.then(shelfPinch).then(input)) {
         val layout = list.layoutInfo
-        val visibleRows = layout.visibleItemsInfo.associateBy { it.key }
+        val measured = remember(list, bounds.width, androidx.compose.ui.platform.LocalDensity.current) { mutableMapOf<String, Int>() }
+        val items = layout.visibleItemsInfo
+        val visibleRows = inkRows(rowKeys, items.associate { it.key.toString() to InkRow(it.offset, it.size) },
+            measured, items.firstOrNull()?.index ?: -1, items.lastOrNull()?.index ?: -1, bounds.height * 3)
         val all = remember(shared, pending, draft) { shared + pending + listOfNotNull(draft) }
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             for (mark in all) {

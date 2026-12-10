@@ -96,6 +96,7 @@ fun ChatListScreen(
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
     val friends by viewModel.friendList.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.refresh() }
     var searching by rememberSaveable { mutableStateOf(false) }
     var makingGroup by rememberSaveable { mutableStateOf(false) }
     var listQuery by rememberSaveable { mutableStateOf("") }

@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -50,11 +50,18 @@ class AppViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val phase: StateFlow<AppPhase> = combine(auth.sessionState.distinctUntilChanged(), recheckTick) { session, _ -> session }
-        .mapLatest { session ->
+        .transformLatest { session ->
             when (session) {
-                SessionState.Loading -> AppPhase.Loading
-                SessionState.SignedOut, SessionState.NotConfigured -> AppPhase.SignedOut
-                is SessionState.SignedIn -> resolveSignedIn()
+                SessionState.Loading -> emit(AppPhase.Loading)
+                SessionState.SignedOut, SessionState.NotConfigured -> {
+                    account.clearOffline()
+                    emit(AppPhase.SignedOut)
+                }
+                is SessionState.SignedIn -> {
+                    account.restoreOffline(session.userId)
+                    if (profiles.profile.value?.isComplete == true && prefs.permissionsAsked.first()) emit(AppPhase.Ready)
+                    emit(resolveSignedIn())
+                }
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppPhase.Loading)

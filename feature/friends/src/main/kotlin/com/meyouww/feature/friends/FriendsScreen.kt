@@ -184,6 +184,7 @@ fun FriendsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.refresh() }
     val context = LocalContext.current
     var confirmRevoke by rememberSaveable { mutableStateOf(false) }
 

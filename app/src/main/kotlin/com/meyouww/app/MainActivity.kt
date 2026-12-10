@@ -3,6 +3,11 @@ package com.meyouww.app
 import android.animation.ObjectAnimator
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.meyouww.core.designsystem.theme.LocalReconnect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -69,6 +74,23 @@ class MainActivity : ComponentActivity() {
     /** Something another app shared with meyouww, until the person has picked a chat for it. */
     private val pendingShare = MutableStateFlow<IncomingShare?>(null)
 
+    private val connection by lazy { getSystemService(ConnectivityManager::class.java) }
+    private val reconnect = MutableStateFlow(0)
+    private val changes = object : ConnectivityManager.NetworkCallback() {
+        private var lastOnline: Boolean? = null
+        override fun onLost(network: Network) { lastOnline = false }
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            val online = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            if (online && lastOnline != true) reconnect.value++
+            lastOnline = online
+        }
+    }
+
+    override fun onDestroy() {
+        connection?.unregisterNetworkCallback(changes)
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -78,12 +100,12 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         preferFastestRefreshRate()
-        splash.setKeepOnScreenCondition { appViewModel.phase.value == AppPhase.Loading }
+        connection?.registerDefaultNetworkCallback(changes)
         splash.setOnExitAnimationListener(::wiggleAway)
         handleIntent(intent)
         setContent {
             MeyouwwTheme {
-                CompositionLocalProvider(LocalAvatarLoader provides avatarLoader) {
+                CompositionLocalProvider(LocalAvatarLoader provides avatarLoader, LocalReconnect provides reconnect.collectAsStateWithLifecycle().value) {
                     MeyouwwApp(appViewModel, pendingDestination, pendingShare)
                 }
             }

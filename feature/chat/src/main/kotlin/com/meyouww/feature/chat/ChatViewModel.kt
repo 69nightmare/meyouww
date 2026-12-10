@@ -329,8 +329,12 @@ class ChatViewModel @Inject constructor(
     private val _sendingDrawing = MutableStateFlow(false)
     val sendingDrawing = _sendingDrawing.asStateFlow()
 
+    fun addStrokes(marks: List<ChatArt>) {
+        updateDraft(ChatDrawing.decode(drawingDraft.value)?.marks.orEmpty() + marks)
+    }
+
     fun addStroke(mark: ChatArt) {
-        updateDraft(ChatDrawing.decode(drawingDraft.value)?.marks.orEmpty() + mark)
+        addStrokes(listOf(mark))
     }
 
     fun updateDraft(marks: List<ChatArt>) {

@@ -27,8 +27,32 @@ class AccountSession @Inject constructor(
     private val prefs: AppPreferences,
     private val friends: FriendsRepository,
     private val activities: ActivityRepository,
+    private val calendar: com.meyouww.core.data.calendar.CalendarRepository,
+    private val alarms: com.meyouww.core.data.alarm.AlarmRepository,
+    private val snapshots: com.meyouww.core.data.common.OfflineSnapshots,
     private val cycles: CycleRepository,
 ) {
+    private var restored: com.meyouww.core.data.common.OfflineSnapshots.Account? = null
+
+    suspend fun restoreOffline(id: String) {
+        if (restored?.id == id && restored === snapshots.account) return
+        val owner = snapshots.activate(id)
+        profiles.restore(owner)
+        calendar.restore(owner)
+        alarms.restore(owner)
+        friends.restore(owner)
+        if (snapshots.account === owner) restored = owner
+    }
+
+    fun clearOffline() {
+        restored = null
+        snapshots.clear()
+        profiles.clear()
+        friends.clear()
+        calendar.clear()
+        alarms.clear()
+    }
+
     /**
      * Right after the code is verified: record the age-gate answers given
      * before sign-in, then register this phone for push.
@@ -72,8 +96,7 @@ class AccountSession @Inject constructor(
         runCatching { tokens.deleteToken() }
         DeviceSyncWorker.cancelAll(context)
         auth.signOutHere()
-        profiles.clear()
-        friends.clear()
+        clearOffline()
         activities.clear()
         cycles.clear()
         CycleRepository.forgetOnPhone(context)
@@ -90,8 +113,7 @@ class AccountSession @Inject constructor(
         runCatching { tokens.deleteToken() }
         DeviceSyncWorker.cancelAll(context)
         auth.signOut()
-        profiles.clear()
-        friends.clear()
+        clearOffline()
         activities.clear()
         cycles.clear()
         CycleRepository.forgetOnPhone(context)

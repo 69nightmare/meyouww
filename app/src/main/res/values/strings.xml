@@ -40,4 +40,5 @@
         <item quantity="one">💌 %1$d new · %2$s and %3$d more</item>
         <item quantity="other">💌 %1$d new · %2$s and %3$d more</item>
     </plurals>
+    <string name="loading_account">Opening meyouww…</string>
 </resources>

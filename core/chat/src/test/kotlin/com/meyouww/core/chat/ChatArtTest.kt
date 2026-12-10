@@ -52,6 +52,14 @@ class ChatArtTest {
         assertThat(4 * ((bytes + 2) / 3)).isLessThan(200000)
     }
 
+    @Test fun longFillsKeepEveryPointAndOverlapAtSegmentBoundaries() {
+        val points = List(841) { ChatPoint(it % 100, (it * 37) % 1000) }
+        val segments = ChatArt(points).segments()
+        assertThat(segments.all(ChatArt::valid)).isTrue()
+        assertThat(segments.first().points + segments.drop(1).flatMap { it.points.drop(1) }).isEqualTo(points)
+        assertThat(segments.zipWithNext().all { (a, b) -> a.points.last() == b.points.first() }).isTrue()
+    }
+
     @Test fun drawingRemovalIsSilentAndScopedToADrawing() {
         val control = ChatPayload(id = "d", kind = "delete", group = "g", target = "drawing-id", removeDrawing = true, sentAt = 3)
         assertThat(ChatPayload.decode(ChatPayload.encode(control))).isEqualTo(control)

@@ -1,6 +1,8 @@
 package com.meyouww.core.data.profile
 
 import com.meyouww.core.data.common.AppError
+import com.meyouww.core.data.common.OfflineSnapshots
+import com.meyouww.core.data.common.restore
 import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.common.outcomeOf
 import com.meyouww.core.data.di.SupabaseProvider
@@ -28,6 +30,7 @@ enum class AgeGateRecord { Ok, Underage, Invalid }
 @Singleton
 class ProfileRepository @Inject constructor(
     private val supabase: SupabaseProvider,
+    private val snapshots: OfflineSnapshots,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val cached = MutableStateFlow<Profile?>(null)
@@ -35,13 +38,22 @@ class ProfileRepository @Inject constructor(
     /** Last profile loaded in this process. */
     val profile: StateFlow<Profile?> = cached.asStateFlow()
 
+    suspend fun restore(owner: OfflineSnapshots.Account) {
+        val profile = snapshots.restore<Profile>(owner, "profile")
+        if (snapshots.account === owner) cached.value = profile?.takeIf { it.id == owner.id }
+    }
+
     suspend fun refresh(): Outcome<Profile?> = outcomeOf {
         val client = supabase.client()
         val uid = client.auth.currentUserOrNull()?.id ?: error("signed out")
+        val owner = snapshots.account?.takeIf { it.id == uid }
         val row = client.from("profiles")
             .select { filter { eq("id", uid) } }
             .decodeSingleOrNull<Profile>()
-        cached.value = row
+        if (owner != null && snapshots.account === owner) {
+            cached.value = row
+            snapshots.write(owner, "profile", row?.let { json.encodeToString(Profile.serializer(), it) })
+        }
         row
     }
 

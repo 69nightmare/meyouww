@@ -140,7 +140,6 @@ internal fun SkyHomeScreen(
     heart: @Composable () -> Unit,
     banner: @Composable () -> Unit,
 ) {
-    val profile = state.profile
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -153,36 +152,23 @@ internal fun SkyHomeScreen(
         ) {
             SkyHomeBar(state, actions, heart)
             Box(Modifier.padding(horizontal = 16.dp)) { banner() }
-            when {
-                profile != null -> {
-                    if (state.deliveryReady == false) {
-                        SkyCard(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(),
-                            tone = SkyTone.Butter,
-                            level = CardLevel.Raised,
-                            padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                            onClick = actions.onOpenDeliverySetup,
-                        ) {
-                            Text(stringResource(R.string.home_delivery_fix), style = SkyType.sm.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                        }
-                    }
-                    SkyStage(state)
-                    TodayCard(state, actions)
-                    AlarmsTile(state.alarms, actions.onAlarms)
-                    ComingUp(state, actions.onSelect)
+            if (state.deliveryReady == false) {
+                SkyCard(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(),
+                    tone = SkyTone.Butter,
+                    level = CardLevel.Raised,
+                    padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    onClick = actions.onOpenDeliverySetup,
+                ) {
+                    Text(stringResource(R.string.home_delivery_fix), style = SkyType.sm.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                 }
-                state.loading -> WhityLoading(stringResource(R.string.home_loading), Modifier.fillMaxWidth().padding(top = 48.dp))
-                else -> StickerMessage(
-                    sticker = WhitySticker.OopsFacepalm,
-                    title = stringResource(R.string.home_profile_error_title),
-                    body = stringResource((state.error ?: AppError.Unknown).messageRes()),
-                    actionLabel = stringResource(R.string.home_retry),
-                    onAction = actions.onRetry,
-                    modifier = Modifier.padding(16.dp),
-                )
             }
+            SkyStage(state)
+            TodayCard(state, actions)
+            AlarmsTile(state.alarms, actions.onAlarms)
+            ComingUp(state, actions.onSelect)
         }
-        if (profile != null) SkyFab(stringResource(R.string.home_sky_add_plan), SkyIcons.Plus, onClick = { actions.onAddEvent(state.selected) })
+        SkyFab(stringResource(R.string.home_sky_add_plan), SkyIcons.Plus, onClick = { actions.onAddEvent(state.selected) })
     }
 }
 

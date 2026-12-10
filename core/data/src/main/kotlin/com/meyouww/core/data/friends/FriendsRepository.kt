@@ -1,5 +1,7 @@
 package com.meyouww.core.data.friends
 
+import com.meyouww.core.data.common.OfflineSnapshots
+import com.meyouww.core.data.common.restore
 import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.common.RpcJson
 import com.meyouww.core.data.common.outcomeOf
@@ -44,6 +46,7 @@ private data class UserSettingsRow(@SerialName("remote_paused") val remotePaused
 @Singleton
 class FriendsRepository @Inject constructor(
     private val supabase: SupabaseProvider,
+    private val snapshots: OfflineSnapshots,
 ) {
     private val _friends = MutableStateFlow<List<Friend>?>(null)
 
@@ -57,14 +60,24 @@ class FriendsRepository @Inject constructor(
     val remotePaused: StateFlow<Boolean> = _remotePaused.asStateFlow()
 
     suspend fun refreshFriends(): Outcome<List<Friend>> = outcomeOf {
-        val list = RpcJson.decodeFromString<List<Friend>>(supabase.rpcBody("list_friends"))
-        _friends.value = list
+        val owner = snapshots.account
+        val raw = supabase.rpcBody("list_friends")
+        val list = RpcJson.decodeFromString<List<Friend>>(raw)
+        if (owner != null && owner === snapshots.account) {
+            _friends.value = list
+            snapshots.write(owner, "friends", raw)
+        }
         list
     }
 
     suspend fun refreshRequests(): Outcome<FriendRequests> = outcomeOf {
-        val value = RpcJson.decodeFromString<FriendRequests>(supabase.rpcBody("list_friend_requests"))
-        _requests.value = value
+        val owner = snapshots.account
+        val raw = supabase.rpcBody("list_friend_requests")
+        val value = RpcJson.decodeFromString<FriendRequests>(raw)
+        if (owner != null && owner === snapshots.account) {
+            _requests.value = value
+            snapshots.write(owner, "requests", raw)
+        }
         value
     }
 
@@ -179,6 +192,15 @@ class FriendsRepository @Inject constructor(
         val paused = row?.remotePaused ?: false
         _remotePaused.value = paused
         paused
+    }
+
+    suspend fun restore(owner: OfflineSnapshots.Account) {
+        val friends = snapshots.restore<List<Friend>>(owner, "friends")
+        val requests = snapshots.restore<FriendRequests>(owner, "requests")
+        if (snapshots.account === owner) {
+            _friends.value = friends
+            _requests.value = requests ?: FriendRequests()
+        }
     }
 
     fun clear() {

@@ -88,6 +88,7 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
             width = width,
             pending = draft.toList(),
             onChooseSticker = { tool = it },
+            onStroke = { draft.addAll(it) },
             onArt = { mark -> draft.add(mark); if (mark.sticker != null) tool = PEN },
             name = "Riya",
             mood = mood,

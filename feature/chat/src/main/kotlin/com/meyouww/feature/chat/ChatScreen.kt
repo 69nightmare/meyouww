@@ -524,6 +524,7 @@ fun ChatScreen(
                         ink = color, width = width,
                         onRemoveDrawing = { removeId = it },
                         onDrawOver = { openEditor() },
+                        onStroke = viewModel::addStrokes,
                         onArt = { mark ->
                             if (!inEditor) viewModel.sendDrawing(ChatDrawing(listOf(mark)), false) { closeEditor() }
                             else {
@@ -747,6 +748,7 @@ internal fun ChatTimeline(
     onDrawOver: () -> Unit = {},
     onChooseSticker: (String) -> Unit = {},
     onArt: (ChatArt) -> Unit = {},
+    onStroke: (List<ChatArt>) -> Unit = {},
     /** My poll: when voting closes (epoch ms). */
     onSetPollEnd: (ChatMessage, Long) -> Unit = { _, _ -> },
 ) {
@@ -930,7 +932,7 @@ internal fun ChatTimeline(
                 item(key = "typing", contentType = "typing") { TypingRow(name) }
             }
         }
-        ChatArtLayer(marks, pending, ink, width, anchorKeys, listState, artTool, onArt, onChooseSticker)
+        ChatArtLayer(marks, pending, ink, width, anchorKeys, remember(rows) { listOf("e2ee") + rows.map { it.key } }, onStroke, listState, artTool, onArt, onChooseSticker)
     }
 }
 

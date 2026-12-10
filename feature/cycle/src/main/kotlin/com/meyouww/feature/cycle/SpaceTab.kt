@@ -75,6 +75,7 @@ fun SpaceTab(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.refresh() }
     LaunchedEffect(state.sections.size) { viewModel.refresh() }
     val sections = state.sections
     var selected by rememberSaveable { mutableStateOf("doodles") }

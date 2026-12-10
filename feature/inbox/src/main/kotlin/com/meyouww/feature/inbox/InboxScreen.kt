@@ -292,6 +292,7 @@ fun InboxScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.refresh() }
     val items = state.items
     state.preview?.let { p ->
         PreviewDialog(
@@ -633,6 +634,7 @@ class InboxBadgeViewModel @Inject constructor(private val activities: ActivityRe
 fun InboxHeart(onClick: () -> Unit, modifier: Modifier = Modifier, viewModel: InboxBadgeViewModel = hiltViewModel()) {
     val unread by viewModel.unread.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.refresh() }
     InboxHeartButton(unread, onClick, modifier)
 }
 
