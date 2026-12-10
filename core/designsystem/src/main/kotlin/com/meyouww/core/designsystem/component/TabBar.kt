@@ -175,7 +175,6 @@ private fun SkyDock(items: List<TabBarItem>, modifier: Modifier) {
                 val r = CornerRadius(30.dp.toPx())
                 drawRoundRect(blobEdge, Offset(left, top + 4.dp.toPx()), Size(right - left, bottom - top), r)
                 drawRoundRect(blob, Offset(left, top), Size(right - left, bottom - top), r)
-                drawRoundRect(Color.White.copy(alpha = 0.7f), Offset(left + r.x * 0.5f, top + 1.dp.toPx()), Size((right - left - r.x).coerceAtLeast(0f), 2.dp.toPx()), CornerRadius(1.dp.toPx()))
             }
             .padding(6.dp)
             .selectableGroup(),

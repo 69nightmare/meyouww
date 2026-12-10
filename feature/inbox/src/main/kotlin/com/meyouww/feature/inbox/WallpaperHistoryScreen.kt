@@ -72,7 +72,16 @@ class WallpaperHistoryViewModel @Inject constructor(private val wallpapers: Wall
     private val _state = MutableStateFlow(HistoryUiState())
     val state: StateFlow<HistoryUiState> = _state.asStateFlow()
 
+    val feedback = wallpapers.feedback
+    val failed = MutableStateFlow(false)
+    fun action(id: String, action: String, emoji: String?) {
+        viewModelScope.launch {
+            failed.value = (wallpapers.updateFeedback(id, action, emoji) as? Outcome.Success)?.value != true
+        }
+    }
+
     fun load() = viewModelScope.launch {
+        wallpapers.refreshFeedback()
         val received = (wallpapers.received() as? Outcome.Success)?.value.orEmpty()
         val sent = (wallpapers.sent() as? Outcome.Success)?.value.orEmpty()
         _state.update { HistoryUiState(received, sent) }
@@ -83,12 +92,22 @@ class WallpaperHistoryViewModel @Inject constructor(private val wallpapers: Wall
 @Composable
 fun WallpaperHistoryScreen(onBack: () -> Unit, viewModel: WallpaperHistoryViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) { viewModel.load() }
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val raw by viewModel.state.collectAsStateWithLifecycle()
+    val feedback by viewModel.feedback.collectAsStateWithLifecycle()
+    val failed by viewModel.failed.collectAsStateWithLifecycle()
+    if (failed) androidx.compose.material3.AlertDialog(onDismissRequest = { viewModel.failed.value = false },
+        text = { Text(stringResource(R.string.wall_update_failed)) }, confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { viewModel.failed.value = false }) { Text(stringResource(android.R.string.ok)) }
+        })
+    val state = HistoryUiState(raw.received?.filter { feedback[it.id]?.hidden != true }, raw.sent?.filter { feedback[it.id]?.hidden != true })
+    val options: @Composable (String, Boolean) -> Unit = { id, mine ->
+        com.meyouww.core.designsystem.component.WallpaperActions(id, mine, feedback[id] ?: com.meyouww.core.model.WallpaperFeedback(), viewModel::action)
+    }
     var showSent by rememberSaveable { mutableStateOf(false) }
     val crayon = MeyouwwTheme.crayon
 
     if (crayon.living) {
-        SkyHistory(state, showSent, onShowSent = { showSent = it }, onBack = onBack)
+        SkyHistory(state, showSent, options, onShowSent = { showSent = it }, onBack = onBack)
         return
     }
     CrayonScreen(title = stringResource(R.string.history_title), onBack = onBack) {
@@ -104,6 +123,7 @@ fun WallpaperHistoryScreen(onBack: () -> Unit, viewModel: WallpaperHistoryViewMo
             if (list != null && list.isEmpty()) Text(stringResource(R.string.history_empty))
             list?.forEach { w ->
                 HistoryRow(
+                    options = { options(w.id, false) },
                     seed = w.sender.id.hashCode(),
                     initial = w.sender.initial,
                     title = w.sender.name,
@@ -120,6 +140,7 @@ fun WallpaperHistoryScreen(onBack: () -> Unit, viewModel: WallpaperHistoryViewMo
             if (list != null && list.isEmpty()) Text(stringResource(R.string.history_empty))
             list?.forEach { w ->
                 HistoryRow(
+                    options = { options(w.id, true) },
                     seed = w.recipient.id.hashCode(),
                     initial = w.recipient.initial,
                     title = w.recipient.name,
@@ -136,7 +157,7 @@ fun WallpaperHistoryScreen(onBack: () -> Unit, viewModel: WallpaperHistoryViewMo
 }
 
 @Composable
-private fun HistoryRow(seed: Int, initial: String, title: String, line: String) {
+private fun HistoryRow(seed: Int, initial: String, title: String, line: String, options: @Composable () -> Unit) {
     CrayonCard(modifier = Modifier.fillMaxWidth(), seed = seed) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PersonAvatar(initial, seed)
@@ -182,7 +203,7 @@ private fun dateText(text: String): String =
  * how it went.
  */
 @Composable
-private fun SkyHistory(state: HistoryUiState, showSent: Boolean, onShowSent: (Boolean) -> Unit, onBack: () -> Unit) {
+private fun SkyHistory(state: HistoryUiState, showSent: Boolean, options: @Composable (String, Boolean) -> Unit, onShowSent: (Boolean) -> Unit, onBack: () -> Unit) {
     val crayon = MeyouwwTheme.crayon
     CrayonScreen(title = stringResource(R.string.history_title), onBack = onBack) {
         SkySegmented(
@@ -214,6 +235,7 @@ private fun SkyHistory(state: HistoryUiState, showSent: Boolean, onShowSent: (Bo
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         WallTile(e.seed)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            options(e.key, e.sent)
                             Text(e.title, style = SkyType.tt)
                             Text(listOf(e.line, e.at?.let { whenText(it) }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "), style = SkyType.sb, color = crayon.textSoft)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

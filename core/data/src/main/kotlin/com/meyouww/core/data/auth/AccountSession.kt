@@ -27,6 +27,7 @@ class AccountSession @Inject constructor(
     private val prefs: AppPreferences,
     private val friends: FriendsRepository,
     private val activities: ActivityRepository,
+    private val wallpapers: com.meyouww.core.data.wallpaper.WallpaperRepository,
     private val calendar: com.meyouww.core.data.calendar.CalendarRepository,
     private val alarms: com.meyouww.core.data.alarm.AlarmRepository,
     private val snapshots: com.meyouww.core.data.common.OfflineSnapshots,
@@ -39,6 +40,7 @@ class AccountSession @Inject constructor(
         val owner = snapshots.activate(id)
         profiles.restore(owner)
         calendar.restore(owner)
+        wallpapers.restore(owner)
         alarms.restore(owner)
         friends.restore(owner)
         if (snapshots.account === owner) restored = owner
@@ -50,6 +52,7 @@ class AccountSession @Inject constructor(
         profiles.clear()
         friends.clear()
         calendar.clear()
+        wallpapers.clearFeedback()
         alarms.clear()
     }
 

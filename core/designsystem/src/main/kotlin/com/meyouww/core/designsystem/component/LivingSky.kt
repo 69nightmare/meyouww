@@ -304,7 +304,6 @@ fun Modifier.skySurface(
         bottomLeftCornerRadius = CornerRadius(if (rtl) be else bs),
     )
     val faceShape = Path().apply { addRoundRect(faceRect) }
-    val lightTop = Color.White.copy(alpha = if (fill.luminanceApprox() < 0.25f) 0.14f else 0.75f)
     val bellyBrush = Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.06f))
     val stroke = Stroke(strokeWidth.toPx())
     val sx = sunX.dp.toPx()
@@ -330,7 +329,6 @@ fun Modifier.skySurface(
             if (fill.alpha > 0f) {
                 drawPath(faceShape, fill)
                 clipPath(faceShape) {
-                    drawRect(lightTop, topLeft = Offset(0f, 0f), size = Size(w, 2.dp.toPx()))
                     if (belly) drawRect(bellyBrush)
                 }
             }
@@ -338,6 +336,3 @@ fun Modifier.skySurface(
         }
     }
 }
-
-/** A quick brightness check (no gamma), enough to choose a highlight. */
-private fun Color.luminanceApprox(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue

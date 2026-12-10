@@ -93,3 +93,6 @@ object FailReason {
     const val REPLAY = "replay"
     const val EXPIRED = "expired"
 }
+
+@Serializable
+data class WallpaperFeedback(val mine: String? = null, val theirs: String? = null, val hidden: Boolean = false)

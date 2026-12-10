@@ -193,6 +193,7 @@ enum class ChangeResult {
     RateLimited,
     /** You already have a girlfriend / boyfriend. */
     AlreadyPartnered,
+    GirlfriendRequiresFemale,
     /** You already asked someone else to be your girlfriend / boyfriend. */
     AlreadyAsked,
     /** They can't accept this right now (no reason is given). */
@@ -214,6 +215,7 @@ enum class ChangeResult {
             "needs_notifications" -> NeedsNotifications
             "answer_theirs_first" -> AnswerTheirsFirst
             "rate_limited" -> RateLimited
+            "girlfriend_requires_female" -> GirlfriendRequiresFemale
             "already_partnered" -> AlreadyPartnered
             "already_asked" -> AlreadyAsked
             "unavailable" -> Unavailable

@@ -73,6 +73,7 @@ sealed interface TimelineItem {
         override val at: Long,
         val file: File? = null,
         val target: WallpaperTarget = WallpaperTarget.Lock,
+        val feedback: com.meyouww.core.model.WallpaperFeedback = com.meyouww.core.model.WallpaperFeedback(),
     ) : TimelineItem {
         override val key: String get() = "w:$id"
     }
@@ -151,14 +152,16 @@ class ChatViewModel @Inject constructor(
         .filterNotNull()
         .distinctUntilChangedBy { it.id }
         .flatMapLatest { c ->
-            combine(chat.messages(c.id), gallery.forPeer(c.peerId), serverWalls) { messages, local, server ->
+            combine(chat.messages(c.id), gallery.forPeer(c.peerId), serverWalls, wallpapers.feedback) { messages, local, server, feedback ->
                 // Pictures kept on this phone, with the newest status from the server.
                 val kept = local.map { w ->
                     TimelineItem.Wallpaper(w.commandId, w.fromMe, server[w.commandId]?.status ?: w.status, w.at, w.file, w.target)
                 }
                 val keptIds = kept.mapTo(HashSet()) { it.id }
                 val older = server.values.filter { it.id !in keptIds }
-                (messages.map { TimelineItem.Message(it) } + kept + older).sortedBy { it.at }
+                val walls = (kept + older).filter { feedback[it.id]?.hidden != true }
+                    .map { w -> feedback[w.id]?.let { w.copy(feedback = it) } ?: w }
+                (messages.map { TimelineItem.Message(it) } + walls).sortedBy { it.at }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -207,6 +210,7 @@ class ChatViewModel @Inject constructor(
     }
 
     private suspend fun loadWallpapers(peerId: String) {
+        wallpapers.refreshFeedback()
         val sent = (wallpapers.sent() as? Outcome.Success)?.value.orEmpty()
             .filter { it.recipient.id == peerId }
             .map { TimelineItem.Wallpaper(it.id, fromMe = true, status = it.status, at = millis(it.createdAt), target = WallpaperTarget.fromWire(it.target)) }
@@ -228,6 +232,13 @@ class ChatViewModel @Inject constructor(
         // Remember the newest status on this phone too.
         all.forEach { gallery.setStatus(it.id, it.status) }
         serverWalls.value = all.associateBy { it.id }
+    }
+
+    fun wallpaperAction(id: String, action: String, emoji: String?) {
+        viewModelScope.launch {
+            if ((wallpapers.updateFeedback(id, action, emoji) as? Outcome.Success)?.value != true)
+                _state.update { it.copy(note = R.string.chat_note_failed) }
+        }
     }
 
     private fun millis(text: String): Long = parseInstant(text)?.toEpochMilli() ?: 0L
@@ -335,6 +346,13 @@ class ChatViewModel @Inject constructor(
 
     fun addStroke(mark: ChatArt) {
         addStrokes(listOf(mark))
+    }
+
+    fun replaceSticker(index: Int, mark: ChatArt) {
+        val marks = ChatDrawing.decode(drawingDraft.value)?.marks?.toMutableList() ?: return
+        if (marks.getOrNull(index)?.sticker != mark.sticker || mark.sticker == null) return
+        marks[index] = mark
+        updateDraft(marks)
     }
 
     fun updateDraft(marks: List<ChatArt>) {
@@ -543,6 +561,7 @@ class ChatViewModel @Inject constructor(
                     ChangeResult.Accepted -> R.string.chat_note_accepted
                     ChangeResult.Declined -> R.string.chat_note_declined
                     ChangeResult.Ok, ChangeResult.Gone -> R.string.chat_note_cancelled
+                    ChangeResult.GirlfriendRequiresFemale -> R.string.girlfriend_requires_female
                     ChangeResult.AlreadyPartnered -> R.string.chat_note_already_partnered
                     ChangeResult.AlreadyAsked -> R.string.chat_note_already_asked
                     ChangeResult.AnswerTheirsFirst -> R.string.chat_note_answer_theirs

@@ -440,6 +440,10 @@
     <string name="ink_brightness">Brightness</string>
     <string name="ink_hue">Hue</string>
     <string name="ink_saturation">Saturation</string>
-    <string name="ink_place_hint">Drag to place. Pinch to resize. Lift to add to your drawing.</string>
+    <string name="ink_place_hint">Drag a sticker to move it. Pinch or twist with two fingers. Tap Pen to draw or Send to share.</string>
     <string name="ink_apply">Use colour</string>
+    <string name="canvas_layers">Manage sent artwork</string>
+    <string name="canvas_sticker">Sticker · %1$s</string>
+    <string name="canvas_drawing">Drawing · %1$s</string>
+    <string name="girlfriend_requires_female">A girlfriend invitation requires a female profile on the receiving account.</string>
 </resources>

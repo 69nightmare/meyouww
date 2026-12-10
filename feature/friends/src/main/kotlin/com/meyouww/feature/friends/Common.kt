@@ -59,6 +59,7 @@ fun resultMessage(result: ChangeResult): Int = when (result) {
     ChangeResult.NeedsCloserLevel -> R.string.perm_needs_closer
     ChangeResult.NeedsNotifications -> R.string.perm_needs_notifications
     ChangeResult.Conflict -> R.string.perm_conflict
+    ChangeResult.GirlfriendRequiresFemale -> R.string.girlfriend_requires_female
     ChangeResult.AlreadyPartnered -> R.string.result_already_partnered
     ChangeResult.AlreadyAsked -> R.string.result_already_asked
     ChangeResult.Unavailable -> R.string.result_unavailable

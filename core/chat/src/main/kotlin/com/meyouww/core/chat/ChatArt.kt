@@ -20,11 +20,12 @@ data class ChatArt(
     val aspect: Int? = null,
     val eraser: Boolean = false,
     val stickerSize: Int = 60,
+    val rotation: Int = 0,
 ) {
     fun valid(): Boolean = points.size in 1..MAX_POINTS && points.all { it.x in 0..1000 && it.y in 0..1000 } &&
         (anchor == null || anchor.length in 1..80) && offset in -10000..10000 &&
         width in 1..12 && color.ushr(24) == 255 && (aspect == null || aspect in 1..20000) &&
-        (rowY == null || rowY in -100000..100000) && stickerSize in 24..240 && (!eraser || sticker == null) &&
+        (rowY == null || rowY in -100000..100000) && stickerSize in 24..240 && rotation in 0..359 && (!eraser || sticker == null) &&
         (sticker == null || (points.size == 1 && stickerKey.matches(sticker)))
 
     fun segments(): List<ChatArt> {

@@ -18,6 +18,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import com.meyouww.core.model.WallpaperFeedback
+import com.meyouww.core.data.common.OfflineSnapshots
+import com.meyouww.core.data.common.restore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.UUID
@@ -33,7 +40,49 @@ data class SendResult(val outcome: SendOutcome, val commandId: String?)
 @Singleton
 class WallpaperRepository @Inject constructor(
     private val supabase: SupabaseProvider,
+    private val snapshots: OfflineSnapshots,
 ) {
+    private val feedbackState = MutableStateFlow<Map<String, WallpaperFeedback>>(emptyMap())
+    val feedback = feedbackState.asStateFlow()
+    private val feedbackLock = Mutex()
+
+    suspend fun restore(owner: OfflineSnapshots.Account) = feedbackLock.withLock {
+        val saved = snapshots.restore<Map<String, WallpaperFeedback>>(owner, "wallpaper_feedback")
+        if (owner === snapshots.account) feedbackState.value = saved.orEmpty()
+    }
+
+    fun clearFeedback() { feedbackState.value = emptyMap() }
+
+    suspend fun refreshFeedback() = outcomeOf {
+        feedbackLock.withLock {
+            val owner = snapshots.account ?: return@withLock
+            val raw = supabase.rpcBody("wallpaper_feedback")
+            val state = RpcJson.decodeFromString<Map<String, WallpaperFeedback>>(raw)
+            if (owner === snapshots.account) {
+                feedbackState.value = state
+                snapshots.write(owner, "wallpaper_feedback", raw)
+            }
+        }
+    }
+
+    suspend fun updateFeedback(id: String, action: String, emoji: String?): Outcome<Boolean> = outcomeOf {
+        feedbackLock.withLock {
+            val owner = snapshots.account ?: return@withLock false
+            val reply = supabase.rpcBody("update_wallpaper_feedback", buildJsonObject {
+                put("p_id", id)
+                put("p_action", action)
+                put("p_emoji", emoji)
+            })
+            if (statusOf(reply) != "ok" || owner !== snapshots.account) return@withLock false
+            val old = feedbackState.value[id] ?: WallpaperFeedback()
+            val entry = if (action == "react") old.copy(mine = emoji) else old.copy(hidden = true)
+            val next = feedbackState.value + (id to entry)
+            feedbackState.value = next
+            snapshots.write(owner, "wallpaper_feedback", RpcJson.encodeToString(next))
+            true
+        }
+    }
+
     /**
      * Uploads the image and asks the server to deliver it. [applyLocal] is a wall-clock
      * time in the RECIPIENT's time zone ("7:00 tomorrow, their time"); the server converts it.
