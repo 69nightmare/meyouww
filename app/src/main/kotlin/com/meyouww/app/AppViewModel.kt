@@ -39,13 +39,15 @@ internal fun phaseFor(profile: Profile?, loadFailed: Boolean): AppPhase {
 
 @HiltViewModel
 class AppViewModel @Inject constructor(
-    auth: AuthRepository,
+    private val auth: AuthRepository,
+    @param:dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context,
     private val profiles: ProfileRepository,
     private val account: AccountSession,
     private val catchUp: CatchUp,
     private val prefs: AppPreferences,
 ) : ViewModel() {
 
+    private val network = context.getSystemService(android.net.ConnectivityManager::class.java)
     private val recheckTick = MutableStateFlow(0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,6 +69,12 @@ class AppViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppPhase.Loading)
 
     private suspend fun resolveSignedIn(): AppPhase {
+        if (network?.getNetworkCapabilities(network.activeNetwork)
+                ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true) {
+            catchUp.start()
+            return withPermissions(phaseFor(profiles.profile.value, loadFailed = true))
+        }
+        auth.awaitInitialization()
         // One phone at a time: if the account signed in on another phone since, sign out here.
         if (!account.stillThisPhone()) {
             account.signOutReplaced()
@@ -81,6 +89,10 @@ class AppViewModel @Inject constructor(
             is Outcome.Success -> phaseFor(outcome.value, loadFailed = false)
             is Outcome.Failure -> phaseFor(profiles.profile.value, loadFailed = true)
         }
+        return withPermissions(phase)
+    }
+
+    private suspend fun withPermissions(phase: AppPhase): AppPhase {
         // Once per phone, right before the app opens: everything Android needs, in one go.
         return if (phase == AppPhase.Ready && !prefs.permissionsAsked.first()) AppPhase.NeedsPermissions else phase
     }

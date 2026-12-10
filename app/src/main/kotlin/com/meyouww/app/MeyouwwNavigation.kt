@@ -131,6 +131,7 @@ fun MeyouwwApp(
     pendingShare: MutableStateFlow<IncomingShare?> = MutableStateFlow(null),
 ) {
     val phase by viewModel.phase.collectAsStateWithLifecycle()
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.recheck() }
     // Surface sets the default text colour for the theme (needed for dark mode).
     // The sky (or starry night) behind every screen, as on the Kuchhu-chan site.
     Surface(

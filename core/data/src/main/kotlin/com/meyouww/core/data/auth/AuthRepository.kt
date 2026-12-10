@@ -63,6 +63,8 @@ class AuthRepository @Inject constructor(
         return SessionState.SignedIn(user.id, user.email)
     }
 
+    suspend fun awaitInitialization() { supabase.client().auth.awaitInitialization() }
+
     fun currentUserId(): String? = supabase.clientOrNull()?.auth?.currentUserOrNull()?.id
 
     fun currentEmail(): String? = supabase.clientOrNull()?.auth?.currentUserOrNull()?.email

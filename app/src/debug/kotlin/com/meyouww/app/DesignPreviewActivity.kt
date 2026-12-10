@@ -1,5 +1,17 @@
 package com.meyouww.app
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import com.meyouww.core.data.calendar.CalendarRepository
+import com.meyouww.core.data.common.OfflineSnapshots
+import com.meyouww.core.data.di.SupabaseProvider
+import com.meyouww.core.data.session.AeadProvider
+import com.meyouww.core.data.session.EncryptedSessionManager
+import com.meyouww.core.model.EventInfo
+import com.meyouww.feature.home.OfflineHomeSample
+import java.time.LocalDate
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -40,10 +52,35 @@ class DesignPreviewActivity : ComponentActivity() {
             MeyouwwTheme(look = look) {
                 // Like the app's root: the Surface gives text its theme colour (dark mode).
                 Surface(modifier = Modifier.fillMaxSize().kasukabeBackdrop(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
-                    ChatDesignSample(level, wallpaper)
+                    val fixture = intent.getStringExtra("calendar_fixture")
+                    if (fixture == null) ChatDesignSample(level, wallpaper)
+                    else {
+                        val events by produceState<List<EventInfo>?>(null, fixture) {
+                            value = offlineCalendar(seed = fixture == "seed")
+                        }
+                        events?.let { OfflineHomeSample(it) }
+                    }
                 }
             }
         }
+    }
+
+    private suspend fun offlineCalendar(seed: Boolean): List<EventInfo> {
+        val isolated = object : ContextWrapper(applicationContext) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                baseContext.getSharedPreferences("preview_$name", mode)
+        }
+        val keys = AeadProvider(isolated)
+        val snapshots = OfflineSnapshots(isolated, keys)
+        val repo = CalendarRepository(SupabaseProvider(EncryptedSessionManager(isolated, keys)), snapshots)
+        val owner = snapshots.activate("calendar-preview")
+        if (seed) {
+            val today = LocalDate.now()
+            snapshots.write(owner, "calendar", """[{"id":"sample","mine":true,"owner":{"id":"me"},"my_status":"going",
+                "title":"Offline calendar check","starts_at":"${java.time.Instant.now()}","local_date":"$today","all_day":true}]""")
+        }
+        repo.restore(owner)
+        return repo.events.value.orEmpty()
     }
 
     /** A sunset gradient with a sun, standing in for a sent wallpaper. */

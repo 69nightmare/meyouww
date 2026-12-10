@@ -146,6 +146,19 @@ for look in Sky Pastel Crayon; do
   tap_text "Cancel" exact || exit 1
 done
 
+# Read the encrypted fixture in a fresh process with networking disabled.
+adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es look Sky --es calendar_fixture seed >/dev/null
+sleep 2
+tap_text "Offline calendar check" || exit 1
+adb shell cmd connectivity airplane-mode enable
+adb shell svc wifi disable
+adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es look Sky --es calendar_fixture read >/dev/null
+sleep 2
+tap_text "Offline calendar check" || exit 1
+shot 27_offline_calendar 1
+adb shell cmd connectivity airplane-mode disable
+adb shell svc wifi enable
+
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION" -A20 "$OUT/logcat.txt" | grep -q "$PKG"; then
   echo "The app crashed:"; grep -E "FATAL EXCEPTION" -A30 "$OUT/logcat.txt"
