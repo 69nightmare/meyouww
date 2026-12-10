@@ -42,7 +42,7 @@ class AuthRepository @Inject constructor(
                         if (user != null) SessionState.SignedIn(user.id, user.email) else fromCurrent()
                     }
                     is SessionStatus.NotAuthenticated -> SessionState.SignedOut
-                    is SessionStatus.Initializing -> SessionState.Loading
+                    is SessionStatus.Initializing -> savedUser() ?: SessionState.Loading
                     // The expired token couldn't be refreshed for now (offline, or a connection
                     // Android froze). That isn't a sign-out: the session is still saved and is
                     // refreshed again by itself, so stay signed in instead of showing sign-in.
@@ -62,6 +62,8 @@ class AuthRepository @Inject constructor(
         val user = supabase.clientOrNull()?.auth?.currentUserOrNull() ?: return SessionState.SignedOut
         return SessionState.SignedIn(user.id, user.email)
     }
+
+    suspend fun awaitInitialization() { supabase.client().auth.awaitInitialization() }
 
     fun currentUserId(): String? = supabase.clientOrNull()?.auth?.currentUserOrNull()?.id
 

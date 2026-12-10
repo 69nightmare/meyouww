@@ -13,13 +13,19 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.meyouww.core.designsystem.component.WhitySticker
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -37,14 +43,41 @@ import com.meyouww.core.chat.ChatPoint
 import com.meyouww.core.designsystem.component.Sticker
 import kotlin.math.roundToInt
 
+internal const val MAX_GESTURE_POINTS = (ChatArt.MAX_POINTS - 1) * com.meyouww.core.chat.ChatDrawing.MAX_MARKS + 1
+
 internal const val PEN = "pen"
 internal const val ERASER = "eraser"
 internal const val SCROLL_CHAT = "scroll"
 
-internal data class SentMark(val id: String, val art: ChatArt)
+
+internal data class InkRow(val offset: Int, val size: Int)
+
+/** Continue the measured layout beyond the visible rows while ink can still overlap the viewport. */
+internal fun inkRows(keys: List<String>, visible: Map<String, InkRow>, heights: MutableMap<String, Int>,
+    first: Int, last: Int, reach: Int): Map<String, InkRow> {
+    visible.forEach { (key, row) -> heights[key] = row.size }
+    val result = visible.toMutableMap()
+    val head = keys.getOrNull(first)?.let(visible::get) ?: return result
+    var top = head.offset
+    for (i in first - 1 downTo 0) {
+        val h = heights[keys[i]] ?: break
+        if (head.offset - top > reach) break
+        top -= h
+        result[keys[i]] = InkRow(top, h)
+    }
+    val tail = keys.getOrNull(last)?.let(visible::get) ?: return result
+    top = tail.offset + tail.size
+    for (i in last + 1 until keys.size) {
+        val h = heights[keys[i]] ?: break
+        if (top - tail.offset > reach) break
+        result[keys[i]] = InkRow(top, h)
+        top += h
+    }
+    return result
+}
 
 /** The original ink follows the bubble even when the toolbar or keyboard changes viewport height. */
-private fun ChatArt.position(p: ChatPoint, size: IntSize, row: LazyListItemInfo?, start: Int): Offset {
+private fun ChatArt.position(p: ChatPoint, size: IntSize, row: InkRow?, start: Int): Offset {
     val first = points.first()
     val x = p.x * size.width / 1000f
     val top = row?.let { it.offset - start } ?: 0
@@ -57,17 +90,6 @@ private fun ChatArt.position(p: ChatPoint, size: IntSize, row: LazyListItemInfo?
         else -> top + (offset + p.y - first.y) * size.height / 1000f
     }
     return Offset(x, y)
-}
-
-private fun nearStroke(at: Offset, points: List<Offset>, radius: Float): Boolean {
-    var a = points.first()
-    for (b in points) {
-        val d = b - a
-        val t = if (d == Offset.Zero) 0f else (((at.x - a.x) * d.x + (at.y - a.y) * d.y) / d.getDistanceSquared()).coerceIn(0f, 1f)
-        if ((at - (a + d * t)).getDistanceSquared() <= radius * radius) return true
-        a = b
-    }
-    return false
 }
 
 private fun ChatArt.anchored(list: LazyListState, keys: Set<String>, size: IntSize): ChatArt {
@@ -87,13 +109,13 @@ private fun ChatArt.anchored(list: LazyListState, keys: Set<String>, size: IntSi
 /** No pointer handler while reading: links, long presses and scrolling reach the underlying chat. */
 @Composable
 internal fun ChatArtLayer(
-    shared: List<SentMark>,
+    shared: List<ChatArt>,
     pending: List<ChatArt>,
     ink: Int,
     width: Int,
-    onErase: (ChatArt) -> Unit,
-    onRemoveShared: (String) -> Unit,
     messageKeys: Set<String>,
+    rowKeys: List<String>,
+    onStroke: (List<ChatArt>) -> Unit,
     list: LazyListState,
     tool: String?,
     onSend: (ChatArt) -> Unit,
@@ -102,11 +124,11 @@ internal fun ChatArtLayer(
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     var draft by remember(tool) { mutableStateOf<ChatArt?>(null) }
     val send by rememberUpdatedState(onSend)
+    val finishStroke by rememberUpdatedState(onStroke)
     val keys by rememberUpdatedState(messageKeys)
-    val latestPending by rememberUpdatedState(pending)
-    val latestShared by rememberUpdatedState(shared)
-    val erase by rememberUpdatedState(onErase)
-    val removeShared by rememberUpdatedState(onRemoveShared)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var shelfScale by remember { mutableFloatStateOf(60f) }
+    var dragging by remember(tool) { mutableStateOf(false) }
     val input = if (tool == null || tool == SCROLL_CHAT) Modifier else Modifier.pointerInput(tool, list, ink, width) {
         awaitEachGesture {
             val down = awaitFirstDown()
@@ -116,37 +138,35 @@ internal fun ChatArtLayer(
                 (at.x * 1000 / size.width).roundToInt().coerceIn(0, 1000),
                 (at.y * 1000 / size.height).roundToInt().coerceIn(0, 1000),
             )
-            if (tool == ERASER) {
-                fun hit(mark: ChatArt, at: Offset): Boolean {
-                    val layout = list.layoutInfo
-                    val row = layout.visibleItemsInfo.firstOrNull { it.key == mark.anchor }
-                    if (row == null && mark.anchor != null) return false
-                    val positions = mark.points.map { mark.position(it, size, row, layout.viewportStartOffset) }
-                    val radius = if (mark.sticker == null) (10 + mark.width / 2).dp.toPx() else 30.dp.toPx()
-                    return nearStroke(at, positions, radius)
-                }
-                val erased = mutableSetOf<ChatArt>()
-                fun eraseAt(at: Offset) {
-                    latestPending.lastOrNull { it !in erased && hit(it, at) }?.let { erased += it; erase(it) }
-                }
-                eraseAt(down.position)
-                var moved = false
-                while (true) {
-                    val move = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                    if (move.isConsumed) break
-                    move.consume()
-                    if ((move.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
-                    if (moved) eraseAt(move.position)
-                    if (!move.pressed) {
-                        if (!moved && erased.isEmpty()) latestShared.lastOrNull { hit(it.art, move.position) }?.let { removeShared(it.id) }
-                        break
+            if (tool != PEN && tool != ERASER) {
+                var center = down.position
+                var diameter = 60f
+                fun placement() = ChatArt(listOf(point(center)), sticker = tool, stickerSize = diameter.roundToInt())
+                draft = placement()
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.any { it.isConsumed }) break
+                        // Only pointers present in both samples contribute to pan/zoom.
+                        // Lifting one finger leaves the sticker where the preview was.
+                        center += event.calculatePan()
+                        diameter = (diameter * event.calculateZoom()).coerceIn(24f, 240f)
+                        event.changes.forEach { it.consume() }
+                        draft = placement()
+                        if (event.changes.none { it.pressed }) {
+                            if (center.x in 0f..size.width.toFloat() && center.y in 0f..size.height.toFloat()) {
+                                send(placement().anchored(list, keys, size))
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            }
+                            break
+                        }
                     }
-                }
+                } finally { draft = null }
                 return@awaitEachGesture
             }
             val points = mutableListOf(point(down.position))
-            val stamp = tool.takeUnless { it == PEN }
-            draft = ChatArt(points.toList(), stamp, color = ink, width = width)
+            fun stroke() = ChatArt(points.toList(), color = ink, width = width, eraser = tool == ERASER)
+            draft = stroke()
             var end = down.position
             var finished = false
             do {
@@ -156,44 +176,58 @@ internal fun ChatArtLayer(
                 end = move.position
                 move.consume()
                 val next = point(end)
-                if (stamp != null) points[0] = next
-                else if (points.last() != next) {
-                    // Preserve the whole stroke on long gestures while bounding the wire payload.
-                    if (points.size >= ChatArt.MAX_POINTS) {
-                        val sampled = points.filterIndexed { index, _ -> index % 2 == 0 }
+                if (points.last() != next) {
+                    // Keep the trace in order. Split at the wire limit after lifting the pen.
+                    if (points.size >= MAX_GESTURE_POINTS) {
+                        val reduced = points.filterIndexed { index, _ -> index % 2 == 0 }
                         points.clear()
-                        points.addAll(sampled)
+                        points.addAll(reduced)
                     }
                     points.add(next)
                 }
-                draft = ChatArt(points.toList(), stamp, color = ink, width = width)
+                draft = stroke()
                 finished = !move.pressed
             } while (!finished)
             if (finished && end.x in 0f..size.width.toFloat() && end.y in 0f..size.height.toFloat()) {
-                send(ChatArt(points.toList(), stamp, color = ink, width = width).anchored(list, keys, size))
+                finishStroke(stroke().segments().map { it.anchored(list, keys, size) })
             }
             draft = null
         }
     }
     var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var dragging by remember(tool) { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { frame = it }.clipToBounds().onSizeChanged { bounds = it }.then(input)) {
+    // The first finger may start inside a shelf cell while the second lands on the canvas.
+    val shelfPinch = if (tool != PEN) Modifier else Modifier.pointerInput(tool) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (dragging && event.changes.count { it.pressed } >= 2) {
+                    shelfScale = (shelfScale * event.calculateZoom()).coerceIn(24f, 240f)
+                    draft = draft?.copy(stickerSize = shelfScale.roundToInt())
+                }
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { frame = it }.clipToBounds().onSizeChanged { bounds = it }.then(shelfPinch).then(input)) {
         val layout = list.layoutInfo
-        val visibleRows = layout.visibleItemsInfo.associateBy { it.key }
-        val all = remember(shared, pending, draft) { shared.map { it.art } + pending + listOfNotNull(draft) }
-        Canvas(Modifier.fillMaxSize()) {
+        val measured = remember(list, bounds.width, androidx.compose.ui.platform.LocalDensity.current) { mutableMapOf<String, Int>() }
+        val items = layout.visibleItemsInfo
+        val visibleRows = inkRows(rowKeys, items.associate { it.key.toString() to InkRow(it.offset, it.size) },
+            measured, items.firstOrNull()?.index ?: -1, items.lastOrNull()?.index ?: -1, bounds.height * 3)
+        val all = remember(shared, pending, draft) { shared + pending + listOfNotNull(draft) }
+        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             for (mark in all) {
                 if (mark.sticker != null) continue
                 val row = mark.anchor?.let { visibleRows[it] }
                 if (row == null && mark.anchor != null) continue
                 val color = Color(mark.color)
-                val line = mark.width.dp.toPx()
+                val line = (if (mark.eraser) mark.width * 3 else mark.width).dp.toPx()
+                val blend = if (mark.eraser) BlendMode.Clear else BlendMode.SrcOver
                 var previous: Offset? = null
                 for (p in mark.points) {
                     val at = mark.position(p, bounds, row, layout.viewportStartOffset)
                     val from = previous
-                    if (from == null) drawCircle(color, line / 2, at)
-                    else drawLine(color, from, at, line, StrokeCap.Round)
+                    if (from == null) drawCircle(color, line / 2, at, blendMode = blend)
+                    else drawLine(color, from, at, line, StrokeCap.Round, blendMode = blend)
                     previous = at
                 }
             }
@@ -203,8 +237,8 @@ internal fun ChatArtLayer(
             val row = mark.anchor?.let { visibleRows[it] }
             if (row == null && mark.anchor != null) continue
             val at = mark.position(mark.points.first(), bounds, row, layout.viewportStartOffset)
-            Sticker(sticker, size = 60.dp, modifier = Modifier.offset {
-                IntOffset((at.x - 30.dp.toPx()).roundToInt(), (at.y - 30.dp.toPx()).roundToInt())
+            Sticker(sticker, size = mark.stickerSize.dp, modifier = Modifier.offset {
+                IntOffset((at.x - mark.stickerSize.dp.toPx() / 2).roundToInt(), (at.y - mark.stickerSize.dp.toPx() / 2).roundToInt())
             })
         }
         if (tool == PEN) {
@@ -225,11 +259,11 @@ internal fun ChatArtLayer(
                                 if (!source.isAttached || !target.isAttached || bounds.width == 0 || bounds.height == 0) return
                                 val at = target.localPositionOf(source, cursor)
                                 draft = if (at.x in 0f..bounds.width.toFloat() && at.y in 0f..bounds.height.toFloat()) {
-                                    ChatArt(listOf(ChatPoint((at.x * 1000 / bounds.width).roundToInt(), (at.y * 1000 / bounds.height).roundToInt())), key)
+                                    ChatArt(listOf(ChatPoint((at.x * 1000 / bounds.width).roundToInt(), (at.y * 1000 / bounds.height).roundToInt())), key, stickerSize = shelfScale.roundToInt())
                                 } else null
                             }
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { cursor = it; dragging = true; update() },
+                                onDragStart = { cursor = it; shelfScale = 60f; dragging = true; update() },
                                 onDrag = { move, _ -> move.consume(); cursor = move.position; update() },
                                 onDragEnd = {
                                     draft?.let { send(it.anchored(list, keys, bounds)) }

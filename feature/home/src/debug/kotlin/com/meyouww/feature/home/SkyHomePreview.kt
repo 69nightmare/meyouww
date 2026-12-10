@@ -53,3 +53,12 @@ private fun SkyHomeSample(phase: SkyPhase) {
         }
     }
 }
+
+
+/** Native calendar used by the offline cold-start smoke test, without a loaded profile. */
+@Composable
+fun OfflineHomeSample(events: List<EventInfo>) {
+    SkyHomeScreen(HomeUiState(events = events, loading = false),
+        SkyHomeActions({ _, _ -> }, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}),
+        heart = {}, banner = {})
+}

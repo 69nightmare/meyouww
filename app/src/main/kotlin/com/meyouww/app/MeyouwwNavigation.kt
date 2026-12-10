@@ -131,6 +131,7 @@ fun MeyouwwApp(
     pendingShare: MutableStateFlow<IncomingShare?> = MutableStateFlow(null),
 ) {
     val phase by viewModel.phase.collectAsStateWithLifecycle()
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.recheck() }
     // Surface sets the default text colour for the theme (needed for dark mode).
     // The sky (or starry night) behind every screen, as on the Kuchhu-chan site.
     Surface(
@@ -139,7 +140,9 @@ fun MeyouwwApp(
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
         when (phase) {
-            AppPhase.Loading -> Unit // the splash screen stays up meanwhile
+            AppPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                com.meyouww.core.designsystem.component.WhityLoading(stringResource(R.string.loading_account))
+            }
             AppPhase.SignedOut -> SignedOutNav()
             // Google's birthday is the only age check; nobody types an age.
             AppPhase.NeedsAgeGate -> LegalAware { terms, privacy ->
@@ -189,6 +192,12 @@ private fun SignedOutNav() {
 @Composable
 private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare: MutableStateFlow<IncomingShare?>) {
     val nav = rememberNavController()
+    // A second back tap or a late completion must never pop the tabs off the root.
+    fun back() {
+        if (nav.previousBackStackEntry != null && nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
+            nav.popBackStack()
+        }
+    }
     // A phone with no chats yet: offer once to bring them back from Google Drive.
     BackupRestorePrompt(onOpenSettings = { nav.navigate(SettingsRoute) { launchSingleTop = true } })
     // Shared from another app: ask who it is for, send it, then open that chat.
@@ -343,7 +352,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                     val route = entry.toRoute<StudioRoute>()
                     StudioScreen(
                         draftId = route.draftId,
-                        onBack = { nav.popBackStack() },
+                        onBack = { back() },
                         onPreview = { nav.navigate(PreviewRoute(it, route.friendId)) },
                         startWithPhoto = route.photo,
                     )
@@ -353,11 +362,11 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                     PreviewScreen(
                         draftId = route.draftId,
                         friendId = route.friendId,
-                        onBack = { nav.popBackStack() },
+                        onBack = { back() },
                         // After sending, go back to wherever drawing started: a chat, a friend's page or Create.
                         onSent = {
                             WhityPetStore.earn(whityContext, WhityEarn.Doodle)
-                            nav.popBackStack<StudioRoute>(inclusive = true) || nav.popBackStack()
+                            if (!nav.popBackStack<StudioRoute>(inclusive = true)) back()
                         },
                     )
                 }
@@ -370,7 +379,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                 }
                 composable<InboxRoute> {
                     InboxScreen(
-                        onBack = { nav.popBackStack() },
+                        onBack = { back() },
                         onOpenFriend = { nav.navigate(FriendDetailRoute(it)) },
                         onOpenHistory = { nav.navigate(WallpaperHistoryRoute) },
                     )
@@ -380,7 +389,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                     ChatScreen(
                         conversationId = route.conversationId,
                         peerId = route.peerId,
-                        onBack = { nav.popBackStack() },
+                        onBack = { back() },
                         onOpenSafety = { nav.navigate(SafetyRoute(it)) },
                         onDraw = { nav.navigate(StudioRoute(friendId = it)) },
                         onSendPhoto = { nav.navigate(StudioRoute(friendId = it, photo = true)) },
@@ -392,39 +401,39 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                 composable<AddEventRoute> { entry ->
                     AddEventScreen(
                         initialDate = runCatching { LocalDate.parse(entry.toRoute<AddEventRoute>().date) }.getOrDefault(LocalDate.now()),
-                        onBack = { nav.popBackStack() },
+                        onBack = { back() },
                         onDone = {
                             WhityPetStore.earn(whityContext, WhityEarn.Reminder)
-                            nav.popBackStack()
+                            back()
                         },
                     )
                 }
                 composable<AlarmsRoute> {
-                    AlarmsScreen(onBack = { nav.popBackStack() }, onSetForMe = { nav.navigate(SendAlarmRoute()) })
+                    AlarmsScreen(onBack = { back() }, onSetForMe = { nav.navigate(SendAlarmRoute()) })
                 }
                 composable<SendAlarmRoute> { entry ->
                     SendAlarmScreen(
                         peerId = entry.toRoute<SendAlarmRoute>().peerId,
-                        onBack = { nav.popBackStack() },
+                        onBack = { back() },
                         onDone = {
                             WhityPetStore.earn(whityContext, WhityEarn.Reminder)
-                            nav.popBackStack()
+                            back()
                         },
                     )
                 }
                 composable<SafetyRoute> { entry ->
-                    SafetyScreen(peerId = entry.toRoute<SafetyRoute>().peerId, onBack = { nav.popBackStack() })
+                    SafetyScreen(peerId = entry.toRoute<SafetyRoute>().peerId, onBack = { back() })
                 }
                 composable<WallpaperHistoryRoute> {
-                    WallpaperHistoryScreen(onBack = { nav.popBackStack() })
+                    WallpaperHistoryScreen(onBack = { back() })
                 }
                 composable<AddFriendRoute> { entry ->
-                    AddFriendScreen(prefill = entry.toRoute<AddFriendRoute>().prefill, onBack = { nav.popBackStack() })
+                    AddFriendScreen(prefill = entry.toRoute<AddFriendRoute>().prefill, onBack = { back() })
                 }
                 composable<FriendDetailRoute> { entry ->
                     FriendDetailScreen(
                         friendId = entry.toRoute<FriendDetailRoute>().id,
-                        onBack = { nav.popBackStack() },
+                        onBack = { back() },
                         onOpenPermissions = { nav.navigate(PermissionsRoute(it)) },
                         onDraw = { nav.navigate(StudioRoute(friendId = it)) },
                         onSendPhoto = { nav.navigate(StudioRoute(friendId = it, photo = true)) },
@@ -433,18 +442,18 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                     )
                 }
                 composable<PermissionsRoute> { entry ->
-                    ContactPermissionsScreen(contactId = entry.toRoute<PermissionsRoute>().id, onBack = { nav.popBackStack() })
+                    ContactPermissionsScreen(contactId = entry.toRoute<PermissionsRoute>().id, onBack = { back() })
                 }
-                composable<BlockedRoute> { BlockedScreen(onBack = { nav.popBackStack() }) }
+                composable<BlockedRoute> { BlockedScreen(onBack = { back() }) }
                 composable<SettingsRoute> {
                     SettingsScreen(
-                        onBack = { nav.popBackStack() },
+                        onBack = { back() },
                         onOpenDeliverySetup = { nav.navigate(DeliverySetupRoute) },
                         onOpenLicenses = { nav.navigate(LicensesRoute) },
                     )
                 }
-                composable<DeliverySetupRoute> { DeliverySetupScreen(onBack = { nav.popBackStack() }) }
-                composable<LicensesRoute> { LicensesScreen(onBack = { nav.popBackStack() }) }
+                composable<DeliverySetupRoute> { DeliverySetupScreen(onBack = { back() }) }
+                composable<LicensesRoute> { LicensesScreen(onBack = { back() }) }
             }
             // Now and then Whity pops up from the bottom of a screen she doesn't live on, with
             // something to say. Each arrival on one of these screens is a new chance.

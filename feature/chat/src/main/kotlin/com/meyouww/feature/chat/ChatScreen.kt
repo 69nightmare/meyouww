@@ -313,6 +313,7 @@ fun ChatScreen(
             onDismiss = { showSheet = false },
             onRename = { showRename = true },
             onAddPeople = if (amAdmin) ({ showAddPeople = true }) else null,
+            onPromote = { viewModel.promoteMember(it.userId) },
             onRemove = { viewModel.removeMember(it.userId) },
             onLeave = {
                 showSheet = false
@@ -521,9 +522,9 @@ fun ChatScreen(
                         onChooseSticker = { artTool = it },
                         pending = if (inEditor) pending else emptyList(),
                         ink = color, width = width,
-                        onErase = viewModel::eraseStroke,
                         onRemoveDrawing = { removeId = it },
                         onDrawOver = { openEditor() },
+                        onStroke = viewModel::addStrokes,
                         onArt = { mark ->
                             if (!inEditor) viewModel.sendDrawing(ChatDrawing(listOf(mark)), false) { closeEditor() }
                             else {
@@ -743,11 +744,11 @@ internal fun ChatTimeline(
     pending: List<ChatArt> = emptyList(),
     ink: Int = ChatArt.DEFAULT_INK,
     width: Int = 4,
-    onErase: (ChatArt) -> Unit = {},
     onRemoveDrawing: (String) -> Unit = {},
     onDrawOver: () -> Unit = {},
     onChooseSticker: (String) -> Unit = {},
     onArt: (ChatArt) -> Unit = {},
+    onStroke: (List<ChatArt>) -> Unit = {},
     /** My poll: when voting closes (epoch ms). */
     onSetPollEnd: (ChatMessage, Long) -> Unit = { _, _ -> },
 ) {
@@ -817,9 +818,9 @@ internal fun ChatTimeline(
     val maxBubble = (LocalConfiguration.current.screenWidthDp * 0.78f).dp.coerceIn(220.dp, 440.dp)
     val reducedMotion = LocalReducedMotion.current
     val marks = remember(timeline) {
-        timeline.filterIsInstance<TimelineItem.Message>().flatMap { item ->
-            item.message.drawing?.marks.orEmpty().map { SentMark(item.message.id, it) }
-        }
+        timeline.filterIsInstance<TimelineItem.Message>().map { it.message }.filter { it.drawing != null }
+            .sortedWith(compareBy({ it.sequence ?: Long.MAX_VALUE }, { it.sentAt }, { it.id }))
+            .flatMap { it.drawing?.marks.orEmpty() }
     }
     val anchorKeys = remember(timeline) {
         timeline.filterIsInstance<TimelineItem.Message>()
@@ -931,7 +932,7 @@ internal fun ChatTimeline(
                 item(key = "typing", contentType = "typing") { TypingRow(name) }
             }
         }
-        ChatArtLayer(marks, pending, ink, width, onErase, onRemoveDrawing, anchorKeys, listState, artTool, onArt, onChooseSticker)
+        ChatArtLayer(marks, pending, ink, width, anchorKeys, remember(rows) { listOf("e2ee") + rows.map { it.key } }, onStroke, listState, artTool, onArt, onChooseSticker)
     }
 }
 

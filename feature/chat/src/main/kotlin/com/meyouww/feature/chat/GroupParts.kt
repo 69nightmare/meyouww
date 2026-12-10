@@ -197,6 +197,7 @@ internal fun GroupSheet(
     onRename: () -> Unit,
     /** Admins only. */
     onAddPeople: (() -> Unit)?,
+    onPromote: (ChatGroupMember) -> Unit,
     onRemove: (ChatGroupMember) -> Unit,
     onLeave: () -> Unit,
     onToggleMute: () -> Unit,
@@ -208,6 +209,7 @@ internal fun GroupSheet(
 ) {
     val crayon = MeyouwwTheme.crayon
     val amAdmin = members.any { it.userId == myId && it.admin }
+    var promoting by remember { mutableStateOf<ChatGroupMember?>(null) }
     var removing by remember { mutableStateOf<ChatGroupMember?>(null) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(
@@ -261,7 +263,20 @@ internal fun GroupSheet(
                     }
                     if (member.admin) CrayonChip(stringResource(R.string.group_admin), fill = crayon.yellow)
                     if (amAdmin && !me) {
-                        TextButton(onClick = { removing = member }) { Text(stringResource(R.string.group_remove)) }
+                        androidx.compose.foundation.layout.Box {
+                            var expanded by remember(member.userId) { mutableStateOf(false) }
+                            TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.group_manage)) }
+                            androidx.compose.material3.DropdownMenu(expanded, { expanded = false }) {
+                                if (!member.admin) androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.group_make_admin)) },
+                                    onClick = { expanded = false; promoting = member },
+                                )
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.group_remove)) },
+                                    onClick = { expanded = false; removing = member },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -274,6 +289,15 @@ internal fun GroupSheet(
             CrayonButton(stringResource(R.string.group_leave), onClick = { leaving = true }, kind = ButtonKind.Quiet, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             Text(stringResource(R.string.group_e2ee_hint), style = MaterialTheme.typography.bodySmall, color = crayon.textSoft)
         }
+    }
+    promoting?.let { member ->
+        AlertDialog(
+            onDismissRequest = { promoting = null },
+            title = { Text(stringResource(R.string.group_promote_title, member.name)) },
+            text = { Text(stringResource(R.string.group_promote_body)) },
+            confirmButton = { TextButton(onClick = { promoting = null; onPromote(member) }) { Text(stringResource(R.string.group_make_admin)) } },
+            dismissButton = { TextButton(onClick = { promoting = null }) { Text(stringResource(R.string.chat_cancel)) } },
+        )
     }
     removing?.let { member ->
         AlertDialog(

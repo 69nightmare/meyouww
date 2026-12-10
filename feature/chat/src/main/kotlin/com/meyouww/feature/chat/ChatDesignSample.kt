@@ -62,6 +62,10 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
             msg("8", true, "Bring the umbrella, it might rain", 2, ChatRepository.STATUS_DELIVERED),
         )
     }
+    var tool by remember { mutableStateOf<String?>(null) }
+    var ink by remember { mutableStateOf(com.meyouww.core.chat.ChatArt.DEFAULT_INK) }
+    var width by remember { mutableStateOf(4) }
+    val draft = remember { androidx.compose.runtime.mutableStateListOf<com.meyouww.core.chat.ChatArt>() }
     val mood = chatMood(level)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         ChatHeader(
@@ -79,6 +83,13 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
         )
         ChatTimeline(
             timeline = timeline,
+            artTool = tool,
+            ink = ink,
+            width = width,
+            pending = draft.toList(),
+            onChooseSticker = { tool = it },
+            onStroke = { draft.addAll(it) },
+            onArt = { mark -> draft.add(mark); if (mark.sticker != null) tool = PEN },
             name = "Riya",
             mood = mood,
             onOpenSafety = {},
@@ -90,10 +101,8 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
             onSave = {},
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
-        var tool by remember { mutableStateOf<String?>(null) }
-        var ink by remember { mutableStateOf(com.meyouww.core.chat.ChatArt.DEFAULT_INK) }
-        var width by remember { mutableStateOf(4) }
-        if (tool != null) DrawingToolbar(tool, ink, width, 0, false, { tool = it }, { ink = it }, { width = it }, {}, { tool = null }, {})
+        if (tool != null) DrawingToolbar(tool, ink, width, draft.size, false, { tool = it }, { ink = it }, { width = it },
+            { draft.clear() }, { tool = null }, { draft.clear(); tool = null })
         else Composer(
             peerName = "Riya",
             mood = mood,

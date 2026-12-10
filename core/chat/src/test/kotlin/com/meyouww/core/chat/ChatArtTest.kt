@@ -27,6 +27,19 @@ class ChatArtTest {
         assertThat(ChatDrawing(List(ChatDrawing.MAX_MARKS + 1) { dot }).valid()).isFalse()
     }
 
+    @Test fun eraserAndStickerSizeSurviveStorageAndDelivery() {
+        val dot = ChatArt(listOf(ChatPoint(350, 400)))
+        val erase = dot.copy(eraser = true)
+        val sticker = dot.copy(sticker = "whity:Love", stickerSize = 175)
+        val drawing = ChatDrawing(listOf(dot, erase, sticker))
+        val payload = ChatPayload(id = "layer", kind = "text", art = dot, layeredDrawing = drawing, sentAt = 1)
+        assertThat(ChatPayload.decode(ChatPayload.encode(payload))?.layeredDrawing).isEqualTo(drawing)
+        assertThat(ChatDrawing.decode(drawing.encode())).isEqualTo(drawing)
+        assertThat(sticker.copy(stickerSize = 241).valid()).isFalse()
+        assertThat(sticker.copy(eraser = true).valid()).isFalse()
+        assertThat(ChatArt.decode("""{"points":[{"x":0,"y":0}],"sticker":"whity:Love"}""")?.stickerSize).isEqualTo(60)
+    }
+
     @Test fun largestDrawingFitsExistingEncryptedEnvelope() {
         val stroke = ChatArt(List(ChatArt.MAX_POINTS) { ChatPoint(1000, 1000) }, anchor = "m:" + "a".repeat(78),
             offset = -10000, rowY = -100000, aspect = 20000, width = 12)
@@ -37,6 +50,14 @@ class ChatArtTest {
         // The database permits 200,000 base64 characters per envelope. Reserve 4 KiB for Signal headers.
         val bytes = Padding.pad(ChatPayload.encode(message).toByteArray()).size + 4096
         assertThat(4 * ((bytes + 2) / 3)).isLessThan(200000)
+    }
+
+    @Test fun longFillsKeepEveryPointAndOverlapAtSegmentBoundaries() {
+        val points = List(841) { ChatPoint(it % 100, (it * 37) % 1000) }
+        val segments = ChatArt(points).segments()
+        assertThat(segments.all(ChatArt::valid)).isTrue()
+        assertThat(segments.first().points + segments.drop(1).flatMap { it.points.drop(1) }).isEqualTo(points)
+        assertThat(segments.zipWithNext().all { (a, b) -> a.points.last() == b.points.first() }).isTrue()
     }
 
     @Test fun drawingRemovalIsSilentAndScopedToADrawing() {

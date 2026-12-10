@@ -11,7 +11,20 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import kotlin.math.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +65,9 @@ internal fun DrawingToolbar(tool: String?, color: Int, width: Int, count: Int, b
     onTool: (String) -> Unit, onColor: (Int) -> Unit, onWidth: (Int) -> Unit,
     onReset: () -> Unit, onClose: () -> Unit, onSend: () -> Unit) {
     val theme = MeyouwwTheme.crayon
+    var wheel by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    if (wheel) InkWheel(color, onDismiss = { wheel = false }, onApply = { onColor(it); wheel = false })
     val resize = if (LocalReducedMotion.current) Modifier else Modifier.animateContentSize(tween(160))
     CrayonCard(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -71,24 +87,25 @@ internal fun DrawingToolbar(tool: String?, color: Int, width: Int, count: Int, b
                 DrawingAction(if (theme.living) SkyIcons.Send else PastelIcons.Send,
                     R.string.chat_send, count > 0 && !busy, onSend, primary = true)
             }
+            if (tool == PEN || tool == ERASER) {
+                val label = stringResource(R.string.ink_width, width)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(width.dp).background(if (tool == ERASER) theme.textSoft else Color(color), CircleShape))
+                    }
+                    Slider(value = width.toFloat(), onValueChange = { onWidth(it.roundToInt()) }, valueRange = 1f..12f,
+                        steps = 10, enabled = !busy, modifier = Modifier.weight(1f).semantics { contentDescription = label },
+                        onValueChangeFinished = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) })
+                    Text(label, style = MaterialTheme.typography.labelMedium)
+                }
+            }
             if (tool == PEN) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.selectableGroup()) {
-                        for (value in listOf(2, 4, 8)) {
-                            val label = stringResource(R.string.ink_width, value)
-                            val chosen = value == width
-                            Box(Modifier.size(48.dp).clip(CircleShape)
-                                .selectable(chosen, enabled = !busy, role = Role.RadioButton, onClick = { onWidth(value) })
-                                .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(34.dp).background(if (chosen) theme.lilac else Color.Transparent, CircleShape),
-                                    contentAlignment = Alignment.Center) {
-                                    Box(Modifier.size(20.dp, value.dp).background(
-                                        if (chosen) theme.onFill else MaterialTheme.colorScheme.onSurface, CircleShape))
-                                }
-                            }
-                        }
+                    val wheelLabel = stringResource(R.string.ink_wheel)
+                    Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = !busy, role = Role.Button) { wheel = true }
+                        .semantics { contentDescription = wheelLabel }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(30.dp).background(Brush.sweepGradient(wheelColours), CircleShape))
                     }
-                    Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 24.dp).background(theme.edge))
                     Row(Modifier.selectableGroup()) {
                         inks.forEach { (argb, label) ->
                             val name = stringResource(label)
@@ -105,11 +122,76 @@ internal fun DrawingToolbar(tool: String?, color: Int, width: Int, count: Int, b
                         }
                     }
                 }
+            } else if (tool != null && tool != ERASER && tool != SCROLL_CHAT) {
+                Text(stringResource(R.string.ink_place_hint), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium, color = theme.textSoft)
             } else if (tool == ERASER) {
                 Text(stringResource(R.string.ink_erase_hint), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelMedium, color = theme.textSoft)
             }
         }
+    }
+}
+
+private val wheelColours = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+
+@Composable
+private fun InkWheel(initial: Int, onDismiss: () -> Unit, onApply: (Int) -> Unit) {
+    val hsv = remember(initial) { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
+    var hue by rememberSaveable { mutableFloatStateOf(hsv[0]) }
+    var saturation by rememberSaveable { mutableFloatStateOf(hsv[1]) }
+    var value by rememberSaveable { mutableFloatStateOf(hsv[2]) }
+    val colour = Color.hsv(hue, saturation, value)
+    val label = stringResource(R.string.ink_wheel)
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(label) }, text = {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(164.dp).semantics { contentDescription = label }.pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val radius = minOf(size.width, size.height) / 2f
+                    fun choose(at: Offset) {
+                        val dx = at.x - size.width / 2f
+                        val dy = at.y - size.height / 2f
+                        hue = ((atan2(dy, dx) * 180f / PI.toFloat()) + 360f) % 360f
+                        saturation = (hypot(dx, dy) / radius).coerceIn(0f, 1f)
+                    }
+                    choose(down.position)
+                    down.consume()
+                    do {
+                        val move = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        choose(move.position)
+                        move.consume()
+                    } while (move.pressed)
+                }
+            }) {
+                drawCircle(Brush.sweepGradient(wheelColours))
+                drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), radius = size.minDimension / 2f))
+                drawCircle(Color.Black.copy(alpha = 1f - value))
+                val angle = hue * PI.toFloat() / 180f
+                val marker = center + Offset(cos(angle), sin(angle)) * (saturation * size.minDimension / 2f)
+                drawCircle(Color.Black, 7.dp.toPx(), marker, style = Stroke(3.dp.toPx()))
+                drawCircle(Color.White, 7.dp.toPx(), marker, style = Stroke(1.dp.toPx()))
+            }
+            // The sliders also expose the entire wheel to keyboard and TalkBack users.
+            ColourSlider(stringResource(R.string.ink_hue), hue, 359.99f) { hue = it }
+            ColourSlider(stringResource(R.string.ink_saturation), saturation, 1f) { saturation = it }
+            ColourSlider(stringResource(R.string.ink_brightness), value, 1f) { value = it }
+        }
+    }, confirmButton = {
+        TextButton(onClick = { onApply(colour.toArgb()) }) {
+            Box(Modifier.size(20.dp).background(colour, CircleShape).border(1.dp, Color.Gray, CircleShape))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.ink_apply))
+        }
+    }, dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.chat_cancel)) } })
+}
+
+@Composable
+private fun ColourSlider(label: String, value: Float, maximum: Float, onChange: (Float) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.widthIn(min = 72.dp), style = MaterialTheme.typography.labelMedium)
+        Slider(value.coerceIn(0f, maximum), onValueChange = onChange, valueRange = 0f..maximum,
+            modifier = Modifier.weight(1f).semantics { contentDescription = label })
     }
 }
 

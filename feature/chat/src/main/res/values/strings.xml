@@ -409,7 +409,7 @@
     <string name="group_poll_you_voted">You voted</string>
     <string name="chat_draw_here">Draw on chat</string>
     <string name="chat_draw_hint">Draw on the chat. Lift to send, or hold and drag a sticker.</string>
-    <string name="chat_place_hint">Tap a spot, or drag and lift to place the sticker.</string>
+    <string name="chat_place_hint">Drag to place. Pinch to resize. Lift to send.</string>
     <string name="chat_art_done">Done</string>
     <string name="chat_sticker_gesture">Tap to send · Hold to place on chat</string>
     <string name="chat_place_sticker">Place on chat</string>
@@ -429,6 +429,17 @@
     <string name="ink_for_me">Delete for me</string>
     <string name="ink_for_all">Delete for everyone</string>
     <string name="ink_draw_over">Draw over this</string>
-    <string name="ink_erase_hint">Erase draft strokes, or tap a sent drawing for deletion options.</string>
+    <string name="ink_erase_hint">Drag across ink to erase it. Send to share your changes.</string>
     <string name="ink_limit">Send this drawing before adding more strokes.</string>
+    <string name="group_manage">Manage</string>
+    <string name="group_make_admin">Make admin</string>
+    <string name="group_promote_title">Make %1$s an admin?</string>
+    <string name="group_promote_body">They can add and remove members and make others admins.</string>
+    <string name="group_promoted">Group admin added</string>
+    <string name="ink_wheel">Colour wheel</string>
+    <string name="ink_brightness">Brightness</string>
+    <string name="ink_hue">Hue</string>
+    <string name="ink_saturation">Saturation</string>
+    <string name="ink_place_hint">Drag to place. Pinch to resize. Lift to add to your drawing.</string>
+    <string name="ink_apply">Use colour</string>
 </resources>

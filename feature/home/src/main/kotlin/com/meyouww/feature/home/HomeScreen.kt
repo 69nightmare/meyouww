@@ -168,6 +168,7 @@ class HomeViewModel @Inject constructor(
             profile = profiles.profile.value,
             loading = profiles.profile.value == null,
             events = calendar.events.value.orEmpty(),
+            alarms = alarms.lastMine.filter { it.accepted && it.toMe },
         ),
     )
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -195,8 +196,8 @@ class HomeViewModel @Inject constructor(
         val from = minOf(month.atDay(1), LocalDate.now()).minusDays(7)
         val to = maxOf(month.atEndOfMonth(), LocalDate.now().plusDays(60))
         val outcome = calendar.refresh(from, to)
-        if (outcome is Outcome.Success) {
-            _state.update { it.copy(events = outcome.value) }
+        if (outcome is Outcome.Success && month == _state.value.month) {
+            _state.update { it.copy(events = calendar.events.value ?: outcome.value) }
             withContext(Dispatchers.IO) { alarmSync.reminders.update(outcome.value) }
         }
         // The alarms that ring here, for the clock marks on the calendar.
@@ -256,6 +257,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.refresh() }
     val profile = state.profile
     if (MeyouwwTheme.crayon.living) {
         // Living Sky: Home laid out as its design board.
@@ -305,61 +307,48 @@ fun HomeScreen(
             Text(stringResource(R.string.home_photo_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
         banner()
-        when {
-            profile != null -> {
-                if (state.deliveryReady == false) {
-                    CrayonChip(
-                        text = stringResource(R.string.home_delivery_fix),
-                        fill = MeyouwwTheme.crayon.bubblegum,
-                        onClick = onOpenDeliverySetup,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                // Whity sits with her paws over the calendar's top edge (drawn above it); the
-                // alarms chip stays on the right.
-                Row(Modifier.fillMaxWidth().zIndex(1f), verticalAlignment = Alignment.Bottom) {
-                    WhityBuddy(
-                        width = 96.dp,
-                        modifier = Modifier.padding(start = 8.dp).offset(y = if (narrow) 17.dp else 21.dp),
-                        chatty = true,
-                        next = whityNext(state.events),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    CrayonChip(
-                        text = stringResource(R.string.home_alarms),
-                        onClick = onAlarms,
-                        fill = MeyouwwTheme.crayon.lilac,
-                    )
-                }
-                MonthCalendar(
-                    month = state.month,
-                    selected = state.selected,
-                    events = state.events,
-                    alarms = state.alarms,
-                    onMonth = viewModel::showMonth,
-                    onSelect = viewModel::select,
-                )
-                DayPanel(
-                    date = state.selected,
-                    events = state.events,
-                    alarms = state.alarms,
-                    busy = state.busy,
-                    onAdd = { onAddEvent(state.selected) },
-                    onRespond = viewModel::respond,
-                    onCancel = viewModel::cancel,
-                )
-                Upcoming(state.events, state.selected, onSelect = viewModel::select)
-            }
-            state.loading -> WhityLoading(stringResource(R.string.home_loading), Modifier.fillMaxWidth().padding(top = 48.dp))
-            else -> StickerMessage(
-                sticker = WhitySticker.OopsFacepalm,
-                blob = MeyouwwTheme.crayon.peach,
-                title = stringResource(R.string.home_profile_error_title),
-                body = stringResource((state.error ?: AppError.Unknown).messageRes()),
-                actionLabel = stringResource(R.string.home_retry),
-                onAction = { viewModel.refresh() },
+        if (state.deliveryReady == false) {
+            CrayonChip(
+                text = stringResource(R.string.home_delivery_fix),
+                fill = MeyouwwTheme.crayon.bubblegum,
+                onClick = onOpenDeliverySetup,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
+        // Whity sits with her paws over the calendar's top edge (drawn above it); the
+        // alarms chip stays on the right.
+        Row(Modifier.fillMaxWidth().zIndex(1f), verticalAlignment = Alignment.Bottom) {
+            WhityBuddy(
+                width = 96.dp,
+                modifier = Modifier.padding(start = 8.dp).offset(y = if (narrow) 17.dp else 21.dp),
+                chatty = true,
+                next = whityNext(state.events),
+            )
+            Spacer(Modifier.weight(1f))
+            CrayonChip(
+                text = stringResource(R.string.home_alarms),
+                onClick = onAlarms,
+                fill = MeyouwwTheme.crayon.lilac,
+            )
+        }
+        MonthCalendar(
+            month = state.month,
+            selected = state.selected,
+            events = state.events,
+            alarms = state.alarms,
+            onMonth = viewModel::showMonth,
+            onSelect = viewModel::select,
+        )
+        DayPanel(
+            date = state.selected,
+            events = state.events,
+            alarms = state.alarms,
+            busy = state.busy,
+            onAdd = { onAddEvent(state.selected) },
+            onRespond = viewModel::respond,
+            onCancel = viewModel::cancel,
+        )
+        Upcoming(state.events, state.selected, onSelect = viewModel::select)
     }
 }
 

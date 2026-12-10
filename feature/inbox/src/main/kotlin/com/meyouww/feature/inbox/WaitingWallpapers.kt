@@ -61,6 +61,7 @@ class WaitingWallpapersViewModel @Inject constructor(
 fun WaitingWallpapers(onOpenInbox: () -> Unit, modifier: Modifier = Modifier, viewModel: WaitingWallpapersViewModel = hiltViewModel()) {
     val waiting by viewModel.waiting.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    com.meyouww.core.designsystem.theme.OnReconnect { viewModel.refresh() }
     val item = waiting.firstOrNull() ?: return
     val name = item.actor?.name?.ifBlank { null } ?: stringResource(R.string.inbox_someone)
     CrayonCard(modifier = modifier.fillMaxWidth(), fill = MeyouwwTheme.crayon.peach, seed = 77) {
