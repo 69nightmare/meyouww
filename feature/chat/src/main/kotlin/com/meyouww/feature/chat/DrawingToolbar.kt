@@ -122,6 +122,9 @@ internal fun DrawingToolbar(tool: String?, color: Int, width: Int, count: Int, b
                         }
                     }
                 }
+            } else if (tool != null && tool != ERASER && tool != SCROLL_CHAT) {
+                Text(stringResource(R.string.ink_place_hint), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium, color = theme.textSoft)
             } else if (tool == ERASER) {
                 Text(stringResource(R.string.ink_erase_hint), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelMedium, color = theme.textSoft)

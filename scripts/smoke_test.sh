@@ -123,7 +123,21 @@ for look in Sky Pastel Crayon; do
   adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es look "$look" >/dev/null
   sleep 3
   tap_text "Draw on chat" exact || exit 1
+  if [ "$look" = "Pastel" ]; then
+    read -r sw sh < <(adb shell wm size | tr -d '\r' | tail -1 | awk '{print $NF}' | tr x ' ')
+    adb shell input swipe "$((sw / 5))" "$((sh / 3))" "$((sw * 4 / 5))" "$((sh / 3))" 600
+  fi
   tap_text "Eraser" exact || exit 1
+  if [ "$look" = "Pastel" ]; then
+    python3 -c 'import PIL' || python3 -m pip install Pillow || exit 1
+    sleep 1
+    adb exec-out screencap -p > /tmp/pen-stroke.png
+    stroke_y=$(python3 scripts/check_partial_eraser.py /tmp/pen-stroke.png) || exit 1
+    adb shell input swipe "$((sw / 2))" "$((stroke_y - 32))" "$((sw / 2))" "$((stroke_y + 32))" 300
+    sleep 1
+    adb exec-out screencap -p > "$OUT/26_drawing_partial_erase.png"
+    python3 scripts/check_partial_eraser.py "$OUT/26_drawing_partial_erase.png" "$stroke_y" || exit 1
+  fi
   shot "24_drawing_${look}_eraser" 1
   tap_text "Pen" exact || exit 1
   shot "25_drawing_${look}_pen" 1

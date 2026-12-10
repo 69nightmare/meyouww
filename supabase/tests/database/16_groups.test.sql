@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(29);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'riya@meyouww.test'),
@@ -126,6 +126,20 @@ select is(public.remove_group_member(pg_temp.g(), 'aaaaaaaa-0000-0000-0000-00000
 reset role;
 select is((select count(*) from public.group_members where group_id = pg_temp.g() and left_at is null and role = 'admin'), 1::bigint, 'no extra admin is elected');
 select is((select role from public.group_members where group_id = pg_temp.g() and user_id = 'cccccccc-0000-0000-0000-000000000003'), 'admin', 'promoted admin keeps the role');
+
+-- The oldest active membership wins, even when its user ID sorts last.
+set local role authenticated;
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select set_config('test.group', public.create_group(array['bbbbbbbb-0000-0000-0000-000000000002', 'cccccccc-0000-0000-0000-000000000003']::uuid[]) ->> 'group_id', true);
+reset role;
+update public.group_members set joined_at = now() - interval '1 day'
+ where group_id = pg_temp.g() and user_id = 'cccccccc-0000-0000-0000-000000000003';
+set local role authenticated;
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select is(public.remove_group_member(pg_temp.g(), 'aaaaaaaa-0000-0000-0000-000000000001') ->> 'status', 'ok', 'sole admin leaves multiple members');
+reset role;
+select is((select user_id from public.group_members where group_id = pg_temp.g() and role = 'admin' and left_at is null),
+  'cccccccc-0000-0000-0000-000000000003'::uuid, 'the oldest remaining member succeeds the admin');
 
 select * from finish();
 rollback;

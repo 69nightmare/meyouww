@@ -440,5 +440,6 @@
     <string name="ink_brightness">Brightness</string>
     <string name="ink_hue">Hue</string>
     <string name="ink_saturation">Saturation</string>
+    <string name="ink_place_hint">Drag to place. Pinch to resize. Lift to add to your drawing.</string>
     <string name="ink_apply">Use colour</string>
 </resources>

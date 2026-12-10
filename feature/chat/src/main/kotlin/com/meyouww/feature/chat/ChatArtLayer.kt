@@ -166,7 +166,7 @@ internal fun ChatArtLayer(
     }
     var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // The first finger may start inside a shelf cell while the second lands on the canvas.
-    val shelfPinch = Modifier.pointerInput(tool) {
+    val shelfPinch = if (tool != PEN) Modifier else Modifier.pointerInput(tool) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
