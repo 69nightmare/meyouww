@@ -250,7 +250,7 @@ class ChatRepository @Inject constructor(
         if (clean.isEmpty()) return@io null
         val id = queueVisible(conversationId, ChatPayload.KIND_TEXT, clean, null, replyTo)
         // The message goes now; its link's preview card follows a moment later.
-        if (id != null) LinkFinder.find(clean).firstOrNull()?.let { (_, link) -> previewSoon(conversationId, id, link) }
+        if (id != null && prefs.linkPreviews.first()) LinkFinder.find(clean).firstOrNull()?.let { (_, link) -> previewSoon(conversationId, id, link) }
         id
     }
 

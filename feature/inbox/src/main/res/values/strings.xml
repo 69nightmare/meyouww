@@ -18,7 +18,7 @@
     <string name="inbox_friend_accepted">%1$s accepted your friend request 🎉</string>
     <string name="inbox_bestie_invite">%1$s asked: Do you want to be my Best Friend? 💛</string>
     <string name="inbox_partner_invite">%1$s asked: Make our little world official? 💗</string>
-    <string name="inbox_partner_invite_label">They\'d call you their %1$s.</string>
+    <string name="inbox_partner_invite_label">Partner label: %1$s. When two women become partners, the woman who sent the invitation has her boyfriend notified, if she has one. The notice identifies the inviter.</string>
     <string name="inbox_bestie_accepted">%1$s is your Best Friend now 💛</string>
     <string name="inbox_partner_accepted">%1$s said yes! You\'re each other\'s %2$s 💗</string>
     <string name="inbox_wallpaper_request">%1$s sent you a wallpaper</string>

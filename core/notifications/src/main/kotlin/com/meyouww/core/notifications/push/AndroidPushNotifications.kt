@@ -74,7 +74,7 @@ class AndroidPushNotifications @Inject constructor(
         val builder = activityBuilder(k, title, text).setOnlyAlertOnce(true)
         val subject = item.subjectId
         if (item.actionable && subject != null &&
-            (k == ActivityKind.FriendRequest || k == ActivityKind.RelationshipInvite || k == ActivityKind.WallpaperRequest ||
+            (k == ActivityKind.FriendRequest || (k == ActivityKind.RelationshipInvite && item.dataString("level") != "partner") || k == ActivityKind.WallpaperRequest ||
                 k == ActivityKind.AlarmRequest || k == ActivityKind.EventInvite)
         ) {
             builder.addAction(0, context.getString(R.string.activity_action_accept), actionIntent(item.id, subject, k, accept = true))
@@ -218,7 +218,8 @@ class AndroidPushNotifications @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setAutoCancel(true)
             .setContentIntent(openApp(DESTINATION_INBOX))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(MeyouwwChannels.WALLPAPERS))
 
     private fun wallpaperAction(action: String, commandId: String, senderId: String, target: WallpaperTarget): PendingIntent {
         val intent = Intent(context, WallpaperActionReceiver::class.java).apply {
@@ -332,7 +333,8 @@ class AndroidPushNotifications @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .setAutoCancel(true)
             .setContentIntent(openApp(DESTINATION_INBOX))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(channel))
     }
 
     private fun actionIntent(

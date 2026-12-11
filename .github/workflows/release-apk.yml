@@ -1,94 +1,85 @@
 name: Release APK
-
-# Builds the app and attaches the APK to a GitHub Release named after the app's
-# versionName (for example v0.1.0), so it can be downloaded straight from the
-# repository's Releases page with no GitHub login.
-# Runs on every push to main or to the "release" branch, on v* tags, or by hand.
-# Pushing again with the same versionName replaces the APK in that release and
-# moves its tag to the new commit.
 on:
   push:
-    branches: [main, release]
     tags: ["v*"]
   workflow_dispatch:
-
+permissions: {}
 concurrency:
   group: release-apk
   cancel-in-progress: false
-
-permissions:
-  contents: write
-
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Match the tag to the app version
+        run: |
+          version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == "v$version" ]]
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build APK
-        # Phones are ARM: leaving out the emulator (x86) code keeps the APK small. The "fast"
-        # build type is release speed with the shared test key (see app/build.gradle.kts).
-        # Built without Gradle's build cache: a cached piece once left the chat screens out
-        # of v0.12.0 (opening a chat crashed). Slower, but every release is built from scratch.
-        run: ./gradlew --stacktrace --no-build-cache :app:assembleFast -Pmeyouww.abis=arm64-v8a,armeabi-v7a
-      - name: Every class, Hilt ViewModel and worker is in the APK
-        run: python3 scripts/check_apk_hilt.py app/build/outputs/apk/fast/app-fast.apk
-      - name: Check the APK size
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Build production package
+        env:
+          MEYOUWW_FIREBASE_APP_ID: ${{ vars.MEYOUWW_PRODUCTION_FIREBASE_APP_ID }}
         run: |
-          APK=app/build/outputs/apk/fast/app-fast.apk
-          SIZE=$(stat -c %s "$APK")
-          echo "APK size: $((SIZE / 1048576)) MB"
-          unzip -l "$APK" | sort -k1 -n -r | head -15
-          # Unstripped native libraries made 0.6.0-0.8.0 over 600 MB; never ship that again.
-          if [ "$SIZE" -gt $((120 * 1048576)) ]; then echo "::error::APK is larger than 120 MB"; exit 1; fi
-      - name: Name the APK
-        id: apk
+          : "${MEYOUWW_FIREBASE_APP_ID:?Register the production package in Firebase and set its Android app ID}"
+          ./gradlew --no-build-cache :app:assembleFast -Pmeyouww.abis=arm64-v8a,armeabi-v7a
+      - name: Verify candidate
         run: |
-          VERSION=$(grep -E 'versionName = ' app/build.gradle.kts | head -1 | sed -E 's/.*"(.*)".*/\1/')
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAG="${GITHUB_REF_NAME}"; else TAG="v${VERSION}"; fi
-          mkdir -p dist
-          cp app/build/outputs/apk/fast/app-fast.apk "dist/meyouww-${TAG}.apk"
-          sha256sum "dist/meyouww-${TAG}.apk" | tee "dist/meyouww-${TAG}.apk.sha256"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-      - name: Publish the release
+          apk=app/build/outputs/apk/fast/app-fast-unsigned.apk
+          test "$(stat -c %s "$apk")" -le 125829120
+          python3 scripts/check_apk_hilt.py "$apk"
+          toolsdir=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          badging=$("$toolsdir" dump badging "$apk")
+          [[ "$badging" == *"package: name='com.meyouww.app.production'"* ]]
+          [[ "$badging" != *application-debuggable* ]]
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-candidate
+          path: app/build/outputs/apk/fast/app-fast-unsigned.apk
+          retention-days: 1
+  publish:
+    needs: build
+    environment: production-signing
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-candidate
+      - name: Sign and verify the final APK
+        env:
+          SIGNING_STORE: ${{ secrets.MEYOUWW_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MEYOUWW_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.MEYOUWW_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MEYOUWW_KEY_ALIAS }}
+          EXPECTED_SHA256: ${{ vars.MEYOUWW_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          expected=$(tr -d ':' <<< "$EXPECTED_SHA256" | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[0-9a-f]{64}$ && "$expected" != 881063fe4e2b15f579c0bca5c8a13424bb13fa701b373b07280439e8b8e90174 ]]
+          : "${SIGNING_STORE:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}" "${STORE_PASSWORD:?}"
+          store=$(mktemp)
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$store"
+          apk="meyouww-$GITHUB_REF_NAME.apk"
+          "$signer" sign --ks "$store" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" app-fast-unsigned.apk
+          certs=$("$signer" verify --verbose --print-certs "$apk")
+          actual=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs")
+          [[ "$actual" == "$expected" ]]
+          sha256sum "$apk" > "$apk.sha256"
+      - name: Publish verified artifacts
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.apk.outputs.tag }}
-          VERSION: ${{ steps.apk.outputs.version }}
         run: |
-          # "What's new": this version's section of docs/STATUS.md (the app's update pop-up shows it).
-          WHATS_NEW=$(awk -v v="## v${VERSION}:" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' docs/STATUS.md)
-          cat > notes.md <<EOF
-          **meyouww ${VERSION}** (test build, debug-signed)
-
-          ### What's new
-          ${WHATS_NEW}
-
-          ### How to install
-
-          How to install on an Android phone (Android 8 or newer):
-          1. Download \`meyouww-${TAG}.apk\` below on the phone.
-          2. Open it. Android asks once to allow installs from your browser or Files app.
-          3. Every meyouww test build uses the same signing key, so later builds install over this one.
-
-          After signing in, open **Profile and settings → Background delivery** and run the test.
-
-          Built from commit ${GITHUB_SHA}. Checksum: see the .sha256 file.
-          EOF
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-            if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-              # Rebuilt from a branch: point the tag and notes at this commit.
-              # (Tag pushes made with the workflow token don't start new runs.)
-              git push -f origin "${GITHUB_SHA}:refs/tags/${TAG}"
-              gh release edit "$TAG" --notes-file notes.md
-            fi
-          else
-            gh release create "$TAG" dist/* --title "meyouww ${TAG}" --notes-file notes.md --prerelease --target "${GITHUB_SHA}"
-          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" --title "meyouww $GITHUB_REF_NAME" --generate-notes \
+            --notes 'The production app installs alongside the old GitHub test app. Back up your chats in the old app before signing in here. Keep the old installation until restore is verified.' \
+            "meyouww-$GITHUB_REF_NAME.apk" "meyouww-$GITHUB_REF_NAME.apk.sha256"

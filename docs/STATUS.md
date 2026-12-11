@@ -22,6 +22,13 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.34.0 candidate
+
+- A separate production package can be installed alongside the test app. Back up chats before the production sign-in and verify the restored history and attachments.
+- Link previews require opt-in. The notification settings on the phone control how much detail is visible on its lock screen.
+- A tracker owner can share dates read-only or grant permission to mark days. Remote ringer access requires a fresh grant after the migration.
+- Settings include cloud-backup deletion and a private form to request account deletion or export, or report a privacy concern. Operators must enable the portal and process its queue before distributing this version.
+
 ## v0.33.0: wallpaper reactions and editable stickers
 
 - React to wallpapers or remove them from chat and history. Senders can remove them for both people.

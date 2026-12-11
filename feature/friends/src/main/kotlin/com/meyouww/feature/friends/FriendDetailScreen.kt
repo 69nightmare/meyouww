@@ -411,6 +411,7 @@ fun FriendDetailScreen(
 
         labelDialogFor?.let { purpose ->
             LabelDialog(
+                inviting = purpose == "invite",
                 initial = if (purpose == "rename") friend.label.orEmpty() else "",
                 onDismiss = { labelDialogFor = null },
                 onConfirm = { label ->
@@ -470,7 +471,7 @@ internal fun ConfirmDialog(title: String, body: String, onDismiss: () -> Unit, o
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LabelDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun LabelDialog(inviting: Boolean, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(initial) }
     val presets = listOf(R.string.label_boyfriend, R.string.label_girlfriend, R.string.label_partner, R.string.label_love).map { stringResource(it) }
     AlertDialog(
@@ -479,6 +480,7 @@ private fun LabelDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Stri
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.detail_label_hint))
+                if (inviting) Text(stringResource(R.string.partner_audience))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     presets.forEach { preset ->
                         CrayonChip(

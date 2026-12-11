@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(15);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'riya@meyouww.test'),
@@ -70,6 +70,10 @@ select is(public.send_relationship_invite('cccccccc-0000-0000-0000-000000000003'
   'already_partnered', 'and Riya can''t ask anyone else');
 select is(public.create_alarm('bbbbbbbb-0000-0000-0000-000000000002', 'Call me', null, pg_temp.tomorrow('09:00')) ->> 'status',
   'added', 'her alarm is set on his phone straight away');
+select is(public.set_ringer('bbbbbbbb-0000-0000-0000-000000000002', 'mute')->>'status','unavailable','ringer needs explicit permission');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+select public.update_contact_permissions('aaaaaaaa-0000-0000-0000-000000000001', '{"ringer_allowed":true}', null);
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
 select is(public.set_ringer('bbbbbbbb-0000-0000-0000-000000000002', 'mute') ->> 'status', 'ok', 'she can switch his phone to mute');
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
 select public.update_contact_permissions('aaaaaaaa-0000-0000-0000-000000000001', '{"ringer_allowed": false}', null);

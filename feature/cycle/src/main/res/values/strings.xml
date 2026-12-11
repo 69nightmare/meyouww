@@ -54,7 +54,7 @@
     <string name="cycle_tip_late">Later than usual. If it has started, mark it.</string>
     <string name="cycle_shared_with">Shared with %1$s</string>
     <string name="cycle_share_with">Share with %1$s</string>
-    <string name="cycle_share_detail">He sees your dates and can mark days for you</string>
+    <string name="cycle_share_detail">Your partner can see your dates</string>
     <string name="cycle_share_off">Off until you turn it on.</string>
     <string name="cycle_change">Change my numbers</string>
     <string name="cycle_forget">Delete my cycle data</string>
@@ -128,7 +128,7 @@
     <string name="cycle_settings">Cycle settings</string>
     <string name="cycle_your_cycle">Your cycle</string>
     <string name="cycle_back">Back</string>
-    <string name="cycle_share_first">He\'ll see your dates and can mark days for you. Off until you turn it on.</string>
+    <string name="cycle_share_first">Your partner will see your dates. You can allow editing later. Off until you turn it on.</string>
     <string name="cycle_phase_title">%1$s phase</string>
     <string name="cycle_cell_ovulation">%1$s, likely ovulation</string>
     <string name="cycle_when_today">today</string>
@@ -158,4 +158,5 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <string name="cycle_allow_edit">Allow my partner to mark or unmark dates</string>
 </resources>

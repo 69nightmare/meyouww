@@ -142,8 +142,9 @@ import javax.inject.Inject
 
 /** Public URLs of the legal drafts (the repository is public). */
 object LegalLinks {
-    const val PRIVACY = "https://github.com/69nightmare/meyouww/blob/main/docs/legal/PRIVACY.md"
-    const val TERMS = "https://github.com/69nightmare/meyouww/blob/main/docs/legal/TERMS.md"
+    const val PRIVACY = "https://github.com/69nightmare/meyouww/blob/release/docs/legal/PRIVACY.md"
+    const val REQUESTS = "https://69nightmare.github.io/meyouww/privacy/"
+    const val TERMS = "https://github.com/69nightmare/meyouww/blob/release/docs/legal/TERMS.md"
 }
 
 @HiltViewModel
@@ -166,6 +167,9 @@ class SettingsViewModel @Inject constructor(
     /** Off (default): chats stay on this phone. On: seen messages vanish unless saved. */
     val disappearingChats: StateFlow<Boolean> =
         prefs.disappearingChats.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val linkPreviews = prefs.linkPreviews.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setLinkPreviews(on: Boolean) = viewModelScope.launch { prefs.setLinkPreviews(on) }
 
     fun setDisappearingChats(on: Boolean) = viewModelScope.launch { prefs.setDisappearingChats(on) }
 
@@ -326,6 +330,7 @@ fun SettingsScreen(
     backupViewModel: BackupViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val linkPreviews by viewModel.linkPreviews.collectAsStateWithLifecycle()
     val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val crayon = MeyouwwTheme.crayon
@@ -391,6 +396,7 @@ fun SettingsScreen(
                     checked = disappearing,
                     onCheckedChange = viewModel::setDisappearingChats,
                 )
+                SwitchRow(stringResource(R.string.link_previews), linkPreviews, viewModel::setLinkPreviews, detail = stringResource(R.string.link_previews_detail))
                 BackupCard(backupViewModel)
             }
             val shareModel by viewModel.shareModel.collectAsStateWithLifecycle()
@@ -421,6 +427,7 @@ fun SettingsScreen(
             }
             FoldingSection(stringResource(R.string.settings_sky_about), stringResource(R.string.settings_sky_about_body), SkyIcons.Info, crayon.peach) {
                 LinkRow(stringResource(R.string.settings_privacy), onClick = { SystemSettings.web(context, LegalLinks.PRIVACY) })
+                LinkRow(stringResource(R.string.account_requests), onClick = { SystemSettings.web(context, LegalLinks.REQUESTS) })
                 LinkRow(stringResource(R.string.settings_terms), onClick = { SystemSettings.web(context, LegalLinks.TERMS) })
                 LinkRow(stringResource(R.string.settings_licenses), onClick = onOpenLicenses)
             }
@@ -491,6 +498,7 @@ fun SettingsScreen(
                 checked = disappearingChats,
                 onCheckedChange = viewModel::setDisappearingChats,
             )
+            SwitchRow(stringResource(R.string.link_previews), linkPreviews, viewModel::setLinkPreviews, detail = stringResource(R.string.link_previews_detail))
         }
         }
         val look by remember(context) { LookStore.state(context) }.collectAsStateWithLifecycle()
@@ -557,7 +565,8 @@ fun SettingsScreen(
         }
         CrayonCard(modifier = Modifier.fillMaxWidth(), seed = 5) {
             LinkRow(stringResource(R.string.settings_privacy), onClick = { SystemSettings.web(context, LegalLinks.PRIVACY) })
-            LinkRow(stringResource(R.string.settings_terms), onClick = { SystemSettings.web(context, LegalLinks.TERMS) })
+            LinkRow(stringResource(R.string.account_requests), onClick = { SystemSettings.web(context, LegalLinks.REQUESTS) })
+                LinkRow(stringResource(R.string.settings_terms), onClick = { SystemSettings.web(context, LegalLinks.TERMS) })
             LinkRow(stringResource(R.string.settings_licenses), onClick = onOpenLicenses)
         }
         var crash by remember { mutableStateOf(CrashLog.read(context)) }

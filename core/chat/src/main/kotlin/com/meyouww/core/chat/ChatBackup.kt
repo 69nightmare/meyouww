@@ -137,6 +137,19 @@ class ChatBackup @Inject constructor(
         prefs.edit().putBoolean(K_OFFERED, true).apply()
     }
 
+    /** Deletes only meyouww backup objects in the selected account's app folder. A retry
+     * also removes orphaned files after an interrupted deletion or backup. */
+    suspend fun deleteCloudBackup(token: String) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            setNightly(false)
+            val drive = DriveClient(token)
+            val copies = drive.list().filter { it.name == MANIFEST || it.name.startsWith(MEDIA_PREFIX) }
+            copies.forEach { drive.delete(it.id) }
+            prefs.edit().remove(K_LAST).apply()
+            _state.update { it.copy(lastAt = 0) }
+        }
+    }
+
     /** What is in Google Drive now, or null if there is no backup (or it can't be reached). */
     suspend fun latest(token: String): BackupInfo? = withContext(Dispatchers.IO) {
         runCatching {
@@ -154,8 +167,9 @@ class ChatBackup @Inject constructor(
      * Backs up now. Files already in Drive are not sent again, and files deleted on the phone
      * are deleted from the backup, so each night only sends what is new.
      */
-    suspend fun backUp(token: String): BackupResult = withContext(Dispatchers.IO) {
+    suspend fun backUp(token: String, scheduled: Boolean = false): BackupResult = withContext(Dispatchers.IO) {
         lock.withLock {
+            if (scheduled && !state.value.nightly) return@withLock BackupResult.Done(0, 0)
             _state.update { it.copy(running = true, done = 0, total = 0) }
             val manifestBlob = File(context.cacheDir, "backup-manifest.bin")
             val mediaBlob = File(context.cacheDir, "backup-media.bin")

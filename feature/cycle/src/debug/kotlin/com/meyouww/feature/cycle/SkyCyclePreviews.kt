@@ -34,7 +34,7 @@ import java.time.YearMonth
 private object NoActions : CycleActions {
     override fun refresh() = Unit
     override fun save(ownerId: String?, add: Collection<LocalDate>, remove: Collection<LocalDate>) = Unit
-    override fun share(partnerId: String?) = Unit
+    override fun share(partnerId: String?, allowEdit: Boolean) = Unit
 }
 
 private val kabir = Friend("kabir", "kabir", "Kabir", level = RelationshipLevel.Partner.wire, label = "Boyfriend")

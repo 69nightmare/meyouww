@@ -210,7 +210,7 @@ class ChatBackupWorker @AssistedInject constructor(
             // Some may be left when time runs out: carry on in the next run.
             if (backup.restoreMedia(token) > 0 && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
         } else {
-            when (backup.backUp(token)) {
+            when (backup.backUp(token, scheduled = true)) {
                 BackupResult.Offline -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
                 else -> Result.success()
             }

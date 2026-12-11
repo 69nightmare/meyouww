@@ -14,8 +14,8 @@ android {
         applicationId = "com.meyouww.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 50
-        versionName = "0.33.0"
+        versionCode = 51
+        versionName = "0.34.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Release APKs for phones only carry ARM code (-Pmeyouww.abis=arm64-v8a,armeabi-v7a);
@@ -53,14 +53,6 @@ android {
     }
 
     signingConfigs {
-        // A shared debug key (password "android", debug-only, not a secret) so every CI build
-        // installs over the previous one instead of needing an uninstall.
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
         // Release signing comes from environment variables only (see docs/RELEASE.md).
         create("release") {
             val storePath = System.getenv("MEYOUWW_KEYSTORE_PATH")
@@ -75,27 +67,26 @@ android {
 
     buildTypes {
         debug {
-            // Same package as release so one Firebase Android app covers both builds.
             versionNameSuffix = "-debug"
         }
-        // What GitHub releases ship: release speed (not debuggable, so Android compiles it
-        // and Compose runs smoothly at 90/120 Hz) but signed with the shared test key, so it
-        // installs over every earlier test build and keeps chats and settings.
-        create("fast") {
-            initWith(getByName("debug"))
-            isDebuggable = false
-            isJniDebuggable = false
-            isMinifyEnabled = false
-            versionNameSuffix = ""
-            matchingFallbacks += listOf("release")
-        }
         release {
+            applicationIdSuffix = ".production"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (!System.getenv("MEYOUWW_KEYSTORE_PATH").isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+        // Build without credentials. A separate release job signs the checked artifact.
+        create("fast") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".production"
+            signingConfig = null
+            isMinifyEnabled = false
+            isShrinkResources = false
+            isDebuggable = false
+            matchingFallbacks += listOf("release")
         }
     }
 

@@ -56,6 +56,7 @@ class AppPreferences @Inject constructor(
         val lockRotates = booleanPreferencesKey("lock_screen_rotates")
         val profileHash = stringPreferencesKey("profile_hash")
         val profileUploadedAt = longPreferencesKey("profile_uploaded_at")
+        val linkPreviews = booleanPreferencesKey("link_previews")
         val disappearingChats = booleanPreferencesKey("disappearing_chats")
         val claimDevice = booleanPreferencesKey("claim_device_pending")
         val replacedElsewhere = booleanPreferencesKey("signed_out_elsewhere")
@@ -211,6 +212,9 @@ class AppPreferences @Inject constructor(
      * Off (the default since v0.13): chats stay on this phone until deleted. On: seen
      * messages vanish when the chat is left, unless saved (the v0.9 Snapchat style).
      */
+    val linkPreviews: Flow<Boolean> = data.map { it[Keys.linkPreviews] ?: false }
+    suspend fun setLinkPreviews(on: Boolean) { context.appPrefs.edit { it[Keys.linkPreviews] = on } }
+
     val disappearingChats: Flow<Boolean> = data.map { it[Keys.disappearingChats] ?: false }
 
     suspend fun setDisappearingChats(on: Boolean) {
@@ -247,6 +251,7 @@ class AppPreferences @Inject constructor(
     suspend fun clearAccountData() {
         context.appPrefs.edit {
             it.remove(Keys.testId)
+            it.remove(Keys.linkPreviews)
             it.remove(Keys.testRequestedAt)
             it.remove(Keys.testArrivedAt)
             it.remove(Keys.testLatency)

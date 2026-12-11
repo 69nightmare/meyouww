@@ -43,7 +43,7 @@ sealed interface CycleSection {
 interface CycleActions {
     fun refresh()
     fun save(ownerId: String?, add: Collection<LocalDate>, remove: Collection<LocalDate>)
-    fun share(partnerId: String?)
+    fun share(partnerId: String?, allowEdit: Boolean = false)
 }
 
 data class CycleUiState(
@@ -158,7 +158,7 @@ class CycleViewModel @Inject constructor(
         a && r
     }
 
-    override fun share(partnerId: String?) = act { cycles.share(partnerId).isOk() }
+    override fun share(partnerId: String?, allowEdit: Boolean) = act { cycles.share(partnerId, allowEdit).isOk() }
 
     fun forget() = act { cycles.forget().isOk() }
 

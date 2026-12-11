@@ -1,0 +1,14 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(5);
+select ok(not has_table_privilege('authenticated','private.privacy_requests','select'),'requests cannot be listed by clients');
+select ok(not has_function_privilege('anon','public.submit_privacy_request(text,text)','execute'),'account verification required');
+insert into auth.users(id,email,email_confirmed_at) values ('aaaaaaaa-bbbb-cccc-dddd-000000000022','privacy@example.test',now());
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"aaaaaaaa-bbbb-cccc-dddd-000000000022","role":"authenticated"}',true);
+select is(public.submit_privacy_request('deletion',''),public.submit_privacy_request('deletion','retry'),'retries return the original receipt');
+select throws_ok($$select public.submit_privacy_request('unexpected','')$$,'P0001','Invalid request','invalid kinds rejected');
+reset role;
+select is((select count(*) from private.privacy_requests),1::bigint,'one private ticket was created');
+select * from finish();
+rollback;
