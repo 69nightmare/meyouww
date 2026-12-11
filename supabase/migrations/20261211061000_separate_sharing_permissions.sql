@@ -119,7 +119,7 @@ declare
   v_uid uuid := private.require_uid();
   v_perm public.relationship_permissions;
 begin
-  if p_mode not in ('ring', 'vibrate', 'mute') then
+  if p_mode is null or p_mode not in ('ring', 'vibrate', 'mute') then
     return jsonb_build_object('status', 'invalid');
   end if;
   if p_recipient = v_uid or private.friend_level(v_uid, p_recipient) is distinct from 'partner'
@@ -137,7 +137,7 @@ begin
     return jsonb_build_object('status', 'rate_limited');
   end if;
   perform private.dispatch_push(p_recipient,
-    jsonb_build_object('type', 'ringer', 'mode', p_mode, 'from', v_uid, 'v', '1'), 'friends_v1');
+    jsonb_build_object('type', 'ringer', 'mode', p_mode, 'sender', v_uid, 'v', '1'), 'friends_v1');
   return jsonb_build_object('status', 'ok');
 end;
 $$;
