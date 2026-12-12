@@ -1,0 +1,44 @@
+name: Prepare verified v0.34.0 tag
+on:
+  push:
+    branches: [codex/prepare-v0.34.0]
+permissions: {}
+jobs:
+  tag:
+    if: github.repository == '69nightmare/meyouww' && github.actor == '69nightmare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Tag the tested merge without replacing existing tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/69nightmare/meyouww"
+          commit=b2df3f770cd23b4890b811cddd00fce9c9e28704
+          tested=afa2ec154d856ed88b36cd9c976f7844fc32326f
+          test "$(gh api "$repo/branches/release" --jq .commit.sha)" = "$commit"
+          test "$(gh api "$repo/actions/runs/48958821336" --jq '.head_sha + ":" + .conclusion')" = "$tested:success"
+          test "$(gh api "$repo/git/commits/$tested" --jq .tree.sha)" = "$(gh api "$repo/git/commits/$commit" --jq .tree.sha)"
+          if ! gh api "$repo/git/ref/tags/v0.34.0" --silent 2>/dev/null; then
+            gh api --method POST "$repo/git/refs" -f ref=refs/tags/v0.34.0 -f sha="$commit" --silent
+          fi
+          test "$(gh api "$repo/git/ref/tags/v0.34.0" --jq .object.sha)" = "$commit"
+  build:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Start the tag's existing protected release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/69nightmare/meyouww/git/ref/tags/v0.34.0 --jq .object.sha)" = b2df3f770cd23b4890b811cddd00fce9c9e28704
+          gh workflow run release-apk.yml --repo 69nightmare/meyouww --ref v0.34.0
