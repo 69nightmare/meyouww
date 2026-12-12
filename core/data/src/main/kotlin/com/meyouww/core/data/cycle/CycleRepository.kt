@@ -76,8 +76,8 @@ class CycleRepository @Inject constructor(
     }.also { if (it is Outcome.Success) if (ownerId == null) refreshMine() else refreshShared() }
 
     /** Shares my tracker with my partner, or stops sharing ([partnerId] null). */
-    suspend fun share(partnerId: String?): Outcome<Boolean> = outcomeOf {
-        statusOf(supabase.rpcBody("cycle_share", buildJsonObject { put("p_partner", partnerId) })) == "ok"
+    suspend fun share(partnerId: String?, allowEdit: Boolean = false): Outcome<Boolean> = outcomeOf {
+        statusOf(supabase.rpcBody("cycle_share_access", buildJsonObject { put("p_partner", partnerId); put("p_allow_edit", allowEdit) })) == "ok"
     }.also { if (it is Outcome.Success) refreshMine() }
 
     /** Deletes everything about my cycle. */

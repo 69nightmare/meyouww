@@ -170,7 +170,7 @@ data class ContactPermissions(
     @SerialName("alarm_daily_max") val alarmDailyMax: Int = 3,
     @SerialName("share_screen_specs") val shareScreenSpecs: Boolean = false,
     /** A girlfriend / boyfriend may switch this phone to ring, vibrate or mute. */
-    @SerialName("ringer_allowed") val ringerAllowed: Boolean = true,
+    @SerialName("ringer_allowed") val ringerAllowed: Boolean = false,
 ) {
     val mode: WallpaperMode get() = WallpaperMode.fromWire(wallpaperMode)
     val hasQuietHours: Boolean get() = quietStart != null && quietEnd != null

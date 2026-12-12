@@ -177,7 +177,7 @@
     <string name="sheet_make_boyfriend">Boyfriend 💙</string>
     <string name="sheet_label_girlfriend">Girlfriend</string>
     <string name="sheet_label_boyfriend">Boyfriend</string>
-    <string name="sheet_partner_hint">Only one girlfriend / boyfriend at a time, and they have to say yes.</string>
+    <string name="sheet_partner_hint">When two women become partners, the woman who sent the invitation has her boyfriend notified, if she has one. The notice identifies the inviter.</string>
     <string name="sheet_sound_title">%1$s\'s phone sound</string>
     <string name="sheet_sound_ring">🔔 Ring</string>
     <string name="sheet_sound_vibrate">📳 Vibrate</string>
@@ -445,5 +445,5 @@
     <string name="canvas_layers">Manage sent artwork</string>
     <string name="canvas_sticker">Sticker · %1$s</string>
     <string name="canvas_drawing">Drawing · %1$s</string>
-    <string name="girlfriend_requires_female">A girlfriend invitation requires a female profile on the receiving account.</string>
+    <string name="girlfriend_requires_female">This partnership is unavailable with the current profile settings.</string>
 </resources>

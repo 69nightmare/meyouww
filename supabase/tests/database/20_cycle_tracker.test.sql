@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(26);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'riya@meyouww.test'),
@@ -48,6 +48,13 @@ select is(public.cycle_get() -> 'shared_with' ->> 'display_name', 'Kabir', 'her 
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
 select is(jsonb_array_length(public.cycle_shared_with_me()), 1, 'now he has hers');
 select is(public.cycle_get('aaaaaaaa-0000-0000-0000-000000000001') ->> 'status', 'ok', 'and can open it');
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select is(public.cycle_share_access('bbbbbbbb-0000-0000-0000-000000000002',false)->>'status','ok','owner changes to read only');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+select is(public.cycle_mark('aaaaaaaa-0000-0000-0000-000000000001',array[current_date],false)->>'status','read_only','view-only partner cannot erase a mark');
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select public.cycle_share_access('bbbbbbbb-0000-0000-0000-000000000002',true);
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
 select is(public.cycle_mark('aaaaaaaa-0000-0000-0000-000000000001', array[current_date - 5], true) ->> 'status', 'ok', 'he marks a day for her');
 
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');

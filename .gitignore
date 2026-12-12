@@ -12,7 +12,6 @@ captures/
 # Secrets: never commit these
 *.jks
 *.keystore
-!app/debug.keystore
 google-services.json
 service-account*.json
 .env

@@ -46,7 +46,7 @@ Backend setup (Supabase, email codes, Firebase, GitHub secrets): **[docs/SETUP.m
 - [docs/DECISIONS.md](docs/DECISIONS.md): owner decisions and engineering choices
 - [docs/SETUP.md](docs/SETUP.md): backend and device setup
 - [ASSETS.md](ASSETS.md): every asset and its licence
-- [docs/legal/PRIVACY.md](docs/legal/PRIVACY.md), [docs/legal/TERMS.md](docs/legal/TERMS.md): drafts for review
+- [docs/legal/PRIVACY.md](docs/legal/PRIVACY.md), [docs/legal/TERMS.md](docs/legal/TERMS.md)
 
 ## Licence
 

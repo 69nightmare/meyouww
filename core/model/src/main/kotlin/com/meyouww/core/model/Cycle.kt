@@ -23,6 +23,7 @@ data class CycleInfo(
     val days: List<CycleMark> = emptyList(),
     /** The boyfriend she shares it with, if she does (only on her own). */
     @SerialName("shared_with") val sharedWith: PersonCard? = null,
+    @SerialName("partner_edits") val partnerEdits: Boolean = false,
 ) {
     val dates: Set<LocalDate> get() = days.mapNotNullTo(HashSet()) { it.date }
 }

@@ -17,6 +17,7 @@ import { adminClient, json, readJson } from "../_shared/supabase.ts";
 import { parseDispatch } from "../_shared/dispatch.ts";
 import { isFcmConfigured, sendMessage } from "../_shared/fcm.ts";
 import { visibleFor } from "../_shared/visible.ts";
+import { sweepExpiredMedia } from "../_shared/media_sweep.ts";
 import { choosePriority } from "../_shared/priority.ts";
 
 const TTL = "259200s"; // 3 days; the inbox keeps everything anyway
@@ -29,9 +30,14 @@ Deno.serve(async (req) => {
   const db = adminClient();
   const { data: valid } = await db.rpc("check_dispatch_token", { p_token: token });
   if (valid !== true) return json({ error: "unauthorized" }, 401);
+  const body = await readJson(req);
+  if (body?.maintenance === "expired_media") {
+    const ok = await sweepExpiredMedia(db);
+    return json({ complete: ok }, ok ? 200 : 503);
+  }
   if (!isFcmConfigured()) return json({ error: "push_not_configured" }, 503);
 
-  const request = parseDispatch(await readJson(req));
+  const request = parseDispatch(body);
   if (!request) return json({ error: "bad_request" }, 400);
 
   const { data: devices } = await db
@@ -42,7 +48,7 @@ Deno.serve(async (req) => {
   const ids = (devices ?? []).map((d: { id: string }) => d.id);
   if (ids.length === 0) {
     await record(db, request, 0, 0, 0, "no_devices");
-    await sweepMedia(db);
+    await sweepExpiredMedia(db);
     return json({ sent: 0, devices: 0 });
   }
 
@@ -80,35 +86,13 @@ Deno.serve(async (req) => {
   }));
   const tokenCount = (tokens ?? []).length;
   await record(db, request, ids.length, tokenCount, sent, tokenCount === 0 ? "no_push_token" : [...errors].join(", ") || null);
-  await sweepMedia(db);
+  await sweepExpiredMedia(db);
   return json({ sent, devices: ids.length });
 });
 
 // Tapping the system-shown copy opens this screen (MainActivity reads the extra).
 function openOnTap(data: Record<string, string>): Record<string, string> {
   return data.type === "activity" || data.type === "wallpaper" ? { "com.meyouww.extra.DESTINATION": "inbox" } : {};
-}
-
-// Best effort, like logging: deletes up to 25 finished pictures (any that fail are handed
-// back) and up to 25 encrypted chat files that were never fetched.
-async function sweepMedia(db: ReturnType<typeof adminClient>) {
-  try {
-    const { data } = await db.rpc("claim_wallpaper_media_sweep", { p_limit: 25 });
-    const paths = Array.isArray(data) ? (data as string[]) : [];
-    if (paths.length === 0) return;
-    const { error } = await db.storage.from("wallpapers").remove(paths);
-    if (error) await db.rpc("release_wallpaper_media_sweep", { p_paths: paths });
-  } catch {
-    // ignore
-  }
-  try {
-    // Encrypted chat files nobody fetched within 7 days (fetched ones are deleted by the phone).
-    const { data } = await db.rpc("claim_chat_media_sweep", { p_limit: 25 });
-    const paths = Array.isArray(data) ? (data as string[]) : [];
-    if (paths.length > 0) await db.storage.from("chat-media").remove(paths);
-  } catch {
-    // ignore
-  }
 }
 
 // Best effort: a logging failure never fails the push.

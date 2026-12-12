@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -81,7 +84,9 @@ class BackupViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val chat: ChatRepository,
 ) : ViewModel() {
-    private enum class Action { Look, BackUp, Restore, Nightly }
+    val accountEmail: String? get() = auth.currentEmail()
+
+    private enum class Action { Look, BackUp, Restore, Nightly, Delete }
 
     val state: StateFlow<BackupState> = backup.state
 
@@ -112,6 +117,8 @@ class BackupViewModel @Inject constructor(
     fun backUpNow() = start(Action.BackUp)
 
     fun restore() = start(Action.Restore)
+
+    fun deleteBackup() = start(Action.Delete)
 
     fun setNightly(on: Boolean) {
         if (on) {
@@ -162,6 +169,15 @@ class BackupViewModel @Inject constructor(
 
     private suspend fun perform(action: Action, token: String) {
         val message: BackupMessage? = when (action) {
+            Action.Delete -> {
+                ChatBackupWorker.cancelNightly(context)
+                try {
+                    backup.deleteCloudBackup(token)
+                    BackupMessage(R.string.backup_removed)
+                } catch (e: java.io.IOException) {
+                    BackupMessage(R.string.backup_remove_failed, error = true)
+                }
+            }
             Action.Look -> null
             Action.Nightly -> {
                 backup.setNightly(true)
@@ -223,6 +239,14 @@ internal fun BackupCard(viewModel: BackupViewModel) {
     val dates = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     DriveConsent(viewModel)
 
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text(stringResource(R.string.backup_remove)) },
+        text = { Text(stringResource(R.string.backup_remove_confirm, viewModel.accountEmail.orEmpty())) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.deleteBackup() }) { Text(stringResource(R.string.backup_remove)) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
     val flat = crayon.living && LocalFlatCards.current
     CrayonCard(modifier = Modifier.fillMaxWidth(), seed = 12) {
         if (!flat) {
@@ -279,6 +303,8 @@ internal fun BackupCard(viewModel: BackupViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         }
+        CrayonButton(stringResource(R.string.backup_remove), onClick = { confirmDelete = true },
+            enabled = !working && !viewModel.accountEmail.isNullOrBlank(), kind = ButtonKind.Quiet, modifier = Modifier.fillMaxWidth())
         if (!ui.looked) {
             CrayonButton(
                 stringResource(R.string.backup_look),

@@ -369,9 +369,9 @@
     </plurals>
     <string name="wall_actions">Wallpaper options</string>
     <string name="wall_react">React to wallpaper</string>
-    <string name="wall_delete_me">Delete for me</string>
-    <string name="wall_delete_all">Delete for everyone</string>
-    <string name="wall_confirm">Remove this wallpaper from %1$s?</string>
+    <string name="wall_delete_me">Remove from my history</string>
+    <string name="wall_delete_all">Remove from both histories</string>
+    <string name="wall_confirm">Remove this entry from %1$s? A wallpaper already on a phone stays in place.</string>
     <string name="wall_scope_me">your chat and history</string>
     <string name="wall_scope_all">both chats and histories</string>
     <string name="wall_cancel">Cancel</string>

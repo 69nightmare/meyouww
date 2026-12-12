@@ -113,6 +113,7 @@ internal fun PeerSheet(
                         stringResource(R.string.sheet_invite_incoming, name, levelName(invite.levelValue, invite.label)),
                         style = MaterialTheme.typography.bodyLarge,
                     )
+                    if (invite.levelValue == RelationshipLevel.Partner) Text(stringResource(R.string.sheet_partner_hint))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CrayonButton(stringResource(R.string.sheet_yes), onClick = { onAnswerInvite(true) }, loading = busy, modifier = Modifier.weight(1f))
                         CrayonButton(stringResource(R.string.sheet_not_now), onClick = { onAnswerInvite(false) }, kind = ButtonKind.Quiet, enabled = !busy, modifier = Modifier.weight(1f))

@@ -139,7 +139,7 @@
     <string name="settings_crash_body">This report stays on your phone. Copy it and send it to whoever helps you with meyouww; it only has code locations, no messages or photos.</string>
     <string name="settings_crash_copy">Copy crash report</string>
     <string name="settings_crash_clear">Clear</string>
-    <string name="settings_gender">Gender: %1$s (only you see this)</string>
+    <string name="settings_gender">Profile gender: %1$s. Used for partner eligibility.</string>
     <string name="gender_female">Female</string>
     <string name="gender_male">Male</string>
     <string name="gender_other">Other</string>
@@ -171,7 +171,7 @@
     <string name="settings_disappearing">Disappearing chats</string>
     <string name="settings_disappearing_detail">Messages vanish from this phone after they\'ve been seen and you leave the chat, unless you save them. Only affects this phone.</string>
     <string name="backup_title">Chat backup ☁️</string>
-    <string name="backup_body">Saves your chats in a hidden folder of your own Google Drive, locked with a key that only your meyouww account can get. Google can\'t read them, and meyouww\'s server never has them. On a new phone, sign in and tap Restore.</string>
+    <string name="backup_body">Backups are encrypted on this phone and stored in your Google Drive. Meyouww holds your account recovery key. Restore requires access to both accounts.</string>
     <string name="backup_never">No backup from this phone yet.</string>
     <string name="backup_last">Last backup from this phone: %1$s</string>
     <string name="backup_running">Working on it…</string>
@@ -182,7 +182,7 @@
     <string name="backup_nightly_detail">At about 2 am, when the battery isn\'t low.</string>
     <string name="backup_nightly_on">Done. Your chats will be backed up every night.</string>
     <string name="backup_media">Include photos, videos and documents</string>
-    <string name="backup_media_detail">They use space in your Google Drive. Only new ones are sent each time.</string>
+    <string name="backup_media_detail">Turning this off skips future media uploads. Previously backed-up media stays in Drive until you delete the backup.</string>
     <string name="backup_wifi">Only on Wi-Fi</string>
     <string name="backup_now">Back up now</string>
     <string name="backup_restore">Restore from Google Drive</string>
@@ -240,4 +240,11 @@
     <string name="backup_sky_restore">Restore</string>
     <string name="gender_partner_limit">Male profiles can have one partner. Update your relationships before changing this setting.</string>
     <string name="gender_update_failed">Unable to save the change. Check your connection and try again.</string>
+    <string name="link_previews">Create previews for links I send</string>
+    <string name="link_previews_detail">Your phone contacts the website and its image host. They can see your IP address.</string>
+    <string name="account_requests">Request account deletion, export or privacy support</string>
+    <string name="backup_remove">Delete Drive backup</string>
+    <string name="backup_remove_confirm">Permanently delete the meyouww chat backup and backed-up media in %1$s’s Google Drive? This also turns off nightly backups on this phone. Local chats stay on your phone.</string>
+    <string name="backup_removed">Drive backup deleted.</string>
+    <string name="backup_remove_failed">Deletion could not finish. Check your connection and try again to remove any remaining copies.</string>
 </resources>

@@ -162,6 +162,12 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                     enabled = !state.busy,
                     onChange = { on -> viewModel.share(if (on) partner.id else null) },
                 )
+                if (shared) com.meyouww.core.designsystem.component.SwitchRow(
+                    title = stringResource(R.string.cycle_allow_edit),
+                    checked = info.partnerEdits,
+                    onCheckedChange = { viewModel.share(partner.id, it) },
+                    enabled = !state.busy,
+                )
             }
             if (marking) {
                 MarkSheet(info = info, outlook = outlook, herName = null, busy = state.busy, onDismiss = { marking = false }) { add, remove ->
@@ -256,7 +262,7 @@ internal fun ColumnScope.HerCycle(
         NextPeriodCard(outlook, title = stringResource(R.string.cycle_her_next), learnedPill = false)
         CareCard(outlook, today, onDoodle = { onDoodleFor(friend.id) }, onPlan = onPlan)
     }
-    CycleButton(
+    if (info.partnerEdits) CycleButton(
         stringResource(R.string.cycle_mark_for, name),
         onClick = { marking = true },
         kind = CycleButtonKind.Quiet,
@@ -264,14 +270,14 @@ internal fun ColumnScope.HerCycle(
         block = true,
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 2.dp)) {
-        Text(stringResource(R.string.cycle_mark_for_note, name), style = CycleType.body.copy(fontWeight = FontWeight.Bold), color = SkyInk.onSkySoft)
+        if (info.partnerEdits) Text(stringResource(R.string.cycle_mark_for_note, name), style = CycleType.body.copy(fontWeight = FontWeight.Bold), color = SkyInk.onSkySoft)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(SkyIcons.Lock, contentDescription = null, tint = SkyInk.onSkySoft, modifier = Modifier.size(20.dp))
             Text(stringResource(R.string.cycle_her_choice, name), style = CycleType.body, color = SkyInk.onSkySoft)
         }
     }
     if (state.failed) Failed()
-    if (marking) {
+    if (marking && info.partnerEdits) {
         MarkSheet(info = info, outlook = outlook, herName = name, busy = state.busy, onDismiss = { marking = false }) { add, remove ->
             viewModel.save(friend.id, add, remove)
             marking = false
