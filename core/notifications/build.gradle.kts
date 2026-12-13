@@ -19,6 +19,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:calls"))
     implementation(project(":core:data"))
     implementation(project(":core:database"))
     implementation(project(":core:chat"))

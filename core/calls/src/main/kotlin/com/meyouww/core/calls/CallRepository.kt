@@ -1,0 +1,91 @@
+package com.meyouww.core.calls
+
+import android.content.Context
+import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.preferencesDataStore
+import com.meyouww.core.data.auth.AuthRepository
+import com.meyouww.core.data.di.SupabaseProvider
+import io.github.jan.supabase.functions.functions
+import io.github.jan.supabase.postgrest.postgrest
+import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.serialization.json.*
+import org.webrtc.PeerConnection
+import java.util.UUID
+import javax.inject.Inject
+
+internal fun JsonObject.str(k:String) = get(k)?.jsonPrimitive?.contentOrNull.orEmpty()
+internal fun JsonObject.rows(k:String) = (get(k) as? JsonArray)?.map { it.jsonObject }.orEmpty()
+internal val JsonObject.state get() = str("state")
+
+internal class CallRepository @Inject constructor(private val backend: SupabaseProvider, val auth: AuthRepository) {
+    suspend fun rpc(op:String, id:String?=null, peer:String?=null, arg:JsonObject=buildJsonObject {}) =
+        withTimeout(7500) {
+            val reply = backend.client().postgrest.rpc("call_command",buildJsonObject {
+                put("op",op)
+                if(id!=null) put("room_id",id)
+                if(peer!=null) put("peer",peer)
+                put("arg",arg)
+            })
+            Json.parseToJsonElement(reply.data).jsonObject
+        }
+
+    suspend fun post(id:String,to:String,body:JsonObject) {
+        val packet = buildJsonObject {
+            put("to",to)
+            put("nonce",UUID.randomUUID().toString())
+            put("body",body)
+        }
+        repeat(3) { attempt ->
+            try {
+                if (rpc("send",id,arg=packet).state=="ok") return
+            } catch (_: Exception) { currentCoroutineContext().ensureActive() }
+            delay(250L shl attempt)
+        }
+        error("Signal unavailable")
+    }
+
+    suspend fun servers(id:String):List<PeerConnection.IceServer> {
+        val stun = PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
+        val relay = runCatching {
+            withTimeout(6000) {
+                val response = backend.client().functions.invoke("call-gateway",body=buildJsonObject { put("id",id) })
+                Json.parseToJsonElement(response.bodyAsText()).jsonObject.rows("iceServers").flatMap { server ->
+                    (server["urls"] as? JsonArray).orEmpty().mapNotNull { raw ->
+                        val url=raw.jsonPrimitive.content
+                        if (!url.matches(Regex("turns?:turn\\.cloudflare\\.com:(3478|5349|443|80)\\?transport=(udp|tcp)"))) null
+                        else PeerConnection.IceServer.builder(url).setUsername(server.str("username"))
+                            .setPassword(server.str("credential")).createIceServer()
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+        return listOf(stun)+relay
+    }
+}
+
+internal val Context.callStore by preferencesDataStore(name="call_settings")
+internal enum class Quality(val label:String,val width:Int,val kbps:Int) {
+    Saver("Data saver",480,300), Low("360p",640,480), Medium("480p",854,750),
+    Balanced("Balanced",1280,1550), HD("Full HD",1920,3000)
+}
+internal data class Options(val prefs:Preferences=emptyPreferences()) {
+    fun enabled(key:String,default:Boolean=true)=prefs[booleanPreferencesKey(key)]?:default
+    val quality get()=prefs[stringPreferencesKey("quality")]?:"Auto"
+    val ringtone get()=prefs[stringPreferencesKey("ringtone")]
+}
+internal fun Context.options()=callStore.data.map { Options(it) }
+internal fun duration(seconds:Long) = "%02d:%02d:%02d".format(seconds/3600,seconds/60%60,seconds%60)
+
+internal fun chooseQuality(setting:String, peers:Int, bps:Double, loss:Double, hot:Boolean):Quality {
+    val limit=Quality.entries.find { it.label==setting }?:Quality.HD
+    val adaptive=when {
+        hot || loss>0.12 || peers>=5 || bps in 1.0..440000.0 -> Quality.Saver
+        loss>0.07 || peers>=3 || bps in 1.0..710000.0 -> Quality.Low
+        loss>0.04 || peers>=2 || bps in 1.0..1450000.0 -> Quality.Medium
+        bps>3500000 && loss<0.01 -> Quality.HD
+        else -> Quality.Balanced
+    }
+    return minOf(limit,adaptive)
+}
