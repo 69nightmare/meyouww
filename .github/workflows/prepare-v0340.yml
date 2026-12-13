@@ -1,35 +1,48 @@
-name: Check Android certificate output on an ephemeral key
+name: Retry verified v0.34.0 release
 on:
   push:
     branches: [codex/prepare-v0.34.0]
-permissions:
-  actions: read
-  contents: read
+permissions: {}
 jobs:
-  check:
+  tag:
     if: github.repository == '69nightmare/meyouww' && github.actor == '69nightmare'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: read
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: unsigned-candidate
-          github-token: ${{ github.token }}
-          run-id: 48977969266
-      - name: Verify the output format with a throwaway test certificate
+      - name: Move the unpublished tag to the verified workflow-only fix
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          umask 077
-          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
-          export TEST_ONLY_PASS=$(openssl rand -hex 18)
-          trap 'rm -f sample.p12 sample.apk' EXIT
-          keytool -genkeypair -keystore sample.p12 -storetype PKCS12 -alias test -keyalg RSA -keysize 4096 -validity 2 -dname 'CN=Disposable CI test' -storepass:env TEST_ONLY_PASS
-          expected=$(keytool -exportcert -keystore sample.p12 -alias test -storepass:env TEST_ONLY_PASS | sha256sum | cut -d ' ' -f1)
-          echo "Expected test digest $expected"
-          "$signer" sign --ks sample.p12 --ks-key-alias test --ks-pass env:TEST_ONLY_PASS --key-pass env:TEST_ONLY_PASS --out sample.apk app-fast-unsigned.apk
-          certs=$("$signer" verify --verbose --print-certs sample.apk)
-          echo "$certs"
-          actual=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs")
-          echo "Parsed by previous matcher [$actual]"
-          normalized=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$certs" | sort -u)
-          [[ "$normalized" == "$expected" ]]
+          repo=repos/69nightmare/meyouww
+          before=b2df3f770cd23b4890b811cddd00fce9c9e28704
+          commit=7df741f19b5480159d1a4faf3970280d119737f3
+          test "$(gh api "$repo/branches/release" --jq .commit.sha)" = "$commit"
+          test "$(gh api "$repo/actions/runs/48958821336" --jq .conclusion)" = success
+          test "$(gh api "$repo/actions/runs/48978708769" --jq .conclusion)" = success
+          test "$(gh api "$repo/compare/$before...$commit" --jq '[.files[].filename] | join(",")')" = ".github/workflows/release-apk.yml"
+          releases=$(gh api "$repo/releases?per_page=100" --paginate --jq '.[]|select(.tag_name=="v0.34.0")|.id')
+          test -z "$releases"
+          current=$(gh api "$repo/git/ref/tags/v0.34.0" --jq .object.sha)
+          if [[ "$current" == "$before" ]]; then
+            gh api --method PATCH "$repo/git/refs/tags/v0.34.0" -f sha="$commit" -F force=false --silent
+          fi
+          test "$(gh api "$repo/git/ref/tags/v0.34.0" --jq .object.sha)" = "$commit"
+  build:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Start the protected tag build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/69nightmare/meyouww/git/ref/tags/v0.34.0 --jq .object.sha)" = 7df741f19b5480159d1a4faf3970280d119737f3
+          gh workflow run release-apk.yml --repo 69nightmare/meyouww --ref v0.34.0
