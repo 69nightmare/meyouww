@@ -73,8 +73,13 @@ jobs:
           apk="meyouww-$GITHUB_REF_NAME.apk"
           "$signer" sign --ks "$store" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" app-fast-unsigned.apk
           certs=$("$signer" verify --verbose --print-certs "$apk")
-          actual=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs")
-          [[ "$actual" == "$expected" ]]
+          # Build tools report either "Signer #1" or a scheme label such as "V3.0 Signer:".
+          actual=$(awk '/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: [[:xdigit:]]+$/ {print tolower($NF)}' <<< "$certs" | sort -u)
+          if ! grep -qx 'Number of signers: 1' <<< "$certs" || [[ "$actual" != "$expected" ]]; then
+            echo "::error::Expected one APK signer with the configured SHA-256 fingerprint"
+            exit 1
+          fi
+          echo "Verified APK certificate SHA-256: $actual"
           sha256sum "$apk" > "$apk.sha256"
       - name: Publish verified artifacts
         env:
