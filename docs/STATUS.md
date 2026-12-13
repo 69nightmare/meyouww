@@ -22,7 +22,13 @@ _Updated 9 November 2026._
 - Group chats.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
-## v0.34.0 candidate
+## v0.35.0: Original app update and Google sign-in
+
+- Android 9 and later can update the original v0.33.0 installation with a verified signing certificate transition. Make a backup first.
+- The sign-in screen explains interruptions and server errors and offers another Google account picker. It still requires a verified adult birthday.
+- The in-app updater skips the separate v0.34.0 package and its installation instructions.
+
+## v0.34.0 (superseded separate package)
 
 - A separate production package can be installed alongside the test app. Back up chats before the production sign-in and verify the restored history and attachments.
 - Link previews require opt-in. The notification settings on the phone control how much detail is visible on its lock screen.

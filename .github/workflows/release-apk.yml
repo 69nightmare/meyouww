@@ -39,6 +39,10 @@ jobs:
           [[ "$badging" == *"versionName='${GITHUB_REF_NAME#v}'"* ]]
           [[ "$badging" == *"sdkVersion:'28'"* ]] || grep -Eq "minSdkVersion:'?28'?" <<< "$badging"
           [[ "$badging" != *application-debuggable* ]]
+          # Android requires permission continuity to re-declare AndroidX's existing
+          # receiver permission. Refuse to extend this trust to any new permissions.
+          declared=$("$toolsdir" dump permissions "$apk" | awk '/^permission: / {print $2}')
+          test "$declared" = com.meyouww.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: unsigned-candidate
@@ -57,13 +61,13 @@ jobs:
       - name: Fetch pinned migration material without production secrets
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF_NAME" == v0.34.1 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.35.0 ]]; then
             # Public test identity, only for the transition. Never sign an APK with this key.
             curl -fsSL --retry 3 https://raw.githubusercontent.com/69nightmare/meyouww/93c43b2929a6ac38c7101a0159127620f7457011/app/debug.keystore -o legacy.ks
             echo '885cdb7cf5ab0728e5276610a706937e8d02cdb5f1f8281be157e65931a6bd81  legacy.ks' | sha256sum -c -
           else
             # All subsequent builds reuse the public proof, not the old private key.
-            curl -fsSL --retry 3 https://github.com/69nightmare/meyouww/releases/download/v0.34.1/meyouww.lineage -o meyouww.lineage
+            curl -fsSL --retry 3 https://github.com/69nightmare/meyouww/releases/download/v0.35.0/meyouww.lineage -o meyouww.lineage
           fi
       - name: Sign and verify the final APK
         env:
@@ -84,16 +88,16 @@ jobs:
           printf '%s' "$SIGNING_STORE" | base64 -d > "$store"
           apk="meyouww-$GITHUB_REF_NAME.apk"
           private=(--ks "$store" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD)
-          if [[ "$GITHUB_REF_NAME" == v0.34.1 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.35.0 ]]; then
             "$signer" rotate --out meyouww.lineage --old-signer --ks legacy.ks --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
-              --set-installed-data true --set-shared-uid false --set-permission false --set-rollback false --set-auth false \
+              --set-installed-data true --set-shared-uid false --set-permission true --set-rollback false --set-auth false \
               --new-signer "${private[@]}"
           fi
           verify_lineage() {
             local info
             info=$("$signer" lineage --in "$1" --print-certs -v)
             test "$(awk '/in lineage certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$info" | paste -sd,)" = "881063fe4e2b15f579c0bca5c8a13424bb13fa701b373b07280439e8b8e90174,$expected"
-            test "$(awk '/^Has .*capability/ {print $NF}' <<< "$info" | head -5 | paste -sd,)" = true,false,false,false,false
+            test "$(awk '/^Has .*capability/ {print $NF}' <<< "$info" | head -5 | paste -sd,)" = true,false,true,false,false
           }
           verify_lineage meyouww.lineage
           "$signer" sign "${private[@]}" --rotation-min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false \
@@ -144,7 +148,7 @@ jobs:
           adb install original.apk
           adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
           identity() {
-            adb shell dumpsys package "$pkg" | grep -E 'firstInstallTime=|android.permission.POST_NOTIFICATIONS: granted=true' | sort
+            adb shell dumpsys package "$pkg" | grep -oE 'firstInstallTime=[0-9: -]+|android.permission.POST_NOTIFICATIONS: granted=true' | sort -u
             adb shell pm list packages -U "$pkg"
           }
           before=$(identity)
@@ -152,6 +156,7 @@ jobs:
           grep -q 'granted=true' <<< "$before"
           adb install -r "meyouww-$GITHUB_REF_NAME.apk"
           after=$(identity)
+          printf 'Before: %s\nAfter: %s\n' "$before" "$after"
           test "$before" = "$after"
           adb shell dumpsys package "$pkg" > package.txt
           grep -F "versionName=${GITHUB_REF_NAME#v}" package.txt

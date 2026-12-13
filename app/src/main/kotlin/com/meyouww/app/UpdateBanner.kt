@@ -110,11 +110,16 @@ internal fun whatsNew(body: String?): List<String> {
     return bullets
 }
 
+// v0.34.0 used a separate applicationId. Its installation instructions do not
+// apply to updates in the original com.meyouww.app line.
+private fun JsonArray.compatibleReleases() = mapNotNull { it as? JsonObject }
+    .filter { it["draft"]?.jsonPrimitive?.booleanOrNull != true }
+    .mapNotNull { r -> r["tag_name"]?.jsonPrimitive?.content?.let { it to r } }
+    .filterNot { (tag, _) -> tag.removePrefix("v") == "0.34.0" }
+
 /** Notes of the releases after [after] up to and including [upTo], newest first. */
 internal fun releasesBetween(releases: JsonArray, after: String, upTo: String): List<ReleaseNotes> =
-    releases.mapNotNull { it as? JsonObject }
-        .filter { it["draft"]?.jsonPrimitive?.booleanOrNull != true }
-        .mapNotNull { r -> r["tag_name"]?.jsonPrimitive?.content?.let { it to r } }
+    releases.compatibleReleases()
         .filter { (tag, _) -> isNewer(tag, after) && !isNewer(tag, upTo) }
         .sortedWith { a, b -> if (isNewer(a.first, b.first)) -1 else if (isNewer(b.first, a.first)) 1 else 0 }
         .map { (t, r) -> ReleaseNotes(t.removePrefix("v"), whatsNew(r["body"]?.jsonPrimitive?.content)) }
@@ -125,9 +130,7 @@ internal fun releasesBetween(releases: JsonArray, after: String, upTo: String): 
  * drafts not), with the notes of every release between the two.
  */
 internal fun newestRelease(releases: JsonArray, installed: String): NewVersion? {
-    val newer = releases.mapNotNull { it as? JsonObject }
-        .filter { it["draft"]?.jsonPrimitive?.booleanOrNull != true }
-        .mapNotNull { r -> r["tag_name"]?.jsonPrimitive?.content?.let { it to r } }
+    val newer = releases.compatibleReleases()
         .filter { (tag, _) -> isNewer(tag, installed) }
         .sortedWith { a, b -> if (isNewer(a.first, b.first)) -1 else if (isNewer(b.first, a.first)) 1 else 0 }
     val (tag, release) = newer.firstOrNull() ?: return null
