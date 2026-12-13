@@ -1,0 +1,184 @@
+package com.meyouww.core.calls
+
+import android.content.Context
+import android.net.*
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock.elapsedRealtime
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.serialization.json.*
+import org.webrtc.PeerConnection
+
+internal data class Member(
+    val id:String, val name:String, val feed:Feed=Feed(), val live:Boolean=false,
+    val video:Boolean=false, val shared:Boolean=false, val muted:Boolean=false,
+    val stats:LinkStats?=null
+)
+internal val reactions=listOf("❤️","🥺","😘","🫂","😂","🌙","💗","whity")
+internal class CallMesh(
+    private val context:Context,private val scope:CoroutineScope,private val repo:CallRepository,
+    private val me:String,private val room:String,private val media:CallMedia,
+    private val ui:()->CallUi,private val change:((CallUi)->CallUi)->Unit,
+    private val ended:(String)->Unit,
+) {
+    private var servers=listOf<PeerConnection.IceServer>()
+    private val members=linkedMapOf<String,Member>()
+    private val links=mutableMapOf<String,PeerLink>()
+    private val retries=mutableMapOf<String,Job>()
+    private val waiting=mutableMapOf<String,Long>()
+    private val network=context.getSystemService(ConnectivityManager::class.java)!!
+    private val power=context.getSystemService(PowerManager::class.java)!!
+    private val wake=Channel<Unit>(Channel.CONFLATED)
+    private var connectedOnce=false
+    private var health=true
+    private var lastQuality=Quality.Balanced
+    private var paused=false
+    private val callback=object:ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network:Network) { wake.trySend(Unit) }
+        override fun onLost(network:Network) { wake.trySend(Unit) }
+    }
+    private fun publish() {
+        val live=members.values.any { it.live }
+        if(live && !connectedOnce) {
+            connectedOnce=true
+            scope.launch { runCatching { repo.rpc("connected",room) } }
+        }
+        change { s->s.copy(members=members.values.toList(),since=if(live && s.since==0L) elapsedRealtime() else s.since,
+            status=when { live->"Connected";connectedOnce->"Reconnecting…";else->"Connecting…" }) }
+    }
+    fun broadcast(text:String) { links.values.forEach { it.send(text) } }
+    fun flags() {
+        val s=ui()
+        broadcast("flags:"+listOf(s.muted||s.interrupted,(s.camera||s.sharing)&&!paused,s.sharing).joinToString(","))
+    }
+    private fun receive(id:String,text:String) {
+        val m=members[id]?:return
+        when {
+            text.startsWith("flags:")->{
+                val parts=text.substringAfter(':').split(',')
+                if(parts.size!=3)return
+                members[id]=m.copy(muted=parts[0]=="true",video=parts[1]=="true",shared=parts[2]=="true")
+                publish()
+            }
+            text in reactions && ui().options.enabled("reactions")->change { it.copy(reaction=text,stamp=elapsedRealtime()) }
+            text=="video?" && !ui().group && !ui().video->change { it.copy(request=true) }
+            text=="video+" && ui().asking -> change { it.copy(video=true,asking=false,note="Video approved. Tap camera to turn it on.") }
+            text=="video-" -> change { it.copy(asking=false,note="Staying on voice") }
+            text=="bye" -> { if(ui().group) wake.trySend(Unit) else ended("ended") }
+        }
+    }
+    private fun recover(id:String) {
+        if(id in retries)return
+        waiting[id]=elapsedRealtime()
+        retries[id]=scope.launch {
+            for(delayMs in listOf(1800L,3600L,7200L,12500L)) {
+                delay(delayMs)
+                links[id]?.restart()
+                wake.trySend(Unit)
+            }
+            delay(4900)
+            if(members.values.none { it.live }) ended("failed")
+            else change { it.copy(note="A participant could not reconnect") }
+            retries.remove(id)
+        }
+    }
+    private fun add(id:String,name:String) {
+        val m=Member(id,name)
+        members[id]=m
+        links[id]=PeerLink(media.factory,servers,me<id,media.audio,media.video,scope,
+            emit={ packet->scope.launch { runCatching { repo.post(room,id,packet) }.onFailure { if(isActive) recover(id) } } },
+            state={ live->
+                members[id]?.let { members[id]=it.copy(live=live) }
+                if(live) { retries.remove(id)?.cancel();waiting.remove(id);flags() } else recover(id)
+                publish()
+            },
+            remote={ it.addSink(m.feed) },message={ receive(id,it) },ready={ flags() },failure={ recover(id) })
+        recover(id)
+    }
+    private fun remove(id:String) {
+        members.remove(id)
+        retries.remove(id)?.cancel()
+        waiting.remove(id)
+        links.remove(id)?.close()
+    }
+    private fun adjust() {
+        val stats=members.values.mapNotNull { it.stats }
+        val bps=stats.map { it.bps }.filter { it>0 }.minOrNull()?:0.0
+        val loss=stats.maxOfOrNull { it.loss }?:0.0
+        val hot=Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>=PowerManager.THERMAL_STATUS_MODERATE
+        val q=chooseQuality(ui().options.quality,links.size,bps,loss,hot)
+        val halt=loss>0.28 || bps in 1.0..190000.0
+        if(q!=lastQuality || halt!=paused) {
+            lastQuality=q
+            paused=halt
+            media.resize(q)
+            flags()
+        }
+        links.values.forEach { it.tune(q,!halt) }
+        change { it.copy(quality=q,poor=halt||loss>0.07,videoPaused=halt) }
+    }
+    suspend fun run(initial:JsonObject) {
+        servers=repo.servers(room)
+        change { it.copy(relayReady=servers.size>1) }
+        network.registerDefaultNetworkCallback(callback)
+        scope.launch {
+            while(isActive) {
+                delay(3000000)
+                val fresh=repo.servers(room)
+                if(fresh.size>1) {
+                    servers=fresh
+                    links.values.forEach { it.update(fresh);it.restart() }
+                }
+            }
+        }
+        scope.launch {
+            while(isActive) {
+                delay(1100)
+                links.toMap().forEach { (id,link)->link.sample { stats->
+                    members[id]?.let { members[id]=it.copy(stats=stats) }
+                    change { it.copy(members=members.values.toList()) }
+                } }
+                adjust()
+            }
+        }
+        var reply=initial
+        var cursor=0L
+        var lastSync=elapsedRealtime()
+        while(currentCoroutineContext().isActive) {
+            if(reply.state!="accepted") { ended(reply.state);return }
+            val roster=reply.rows("peers").associate { it.str("id") to it.str("name") }
+            (links.keys-roster.keys).forEach(::remove)
+            roster.forEach { (id,name)-> if(id !in links) add(id,name) }
+            reply.rows("signals").forEach { row->
+                val seq=row.str("seq").toLong()
+                if(seq>cursor) {
+                    links[row.str("from")]?.receive(row.getValue("body").jsonObject)
+                    cursor=seq
+                }
+            }
+            publish()
+            val interval=when { links.isEmpty()||members.values.any { !it.live }->650L
+                ui().group && elapsedRealtime()-ui().since<48000->1800L
+                ui().group->6000L
+                else->14000L }
+            withTimeoutOrNull(interval) { wake.receive() }
+            var pause=600L
+            while(true) {
+                if(repo.auth.currentUserId()!=me) { ended("unavailable");return }
+                val next=runCatching { repo.rpc("poll",room,arg=buildJsonObject { put("cursor",cursor) }) }.getOrNull()
+                if(next!=null) { reply=next;lastSync=elapsedRealtime();break }
+                currentCoroutineContext().ensureActive()
+                change { it.copy(status="Reconnecting…") }
+                if(elapsedRealtime()-lastSync>35000) { ended("failed");return }
+                delay(pause)
+                pause=minOf(5000,pause*2)
+            }
+        }
+    }
+    fun close() {
+        runCatching { network.unregisterNetworkCallback(callback) }
+        links.keys.toList().forEach(::remove)
+        wake.close()
+    }
+}

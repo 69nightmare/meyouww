@@ -155,6 +155,7 @@ class WorkManagerPushWork @Inject constructor(
  */
 @AndroidEntryPoint
 class MeyouwwMessagingService : FirebaseMessagingService() {
+    @Inject lateinit var calls: com.meyouww.core.calls.CallManager
 
     @Inject lateinit var notifications: AndroidPushNotifications
 
@@ -168,6 +169,10 @@ class MeyouwwMessagingService : FirebaseMessagingService() {
         // The server's display-only copy (generic text; its data only says which screen a tap
         // opens) reaches us only while the app is open; the data message does the real work.
         if (message.notification != null) return
+        if (message.data["type"] == "call") {
+            calls.push(message.data["room"].orEmpty(), message.data["event"].orEmpty())
+            return
+        }
         // Kind and priority only (never IDs or content). FCM lowers "high" to "normal" for apps
         // it thinks misuse it, which delays pushes: the diary shows if that happens.
         val kind = message.data[PushEvent.KEY_TYPE] ?: "?"

@@ -14,6 +14,10 @@ import androidx.compose.ui.unit.dp
  * unless a nearby label already says the same thing.
  */
 object SkyIcons {
+    val VideoCall by lazy { icon("VideoCall", "M5 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V8a2 2 0 0 1 2 -2zM16 10l5-3v10l-5-3") }
+    val Handset by lazy { icon("Handset", "M4 3h4l2 5-3 2c2 4 3 5 7 7l2-3 5 2v4c-1 2-6 1-10-2S1 8 4 3z") }
+    val FlipCamera by lazy { icon("FlipCamera","M4 11a8 8 0 0 1 15-3M19 4v5h-5M20 13a8 8 0 0 1-15 3M5 20v-5h5") }
+    val Speaker by lazy { icon("Speaker","M4 10v4h4l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12") }
     val Back by lazy { icon("Back", "M15 5l-7 7 7 7", autoMirror = true) }
     val Next by lazy { icon("Next", "M9 5l7 7-7 7", autoMirror = true) }
     val Down by lazy { icon("Down", "M6 9l6 6 6-6") }
