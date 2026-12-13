@@ -8,13 +8,38 @@ concurrency:
   group: calls-check
   cancel-in-progress: true
 jobs:
-  migration:
+  backend:
+    name: Backend (Deno tests, type check, pgTAP)
     runs-on: ubuntu-latest
-    if: github.event.head_commit.message == 'Prepare isolated call checks'
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          npx --yes supabase@latest --help
-          npx --yes supabase@latest migration new --help
-          npx --yes supabase@latest migration new calls
-          ls supabase/migrations | tail -1
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Edge Function unit tests
+        run: deno test supabase/functions/_shared/
+      - name: Edge Function type check
+        run: deno check supabase/functions/*/index.ts
+      - name: Dashboard bundles are up to date and type-check
+        run: |
+          python3 scripts/bundle_functions.py --check
+          deno check supabase/bundled/*.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build and exercise the privacy request form
+        run: |
+          python3 scripts/build_privacy_portal.py "$RUNNER_TEMP/privacy-site"
+          node scripts/test_privacy_portal.cjs "$RUNNER_TEMP/privacy-site/privacy/portal.js"
+      - name: Start database
+        # Retried once: the runner sometimes still holds the port from a previous container.
+        run: |
+          npx --yes supabase@latest db start || {
+            npx --yes supabase@latest stop --no-backup || true
+            docker ps -aq | xargs -r docker rm -f || true
+            sleep 10
+            npx --yes supabase@latest db start
+          }
+      - name: pgTAP tests (RLS and functions)
+        run: npx --yes supabase@latest test db

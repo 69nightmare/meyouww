@@ -1,0 +1,56 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+create function pg_temp.u(n integer) returns uuid language sql immutable as $$
+ select ('bbbbcccc-0000-0000-0000-'|| lpad(n::text,12,'0'))::uuid
+$$;
+create function pg_temp.login(n integer) returns void language sql as $$
+ select set_config('request.jwt.claims',json_build_object('sub',pg_temp.u(n),'session_id',pg_temp.u(n+10),'role','authenticated')::text,true)
+$$;
+insert into auth.users(id,email) select pg_temp.u(i),'calls'||i||'@example.test' from generate_series(1,4) i;
+insert into auth.sessions(id,user_id,created_at,updated_at) select pg_temp.u(i+10),pg_temp.u(i),now(),now() from generate_series(1,4) i;
+insert into public.friendships(user_a,user_b,level) values(pg_temp.u(1),pg_temp.u(2),'friend');
+insert into public.chat_groups(id,created_by) values(pg_temp.u(6),pg_temp.u(1));
+insert into public.group_members(group_id,user_id,added_by) select pg_temp.u(6),pg_temp.u(i),pg_temp.u(1) from generate_series(1,3) i;
+select ok(not has_function_privilege('anon','public.call_command(text,uuid,uuid,jsonb)','execute'),'anonymous denied');
+select ok(not has_table_privilege('authenticated','private.call_signal','select'),'no raw signals');
+set local role authenticated;
+select pg_temp.login(1);
+select is(public.call_command('start',pg_temp.u(7),pg_temp.u(3))->>'state','unavailable','no direct calls to strangers');
+select is(public.call_command('start',pg_temp.u(7),pg_temp.u(2))->>'state','calling','friends can dial');
+select is(public.call_command('accept',pg_temp.u(7))->>'state','unavailable','cannot answer own invitation');
+select is(public.call_command('turn',pg_temp.u(7))->>'state','unavailable','no idle TURN');
+select pg_temp.login(3);
+select is(public.call_command('peek',pg_temp.u(7))->>'state','unavailable','outsider denied');
+select pg_temp.login(2);
+select is(public.call_command('start',pg_temp.u(8),pg_temp.u(1))->>'state','busy','simultaneous dialing');
+select is(public.call_command('ring',pg_temp.u(7))->>'state','incoming','receiver acknowledges');
+select pg_temp.login(1);
+select is(public.call_command('poll',pg_temp.u(7))->>'state','ringing','only after receiver ack');
+select pg_temp.login(2);
+select is(public.call_command('accept',pg_temp.u(7))->>'state','accepted','accept');
+select is(public.call_command('turn',pg_temp.u(7))->>'state','ok','joined participant may request TURN');
+select is(public.call_command('send',pg_temp.u(7),null,jsonb_build_object('to',pg_temp.u(1),'nonce',pg_temp.u(20),'body','{"kind":"answer"}'::jsonb))->>'state','ok','targeted signal');
+select pg_temp.login(1);
+select is(jsonb_array_length(public.call_command('poll',pg_temp.u(7))->'signals'),1,'one signal');
+select is(public.call_command('end',pg_temp.u(7))->>'state','ended','end');
+select is(public.call_command('accept',pg_temp.u(7))->>'state','ended','no replay');
+select is(jsonb_array_length(public.call_command('history',null,pg_temp.u(2))->'items'),1,'one record');
+select is(public.call_command('start',pg_temp.u(8),pg_temp.u(6),'{"group":true}')->>'state','calling','group start');
+select pg_temp.login(2);
+select is(public.call_command('current')->>'state','incoming','group member 2 invited');
+select is(public.call_command('end',pg_temp.u(8))->>'state','declined','member 2 declines');
+select pg_temp.login(3);
+select is(public.call_command('current')->>'state','incoming','member 3 still invited');
+select is(public.call_command('accept',pg_temp.u(8))->>'state','accepted','group member joins');
+select pg_temp.login(4);
+select is(public.call_command('poll',pg_temp.u(8))->>'state','unavailable','group outsider denied');
+reset role;
+update public.group_members set left_at=now() where user_id=pg_temp.u(3);
+set local role authenticated;
+select pg_temp.login(3);
+select is(public.call_command('poll',pg_temp.u(8))->>'state','unavailable','removed participant denied');
+reset role;
+select is((select count(*) from private.call_signal where room=pg_temp.u(7)),0::bigint,'ICE/SDP removed');
+select * from finish();
+rollback;
