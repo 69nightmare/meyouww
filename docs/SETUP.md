@@ -1,5 +1,9 @@
 # Backend setup
 
+## Android login from v0.34.1
+
+The update targets the original package com.meyouww.app. Register the release certificate under this exact package in Firebase and Google Auth Platform. Verify the SHA-1 from the signed APK against the Android OAuth client in the same project as the web client. A credential picker can return cancellation when configuration is incorrect. Verify that the People API and the birthday and gender permissions are available and that Supabase accepts the web audience. Do not disable nonce checks. The historical configuration below describes the original test setup.
+
 ## What's already done (6 November 2026)
 
 | Piece | State |

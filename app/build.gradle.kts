@@ -12,7 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "com.meyouww.app"
-        minSdk = 26
+        // The original app requires Android 9+ to accept a v3 signing-key transition.
+        minSdk = 28
         targetSdk = 36
         versionCode = 52
         versionName = "0.34.1"
@@ -70,7 +71,6 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
-            applicationIdSuffix = ".production"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -81,7 +81,6 @@ android {
         // Build without credentials. A separate release job signs the checked artifact.
         create("fast") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".production"
             signingConfig = null
             isMinifyEnabled = false
             isShrinkResources = false

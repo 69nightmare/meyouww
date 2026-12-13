@@ -24,10 +24,9 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - name: Build production package
-        env:
-          MEYOUWW_FIREBASE_APP_ID: ${{ vars.MEYOUWW_PRODUCTION_FIREBASE_APP_ID }}
         run: |
-          : "${MEYOUWW_FIREBASE_APP_ID:?Register the production package in Firebase and set its Android app ID}"
+          # Use the checked-in original Android registration, not v0.34.0's sibling app.
+          grep -Fxq 'MEYOUWW_FIREBASE_APP_ID=1:687362852032:android:2ecc86082e8c70427d5925' config/backend.properties
           ./gradlew --no-build-cache :app:assembleFast -Pmeyouww.abis=arm64-v8a,armeabi-v7a
       - name: Verify candidate
         run: |
@@ -36,23 +35,36 @@ jobs:
           python3 scripts/check_apk_hilt.py "$apk"
           toolsdir=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
           badging=$("$toolsdir" dump badging "$apk")
-          [[ "$badging" == *"package: name='com.meyouww.app.production'"* ]]
+          [[ "$badging" == *"package: name='com.meyouww.app'"* ]]
+          [[ "$badging" == *"versionName='${GITHUB_REF_NAME#v}'"* ]]
+          [[ "$badging" == *"sdkVersion:'28'"* ]] || grep -Eq "minSdkVersion:'?28'?" <<< "$badging"
           [[ "$badging" != *application-debuggable* ]]
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: unsigned-candidate
           path: app/build/outputs/apk/fast/app-fast-unsigned.apk
           retention-days: 1
-  publish:
+  sign:
     needs: build
     environment: production-signing
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: unsigned-candidate
+      - name: Fetch pinned migration material without production secrets
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_NAME" == v0.34.1 ]]; then
+            # Public test identity, only for the transition. Never sign an APK with this key.
+            curl -fsSL --retry 3 https://raw.githubusercontent.com/69nightmare/meyouww/93c43b2929a6ac38c7101a0159127620f7457011/app/debug.keystore -o legacy.ks
+            echo '885cdb7cf5ab0728e5276610a706937e8d02cdb5f1f8281be157e65931a6bd81  legacy.ks' | sha256sum -c -
+          else
+            # All subsequent builds reuse the public proof, not the old private key.
+            curl -fsSL --retry 3 https://github.com/69nightmare/meyouww/releases/download/v0.34.1/meyouww.lineage -o meyouww.lineage
+          fi
       - name: Sign and verify the final APK
         env:
           SIGNING_STORE: ${{ secrets.MEYOUWW_KEYSTORE_BASE64 }}
@@ -71,7 +83,22 @@ jobs:
           trap 'rm -f "$store"' EXIT
           printf '%s' "$SIGNING_STORE" | base64 -d > "$store"
           apk="meyouww-$GITHUB_REF_NAME.apk"
-          "$signer" sign --ks "$store" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" app-fast-unsigned.apk
+          private=(--ks "$store" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD)
+          if [[ "$GITHUB_REF_NAME" == v0.34.1 ]]; then
+            "$signer" rotate --out meyouww.lineage --old-signer --ks legacy.ks --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+              --set-installed-data true --set-shared-uid false --set-permission false --set-rollback false --set-auth false \
+              --new-signer "${private[@]}"
+          fi
+          verify_lineage() {
+            local info
+            info=$("$signer" lineage --in "$1" --print-certs -v)
+            test "$(awk '/in lineage certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$info" | paste -sd,)" = "881063fe4e2b15f579c0bca5c8a13424bb13fa701b373b07280439e8b8e90174,$expected"
+            test "$(awk '/^Has .*capability/ {print $NF}' <<< "$info" | head -5 | paste -sd,)" = true,false,false,false,false
+          }
+          verify_lineage meyouww.lineage
+          "$signer" sign "${private[@]}" --rotation-min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false \
+            --v3-signing-enabled true --v4-signing-enabled false --lineage meyouww.lineage --out "$apk" app-fast-unsigned.apk
+          verify_lineage "$apk"
           certs=$("$signer" verify --verbose --print-certs "$apk")
           # Build tools report either "Signer #1" or a scheme label such as "V3.0 Signer:".
           actual=$(awk '/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: [[:xdigit:]]+$/ {print tolower($NF)}' <<< "$certs" | sort -u)
@@ -80,16 +107,89 @@ jobs:
             exit 1
           fi
           echo "Verified APK certificate SHA-256: $actual"
+          grep -qx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$certs"
           sha256sum "$apk" > "$apk.sha256"
+          sha256sum meyouww.lineage > meyouww.lineage.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-candidate
+          path: |
+            meyouww-v*.apk
+            meyouww-v*.apk.sha256
+            meyouww.lineage
+            meyouww.lineage.sha256
+          retention-days: 1
+  upgrade:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-candidate
+      - name: Prepare signed v0.33.0 and candidate
+        run: |
+          set -euo pipefail
+          sha256sum -c *.sha256
+          curl -fsSL --retry 3 https://github.com/69nightmare/meyouww/releases/download/v0.33.0/meyouww-v0.33.0.apk -o original.apk
+          echo '22722b0bab5c5b9af2db6b9200153b8688c815a3ac31a2f25a5880c5efbb32a2  original.apk' | sha256sum -c -
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          cat > upgrade.sh <<'SCRIPT'
+          set -euo pipefail
+          pkg=com.meyouww.app
+          adb install original.apk
+          adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
+          identity() {
+            adb shell dumpsys package "$pkg" | grep -E 'firstInstallTime=|android.permission.POST_NOTIFICATIONS: granted=true' | sort
+            adb shell pm list packages -U "$pkg"
+          }
+          before=$(identity)
+          grep -q 'firstInstallTime=' <<< "$before"
+          grep -q 'granted=true' <<< "$before"
+          adb install -r "meyouww-$GITHUB_REF_NAME.apk"
+          after=$(identity)
+          test "$before" = "$after"
+          adb shell dumpsys package "$pkg" > package.txt
+          grep -F "versionName=${GITHUB_REF_NAME#v}" package.txt
+          adb shell am start -W -n "$pkg/.MainActivity"
+          sleep 8
+          adb shell pidof "$pkg"
+          echo "v0.33.0 updated in place with the same UID, install time and notification grant."
+          SCRIPT
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash upgrade.sh
+  publish:
+    needs: upgrade
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-candidate
       - name: Publish verified artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          sha256sum -c *.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
           cat > notes.md <<'NOTES'
           ### What's new
-          - The production app installs alongside the old GitHub test app. Back up chats in the test app before signing in to production. Keep it installed until you have verified the restored messages and attachments.
-          - Manage link previews, Drive backup deletion and privacy requests in Settings.
-          - Share cycle dates read-only or allow a partner to edit. Enable remote ringer access per partner.
+          - Update the original v0.33.0 installation directly on Android 9 or later. Keep it installed and back up chats first.
+          - Google sign-in now explains interruptions, shows server errors and offers a second account picker.
+          - This APK uses a private signing key with Android proof of rotation. Only install the APK from this repository. The previous test key was public.
+          - The separate v0.34.0 app is unchanged. Data from that copy does not merge automatically. Verify your chats before removing any copy.
           NOTES
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" --title "meyouww $GITHUB_REF_NAME" --notes-file notes.md \
-            "meyouww-$GITHUB_REF_NAME.apk" "meyouww-$GITHUB_REF_NAME.apk.sha256"
+            "meyouww-$GITHUB_REF_NAME.apk" "meyouww-$GITHUB_REF_NAME.apk.sha256" meyouww.lineage meyouww.lineage.sha256
