@@ -1,10 +1,16 @@
-# Meyouww calls · v0.36.1 (55)
+# Meyouww calls · v0.36.2 (56)
 
 ## Installation
 
-All participants need v0.36.1 or later. Back up important chats and attachments before updating. Leave the original app installed. Download the [signed APK](https://github.com/69nightmare/meyouww/releases/download/v0.36.1/meyouww-v0.36.1.apk) and check its SHA-256 against the verification report. Android 9 or later should offer **Update** for the original package. Stop if it offers **Install** or reports a signature conflict. Open the original conversations, verify local messages and media, and test Google login on a spare test account before signing out of any primary device. Android 9–12 need particular attention with signing-key rotation.
+All participants need v0.36.1 or later. Back up important chats and attachments before updating. Leave the original app installed. Download the [signed APK](https://github.com/69nightmare/meyouww/releases/download/v0.36.2/meyouww-v0.36.2.apk) and check its SHA-256 against the checksum on the release page. Android 9 or later should offer **Update** for the original package. Stop if it offers **Install** or reports a signature conflict. Open the original conversations, verify local messages and media, and test Google login on a spare test account before signing out of any primary device. Android 9–12 need particular attention with signing-key rotation.
 
-The package remains `com.meyouww.app`. v0.34.0 was a different package. Nothing merges or deletes that installation. This release uses the existing protected signing identity and v0.35 rotation proof. The signed APK matches the tested build. A future build must use a version code above 55. Preserve the existing keystore and public lineage.
+The package remains `com.meyouww.app`. v0.34.0 was a different package. Nothing merges or deletes that installation. This release uses the existing protected signing identity and v0.35 rotation proof. A future build must use a version code above 56. Preserve the existing keystore and public lineage.
+
+## Incoming calls and weak networks in v0.36.2
+
+Allow notifications and keep the Incoming calls channel audible. On Android 14 and later open **Settings → Calls → Full-screen calls** to grant full-screen access. On an unlocked phone Android normally shows a banner. Locked phones can wake to a full-screen invitation. Calls respect ringer volume and Do Not Disturb. The default sound uses the opening 45 seconds of Ring.wav. Reset an in-app selection with **Use Meyouww ringtone**. System channel overrides still apply.
+
+Update both phones. Each sender can drop to 480p, 360p or 240p, with an 8 fps target and 100 kbps video ceiling under severe congestion. The app keeps the video track active while backing off. Sustained recovery raises the target. A stalled network can still interrupt media. Confirm that the same call recovers without a camera toggle. Test locked-screen ringing, answering with the camera off, decline, remote cancellation and timeout on physical phones. The verification record below covers the earlier v0.36.1 baseline.
 
 ## What's included
 

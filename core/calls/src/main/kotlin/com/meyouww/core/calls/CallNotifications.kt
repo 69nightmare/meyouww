@@ -21,7 +21,20 @@ import javax.inject.Inject
 internal const val ACTIVE=8031
 internal const val INVITE=8032
 internal const val LIVE="calls_live"
-internal fun Options.channel()="calls_ring_"+(ringtone.orEmpty()+enabled("vibrate")).hashCode()
+internal fun Context.ringChannel(options:Options):String {
+    val vibrate=options.enabled("vibrate")
+    val legacy="calls_ring_"+(options.ringtone.orEmpty()+vibrate).hashCode()
+    if(!options.ringtone.isNullOrBlank()) return legacy
+    // Android freezes channel sounds. Preserve a user's muted or customized legacy channel.
+    val old=alerts.getNotificationChannel(legacy)
+    if(old!=null && (old.importance!=NotificationManager.IMPORTANCE_HIGH ||
+        old.sound!=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) ||
+        old.shouldVibrate()!=vibrate || (Build.VERSION.SDK_INT>=30 && old.hasUserSetSound()))) return legacy
+    return "calls_meyouww_v2_$vibrate"
+}
+internal fun Context.ringSound(options:Options):Uri =
+    options.ringtone?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+        ?:Uri.parse("android.resource://$packageName/raw/meyouww_ring")
 internal fun Context.callIntent(id:String,action:String="open")=Intent(this,CallActivity::class.java)
     .setAction(action).putExtra("room",id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 internal fun Context.action(id:String,event:String):PendingIntent {
@@ -35,16 +48,16 @@ internal val Context.alerts get()=getSystemService(NotificationManager::class.ja
 internal fun Context.channels(options:Options) {
     alerts.createNotificationChannel(NotificationChannel(LIVE,"Ongoing calls",NotificationManager.IMPORTANCE_LOW))
     alerts.createNotificationChannel(NotificationChannel("calls_missed","Missed calls",NotificationManager.IMPORTANCE_DEFAULT))
-    alerts.createNotificationChannel(NotificationChannel(options.channel(),"Incoming calls",NotificationManager.IMPORTANCE_HIGH).apply {
+    alerts.createNotificationChannel(NotificationChannel(ringChannel(options),"Incoming calls",NotificationManager.IMPORTANCE_HIGH).apply {
         enableVibration(options.enabled("vibrate"))
-        setSound(options.ringtone?.let(Uri::parse)?:RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+        setSound(ringSound(options),
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
         lockscreenVisibility=Notification.VISIBILITY_PRIVATE
     })
 }
 internal fun Context.notification(s:CallUi,incoming:Boolean):Notification {
     val who=Person.Builder().setName(s.name.ifBlank { "Meyouww" }).setImportant(true).build()
-    val builder=NotificationCompat.Builder(this,if(incoming)s.options.channel() else LIVE)
+    val builder=NotificationCompat.Builder(this,if(incoming)ringChannel(s.options) else LIVE)
         .setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle(s.name)
         .setContentText(if(s.sharing) "Sharing your screen" else s.status)
         .setContentIntent(action(s.id,"open")).setOngoing(true).setOnlyAlertOnce(true)
@@ -52,7 +65,8 @@ internal fun Context.notification(s:CallUi,incoming:Boolean):Notification {
     if(incoming) {
         builder.setStyle(NotificationCompat.CallStyle.forIncomingCall(who,action(s.id,"end"),action(s.id,"answer")).setIsVideo(s.video))
             .setPriority(NotificationCompat.PRIORITY_MAX).setTimeoutAfter(s.remaining.coerceIn(1,45000))
-        if(Build.VERSION.SDK_INT<34 || alerts.canUseFullScreenIntent()) builder.setFullScreenIntent(action(s.id,"open"),true)
+            // Android decides between lock-screen launch and a heads-up call alert.
+            .setFullScreenIntent(action(s.id,"ring"),true)
     } else {
         builder.setStyle(NotificationCompat.CallStyle.forOngoingCall(who,action(s.id,"end")))
             .addAction(android.R.drawable.ic_lock_silent_mode,if(s.muted)"Unmute" else "Mute",action(s.id,"mute"))

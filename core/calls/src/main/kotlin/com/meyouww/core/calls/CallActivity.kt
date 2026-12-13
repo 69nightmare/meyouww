@@ -64,13 +64,32 @@ class CallActivity:ComponentActivity() {
     private var pip by mutableStateOf(false)
     private var room by mutableStateOf("")
     private var answer by mutableStateOf(false)
+    private var lockedRoom:String?=null
+    private fun updateWindow(s:CallUi) {
+        val current=s.id==room && s.active
+        val ringing=current && s.incoming
+        val locked=getSystemService(KeyguardManager::class.java)!!.isKeyguardLocked
+        if(ringing && locked) lockedRoom=room
+        if(!locked || !current) lockedRoom=null
+        // Let only this invitation and its answered call remain above keyguard.
+        if(Build.VERSION.SDK_INT>=27) {
+            setShowWhenLocked(ringing || (current && lockedRoom==room))
+            setTurnScreenOn(ringing)
+        }
+        if(ringing || (current && s.video)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
     private fun open(i:Intent) {
         room=i.getStringExtra("room").orEmpty()
         answer=i.action=="answer"
+        updateWindow(calls.ui.value)
         if(room.isBlank())finish()
         else if(calls.ui.value.id!=room) lifecycleScope.launch {
-            runCatching { calls.incoming(room) }
-            if(calls.ui.value.id!=room) finish()
+            val expected=room
+            runCatching { calls.incoming(expected) }
+            if(room==expected) {
+                if(calls.ui.value.id!=room) finish() else updateWindow(calls.ui.value)
+            }
         }
     }
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);setIntent(intent);open(intent) }
@@ -90,15 +109,13 @@ class CallActivity:ComponentActivity() {
                 val capture=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r->
                     if(r.resultCode==RESULT_OK && calls.ui.value.id==room) r.data?.let(calls::share)
                 }
-                LaunchedEffect(s.incoming,answer) {
-                    setShowWhenLocked(s.incoming)
-                    setTurnScreenOn(s.incoming)
+                LaunchedEffect(s.id,s.incoming,s.video,s.finished,answer) {
+                    updateWindow(s)
                     if(answer && s.incoming) { answer=false;accept(false) }
                 }
                 LaunchedEffect(s.video,s.since,s.finished,s.sharing,s.muted) {
                     if(s.finished) { if(!pip)delay(1800);finish() }
                     else {
-                        if(s.video) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         if(packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
                             runCatching { setPictureInPictureParams(params()) }
                     }

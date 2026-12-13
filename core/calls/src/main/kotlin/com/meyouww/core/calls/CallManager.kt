@@ -26,7 +26,7 @@ internal data class CallUi(
     val interrupted:Boolean=false,val preview:Feed?=null,val options:Options=Options(),
     val members:List<Member> = emptyList(),val route:String="",val routes:List<Route> = emptyList(),
     val request:Boolean=false,val asking:Boolean=false,val note:String="",val reaction:String="",val stamp:Long=0,
-    val quality:Quality=Quality.Balanced,val poor:Boolean=false,val videoPaused:Boolean=false,val relayReady:Boolean=false
+    val quality:Quality=Quality.Balanced,val poor:Boolean=false,val relayReady:Boolean=false
 ) {
     val active get()=id.isNotEmpty()&&!finished
 }
@@ -156,7 +156,7 @@ class CallManager @Inject internal constructor(
                 if(video)"Incoming video call" else "Incoming voice call",remaining=remaining,options=options)
             app.channels(options)
             val allowed=app.alerts.areNotificationsEnabled() &&
-                app.alerts.getNotificationChannel(options.channel()).importance!=NotificationManager.IMPORTANCE_NONE
+                app.alerts.getNotificationChannel(app.ringChannel(options)).importance!=NotificationManager.IMPORTANCE_NONE
             if(allowed) runCatching { app.alerts.notify(key,INVITE,app.notification(now,true)) }
             timer=scope.launch {
                 delay(remaining)

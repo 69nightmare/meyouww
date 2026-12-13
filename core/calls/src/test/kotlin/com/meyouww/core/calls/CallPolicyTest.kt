@@ -18,6 +18,17 @@ class CallPolicyTest {
         assertEquals(Quality.Medium,chooseQuality("Auto",1,950000.0,0.0,false))
         assertEquals(Quality.Saver,chooseQuality("Auto",1,4000000.0,0.3,false))
     }
+    @Test fun weakLinkKeepsAVideoBudget() {
+        fun target(bps:Double,loss:Double)=cameraTarget(chooseQuality("Auto",1,bps,loss,false),
+            emptySet(),true,1,bps,loss,false,CameraTarget(Quality.HD,60))
+        assertEquals(480,target(950000.0,0.0).quality.height)
+        assertEquals(240,target(320000.0,0.0).quality.height)
+        for(t in listOf(target(150000.0,0.0), target(5000000.0,0.32))) {
+            assertEquals(240,t.quality.height)
+            assertTrue(t.kbps in 1..120)
+            assertTrue(t.fps in 1..10)
+        }
+    }
     @Test fun noHourWrap() { assertEquals("26:05:06",duration(93906)) }
     @Test fun prefersRealSixtyWithNetworkHeadroom() {
         val both=setOf(Quality.HD,Quality.Balanced)

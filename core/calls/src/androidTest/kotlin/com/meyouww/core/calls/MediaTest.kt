@@ -28,7 +28,7 @@ class MediaTest {
                 lateinit var a:PeerLink
                 lateinit var b:PeerLink
                 try {
-                    media.resize(CameraTarget(Quality.Saver,15))
+                    media.resize(CameraTarget(Quality.Medium,30))
                     media.capture()
                     a=PeerLink(media.factory,emptyList(),true,media.audio,media.video,scope,
                         {b.receive(it)},{},{},{},{a.send("❤️")},{failure.complete("Offer failed")})
@@ -43,8 +43,8 @@ class MediaTest {
                         }
                         check(emoji.isCompleted && emoji.await()=="❤️") { "No reaction" }
                         check(frames.get()>=3) { "No decoded camera frames" }
-                        check(a.tune(CameraTarget(Quality.Balanced,60),true,false)) { "60 fps or voice sender rejected" }
-                        check(b.tune(CameraTarget(Quality.Saver,15),true,false)) { "Adaptive sender rejected" }
+                        check(a.tune(CameraTarget(Quality.Balanced,60),false)) { "60 fps or voice sender rejected" }
+                        check(b.tune(CameraTarget(Quality.Saver,15),false)) { "Adaptive sender rejected" }
                         val measured=CompletableDeferred<LinkStats>()
                         repeat(40) {
                             if(!measured.isCompleted) {
@@ -53,6 +53,14 @@ class MediaTest {
                             }
                         }
                         check(measured.isCompleted) { "No Opus / live two-way FPS measurements" }
+                        val weak=CameraTarget(Quality.Saver,8)
+                        media.resize(weak)
+                        check(a.tune(weak,false) && b.tune(weak,false))
+                        val before=frames.get()
+                        withTimeout(12000) {
+                            while(frames.get()<before+6) delay(100)
+                        }
+                        check(media.video.enabled())
                         media.mute(true)
                         check(!media.audio.enabled())
                         media.stopCapture()

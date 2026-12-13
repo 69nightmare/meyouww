@@ -33,7 +33,7 @@ internal class CallMesh(
     private var connectedOnce=false
     private var health=true
     private var lastTarget=CameraTarget(Quality.Balanced,30)
-    private var paused=false
+    private var goodSamples=0
     private val callback=object:ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network:Network) { wake.trySend(Unit) }
         override fun onLost(network:Network) { wake.trySend(Unit) }
@@ -50,7 +50,7 @@ internal class CallMesh(
     fun broadcast(text:String) { links.values.forEach { it.send(text) } }
     fun flags() {
         val s=ui()
-        broadcast("flags:"+listOf(s.muted||s.interrupted,(s.camera||s.sharing)&&!paused,s.sharing).joinToString(","))
+        broadcast("flags:"+listOf(s.muted||s.interrupted,s.camera||s.sharing,s.sharing).joinToString(","))
     }
     private fun receive(id:String,text:String) {
         val m=members[id]?:return
@@ -108,17 +108,20 @@ internal class CallMesh(
         val loss=stats.maxOfOrNull { it.loss }?:0.0
         val hot=Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>=PowerManager.THERMAL_STATUS_MODERATE
         val q=chooseQuality(ui().options.quality,links.size,bps,loss,hot)
-        val target=cameraTarget(q,media.fastFormats,ui().options.enabled("smooth") && ui().camera && !ui().sharing,
+        val desired=cameraTarget(q,media.fastFormats,ui().options.enabled("smooth") && ui().camera && !ui().sharing,
             links.size,bps,loss,hot,lastTarget)
-        val halt=loss>0.28 || bps in 1.0..190000.0
-        if(target!=lastTarget || halt!=paused) {
-            lastTarget=target
-            paused=halt
-            media.resize(target)
-            flags()
+        // Degrade immediately. Wait for sustained recovery before increasing load.
+        if(desired.kbps<=lastTarget.kbps) goodSamples=0
+        if(desired.kbps<=lastTarget.kbps || ++goodSamples>=3) {
+            goodSamples=0
+            if(desired!=lastTarget) {
+                lastTarget=desired
+                media.resize(desired)
+            }
         }
-        links.values.forEach { it.tune(target,!halt,ui().sharing) }
-        change { it.copy(quality=target.quality,poor=halt||loss>0.07,videoPaused=halt) }
+        // Only explicit camera/share controls change the remote video flag.
+        links.values.forEach { it.tune(lastTarget,ui().sharing) }
+        change { it.copy(quality=lastTarget.quality,poor=loss>0.07||bps in 1.0..440000.0) }
     }
     suspend fun run(initial:JsonObject) {
         servers=repo.servers(room)

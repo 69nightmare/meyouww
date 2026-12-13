@@ -67,8 +67,9 @@ internal class CallRepository @Inject constructor(private val backend: SupabaseP
 
 internal val Context.callStore by preferencesDataStore(name="call_settings")
 internal enum class Quality(val label:String,val width:Int,val kbps:Int) {
-    Saver("Data saver",480,300), Low("360p",640,480), Medium("480p",854,750),
-    Balanced("Balanced",1280,1550), HD("Full HD",1920,3000)
+    Saver("Data saver",426,250), Low("360p",640,480), Medium("480p",854,750),
+    Balanced("Balanced",1280,1550), HD("Full HD",1920,3000);
+    val height get()=if(this==Saver) 240 else width*9/16
 }
 internal data class Options(val prefs:Preferences=emptyPreferences()) {
     fun enabled(key:String,default:Boolean=true)=prefs[booleanPreferencesKey(key)]?:default
@@ -93,10 +94,16 @@ internal fun chooseQuality(setting:String, peers:Int, bps:Double, loss:Double, h
 // Target a supported camera format, never interpolate or duplicate frames.
 // Prefer smooth 720p to 1080p30 if only the smaller format can deliver 60.
 internal data class CameraTarget(val quality:Quality,val fps:Int) {
-    val kbps get()=if(fps<60) quality.kbps else if(quality==Quality.HD) 5500 else 3200
+    val kbps get()=when {
+        quality==Quality.Saver && fps<=10 -> 100
+        fps<60 -> quality.kbps
+        quality==Quality.HD -> 5500
+        else -> 3200
+    }
 }
 internal fun cameraTarget(q:Quality, fast:Set<Quality>, smooth:Boolean, peers:Int, bps:Double,
                           loss:Double, hot:Boolean, previous:CameraTarget):CameraTarget {
+    if(q==Quality.Saver && (loss>0.28 || bps in 1.0..190000.0)) return CameraTarget(q,8)
     val normal=CameraTarget(q,if(q<=Quality.Low) 15 else 30)
     if(!smooth || peers!=1 || hot || q<Quality.Balanced || loss>=0.025) return normal
     val threshold=if(previous.fps==60) 3100000 else 3800000

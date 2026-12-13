@@ -107,6 +107,7 @@ internal class CallMedia(private val app:Context, private val options:Options,
         next.initialize(checkNotNull(helper),app,source.capturerObserver)
         size=bounds()
         captureFps=fps()
+        adapt()
         next.startCapture(size.first,size.second,captureFps)
         video.setEnabled(true)
     }
@@ -120,7 +121,7 @@ internal class CallMedia(private val app:Context, private val options:Options,
             if(ranges?.none { it.upper==60 || it.upper==60000 }!=false) return@runCatching emptySet<Quality>()
             val formats=cameras.getSupportedFormats(id).orEmpty()
             setOf(Quality.Balanced, Quality.HD).filterTo(mutableSetOf()) { q->
-                formats.any { it.width==q.width && it.height==q.width*9/16 && it.framerate.max>=59000 }
+                formats.any { it.width==q.width && it.height==q.height && it.framerate.max>=59000 }
             }
         }.getOrDefault(emptySet())
     }
@@ -138,15 +139,25 @@ internal class CallMedia(private val app:Context, private val options:Options,
         },id)
     }
     private fun fps()=when {
-        sharing -> 15
+        sharing -> minOf(15,target.fps)
+        target.fps<30 -> 30
         quality !in fastFormats -> minOf(30,target.fps)
         else -> target.fps
     }
     private fun bounds():Pair<Int,Int> {
-        if(!sharing) return quality.width to quality.width*9/16
+        // Keep the same camera session across weak network tiers.
+        if(!sharing) {
+            val native=maxOf(Quality.Medium,quality)
+            return native.width to native.height
+        }
         val d=app.resources.displayMetrics
         val scale=minOf(1f,quality.width.toFloat()/maxOf(d.widthPixels,d.heightPixels))
         return (d.widthPixels*scale).toInt()/2*2 to (d.heightPixels*scale).toInt()/2*2
+    }
+    private fun adapt() {
+        // Native Camera2 sizes are approximate. Constrain the source without closing the track.
+        if(sharing) source.adaptOutputFormat(size.first,size.second,captureFps)
+        else source.adaptOutputFormat(quality.width,quality.height,minOf(captureFps,target.fps))
     }
     fun resize(next:CameraTarget) {
         target=next
@@ -155,8 +166,9 @@ internal class CallMedia(private val app:Context, private val options:Options,
         if(capturer!=null && (size!=dimensions || captureFps!=rate)) {
             size=dimensions
             captureFps=rate
+            adapt()
             capturer?.changeCaptureFormat(size.first,size.second,rate)
-        }
+        } else if(capturer!=null) adapt()
     }
     fun close() {
         closed=true

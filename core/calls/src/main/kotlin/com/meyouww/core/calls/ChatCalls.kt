@@ -156,6 +156,21 @@ val LocalCalls=staticCompositionLocalOf<CallManager?> { null }
     LaunchedEffect(Unit) { runCatching { stats=calls.repo.rpc("history")["stats"]!!.jsonObject }.onFailure { failed=true } }
     AlertDialog(onDismissRequest={open=false},title={Text("Calls")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            if(android.os.Build.VERSION.SDK_INT>=34) {
+                var allowed by remember { mutableStateOf(ctx.alerts.canUseFullScreenIntent()) }
+                androidx.lifecycle.compose.LifecycleResumeEffect(ctx) {
+                    allowed=ctx.alerts.canUseFullScreenIntent()
+                    onPauseOrDispose { }
+                }
+                Text("Lock screen",style=MaterialTheme.typography.titleMedium)
+                Text(if(allowed) "Full-screen calls allowed" else "Allow full-screen alerts to see calls when your phone is locked.",
+                    style=MaterialTheme.typography.bodySmall)
+                TextButton({
+                    val pkg=android.net.Uri.parse("package:"+ctx.packageName)
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,pkg)) }
+                        .onFailure { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,pkg)) }
+                }) { Text("Full-screen calls") }
+            }
             Text("Video quality · "+opt.quality,style=MaterialTheme.typography.titleMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 (listOf("Auto")+Quality.entries.map { it.label }).forEach { label->
@@ -171,13 +186,17 @@ val LocalCalls=staticCompositionLocalOf<CallManager?> { null }
                     Switch(opt.enabled(key,key!="speaker"),{v->scope.launch {ctx.callStore.edit { it[booleanPreferencesKey(key)]=v }}})
                 }
             }
+            Text(if(opt.ringtone.isNullOrBlank()) "Ringtone · Meyouww" else "Ringtone · Custom")
+            if(!opt.ringtone.isNullOrBlank()) TextButton({
+                scope.launch { ctx.callStore.edit { it.remove(stringPreferencesKey("ringtone")) } }
+            }) { Text("Use Meyouww ringtone") }
             TextButton({ringtone.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
                 .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_RINGTONE)
                 .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false))}){Text("Incoming ringtone")}
             TextButton({
                 ctx.channels(opt)
                 ctx.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName).putExtra(Settings.EXTRA_CHANNEL_ID,opt.channel()))
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,ctx.packageName).putExtra(Settings.EXTRA_CHANNEL_ID,ctx.ringChannel(opt)))
             }) { Text("Call notifications") }
             HorizontalDivider()
             Text("Call time",style=MaterialTheme.typography.titleMedium)

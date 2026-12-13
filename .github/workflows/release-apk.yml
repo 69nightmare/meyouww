@@ -197,7 +197,24 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.36.1 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.36.2 ]]; then
+          cat > notes.md <<'NOTES'
+          ### What's new
+
+          - Incoming voice and video calls can wake a locked phone and show Whity with Answer and Decline controls. The new Meyouww ringtone plays by default. Custom choices are preserved.
+          - Weak connections now reduce video to 480p, 360p or 240p instead of intentionally switching off the picture. Auto still prefers 1080p60 then 720p60 on supported devices. Severe congestion can still freeze video.
+          - Whity joins the pastel call screen. Drag your camera preview while waiting for someone to answer.
+
+          ### Updating
+
+          Back up your chats and install **meyouww-v0.36.2.apk** over the original app on Android 9 or later. Choose **Update**. Update both phones for adaptive video in both directions. The separate v0.34.0 installation cannot merge into the original app.
+
+          Allow notifications. On Android 14 or newer, check **Settings → Calls → Full-screen calls**. Android controls lock-screen access and sound. Silent mode, Do Not Disturb and phone restrictions can affect alerts.
+
+          Calls use encrypted WebRTC media. Participants may see each other's IP addresses. See the [calling guide](https://github.com/69nightmare/meyouww/blob/v0.36.2/docs/CALLS.md) and [privacy notice](https://github.com/69nightmare/meyouww/blob/v0.36.2/docs/legal/PRIVACY.md).
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.36.1 ]]; then
           cat > notes.md <<'NOTES'
           ### What's new
 

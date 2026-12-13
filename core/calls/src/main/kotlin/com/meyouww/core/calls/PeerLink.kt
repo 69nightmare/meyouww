@@ -127,7 +127,7 @@ internal class PeerLink(
             }),SessionDescription(SessionDescription.Type.fromCanonicalForm(kind),sdp))
         }
     }
-    fun tune(target:CameraTarget,sendVideo:Boolean,sharing:Boolean):Boolean {
+    fun tune(target:CameraTarget,sharing:Boolean):Boolean {
         if(!remoteSet)return false
         if(!voiceTuned) {
             val params=voice.parameters
@@ -139,8 +139,7 @@ internal class PeerLink(
             else RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
         p.encodings.forEach {
             it.maxBitrateBps=target.kbps*1000
-            it.maxFramerate=if(sharing)15 else target.fps
-            it.active=sendVideo
+            it.maxFramerate=if(sharing)minOf(15,target.fps) else target.fps
         }
         return sender.setParameters(p) && voiceTuned
     }
