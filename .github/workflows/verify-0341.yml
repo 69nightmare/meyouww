@@ -20,8 +20,9 @@ jobs:
           "$signer" verify --verbose --print-certs old.apk | grep -E 'signers|certificate SHA|Verified using v[23]'
           curl -fsSL https://raw.githubusercontent.com/69nightmare/meyouww/93c43b2929a6ac38c7101a0159127620f7457011/app/debug.keystore -o old.ks
           echo '885cdb7cf5ab0728e5276610a706937e8d02cdb5f1f8281be157e65931a6bd81  old.ks' | sha256sum -c -
+          "$(dirname "$signer")/aapt" dump permissions old.apk | grep "permission: com.meyouww" || true
           keytool -genkeypair -keystore temp.jks -alias demo -keyalg RSA -keysize 2048 -validity 2 -dname CN=CI -storepass temporary -keypass temporary
-          "$signer" rotate --out lineage --old-signer --ks old.ks --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --set-installed-data true --set-shared-uid false --set-permission false --set-rollback false --set-auth false --new-signer --ks temp.jks --ks-key-alias demo --ks-pass pass:temporary --key-pass pass:temporary
+          "$signer" rotate --out lineage --old-signer --ks old.ks --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --set-installed-data true --set-shared-uid false --set-permission true --set-rollback false --set-auth false --new-signer --ks temp.jks --ks-key-alias demo --ks-pass pass:temporary --key-pass pass:temporary
           "$signer" lineage --in lineage --print-certs -v
           "$signer" sign --ks temp.jks --ks-key-alias demo --ks-pass pass:temporary --key-pass pass:temporary --min-sdk-version 28 --rotation-min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true --v4-signing-enabled false --lineage lineage --out upgraded.apk old.apk
           "$signer" verify --min-sdk-version 28 --verbose --print-certs upgraded.apk
