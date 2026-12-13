@@ -79,6 +79,24 @@ Do not uninstall or clear storage and do not try to sideload a lower version cod
 - [Supabase quotas](https://supabase.com/pricing) and [production secrets](https://supabase.com/docs/guides/functions/secrets)
 - [Android foreground services](https://developer.android.com/develop/background-work/services/fgs/service-types), [CallStyle](https://developer.android.com/develop/ui/views/notifications/call-style), [PiP](https://developer.android.com/develop/ui/views/picture-in-picture) and [FCM priority](https://firebase.google.com/docs/cloud-messaging/android-message-priority)
 
+## Verification report · 13 December 2026
+
+The signed test file is `meyouww-v0.36.0.apk` (99,159,342 bytes). Its SHA-256 is `96a9b69104c19dfddc4a7a80bea8e59489a678eddb17f29d558d696bbd8805cc`. Only the test source tag and branch are public. The signing run uploaded an encrypted archive for private delivery.
+
+| Check | Outcome |
+|---|---|
+| [Backend](https://github.com/69nightmare/meyouww/actions/runs/49137308276/job/151153960256) | Passed 410 database assertions and 24 Deno tests, type checks, bundle consistency and portal checks |
+| [Android](https://github.com/69nightmare/meyouww/actions/runs/49137308276/job/151153960581) | Unit tests, lint, debug packaging and API 35 smoke checks passed. The emulator had no Google account. Tapping sign-in only tests the entry path. |
+| [Native media](https://github.com/69nightmare/meyouww/actions/runs/49137308276/job/151153960507) | Passed a repeated two-peer test in one Android 15 emulator with decoded camera frames, data channel reactions, mute and teardown. Does not establish physical two-way sound quality. |
+| [Production candidate](https://github.com/69nightmare/meyouww/actions/runs/49137308276/job/151153960587) | Verified compiled classes, package, version, minimum SDK, non-debuggable manifest and size. Pinned the unsigned APK by SHA-256 for signing. |
+| Branch signing | Blocked before execution by the repository tag protection rule. This is why the aggregate validation run is red. No protection was changed. |
+| [Private tag verification](https://github.com/69nightmare/meyouww/actions/runs/49141103769) | Passed under the protected signing environment. Verified APK v3 and certificate lineage. Updated v0.33.0 and v0.35.0 independently on Android 15. Both retained UID, first install time and notification grant and launched. Verified the downloaded APK signature, signed content digest, checksum and both ARM WebRTC libraries independently. |
+| Supabase | Applied migration 20261213170946 and deployed call-gateway. Checked access controls on the three tables, anonymous denial, cleanup scheduling and unauthenticated gateway denial. No live accounts were called. |
+| External setup | A dedicated TURN key was stored in Supabase. Secret names alone do not prove relay connectivity. Check the connection type during a test call. |
+| Pending physical tests | Signed-in Google sessions, existing real chats and attachments, incoming locked-screen FCM, relay, multi-device group calls, audio routes, screen capture, long calls, thermal behavior and network changes need the device checks below. |
+
+The test tag used a temporary dispatch-only workflow for private signing. On this test branch the signing workflow has been replaced with a notice. It cannot sign or publish. Keep the existing release branch workflow when integrating the app changes. The source change list below describes the branch after that cleanup.
+
 ## Test protocol for two phones and a group
 
 Use consenting test accounts A and B with an accepted friendship. Add C to a test group for group checks. Install the same build on every phone. Save a non-sensitive test photo and message before upgrading. Keep screen recordings and credentials private. Log Android version, app version, network type, direct or relay status, duration and observed behavior. Do not paste SDP, tokens, IPs or other private logs into bug reports.
@@ -143,6 +161,7 @@ A means added. M means modified.
 
 ```text
 A	.github/workflows/calls-check.yml
+M	.github/workflows/release-apk.yml
 M	app/build.gradle.kts
 M	app/src/main/kotlin/com/meyouww/app/MainActivity.kt
 A	core/calls/build.gradle.kts
