@@ -136,7 +136,7 @@ private val glass=Color(0xc3382b50)
             FloatingFeed(if(flipped)remote!!.feed else local,!flipped&&s.front,{controls=true},{ swap=!swap })
         }
         if(s.reaction.isNotBlank() && time-s.stamp<2600) {
-            Box(Modifier.align(Alignment.Center).offset(y=(-((time-s.stamp).coerceAtLeast(0)/22)).dp)) {
+            Box(Modifier.align(Alignment.Center).offset(y=(-((time-s.stamp).coerceAtLeast(0)/22)).toInt().dp)) {
                 if(s.reaction=="whity") Image(painterResource(com.meyouww.core.designsystem.R.drawable.whity_teddy),"Whity hug",Modifier.size(120.dp))
                 else Text(s.reaction,fontSize=64.sp)
             }

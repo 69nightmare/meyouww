@@ -463,6 +463,7 @@ fun ChatScreen(
             onSearch = { searching = true },
             online = !isGroup && peerPresence?.online == true,
         )
+        if (conversation != null) com.meyouww.core.calls.CallHistory(conversation.peerId, name, isGroup)
         if (searching) {
             ChatSearchBar(
                 query = query,
@@ -1163,6 +1164,7 @@ internal fun ChatHeader(
             }
         }
         if (peerId != null) {
+            com.meyouww.core.calls.CallButtons(peerId, name, groupSubtitle != null)
             // Safety numbers are per person; in a group each member's is in your chat with them.
             if (groupSubtitle == null) {
                 IconButton(onClick = onSafety) {
@@ -1885,11 +1887,19 @@ internal fun Composer(
     val appContext = LocalContext.current.applicationContext
     val recorder = remember { VoiceRecorder(appContext) }
     var recording by remember { mutableStateOf(false) }
+    val callActive = com.meyouww.core.calls.InCall()
+    LaunchedEffect(callActive) {
+        if (callActive) {
+            VoicePlayer.stop()
+            if (recording) { recorder.cancel(); recording = false }
+        }
+    }
     DisposableEffect(Unit) { onDispose { recorder.cancel() } }
     val micFailed = stringResource(R.string.chat_voice_failed)
     val micNeeded = stringResource(R.string.chat_voice_permission)
     val tooShort = stringResource(R.string.chat_voice_too_short)
     fun startRecording() {
+        if (callActive) return
         VoicePlayer.stop()
         if (recorder.start()) recording = true else Toast.makeText(appContext, micFailed, Toast.LENGTH_SHORT).show()
     }
@@ -2117,7 +2127,7 @@ internal fun Composer(
                     tray = true
                 },
             ) {
-                if (!ready && onVoice != null) {
+                if (!ready && !callActive && onVoice != null) {
                     SkyIconButton(
                         SkyIcons.Mic,
                         stringResource(R.string.chat_voice_record),
@@ -2221,7 +2231,7 @@ internal fun Composer(
             }
             val pop by animateFloatAsState(if (ready || reducedMotion) 1f else 0.94f, if (reducedMotion) snap() else spring(dampingRatio = 0.85f), label = "send")
             // Nothing typed: the round button records a voice message instead.
-            if (!ready && onVoice != null) {
+            if (!ready && !callActive && onVoice != null) {
                 RoundButton(
                     fill = crayon.red,
                     label = stringResource(R.string.chat_voice_record),

@@ -49,6 +49,7 @@ private val decodedAvatars = object : LruCache<String, ImageBitmap>(24 * 1024 * 
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var calls: com.meyouww.core.calls.CallManager
 
     private val appViewModel: AppViewModel by viewModels()
 
@@ -105,8 +106,11 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         setContent {
             MeyouwwTheme {
-                CompositionLocalProvider(LocalAvatarLoader provides avatarLoader, LocalReconnect provides reconnect.collectAsStateWithLifecycle().value) {
-                    MeyouwwApp(appViewModel, pendingDestination, pendingShare)
+                CompositionLocalProvider(com.meyouww.core.calls.LocalCalls provides calls, LocalAvatarLoader provides avatarLoader, LocalReconnect provides reconnect.collectAsStateWithLifecycle().value) {
+                    androidx.compose.foundation.layout.Box {
+                        MeyouwwApp(appViewModel, pendingDestination, pendingShare)
+                        com.meyouww.core.calls.CallOverlay(calls)
+                    }
                 }
             }
         }
@@ -143,6 +147,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        calls.sync()
         chatVisibility.foreground = true
         // Everything is on screen now: clear meyouww's notifications from the shade.
         NotificationShade.clearOnOpen(this)

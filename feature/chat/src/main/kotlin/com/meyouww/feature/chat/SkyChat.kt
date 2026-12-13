@@ -152,6 +152,7 @@ internal fun SkyChatHeader(
                 )
             }
         }
+        com.meyouww.core.calls.CallButtons(peerId, name, groupSubtitle != null)
         SkyIconButton(SkyIcons.Search, stringResource(R.string.chat_search), onSearch, size = SkyIconSize.Small)
     }
 }
