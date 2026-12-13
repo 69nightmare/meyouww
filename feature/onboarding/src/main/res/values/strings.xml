@@ -37,8 +37,13 @@
     <string name="signin_google_only">meyouww signs you in with your Google account. One phone at a time: signing in here signs your other phone out.</string>
     <string name="signin_google_busy">Signing in with Google</string>
     <string name="signin_or_email">or use your email</string>
-    <string name="signin_google_no_account">There\'s no Google account on this phone. Add one in Android Settings, or use your email below.</string>
-    <string name="signin_google_failed">Google sign-in didn\'t work this time. Try again, or use your email below.</string>
+    <string name="signin_google_no_account">Google found no available accounts. Check your Google account in Android Settings and update Google Play services.</string>
+    <string name="signin_google_failed">Google could not verify this app. Try the other account picker. If both fail, report the app version to support.</string>
+    <string name="signin_google_interrupted">Google sign-in closed before it finished. Tap Continue to retry, or try the other account picker if this repeats.</string>
+    <string name="signin_google_other_picker">Try the other Google account picker</string>
+    <string name="signin_google_authorize_failed">Google could not start the birthday check. Check your connection and Google Play services, then try again.</string>
+    <string name="signin_google_consent">Google did not share access to your birthday. Retry and allow birthday access to confirm you are 18 or older.</string>
+    <string name="signin_google_profile_failed">Google could not load your profile for the age check. Please try again later.</string>
     <string name="signin_email">Email</string>
     <string name="signin_email_hint">you@example.com</string>
     <string name="signin_email_invalid">That doesn\'t look like an email address.</string>
