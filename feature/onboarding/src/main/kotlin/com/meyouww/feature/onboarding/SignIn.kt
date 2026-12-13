@@ -67,7 +67,9 @@ import com.meyouww.core.designsystem.component.WhitySticker
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.GooglePeople
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,10 +92,21 @@ data class SignInUiState(
     val googleBusy: Boolean = false,
     /** A Google-specific problem to explain (string resource), separate from server errors. */
     val googleMessage: Int? = null,
+    val offerOtherPicker: Boolean = false,
     /** Google says they are under 18: meyouww is for adults only. */
     val underage: Boolean = false,
 ) {
     val anyBusy: Boolean get() = busy || googleBusy
+}
+
+internal fun SignInUiState.afterPickerFailure(result: GoogleSignInResult): SignInUiState {
+    val explanation = when (result) {
+        GoogleSignInResult.Cancelled -> R.string.signin_google_interrupted
+        GoogleSignInResult.NoAccount -> R.string.signin_google_no_account
+        GoogleSignInResult.Failed -> R.string.signin_google_failed
+        is GoogleSignInResult.Token -> R.string.signin_google_needs_birthday
+    }
+    return copy(googleBusy = false, googleMessage = explanation, offerOtherPicker = result !is GoogleSignInResult.Token)
 }
 
 @HiltViewModel
@@ -157,20 +170,19 @@ class SignInViewModel @Inject constructor(
     val googleAvailable: Boolean get() = BackendConfig.isGoogleSignInConfigured
     val googleWebClientId: String get() = BackendConfig.googleWebClientId
 
-    fun onGoogleStarted() = _state.update { it.copy(googleBusy = true, error = null, googleMessage = null) }
+    fun onGoogleStarted() {
+        pendingGoogle = null
+        _state.update { it.copy(googleBusy = true, error = null, googleMessage = null, offerOtherPicker = false) }
+    }
 
-    /** Called with the outcome of Google's account picker. */
     fun onGoogleResult(result: GoogleSignInResult) {
-        when (result) {
-            GoogleSignInResult.Cancelled -> _state.update { it.copy(googleBusy = false) }
-            GoogleSignInResult.NoAccount -> _state.update { it.copy(googleBusy = false, googleMessage = R.string.signin_google_no_account) }
-            GoogleSignInResult.Failed -> _state.update { it.copy(googleBusy = false, googleMessage = R.string.signin_google_failed) }
-            // Never signs in without Google's birthday (see onGoogleAccess).
-            is GoogleSignInResult.Token -> {
-                pendingGoogle = null
-                _state.update { it.copy(googleBusy = false, googleMessage = R.string.signin_google_needs_birthday) }
-            }
-        }
+        pendingGoogle = null
+        _state.update { it.afterPickerFailure(result) }
+    }
+
+    fun onGoogleProblem(message: Int) {
+        pendingGoogle = null
+        _state.update { it.copy(googleBusy = false, googleMessage = message, offerOtherPicker = message == R.string.signin_google_interrupted) }
     }
 
     /** Step 2 of Google sign-in: remember the account while Google is asked for age and gender. */
@@ -185,38 +197,45 @@ class SignInViewModel @Inject constructor(
      * gate), so without an adult birthday from Google nobody is signed in.
      */
     fun onGoogleAccess(accessToken: String?) = viewModelScope.launch {
-        val details = accessToken?.let { GoogleAccess.details(it) }
-        val age = details?.let { GooglePeople.age(it, LocalDate.now()) } ?: GooglePeople.Age.Unknown
+        // Activity results can arrive after Android recreated the process and lost the in-memory nonce.
+        val token = pendingGoogle
+        pendingGoogle = null
+        if (token == null) {
+            onGoogleProblem(R.string.signin_google_interrupted)
+            return@launch
+        }
+        if (accessToken.isNullOrBlank()) {
+            onGoogleProblem(R.string.signin_google_consent)
+            return@launch
+        }
+        val details = GoogleAccess.details(accessToken)
+        if (details == null) {
+            onGoogleProblem(R.string.signin_google_profile_failed)
+            return@launch
+        }
+        val age = GooglePeople.age(details, LocalDate.now())
         if (age == GooglePeople.Age.Underage) {
             pendingGoogle = null
             _state.update { it.copy(googleBusy = false, underage = true) }
             return@launch
         }
-        val year = details?.let { it.birthday?.year ?: it.birthYear }
+        val year = details.birthday?.year ?: details.birthYear
         if (age != GooglePeople.Age.Adult || year == null) {
             pendingGoogle = null
             _state.update { it.copy(googleBusy = false, googleMessage = R.string.signin_google_needs_birthday) }
             return@launch
         }
+        prefs.clearPendingAgeGate()
         prefs.savePendingAgeGate(PendingAgeGate(year, true, System.currentTimeMillis()))
-        details?.gender?.let { prefs.savePendingGender(it) }
-        finishGoogle()
-    }
-
-    private fun finishGoogle() {
-        val token = pendingGoogle ?: return
-        pendingGoogle = null
-        viewModelScope.launch {
-            // A fresh sign-in makes this the account's only phone (set before the session appears).
-            prefs.setClaimDevicePending(true)
-            prefs.setReplacedElsewhere(false)
-            when (val outcome = auth.signInWithGoogle(token.idToken, token.rawNonce)) {
-                // As with email, the app moves on by itself once the session exists.
-                is Outcome.Success -> _state.update { it.copy(googleBusy = false, signedIn = true) }
-                is Outcome.Failure -> {
-                    prefs.setClaimDevicePending(false)
-                    _state.update { it.copy(googleBusy = false, error = outcome.error) }
-                }
+        details.gender?.let { prefs.savePendingGender(it) }
+        prefs.setClaimDevicePending(true)
+        prefs.setReplacedElsewhere(false)
+        when (val outcome = auth.signInWithGoogle(token.idToken, token.rawNonce)) {
+            is Outcome.Success -> _state.update { it.copy(googleBusy = false, signedIn = true) }
+            is Outcome.Failure -> {
+                prefs.setClaimDevicePending(false)
+                prefs.clearPendingAgeGate()
+                _state.update { it.copy(googleBusy = false, error = outcome.error) }
             }
         }
     }
@@ -322,34 +341,44 @@ fun SignInScreen(
                     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
                         viewModel.onGoogleAccess(GoogleAccess.tokenFrom(context, result.data))
                     }
+                    fun startGoogle(alternate: Boolean) {
+                        if (viewModel.state.value.anyBusy) return
+                        viewModel.onGoogleStarted()
+                        scope.launch {
+                            try {
+                                val picked = GoogleSignIn.requestIdToken(context, viewModel.googleWebClientId, alternate)
+                                if (picked !is GoogleSignInResult.Token) {
+                                    viewModel.onGoogleResult(picked)
+                                    return@launch
+                                }
+                                viewModel.onGoogleAccount(picked)
+                                val access = withTimeoutOrNull(30_000L) { GoogleAccess.authorize(context, picked.email) }
+                                val intent = access?.pendingIntent
+                                when {
+                                    access == null -> viewModel.onGoogleProblem(R.string.signin_google_authorize_failed)
+                                    access.hasResolution() && intent != null ->
+                                        consent.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+                                    else -> viewModel.onGoogleAccess(access.accessToken)
+                                }
+                            } catch (e: CancellationException) {
+                                viewModel.onGoogleProblem(R.string.signin_google_interrupted)
+                                throw e
+                            } catch (_: Exception) {
+                                viewModel.onGoogleResult(GoogleSignInResult.Failed)
+                            }
+                        }
+                    }
                     if (crayon.living) Text(stringResource(R.string.signin_sky_body), style = SkyType.body, color = crayon.textSoft)
                     CrayonButton(
                         text = stringResource(R.string.signin_google),
                         kind = if (crayon.living) ButtonKind.Quiet else ButtonKind.Primary,
-                        onClick = {
-                            viewModel.onGoogleStarted()
-                            scope.launch {
-                                when (val picked = GoogleSignIn.requestIdToken(context, viewModel.googleWebClientId)) {
-                                    is GoogleSignInResult.Token -> {
-                                        viewModel.onGoogleAccount(picked)
-                                        val access = GoogleAccess.authorize(context, picked.email)
-                                        val intent = access?.pendingIntent
-                                        when {
-                                            access == null -> viewModel.onGoogleAccess(null)
-                                            access.hasResolution() && intent != null ->
-                                                consent.launch(IntentSenderRequest.Builder(intent.intentSender).build())
-                                            else -> viewModel.onGoogleAccess(access.accessToken)
-                                        }
-                                    }
-                                    else -> viewModel.onGoogleResult(picked)
-                                }
-                            }
-                        },
+                        onClick = { startGoogle(false) },
                         enabled = !state.anyBusy,
                         loading = state.googleBusy,
                         loadingDescription = stringResource(R.string.signin_google_busy),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    ErrorLine(state.error)
                     state.googleMessage?.let {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -361,6 +390,11 @@ fun SignInScreen(
                         ) {
                             Icon(PastelIcons.Alert, contentDescription = null, tint = crayon.onError)
                             Text(stringResource(it), color = crayon.onError, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    if (state.offerOtherPicker) {
+                        TextButton(onClick = { startGoogle(true) }, enabled = !state.anyBusy) {
+                            Text(stringResource(R.string.signin_google_other_picker))
                         }
                     }
                     Row(

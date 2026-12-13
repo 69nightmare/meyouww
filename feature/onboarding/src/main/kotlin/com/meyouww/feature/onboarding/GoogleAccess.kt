@@ -34,6 +34,7 @@ object GoogleAccess {
             Identity.getAuthorizationClient(context).authorize(request(email))
                 .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
                 .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+                .addOnCanceledListener { if (cont.isActive) cont.resume(null) }
         } catch (e: Exception) {
             if (cont.isActive) cont.resume(null)
         }
@@ -43,7 +44,7 @@ object GoogleAccess {
     fun tokenFrom(context: Context, data: Intent?): String? =
         runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data).accessToken }.getOrNull()
 
-    /** Reads the birthday and gender. Null on any problem (the age question is asked by hand instead). */
+    /** Reads the birthday and gender. Null if the request failed. Do not treat a failed request as a missing birthday. */
     suspend fun details(accessToken: String): GoogleDetails? = withContext(Dispatchers.IO) {
         runCatching {
             val connection = URL(GooglePeople.ME_URL).openConnection() as HttpURLConnection

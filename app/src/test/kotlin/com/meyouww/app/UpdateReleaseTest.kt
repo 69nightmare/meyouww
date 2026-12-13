@@ -63,4 +63,19 @@ class UpdateReleaseTest {
         assertThat(notes.map { it.version }).containsExactly("0.17.0", "0.16.0").inOrder()
         assertThat(notes[1].bullets).containsExactly("Photos and videos in chats.")
     }
+
+    @Test
+    fun `skip the separate package in downloads and update instructions`() {
+        val sibling = Json.parseToJsonElement(
+            """[{"tag_name":"v0.34.0","body":"### What's new\n- Install separately."}]""",
+        ).jsonArray
+        assertThat(newestRelease(sibling, "0.33.0")).isNull()
+        val next = Json.parseToJsonElement(
+            """{"tag_name":"v0.35.0","body":"### What's new\n- Update in place."}""",
+        )
+        val feed = kotlinx.serialization.json.JsonArray(sibling + next)
+        assertThat(newestRelease(feed, "0.33.0")?.version).isEqualTo("0.35.0")
+        assertThat(releasesBetween(feed, "0.33.0", "0.35.0"))
+            .containsExactly(ReleaseNotes("0.35.0", listOf("Update in place.")))
+    }
 }
