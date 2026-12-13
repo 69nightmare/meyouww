@@ -1,6 +1,6 @@
 # Meyouww privacy notice
 
-Updated 11 December 2026. Meyouww is an Android app for adults to chat, share plans, and choose what friends or partners may do on their phones. This notice covers the GitHub test app and the production app. Features and controls depend on the installed version.
+Updated 13 December 2026. Meyouww is an Android app for adults to chat, share plans, and choose what friends or partners may do on their phones. This notice covers the GitHub test app and the production app. Features and controls depend on the installed version.
 
 ## Your information and who receives it
 
@@ -8,6 +8,8 @@ Updated 11 December 2026. Meyouww is an Android app for adults to chat, share pl
 |---|---|---|
 | Account and age | Email, account ID, username, display name, optional profile picture, birth year, adult confirmation and optional gender. With permission the phone reads Google birthday information, which can include a full date, for the age check. The account age record stores the year and confirmation. | Google handles Google sign-in and authorized profile access. Supabase hosts the account. The email delivery provider handles verification codes. Friends can see your profile card. Eligibility and relationship events can allow people to infer gender. |
 | Private and group chats | Text, voice messages recorded when you press record, stickers, drawings, files, replies and reactions are encrypted for recipient devices. Microphone permission enables voice recording. | The server handles encrypted envelopes, attachment ciphertext, delivery timing, approximate sizes, device identifiers, conversation and group membership. Participants can read, save or export the content they receive. |
+| Voice and video calls | The microphone, optional camera and screen capture send live audio, video and shared content to participants. Meyouww does not record calls. Participants can capture what they receive. Screen sharing can expose notifications and other apps. | WebRTC encrypts media in transit. Direct connections can reveal your IP address to participants. Cloudflare helps establish connections and can relay encrypted media, seeing network addresses, timing and traffic volume. Calls rely on trusted signaling and do not use chat safety numbers. |
+| Call history and setup | Supabase processes room and participant IDs, call type, status, timestamps and temporary connection details. Call history and duration statistics use these records. | People in the call can see participants. Firebase Cloud Messaging carries a room ID and invitation or cancellation event. Supabase keeps call history separately from chat messages. |
 | Chat backups | If enabled, your phone encrypts chat history and optional media and sends it to a private app folder in your Google Drive. Supabase stores your account recovery key. | Restore needs access to your meyouww account and the relevant Drive account. Media already uploaded can remain after you turn off future uploads. |
 | Wallpapers and doodles sent as wallpapers | The image, sender, recipient, delivery status, history and reactions support remote wallpaper changes and undo. | Supabase stores the image behind access controls. The service can read wallpaper images. A phone may keep a history or undo copy and its currently applied wallpaper. |
 | Friends, presence and partners | Friendship and partner labels, membership, invitations, blocks, last seen, typing and whether a shared conversation is open support social features. | Eligible friends see presence. When two women become partners, the inviter’s existing boyfriend, if eligible, is notified after acceptance. That activity identifies the inviter. |
@@ -23,6 +25,7 @@ Meyouww uses app-private storage, an encrypted chat database and an encrypted si
 
 The chat service removes ciphertext that the receiving phone acknowledges. Database cleanup targets undelivered envelopes older than seven days. Remote media has additional cleanup after delivery or expiry. Cleanup and offline devices can delay removal. Account, relationship and calendar records support ongoing features. Turning off an upload or a notification does not itself erase existing copies.
 
+- End a call or stop screen sharing from the call controls. Android settings let you revoke camera and microphone access. Temporary connection messages are cleared on call closure or normally within a few minutes. Call history persists separately.
 - Use contact settings to block someone or change device permissions. Android settings control notification visibility. The old test release can display detailed previews on the lock screen.
 - Use **Delete my cycle data** to erase your tracker, or turn sharing off to stop future authorized access.
 - Removing a wallpaper from one or both histories hides that entry. The applied wallpaper, files someone saved and delivery records have separate lifetimes.

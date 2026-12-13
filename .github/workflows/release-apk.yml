@@ -33,6 +33,9 @@ jobs:
           apk=app/build/outputs/apk/fast/app-fast-unsigned.apk
           test "$(stat -c %s "$apk")" -le 125829120
           python3 scripts/check_apk_hilt.py "$apk"
+          if [[ "$GITHUB_REF_NAME" == v0.36.1 ]]; then
+            echo "3b77619c65104d6361653c83cee6dc378298a55edc6d82efaf3a7fc5eeb33f02  $apk" | sha256sum -c -
+          fi
           toolsdir=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
           badging=$("$toolsdir" dump badging "$apk")
           [[ "$badging" == *"package: name='com.meyouww.app'"* ]]
@@ -112,6 +115,11 @@ jobs:
           fi
           echo "Verified APK certificate SHA-256: $actual"
           grep -qx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$certs"
+          # v0.36.1 must match the signed file that passed both in-place upgrade checks.
+          if [[ "$GITHUB_REF_NAME" == v0.36.1 ]]; then
+            echo "31340c80315db8c40c25a8b104d4d36f499f20a446ee07b2983cc22cc6965a01  $apk" | sha256sum -c -
+            echo "d3e639f9a285c49351007d8e8955909c41753ebd31358faf40f93c18d0e16013  meyouww.lineage" | sha256sum -c -
+          fi
           sha256sum "$apk" > "$apk.sha256"
           sha256sum meyouww.lineage > meyouww.lineage.sha256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -189,12 +197,28 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
+          if [[ "$GITHUB_REF_NAME" == v0.36.1 ]]; then
           cat > notes.md <<'NOTES'
           ### What's new
-          - Update the original v0.33.0 installation directly on Android 9 or later. Keep it installed and back up chats first.
-          - Google sign-in now explains interruptions, shows server errors and offers a second account picker.
-          - This APK uses a private signing key with Android proof of rotation. Only install the APK from this repository. The previous test key was public.
-          - The separate v0.34.0 app is unchanged. Data from that copy does not merge automatically. Verify your chats before removing any copy.
+
+          - Start a voice or video call from a friend’s chat, or ring available group members together. Everyone needs v0.36.1 or later to join.
+          - Share your screen, send reactions and keep talking in picture-in-picture. Find call history in chat and call settings under Settings → Calls.
+          - Auto prefers 1080p at 60 fps, then 720p at 60 fps on supported one-to-one calls. Open More options → Connection to see actual frame rates. Video adapts to network conditions, heat and group size to protect voice quality.
+
+          ### Updating
+
+          Download **meyouww-v0.36.1.apk** on Android 9 or later. Back up chats first. Keep your existing app installed and choose **Update**. The separate v0.34.0 installation cannot merge its data into the original app. If you already installed the signed v0.36.1 test APK, you have the same build.
+
+          ### Privacy and testing
+
+          Calls use encrypted WebRTC media. Participants may see each other’s IP addresses. Cloudflare can relay encrypted traffic when direct connections fail. Screen sharing may show notifications and other sensitive content. Review the [privacy notice](https://github.com/69nightmare/meyouww/blob/v0.36.1/docs/legal/PRIVACY.md) before calling.
+
+          Android 15 emulator tests verified media exchange and updates from v0.33.0 and v0.35.0. Sustained 60 fps, real-world relaying, group calls and locked-screen ringing still need physical-device testing. See the [calling guide and test report](https://github.com/69nightmare/meyouww/blob/v0.36.1/docs/CALLS.md).
+
+          APK SHA-256 `31340c80315db8c40c25a8b104d4d36f499f20a446ee07b2983cc22cc6965a01`
           NOTES
+          else
+            printf "### What's new\n\n- See the project release history for %s.\n" "$GITHUB_REF_NAME" > notes.md
+          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" --title "meyouww $GITHUB_REF_NAME" --notes-file notes.md \
             "meyouww-$GITHUB_REF_NAME.apk" "meyouww-$GITHUB_REF_NAME.apk.sha256" meyouww.lineage meyouww.lineage.sha256

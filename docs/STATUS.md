@@ -1,6 +1,6 @@
 # Status
 
-_Updated 9 November 2026._
+_Updated 13 December 2026._
 
 | Phase | Scope | State |
 |---|---|---|
@@ -19,8 +19,14 @@ _Updated 9 November 2026._
 
 - Wallpapers and doodles are stored privately (and deleted once delivered) but not end-to-end encrypted, and wallpaper commands are not signed yet.
 - Your own second phone doesn't receive copies of chat messages you send.
-- Group chats.
+- High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
+
+## v0.36.1 · Voice and video calls
+
+- Call friends and partners or invite available members of a group together. All participants need the update.
+- Share your screen, react and use picture-in-picture. Settings → Calls controls quality, sound and notifications.
+- [Setup, usage costs, testing and limitations](CALLS.md) cover connection details and the optional Cloudflare relay.
 
 ## v0.35.0: Original app update and Google sign-in
 

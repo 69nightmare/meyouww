@@ -1,0 +1,171 @@
+package com.meyouww.core.calls
+
+import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjection
+import android.os.Handler
+import android.os.Looper
+import org.webrtc.*
+import org.webrtc.audio.JavaAudioDeviceModule
+
+/** Sink outlives attached views when moving between PiP, the call activity and the chat. */
+internal class Feed: VideoSink {
+    private val outputs=mutableSetOf<VideoSink>()
+    @Synchronized fun add(view:VideoSink) { outputs+=view }
+    @Synchronized fun remove(view:VideoSink) { outputs-=view }
+    @Synchronized override fun onFrame(frame:VideoFrame) { outputs.forEach { it.onFrame(frame) } }
+}
+
+internal class CallMedia(private val app:Context, private val options:Options,
+    private val lostCamera:()->Unit,private val finishShare:()->Unit,private val facing:(Boolean)->Unit) {
+    companion object {
+        val egl by lazy { EglBase.create() }
+        private var started=false
+    }
+    private val handler=Handler(Looper.getMainLooper())
+    private var capturer:VideoCapturer?=null
+    private var helper:SurfaceTextureHelper?=null
+    private var target=CameraTarget(Quality.Balanced,30)
+    private val quality get()=target.quality
+    var fastFormats:Set<Quality> = emptySet()
+        private set
+    private var cameraId:String?=null
+    private var captureFps=0
+    private var sharing=false
+    private var size=0 to 0
+    private var closed=false
+    val factory:PeerConnectionFactory
+    private val mic:AudioSource
+    private val source:VideoSource
+    val audio:AudioTrack
+    val video:VideoTrack
+    val preview=Feed()
+    init {
+        if(!started) {
+            PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app)
+                .setEnableInternalTracer(false).createInitializationOptions())
+            started=true
+        }
+        val device=JavaAudioDeviceModule.builder(app)
+            .setUseHardwareAcousticEchoCanceler(options.enabled("echo") && JavaAudioDeviceModule.isBuiltInAcousticEchoCancelerSupported())
+            .setUseHardwareNoiseSuppressor(options.enabled("noise") && JavaAudioDeviceModule.isBuiltInNoiseSuppressorSupported())
+            .createAudioDeviceModule()
+        factory=try {
+            PeerConnectionFactory.builder().setAudioDeviceModule(device)
+                .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl.eglBaseContext,true,true))
+                .setVideoDecoderFactory(DefaultVideoDecoderFactory(egl.eglBaseContext)).createPeerConnectionFactory()
+        } finally { device.release() }
+        mic=factory.createAudioSource(MediaConstraints().apply {
+            optional.add(MediaConstraints.KeyValuePair("googEchoCancellation",options.enabled("echo").toString()))
+            optional.add(MediaConstraints.KeyValuePair("googNoiseSuppression",options.enabled("noise").toString()))
+            optional.add(MediaConstraints.KeyValuePair("googAutoGainControl","true"))
+        })
+        audio=factory.createAudioTrack("voice",mic)
+        source=factory.createVideoSource(false)
+        video=factory.createVideoTrack("picture",source)
+        video.setEnabled(false)
+        video.addSink(preview)
+    }
+    fun mute(muted:Boolean) { audio.setEnabled(!muted) }
+    fun stopCapture() {
+        val old=capturer
+        cameraId=null
+        fastFormats=emptySet()
+        capturer=null
+        video.setEnabled(false)
+        runCatching { old?.stopCapture() }
+        runCatching { old?.dispose() }
+        helper?.dispose()
+        helper=null
+        sharing=false
+    }
+    fun capture(screen:Intent?=null) {
+        stopCapture()
+        sharing=screen!=null
+        lateinit var next:VideoCapturer
+        if(screen!=null) {
+            next=ScreenCapturerAndroid(screen,object:MediaProjection.Callback(){
+                override fun onStop() { handler.post { if(!closed && capturer===next) finishShare() } }
+            })
+        } else {
+            val cameras=Camera2Enumerator(app)
+            val id=cameras.deviceNames.firstOrNull { cameras.isFrontFacing(it) }?:cameras.deviceNames.first()
+            selectFormats(cameras,id)
+            facing(cameras.isFrontFacing(id))
+            next=checkNotNull(cameras.createCapturer(id,object:CameraVideoCapturer.CameraEventsHandler {
+                fun fail() { handler.post { if(!closed && capturer===next) lostCamera() } }
+                override fun onCameraError(s:String)=fail()
+                override fun onCameraDisconnected()=fail()
+                override fun onCameraFreezed(s:String)=fail()
+                override fun onCameraOpening(name:String) {}
+                override fun onFirstFrameAvailable() {}
+                override fun onCameraClosed() {}
+            }))
+        }
+        capturer=next
+        helper=SurfaceTextureHelper.create("CallCapture",egl.eglBaseContext)
+        next.initialize(checkNotNull(helper),app,source.capturerObserver)
+        size=bounds()
+        captureFps=fps()
+        next.startCapture(size.first,size.second,captureFps)
+        video.setEnabled(true)
+    }
+    private fun selectFormats(cameras:Camera2Enumerator,id:String) {
+        cameraId=id
+        fastFormats=runCatching {
+            val service=checkNotNull(app.getSystemService(android.hardware.camera2.CameraManager::class.java))
+            val ranges=service.getCameraCharacteristics(id)
+                .get(android.hardware.camera2.CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+            // High-speed-only modes cannot be used by a normal WebRTC capture session.
+            if(ranges?.none { it.upper==60 || it.upper==60000 }!=false) return@runCatching emptySet<Quality>()
+            val formats=cameras.getSupportedFormats(id).orEmpty()
+            setOf(Quality.Balanced, Quality.HD).filterTo(mutableSetOf()) { q->
+                formats.any { it.width==q.width && it.height==q.width*9/16 && it.framerate.max>=59000 }
+            }
+        }.getOrDefault(emptySet())
+    }
+    fun flip() {
+        val cameras=Camera2Enumerator(app)
+        val previous=cameraId?:return
+        val id=cameras.deviceNames.firstOrNull { cameras.isFrontFacing(it)!=cameras.isFrontFacing(previous) }?:return
+        (capturer as? CameraVideoCapturer)?.switchCamera(object:CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(front:Boolean) { handler.post { if(!closed && cameraId==previous) {
+                selectFormats(cameras,id)
+                facing(front)
+                resize(target)
+            } } }
+            override fun onCameraSwitchError(s:String) { handler.post { if(!closed) lostCamera() } }
+        },id)
+    }
+    private fun fps()=when {
+        sharing -> 15
+        quality !in fastFormats -> minOf(30,target.fps)
+        else -> target.fps
+    }
+    private fun bounds():Pair<Int,Int> {
+        if(!sharing) return quality.width to quality.width*9/16
+        val d=app.resources.displayMetrics
+        val scale=minOf(1f,quality.width.toFloat()/maxOf(d.widthPixels,d.heightPixels))
+        return (d.widthPixels*scale).toInt()/2*2 to (d.heightPixels*scale).toInt()/2*2
+    }
+    fun resize(next:CameraTarget) {
+        target=next
+        val dimensions=bounds()
+        val rate=fps()
+        if(capturer!=null && (size!=dimensions || captureFps!=rate)) {
+            size=dimensions
+            captureFps=rate
+            capturer?.changeCaptureFormat(size.first,size.second,rate)
+        }
+    }
+    fun close() {
+        closed=true
+        stopCapture()
+        video.removeSink(preview)
+        video.dispose()
+        audio.dispose()
+        source.dispose()
+        mic.dispose()
+        factory.dispose()
+    }
+}
