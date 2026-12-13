@@ -8,7 +8,7 @@ jobs:
   check:
     if: github.repository == '69nightmare/meyouww' && github.actor == '69nightmare'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 16
     steps:
       - name: Check proof of rotation and package compatibility
         run: |
@@ -26,3 +26,38 @@ jobs:
           "$signer" sign --ks temp.jks --ks-key-alias demo --ks-pass pass:temporary --key-pass pass:temporary --min-sdk-version 28 --rotation-min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true --v4-signing-enabled false --lineage lineage --out upgraded.apk old.apk
           "$signer" verify --min-sdk-version 28 --verbose --print-certs upgraded.apk
           "$signer" lineage --in upgraded.apk --print-certs -v
+          cp old.apk original.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          cat > upgrade.sh <<'SCRIPT'
+          set -euo pipefail
+          pkg=com.meyouww.app
+          adb shell getprop ro.product.cpu.abilist
+          adb install original.apk
+          adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
+          identity() {
+            adb shell dumpsys package "$pkg" | grep -E 'firstInstallTime=|android.permission.POST_NOTIFICATIONS: granted=true' | sort
+            adb shell pm list packages -U "$pkg"
+          }
+          before=$(identity)
+          grep -q 'firstInstallTime=' <<< "$before"
+          grep -q 'granted=true' <<< "$before"
+          adb install -r "upgraded.apk"
+          after=$(identity)
+          test "$before" = "$after"
+          adb shell dumpsys package "$pkg" > package.txt
+          grep -F "versionName=0.33.0" package.txt
+          adb shell am start -W -n "$pkg/.MainActivity"
+          sleep 8
+          adb shell pidof "$pkg"
+          echo "v0.33.0 updated in place with the same UID, install time and notification grant."
+          SCRIPT
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash upgrade.sh
