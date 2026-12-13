@@ -79,7 +79,7 @@ private val rose=Color(0xffcf4976)
                 Row(Modifier.rotate(-3f).crayonSurface(paper,plum,13,24.dp,2.dp,1.dp,plum.copy(.23f))
                     .padding(horizontal=17.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
                     Icon(if(s.video) SkyIcons.VideoCall else SkyIcons.Handset,null,Modifier.size(18.dp),tint=rose)
-                    Text(if(s.video)"Video call" else "Voice call",Modifier.padding(start=7.dp),color=plum,
+                    Text(if(s.incoming)"Meyouww" else if(s.video)"Video call" else "Voice call",Modifier.padding(start=7.dp),color=plum,
                         style=MaterialTheme.typography.labelLarge)
                 }
                 Spacer(Modifier.height(16.dp))

@@ -72,7 +72,17 @@ jobs:
           # receiver permission. Refuse to extend this trust to any new permissions.
           declared=$("$toolsdir" dump permissions "$apk" | awk '/^permission: / {print $2}')
           test "$declared" = com.meyouww.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
-          unzip -p "$apk" res/raw/meyouww_ring.ogg | cmp - core/calls/src/main/res/raw/meyouww_ring.ogg
+          # AAPT shortens paths in production APKs. Check the resource table and original bytes.
+          "$toolsdir" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
+          grep -F 'raw/meyouww_ring' "$RUNNER_TEMP/resources.txt"
+          python3 - "$apk" <<'PYTHON'
+          from pathlib import Path
+          import sys, zipfile
+          original = Path('core/calls/src/main/res/raw/meyouww_ring.ogg').read_bytes()
+          with zipfile.ZipFile(sys.argv[1]) as package:
+              assert any(item.filename.startswith('res/') and item.file_size == len(original)
+                         and package.read(item) == original for item in package.infolist())
+          PYTHON
           sha256sum "$apk"
   media:
     runs-on: ubuntu-latest
@@ -98,7 +108,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front emulated
           script: |
             ./gradlew :core:calls:connectedDebugAndroidTest
-            adb pull /sdcard/Android/data/com.meyouww.core.calls.test/files/incoming.png incoming.png
+            adb pull /sdcard/Pictures/MeyouwwTest/incoming.png incoming.png
       - uses: actions/upload-artifact@v4
         with:
           name: call-preview

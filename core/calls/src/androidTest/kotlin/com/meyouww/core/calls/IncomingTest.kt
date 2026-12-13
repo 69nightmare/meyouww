@@ -20,7 +20,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
+import android.provider.MediaStore
+import android.content.ContentValues
 
 @RunWith(AndroidJUnit4::class)
 class IncomingTest {
@@ -71,7 +72,15 @@ class IncomingTest {
             device.waitForIdleSync()
             scenario.onActivity { activity->
                 val image=activity.window.decorView.drawToBitmap()
-                File(ctx.getExternalFilesDir(null),"incoming.png").outputStream().use {
+                // Gradle uninstalls the test package (including app-specific files) on completion.
+                if(android.os.Build.VERSION.SDK_INT<29) return@onActivity
+                val values=ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME,"incoming.png")
+                    put(MediaStore.Images.Media.MIME_TYPE,"image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/MeyouwwTest")
+                }
+                val uri=checkNotNull(ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
+                checkNotNull(ctx.contentResolver.openOutputStream(uri)).use {
                     check(image.compress(Bitmap.CompressFormat.PNG,100,it))
                 }
             }

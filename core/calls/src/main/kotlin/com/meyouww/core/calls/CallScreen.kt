@@ -101,7 +101,7 @@ private val glass=Color(0xd0382b50)
         if(controls&&remote!=null&&s.since>0&&menu.isEmpty()) { delay(5500);controls=false }
     }
     val portrait=remote==null && !(s.group && s.members.isNotEmpty()) && !pip
-    val status=listOfNotNull(s.status,if(s.since>0) duration(((time-s.since)/1000).coerceAtLeast(0)) else if(!s.incoming&&s.active)if(s.video)"Video" else "Voice" else null,
+    val status=listOfNotNull(s.status,if(s.since>0) duration(((time-s.since)/1000).coerceAtLeast(0)) else null,
             if(s.members.any {it.muted})"Muted" else null,if(s.poor)"Weak signal" else null,
             if(s.sharing)"Sharing screen" else if(s.members.any{it.shared})"Screen share" else null,
             if(s.interrupted)"Audio paused" else null).joinToString(" · ")
