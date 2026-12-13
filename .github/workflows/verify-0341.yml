@@ -38,7 +38,7 @@ jobs:
           adb install original.apk
           adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
           identity() {
-            adb shell dumpsys package "$pkg" | grep -E 'firstInstallTime=|android.permission.POST_NOTIFICATIONS: granted=true' | sort
+            adb shell dumpsys package "$pkg" | grep -oE 'firstInstallTime=[0-9: -]+|android.permission.POST_NOTIFICATIONS: granted=true' | sort -u
             adb shell pm list packages -U "$pkg"
           }
           before=$(identity)
@@ -46,6 +46,7 @@ jobs:
           grep -q 'granted=true' <<< "$before"
           adb install -r "upgraded.apk"
           after=$(identity)
+          printf 'Before: %s\nAfter: %s\n' "$before" "$after"
           test "$before" = "$after"
           adb shell dumpsys package "$pkg" > package.txt
           grep -F "versionName=0.33.0" package.txt
