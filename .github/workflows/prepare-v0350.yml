@@ -1,0 +1,43 @@
+name: Build the verified v0.35.0 update
+on:
+  push:
+    branches: [codex/prepare-v0.35.0]
+permissions: {}
+jobs:
+  tag:
+    if: github.repository == '69nightmare/meyouww' && github.actor == '69nightmare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Verify the release tree and CI before creating a new tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=repos/69nightmare/meyouww
+          target=e2e9221f95c61aeafdc6c89fdc65a4bccade3d0f
+          test "$(gh api "$repo/branches/release" --jq .commit.sha)" = "$target"
+          test "$(gh api "$repo/actions/runs/49108870035" --jq .head_sha)" = 13d0dd8eeee744d268a8e868a5cb7721920ba963
+          test "$(gh api "$repo/actions/runs/49108870035" --jq .conclusion)" = success
+          test "$(gh api "$repo/actions/runs/49108238535" --jq .conclusion)" = success
+          test "$(gh api "$repo/git/commits/$target" --jq .tree.sha)" = "$(gh api "$repo/git/commits/13d0dd8eeee744d268a8e868a5cb7721920ba963" --jq .tree.sha)"
+          test "$(gh api "$repo/git/commits/$target" --jq .tree.sha)" = 94b0841d575358c110eca88b5468ffda592d9e89
+          gh api --method POST "$repo/git/refs" -f ref=refs/tags/v0.35.0 -f sha="$target" --silent
+  build:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch the protected release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/69nightmare/meyouww/git/ref/tags/v0.35.0 --jq .object.sha)" = e2e9221f95c61aeafdc6c89fdc65a4bccade3d0f
+          gh workflow run release-apk.yml --repo 69nightmare/meyouww --ref v0.35.0
