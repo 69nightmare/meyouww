@@ -162,7 +162,8 @@ val LocalCalls=staticCompositionLocalOf<CallManager?> { null }
                     FilterChip(opt.quality==label,{scope.launch { ctx.callStore.edit { it[stringPreferencesKey("quality")]=label } }},{Text(label)})
                 }
             }
-            listOf("camera" to "Start video with camera on","speaker" to "Prefer speaker","noise" to "Noise suppression",
+            Text("60 fps needs a compatible camera and a strong connection. It uses more data and battery.",style=MaterialTheme.typography.bodySmall)
+            listOf("smooth" to "Prefer 60 fps in HD","camera" to "Start video with camera on","speaker" to "Prefer speaker","noise" to "Noise suppression",
                 "echo" to "Echo cancellation","pip" to "Picture-in-picture","vibrate" to "Vibrate on ring",
                 "animations" to "Heart animations","reactions" to "Live reactions").forEach { (key,label)->
                 Row(verticalAlignment=Alignment.CenterVertically) {

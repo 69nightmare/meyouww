@@ -56,9 +56,11 @@ internal class PeerLink(
         override fun onRenegotiationNeeded() {}
     }))
     private val sender:RtpSender
+    private val voice:RtpSender
+    private var voiceTuned=false
     private val channel:DataChannel
     init {
-        pc.addTrack(audio,listOf("call"))
+        voice=pc.addTrack(audio,listOf("call"))
         sender=pc.addTrack(video,listOf("call"))
         channel=pc.createDataChannel("meyouww",DataChannel.Init().apply { negotiated=true; id=42 })
         channel.registerObserver(object:DataChannel.Observer {
@@ -84,7 +86,7 @@ internal class PeerLink(
     }
     private fun local()=observer(created={ s ->
         pc.setLocalDescription(observer(set={
-            emit(buildJsonObject { put("kind",s.type.canonicalForm());put("sdp",s.description);put("gen",generation) })
+            emit(buildJsonObject { put("kind",s.type.canonicalForm());put("sdp",voiceSdp(s.description));put("gen",generation) })
         }),s)
     })
     private fun offer(restart:Boolean) {
@@ -117,6 +119,7 @@ internal class PeerLink(
             remoteSet=false
             pc.setRemoteDescription(observer(set={
                 remoteSet=true
+                voiceTuned=false
                 pendingOffer=false
                 queued.filter { it.first==gen }.forEach { pc.addIceCandidate(it.second) }
                 queued.removeAll { it.first<=gen }
@@ -124,10 +127,22 @@ internal class PeerLink(
             }),SessionDescription(SessionDescription.Type.fromCanonicalForm(kind),sdp))
         }
     }
-    fun tune(q:Quality,sendVideo:Boolean) {
+    fun tune(target:CameraTarget,sendVideo:Boolean,sharing:Boolean):Boolean {
+        if(!remoteSet)return false
+        if(!voiceTuned) {
+            val params=voice.parameters
+            params.encodings.forEach { it.maxBitrateBps=64000;it.bitratePriority=2.0 }
+            voiceTuned=voice.setParameters(params)
+        }
         val p=sender.parameters
-        p.encodings.forEach { it.maxBitrateBps=q.kbps*1000;it.active=sendVideo }
-        sender.setParameters(p)
+        p.degradationPreference=if(sharing) RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+            else RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+        p.encodings.forEach {
+            it.maxBitrateBps=target.kbps*1000
+            it.maxFramerate=if(sharing)15 else target.fps
+            it.active=sendVideo
+        }
+        return sender.setParameters(p) && voiceTuned
     }
     fun sample(result:(LinkStats)->Unit) {
         pc.getStats { report ->
@@ -143,7 +158,19 @@ internal class PeerLink(
                 (it.members["audioLevel"] as? Number)?.toDouble()?:0.0
             }?:0.0
             val bytes=listOf("bytesSent","bytesReceived").sumOf { (pair[it] as? Number)?.toLong()?:0L }
-            dispatch { result(LinkStats(relay,bps,loss,level,bytes)) }
+            fun stream(type:String,kind:String)=rows.firstOrNull { it.type==type && it.members["kind"]==kind }?.members
+            val out=stream("outbound-rtp","video")
+            val incoming=stream("inbound-rtp","video")
+            val codecId=stream("outbound-rtp","audio")?.get("codecId")
+            val codec=rows.firstOrNull { it.id==codecId && it.type=="codec" }?.members
+            val opus=codec?.get("mimeType")?.toString().equals("audio/opus",true) &&
+                (codec?.get("clockRate") as? Number)?.toInt()==48000
+            val sent=(out?.get("framesPerSecond") as? Number)?.toInt()
+            val received=(incoming?.get("framesPerSecond") as? Number)?.toInt()
+            val height=(out?.get("frameHeight") as? Number)?.toInt()
+            val width=(out?.get("frameWidth") as? Number)?.toInt()
+            val pixels=if(height!=null && width!=null) minOf(width,height) else null
+            dispatch { result(LinkStats(relay,bps,loss,level,bytes,sent,received,pixels,opus)) }
         }
     }
     fun close() {
@@ -155,4 +182,17 @@ internal class PeerLink(
         pc.dispose()
     }
 }
-internal data class LinkStats(val relay:Boolean,val bps:Double,val loss:Double,val audio:Double,val bytes:Long)
+internal data class LinkStats(val relay:Boolean,val bps:Double,val loss:Double,val audio:Double,val bytes:Long,
+    val sentFps:Int?,val receivedFps:Int?,val pixels:Int?,val opus:Boolean)
+
+// Advertise a receive ceiling, not a fixed rate. Keep the native Opus payload ID
+// and every unrelated codec parameter negotiated by this WebRTC build.
+internal fun voiceSdp(sdp:String):String {
+    val id=Regex("""(?im)^a=rtpmap:(\d+) opus/48000/2\r?$""").find(sdp)?.groupValues?.get(1)?:return sdp
+    return Regex("""(?m)^a=fmtp:$id ([^\r\n]+)""").replace(sdp) { line->
+        val preserved=line.groupValues[1].split(';').filter {
+            it.trim().substringBefore('=').lowercase() !in setOf("maxaveragebitrate","useinbandfec")
+        }
+        "a=fmtp:$id "+(preserved+listOf("useinbandfec=1","maxaveragebitrate=64000")).joinToString(";")
+    }
+}

@@ -28,7 +28,7 @@ class MediaTest {
                 lateinit var a:PeerLink
                 lateinit var b:PeerLink
                 try {
-                    media.resize(Quality.Saver)
+                    media.resize(CameraTarget(Quality.Saver,15))
                     media.capture()
                     a=PeerLink(media.factory,emptyList(),true,media.audio,media.video,scope,
                         {b.receive(it)},{},{},{},{a.send("❤️")},{failure.complete("Offer failed")})
@@ -43,6 +43,16 @@ class MediaTest {
                         }
                         check(emoji.isCompleted && emoji.await()=="❤️") { "No reaction" }
                         check(frames.get()>=3) { "No decoded camera frames" }
+                        check(a.tune(CameraTarget(Quality.Balanced,60),true,false)) { "60 fps or voice sender rejected" }
+                        check(b.tune(CameraTarget(Quality.Saver,15),true,false)) { "Adaptive sender rejected" }
+                        val measured=CompletableDeferred<LinkStats>()
+                        repeat(40) {
+                            if(!measured.isCompleted) {
+                                a.sample { if(it.opus && (it.sentFps?:0)>0 && (it.receivedFps?:0)>0) measured.complete(it) }
+                                delay(150)
+                            }
+                        }
+                        check(measured.isCompleted) { "No Opus / live two-way FPS measurements" }
                         media.mute(true)
                         check(!media.audio.enabled())
                         media.stopCapture()

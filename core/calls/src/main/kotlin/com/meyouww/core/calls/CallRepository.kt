@@ -89,3 +89,22 @@ internal fun chooseQuality(setting:String, peers:Int, bps:Double, loss:Double, h
     }
     return minOf(limit,adaptive)
 }
+
+// Target a supported camera format, never interpolate or duplicate frames.
+// Prefer smooth 720p to 1080p30 if only the smaller format can deliver 60.
+internal data class CameraTarget(val quality:Quality,val fps:Int) {
+    val kbps get()=if(fps<60) quality.kbps else if(quality==Quality.HD) 5500 else 3200
+}
+internal fun cameraTarget(q:Quality, fast:Set<Quality>, smooth:Boolean, peers:Int, bps:Double,
+                          loss:Double, hot:Boolean, previous:CameraTarget):CameraTarget {
+    val normal=CameraTarget(q,if(q<=Quality.Low) 15 else 30)
+    if(!smooth || peers!=1 || hot || q<Quality.Balanced || loss>=0.025) return normal
+    val threshold=if(previous.fps==60) 3100000 else 3800000
+    if(bps<threshold) return normal
+    val fullThreshold=if(previous.fps==60 && previous.quality==Quality.HD) 5400000 else 6400000
+    return when {
+        q==Quality.HD && Quality.HD in fast && bps>=fullThreshold -> CameraTarget(Quality.HD,60)
+        Quality.Balanced in fast -> CameraTarget(Quality.Balanced,60)
+        else -> normal
+    }
+}

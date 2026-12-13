@@ -203,10 +203,16 @@ private val glass=Color(0xc3382b50)
                             } }
                         }
                         Text("Connection",style=MaterialTheme.typography.titleMedium)
-                        Text(s.quality.label+if(s.videoPaused)" · Video paused" else "")
+                        if(s.video) Text(s.quality.label+if(s.videoPaused)" · Video paused" else "")
                         if(!s.relayReady) Text("Relay unavailable. Direct connections only.")
                         s.members.forEach { m->m.stats?.let { st->
                             Text(m.name+" · "+(if(st.relay)"Relayed" else "Direct")+" · "+st.bytes/1000000+" MB")
+                            if(st.opus) Text("Opus · 48 kHz",style=MaterialTheme.typography.bodySmall)
+                            if(s.video) {
+                                val resolution=st.pixels?.let { " · ${it}p" }.orEmpty()
+                                if(s.camera || s.sharing) Text("Sending ${st.sentFps?:"—"} fps$resolution",style=MaterialTheme.typography.bodySmall)
+                                if(m.video) Text("Receiving ${st.receivedFps?:"—"} fps",style=MaterialTheme.typography.bodySmall)
+                            }
                         } }
                     }
                 }

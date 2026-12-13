@@ -32,7 +32,7 @@ internal class CallMesh(
     private val wake=Channel<Unit>(Channel.CONFLATED)
     private var connectedOnce=false
     private var health=true
-    private var lastQuality=Quality.Balanced
+    private var lastTarget=CameraTarget(Quality.Balanced,30)
     private var paused=false
     private val callback=object:ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network:Network) { wake.trySend(Unit) }
@@ -108,15 +108,17 @@ internal class CallMesh(
         val loss=stats.maxOfOrNull { it.loss }?:0.0
         val hot=Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>=PowerManager.THERMAL_STATUS_MODERATE
         val q=chooseQuality(ui().options.quality,links.size,bps,loss,hot)
+        val target=cameraTarget(q,media.fastFormats,ui().options.enabled("smooth") && ui().camera && !ui().sharing,
+            links.size,bps,loss,hot,lastTarget)
         val halt=loss>0.28 || bps in 1.0..190000.0
-        if(q!=lastQuality || halt!=paused) {
-            lastQuality=q
+        if(target!=lastTarget || halt!=paused) {
+            lastTarget=target
             paused=halt
-            media.resize(q)
+            media.resize(target)
             flags()
         }
-        links.values.forEach { it.tune(q,!halt) }
-        change { it.copy(quality=q,poor=halt||loss>0.07,videoPaused=halt) }
+        links.values.forEach { it.tune(target,!halt,ui().sharing) }
+        change { it.copy(quality=target.quality,poor=halt||loss>0.07,videoPaused=halt) }
     }
     suspend fun run(initial:JsonObject) {
         servers=repo.servers(room)
