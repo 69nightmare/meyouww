@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: calls-check
+  group: calls-private
   cancel-in-progress: true
 jobs:
   backend:
@@ -88,9 +88,48 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash scripts/smoke_test.sh "$(ls app/build/outputs/apk/debug/*.apk | head -1)" shots
   production-candidate:
-    name: Unsigned production APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Match the tag to the app version
+        run: |
+          version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          [[ "$GITHUB_REF_NAME" == codex/calls-036 && "$version" == 0.36.0 ]]
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Build production package
+        run: |
+          # Use the checked-in original Android registration, not v0.34.0's sibling app.
+          grep -Fxq 'MEYOUWW_FIREBASE_APP_ID=1:687362852032:android:2ecc86082e8c70427d5925' config/backend.properties
+          ./gradlew --no-build-cache :app:assembleFast -Pmeyouww.abis=arm64-v8a,armeabi-v7a
+      - name: Verify candidate
+        run: |
+          apk=app/build/outputs/apk/fast/app-fast-unsigned.apk
+          test "$(stat -c %s "$apk")" -le 125829120
+          python3 scripts/check_apk_hilt.py "$apk"
+          toolsdir=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          badging=$("$toolsdir" dump badging "$apk")
+          [[ "$badging" == *"package: name='com.meyouww.app'"* ]]
+          [[ "$badging" == *"versionName='0.36.0'"* ]]
+          [[ "$badging" == *"sdkVersion:'28'"* ]] || grep -Eq "minSdkVersion:'?28'?" <<< "$badging"
+          [[ "$badging" != *application-debuggable* ]]
+          # Android requires permission continuity to re-declare AndroidX's existing
+          # receiver permission. Refuse to extend this trust to any new permissions.
+          declared=$("$toolsdir" dump permissions "$apk" | awk '/^permission: / {print $2}')
+          test "$declared" = com.meyouww.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-candidate
+          path: app/build/outputs/apk/fast/app-fast-unsigned.apk
+          retention-days: 1
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -98,6 +137,157 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew --no-build-cache :app:assembleFast -Pmeyouww.abis=arm64-v8a,armeabi-v7a
-      - run: python3 scripts/check_apk_hilt.py app/build/outputs/apk/fast/app-fast-unsigned.apk
-
+      - run: ./gradlew --no-build-cache :core:calls:assembleDebugAndroidTest
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front emulated
+          script: ./gradlew :core:calls:connectedDebugAndroidTest
+  sign:
+    needs: [production-candidate, android, backend, media]
+    if: github.repository == '69nightmare/meyouww' && github.actor == '69nightmare'
+    environment: production-signing
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-candidate
+      - name: Fetch pinned migration material without production secrets
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/69nightmare/meyouww/releases/download/v0.35.0/meyouww.lineage -o meyouww.lineage
+          echo 'd3e639f9a285c49351007d8e8955909c41753ebd31358faf40f93c18d0e16013  meyouww.lineage' | sha256sum -c -
+      - name: Sign and verify the final APK
+        env:
+          SIGNING_STORE: ${{ secrets.MEYOUWW_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MEYOUWW_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.MEYOUWW_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MEYOUWW_KEY_ALIAS }}
+          EXPECTED_SHA256: ${{ vars.MEYOUWW_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          expected=$(tr -d ':' <<< "$EXPECTED_SHA256" | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[0-9a-f]{64}$ && "$expected" != 881063fe4e2b15f579c0bca5c8a13424bb13fa701b373b07280439e8b8e90174 ]]
+          : "${SIGNING_STORE:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}" "${STORE_PASSWORD:?}"
+          store=$(mktemp)
+          trap 'rm -f "$store"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$store"
+          apk="meyouww-v0.36.0.apk"
+          private=(--ks "$store" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD)
+          verify_lineage() {
+            local info
+            info=$("$signer" lineage --in "$1" --print-certs -v)
+            test "$(awk '/in lineage certificate SHA-256 digest:/ {print tolower($NF)}' <<< "$info" | paste -sd,)" = "881063fe4e2b15f579c0bca5c8a13424bb13fa701b373b07280439e8b8e90174,$expected"
+            test "$(awk '/^Has .*capability/ {print $NF}' <<< "$info" | head -5 | paste -sd,)" = true,false,true,false,false
+          }
+          verify_lineage meyouww.lineage
+          "$signer" sign "${private[@]}" --rotation-min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false \
+            --v3-signing-enabled true --v4-signing-enabled false --lineage meyouww.lineage --out "$apk" app-fast-unsigned.apk
+          verify_lineage "$apk"
+          certs=$("$signer" verify --verbose --print-certs "$apk")
+          # Build tools report either "Signer #1" or a scheme label such as "V3.0 Signer:".
+          actual=$(awk '/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: [[:xdigit:]]+$/ {print tolower($NF)}' <<< "$certs" | sort -u)
+          if ! grep -qx 'Number of signers: 1' <<< "$certs" || [[ "$actual" != "$expected" ]]; then
+            echo "::error::Expected one APK signer with the configured SHA-256 fingerprint"
+            exit 1
+          fi
+          echo "Verified APK certificate SHA-256: $actual"
+          grep -qx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$certs"
+          sha256sum "$apk" > "$apk.sha256"
+          sha256sum meyouww.lineage > meyouww.lineage.sha256
+      - name: Prepare signed v0.33.0 and candidate
+        run: |
+          set -euo pipefail
+          sha256sum -c *.sha256
+          curl -fsSL --retry 3 https://github.com/69nightmare/meyouww/releases/download/v0.33.0/meyouww-v0.33.0.apk -o original.apk
+          echo '22722b0bab5c5b9af2db6b9200153b8688c815a3ac31a2f25a5880c5efbb32a2  original.apk' | sha256sum -c -
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          curl -fsSL --retry 3 https://github.com/69nightmare/meyouww/releases/download/v0.35.0/meyouww-v0.35.0.apk -o current.apk
+          echo 'cdeb9d6563aba91e5d150ad66ec7dbefc8dfb4fdcda3f2c4c133d6755128ba25  current.apk' | sha256sum -c -
+          cat > upgrade.sh <<'SCRIPT'
+          set -euo pipefail
+          pkg=com.meyouww.app
+          adb install "$1"
+          adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
+          identity() {
+            adb shell dumpsys package "$pkg" | grep -oE 'firstInstallTime=[0-9: -]+|android.permission.POST_NOTIFICATIONS: granted=true' | sort -u
+            adb shell pm list packages -U "$pkg"
+          }
+          before=$(identity)
+          grep -q 'firstInstallTime=' <<< "$before"
+          grep -q 'granted=true' <<< "$before"
+          adb install -r "meyouww-v0.36.0.apk"
+          after=$(identity)
+          printf 'Before: %s\nAfter: %s\n' "$before" "$after"
+          test "$before" = "$after"
+          adb shell dumpsys package "$pkg" > package.txt
+          grep -F "versionName=0.36.0" package.txt
+          adb shell am start -W -n "$pkg/.MainActivity"
+          sleep 8
+          adb shell pidof "$pkg"
+          echo "$1 updated in place with the same UID, install time and notification grant."
+          SCRIPT
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            bash upgrade.sh original.apk
+            adb uninstall com.meyouww.app
+            bash upgrade.sh current.apk
+      - name: Seal for the owner before upload
+        run: |
+          set -euo pipefail
+          cat > recipient.crt <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIELzCCApegAwIBAgIUWnQpYog88YE1uFAZJOtsqvvFmuMwDQYJKoZIhvcNAQEL
+          BQAwJzElMCMGA1UEAwwcT25lLXRpbWUgYXJ0aWZhY3QgZW5jcnlwdGlvbjAeFw0y
+          NjEyMTMxNjU2MDBaFw0yNjEyMjAxNjU2MDBaMCcxJTAjBgNVBAMMHE9uZS10aW1l
+          IGFydGlmYWN0IGVuY3J5cHRpb24wggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGK
+          AoIBgQDQkcDzzZV/JL1cXRTByyWJ0LqcXJw1g/0ber+Gb1tpEv5WXtfAgJD5YdWz
+          jQc+1mWSpyigXoxtsdkaTVWBQa4ElJt3sEHdt/3i23Jjk6SbzOx5fJIhHHz0vSQL
+          9Vr8aRE8FFIztXV9TjBrpIME1HUxCdcXHxMfVI5EyYBQ7nX/Lv9UTjQHhbXzmVyM
+          hZSTmgh4B6Ed0RDEsXtd/+n/1jp0UQ1UWGc+6khFGNgzFogzV6pvPsikI6nQtEx4
+          ASbwXf7iid6wt01Sf909KspUVwRfnZUzaXeXLoetAugVye+pKwFIN0O+j9wesboI
+          DV0DJu8Cx8C71/GrQu9Zw1iItuoHMQiLSx4dSSK/7B+SCcDXizgPfajQyh/+5/3J
+          6e2kwcIK5nomVIWCcUUeb8Fb76Snv+bktGxe3pKXxRcO6lHC8GmjfKqYUJxwc8P6
+          c6vdNVOo0+aNpB68LCDa9VgSrfRZlGMyzNogYhvEGEdAc12TU7LNNXtjAm99mnaq
+          gF9vXPUCAwEAAaNTMFEwHQYDVR0OBBYEFBNt2iMOkawxzCCF8bN4GjxWkMM1MB8G
+          A1UdIwQYMBaAFBNt2iMOkawxzCCF8bN4GjxWkMM1MA8GA1UdEwEB/wQFMAMBAf8w
+          DQYJKoZIhvcNAQELBQADggGBAD3WS0E49foUS35cCqVZqqVFlrqetPXO2AB5XHSF
+          DYFSlqeAi41AmuoPQY7fm+2hNyh1wO0WXtdyzmTX/m0YBq/xyusnZeM0sbtXQrTG
+          03NWAne/BhuftPySwBwql+1GRFbxd63hdBJcFucx3Nhf3HHgbuZSV2eOfbo5URYm
+          S4srFCc1R+fJy0D2v+I75JNjKgzrXNdsOaBniuakrwxzEDcuzkCbNx0dV8yz9TjM
+          V5SuRWdnpPZK+carnicge0fzfzQSlNUpqe03k3pMbxhWCjw42gS54MW0e1I4xaUS
+          /SUwpLCq+BHDB9TTEt35b81iV7pGuNGwVQ+UT+qxQtlLGPUKLwrXJrV04AHKStZh
+          A+UtmIkPvOPZxp71E/5PHR5Sv4QRiq5Qay3mFqWa2azzdPSTlVTlMyYwxjMt6FdE
+          AHK+6bBH2YiX1DTj02PnfP2ZPK/y6ZONQliAAFKS+a3DDQ+NtnO9WWwgHfwda4OS
+          Kne1hmgzc7dHGTQlQOjLEo23gg==
+          -----END CERTIFICATE-----
+          CERT
+          sha256sum -c meyouww-v0.36.0.apk.sha256
+          cat meyouww-v0.36.0.apk.sha256
+          zip -q -9 archive.zip meyouww-v0.36.0.apk meyouww-v0.36.0.apk.sha256
+          openssl cms -encrypt -binary -aes-256-gcm -in archive.zip -outform DER -out sealed.cms recipient.crt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: encrypted-private-test
+          path: sealed.cms
+          retention-days: 1
+          compression-level: 0

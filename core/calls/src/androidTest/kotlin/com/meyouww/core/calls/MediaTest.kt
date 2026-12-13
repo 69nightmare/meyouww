@@ -1,0 +1,56 @@
+package com.meyouww.core.calls
+
+import android.Manifest
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Actual encoder, DTLS, ICE, data channel, camera capture and remote decoder in one emulator. */
+@RunWith(AndroidJUnit4::class)
+class MediaTest {
+    @get:Rule val permissions:GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO)
+    @Test fun receivesCameraFramesAndReactionTwice() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        repeat(2) {
+            withContext(Dispatchers.Main) {
+                val job=SupervisorJob()
+                val scope=CoroutineScope(job+Dispatchers.Main)
+                val frames=AtomicInteger()
+                val emoji=CompletableDeferred<String>()
+                val failure=CompletableDeferred<String>()
+                val media=CallMedia(context,Options(),{failure.complete("Camera unavailable")},{},{})
+                lateinit var a:PeerLink
+                lateinit var b:PeerLink
+                try {
+                    media.resize(Quality.Saver)
+                    media.capture()
+                    a=PeerLink(media.factory,emptyList(),true,media.audio,media.video,scope,
+                        {b.receive(it)},{},{},{},{a.send("❤️")},{failure.complete("Offer failed")})
+                    b=PeerLink(media.factory,emptyList(),false,media.audio,media.video,scope,
+                        {a.receive(it)},{},{ track->track.addSink { frame->if(frame.rotatedWidth>0)frames.incrementAndGet() } },
+                        {emoji.complete(it)},{},{failure.complete("Answer failed")})
+                    try {
+                        repeat(200) {
+                            if(failure.isCompleted)error(failure.await())
+                            if(frames.get()>=3 && emoji.isCompleted)return@repeat
+                            delay(120)
+                        }
+                        check(emoji.isCompleted && emoji.await()=="❤️") { "No reaction" }
+                        check(frames.get()>=3) { "No decoded camera frames" }
+                        media.mute(true)
+                        check(!media.audio.enabled())
+                        media.stopCapture()
+                        check(!media.video.enabled())
+                    } finally { job.cancel();a.close();b.close() }
+                } finally { media.close() }
+                delay(500)
+            }
+        }
+    }
+}
