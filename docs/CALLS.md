@@ -1,10 +1,10 @@
-# Meyouww calls · private test 0.36.0 (54)
+# Meyouww calls · private test 0.36.1 (55)
 
 ## Installation
 
 Both ends need this test build. Back up important chats and attachments before updating. Leave the original app installed. Download the privately supplied APK and check its SHA-256 against the private test report. Android 9 or later should offer **Update** for the original package. Stop if it offers **Install** or reports a signature conflict. Open the original conversations, verify local messages and media, and test Google login on a spare test account before signing out of any primary device. Android 9–12 need particular attention with signing-key rotation.
 
-The package remains `com.meyouww.app`. v0.34.0 was a different package. Nothing merges or deletes that installation. The test uses the existing protected signing identity and v0.35 rotation proof. No public release is authorized. A future public build must use a version code above 54. Preserve the existing keystore and public lineage.
+The package remains `com.meyouww.app`. v0.34.0 was a different package. Nothing merges or deletes that installation. The test uses the existing protected signing identity and v0.35 rotation proof. No public release is authorized. A future public build must use a version code above 55. Preserve the existing keystore and public lineage.
 
 ## What's included
 
@@ -15,6 +15,14 @@ Open a direct chat with any confirmed friend, best friend or partner, or a group
 - In a video call tap to reveal controls. Drag your preview, double tap to swap in a direct call, use More options for camera switching, screen sharing, connection diagnostics and reactions. Stop sharing from the call or notification. Prefer one-app capture. The system can exclude protected content.
 - Use the down arrow to chat. The ongoing notification and chat banner return to the call. Home opens PiP for eligible video calls when allowed. Open Android Settings → Apps → Special app access → Picture-in-picture → Meyouww if disabled.
 - Tap the latest call card under the conversation header for the most recent 100 calls and callback. Settings → Calls covers video limits, processing, speaker, sound, vibration, reactions, PiP and total call time. Statistics use the date of the call start in India. Group duration measures the room, not individual talk time.
+
+### Picture and sound
+
+Settings → Calls → Auto and **Prefer 60 fps in HD** are the defaults. For a two-person call with a compatible camera the app prefers 1080p60, then 720p60. The Full HD setting also allows both. Balanced caps resolution at 720p. Auto reduces quality first for packet loss, weak links, groups or heat. A 60 Hz screen or a camera app's high-speed recording mode does not guarantee a usable 60 fps Camera2 stream. Screen sharing targets 15 fps. The higher rates are targets. Encoding, exposure, lighting and receiver limitations can reduce actual frames.
+
+Under More options → Connection, check **Sending** and **Receiving** separately on each phone. The fps numbers come from outbound and inbound WebRTC statistics. A dash means no sample yet. The outgoing resolution is based on the encoded stream. The quality name is just a target. On good links the 60 fps setting requests 1080p at 6.4 Mbps of estimated outgoing capacity or more, and allows 720p at 3.8 Mbps or more. Lower thresholds for staying at the current rate reduce switching. A phone can send and receive different formats. Group calls with multiple peers reduce the camera load.
+
+Opus uses a 48 kHz RTP clock. The sender allows up to 64 kbps for voice and prioritizes it during congestion. Opus can send repair information in the next packet. A 48 kHz label confirms the negotiated codec clock, not a measured microphone bandwidth. Bluetooth headsets can reduce audio quality. For a clean test compare a wired headset and the built-in mic in a quiet room.
 
 ## Service setup and security
 
@@ -51,15 +59,19 @@ The backend checks active sessions, relationship or current group membership, bl
 
 | Stream | Per sender before allowance | 1 hour/day | 3 hours/day | 6 hours/day |
 |---|---:|---:|---:|---:|
-| Voice | 0.048 Mbps | 1.4 GB | 4.3 GB | 8.6 GB |
-| 360p | 0.528 Mbps | 15.7 GB | 47.0 GB | 94.1 GB |
-| 480p | 0.798 Mbps | 23.7 GB | 71.1 GB | 142.2 GB |
-| 720p | 1.598 Mbps | 47.5 GB | 142.4 GB | 284.8 GB |
-| 1080p | 3.048 Mbps | 90.5 GB | 271.6 GB | 543.2 GB |
+| Voice | 0.064 Mbps | 1.9 GB | 5.7 GB | 11.4 GB |
+| 360p | 0.544 Mbps | 16.2 GB | 48.5 GB | 96.9 GB |
+| 480p | 0.814 Mbps | 24.2 GB | 72.5 GB | 145.1 GB |
+| 720p30 | 1.614 Mbps | 47.9 GB | 143.8 GB | 287.6 GB |
+| 1080p30 | 3.064 Mbps | 91.0 GB | 273.0 GB | 546.0 GB |
+| 720p60 | 3.264 Mbps | 96.9 GB | 290.8 GB | 581.6 GB |
+| 1080p60 | 5.564 Mbps | 165.3 GB | 495.8 GB | 991.5 GB |
 
-Estimated provider cost for every two-party row is US$0 for direct calls and US$0 if relayed entirely inside a fresh 1,000 GB allowance, assuming no other usage. Mobile carrier data charges are separate. Cloudflare combines SFU and TURN usage and bills US$0.05 per GB above that allowance. With 1,200 GB combined the estimated overage is US$10 before tax. STUN is free. Rendering resolution and uplink bitrate are targets, not guarantees. Hardware, loss and thermal limits lower quality. At 6 hours daily a single user's 720p traffic could average about 9.5 GB each day.
+**High-usage warning.** At six hours per day of fully relayed 1080p60 at this rate, a 31-day month reaches about 1,025 GB. That implies roughly US$1.25 in additional usage, assuming no other consumption. Heavy retransmission or other users can increase the bill. Switching off Prefer 60 fps helps reduce traffic.
 
-Group calls use a mesh. For n participants, each phone has up to n−1 sends and receives. If every link is relayed, multiply two-party egress at the actual sender rate by n(n−1)/2. Even at a 0.348 Mbps sender rate with the same overhead, six people at six hours per day can exceed 900 GB/month. Seven can exceed 1,300 GB. Do not enable relay for unrestricted use on a zero-overage budget. The credential rate limit constrains requests, not GB. Use Data saver, limit group video, monitor usage and disable relay for a strict no-spend policy.
+Estimated provider cost for every two-party row is US$0 for direct calls and US$0 if relayed entirely inside a fresh 1,000 GB allowance, assuming no other usage. Mobile carrier data charges are separate. Cloudflare combines SFU, MoQ Relay and TURN usage and bills US$0.05 per GB above that allowance. With 1,200 GB combined the estimated overage is US$10 before tax. STUN is free. Rendering resolution and uplink bitrate are targets, not guarantees. Hardware, loss and thermal limits lower quality. At 6 hours daily a single user's 720p30 traffic could average about 9.6 GB each day.
+
+Group calls use a mesh. For n participants, each phone has up to n−1 sends and receives. If every link is relayed, multiply two-party egress at the actual sender rate by n(n−1)/2. Even at a 0.364 Mbps sender rate with the same overhead, six people at six hours per day can exceed 900 GB/month. Seven can exceed 1,300 GB. Do not enable relay for unrestricted use on a zero-overage budget. The credential rate limit constrains requests, not GB. Use Data saver, limit group video, monitor usage and disable relay for a strict no-spend policy.
 
 No media travels through FCM or Supabase. A direct invitation sends roughly two FCM events per recipient including termination. Credentials are requested once per participant plus every 50 minutes. A daily six-hour call is roughly 540 call-gateway requests/month for two people including push dispatch. Auth and app traffic add overhead. Established two-party calls check the server approximately every 14 seconds per phone, roughly 93,000 checks/month for two phones at 6 hours daily plus setup, retries and history. At 2 KB per response that is about 186 MB before other app traffic. No idle signaling loop. Supabase Free includes 500,000 Edge Function invocations per month and limited shared database and egress quotas. Check the project usage page. These estimates are not a guarantee of free service.
 
@@ -79,9 +91,18 @@ Do not uninstall or clear storage and do not try to sideload a lower version cod
 - [Supabase quotas](https://supabase.com/pricing) and [production secrets](https://supabase.com/docs/guides/functions/secrets)
 - [Android foreground services](https://developer.android.com/develop/background-work/services/fgs/service-types), [CallStyle](https://developer.android.com/develop/ui/views/notifications/call-style), [PiP](https://developer.android.com/develop/ui/views/picture-in-picture) and [FCM priority](https://firebase.google.com/docs/cloud-messaging/android-message-priority)
 
-## Verification report · 13 December 2026
+## Private 0.36.1 verification · December 2026
 
-The signed test file is `meyouww-v0.36.0.apk` (99,159,342 bytes). Its SHA-256 is `96a9b69104c19dfddc4a7a80bea8e59489a678eddb17f29d558d696bbd8805cc`. Only the test source tag and branch are public. The signing run uploaded an encrypted archive for private delivery.
+Install **meyouww-v0.36.1.apk**, version code 55. The signed file is 99175726 bytes. Its SHA-256 is `31340c80315db8c40c25a8b104d4d36f499f20a446ee07b2983cc22cc6965a01`.
+
+- [All four checks passed](https://github.com/69nightmare/meyouww/actions/runs/49142685768) on the source revision a296059. This includes database and edge tests, the Android unit suite, lint, debug emulator app checks, ARM candidate verification and the native media test.
+- [Media test](https://github.com/69nightmare/meyouww/actions/runs/49142685768/job/151171027191) ran twice within one test on Android 15. Each pass required decoded camera frames, two-way frame-rate samples, an Opus codec clock of 48 kHz, sender acceptance of a 60 fps limit, a reaction, mute and teardown. It used a low-resolution emulated camera. **Sustained 60 fps at 720p or 1080p has not been measured on physical devices.** The policy tests exercise supported and unsupported formats, call size, bandwidth changes, data saver, packet loss and heat.
+- [Private signing and upgrade checks](https://github.com/69nightmare/meyouww/actions/runs/49144905368/job/151178183894) rebuilt the checked revision, verified both ARM WebRTC libraries, signing certificate and lineage, and tested updating from v0.33.0 and v0.35.0 in separate Android 15 installations. The app launched with the original UID, installation time and notification grant in each case. No public release step ran. The downloaded private archive and APK signature were checked independently.
+- The gateway and database deployment are unchanged from the earlier test. TURN is enabled with a dedicated server credential. The existing Firebase messaging account is unchanged. An end-to-end relay call, physical audio quality and the remaining phone checks below are still unverified.
+
+## Previous build 0.36.0 · verification on 13 December 2026
+
+The superseded private file was `meyouww-v0.36.0.apk` (99,159,342 bytes). Its SHA-256 is `96a9b69104c19dfddc4a7a80bea8e59489a678eddb17f29d558d696bbd8805cc`. Only the test source tag and branch are public. The signing run uploaded an encrypted archive for private delivery.
 
 | Check | Outcome |
 |---|---|
@@ -145,6 +166,8 @@ Use consenting test accounts A and B with an accepted friendship. Add C to a tes
 | 40 | Exercise messages, stickers, drawing, wallpapers, backups, alarms and themes | No regressions |
 | 41 | A calls group with B and C, B declines, C accepts | Both available members get invitations, B cannot end C's call |
 | 42 | All accept, react, mute and leave independently | Peer audio/video and reactions reach the right participants |
+
+To check 60 fps, use phones supporting 1080p60 for regular Camera2 sessions. In good light, compare both phones' sending and receiving readings for 60 seconds, record the typical rate and resolution and repeat after switching cameras. Repeat at 720p with Balanced selected. Restrict the uplink, confirm that speech stays intelligible and restore it to check recovery. Compare data use in the dashboard. Never mark 60 fps as verified solely from the quality setting.
 
 Repeat critical checks on Android 12–16 and newer supported devices. A force-stopped app generally needs a manual reopen. Notification permission, Do Not Disturb, restricted full-screen access, lock-screen privacy settings, network availability and OEM battery managers can limit ringing. Opening the app rechecks pending invitations. A push is not proof a person saw a call.
 
