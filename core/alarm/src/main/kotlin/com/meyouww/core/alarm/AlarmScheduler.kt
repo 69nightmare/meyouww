@@ -169,7 +169,7 @@ class AlarmScheduler(private val context: Context) {
     )
 
     /** Tapping the system alarm icon opens meyouww's alarm list. */
-    private fun showIntent(): PendingIntent {
+    internal fun showIntent(): PendingIntent {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.putExtra(EXTRA_DESTINATION, DESTINATION_ALARMS)
             ?: Intent()

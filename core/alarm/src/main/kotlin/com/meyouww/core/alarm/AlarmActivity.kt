@@ -24,13 +24,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,10 +70,16 @@ class AlarmActivity : ComponentActivity() {
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val id = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID)
-            if (id == alarmId && !intent.getBooleanExtra(AlarmService.EXTRA_RINGING, true)) finish()
+            if (intent.getBooleanExtra(AlarmService.EXTRA_RINGING, false)) {
+                // Android may update an existing notification without relaunching its activity.
+                if (id != null && id != alarm?.id) showAlarm(Intent(this@AlarmActivity, AlarmActivity::class.java)
+                    .putExtra(AlarmScheduler.EXTRA_ALARM_ID, id))
+            } else if (id == alarm?.id) {
+                finish()
+            }
         }
     }
-    private var alarmId: String? = null
+    private var alarm by mutableStateOf<LocalAlarm?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,33 +97,42 @@ class AlarmActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
 
-        val id = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID)
-        val alarm = id?.let { AlarmScheduler(this).get(it) }
-        alarmId = id
         ContextCompat.registerReceiver(this, stateReceiver, IntentFilter(AlarmService.ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
-
+        showAlarm(intent)
         setContent {
+            val current = alarm ?: return@setContent
             MeyouwwTheme {
-                AlarmScene(
-                    title = alarm?.title ?: getString(R.string.alarm_default_title),
-                    message = alarm?.message,
-                    fromName = alarm?.fromName?.let { NicknameBook.nameFor(this, alarm.fromId, it) },
-                    holdToDismiss = alarm?.dismiss == "hold",
-                    snoozeMinutes = alarm?.snoozeMinutes ?: 5,
-                    onSnooze = { act(AlarmService.ACTION_SNOOZE) },
-                    onDismiss = { act(AlarmService.ACTION_DISMISS) },
-                )
+                // A replacement alarm starts with fresh scroll and hold-to-dismiss state.
+                key(current.id) {
+                    AlarmScene(
+                        title = current.title,
+                        message = current.message,
+                        fromName = current.fromName?.let { NicknameBook.nameFor(this, current.fromId, it) },
+                        holdToDismiss = current.dismiss == "hold",
+                        snoozeMinutes = current.snoozeMinutes,
+                        onSnooze = { act(current.id, AlarmService.ACTION_SNOOZE) },
+                        onDismiss = { act(current.id, AlarmService.ACTION_DISMISS) },
+                    )
+                }
             }
         }
     }
 
-    private fun act(action: String) {
-        val id = alarmId
-        if (id != null) {
-            // The service snoozes or dismisses (it also handles the fallback ring, which has no service yet).
-            runCatching { startService(AlarmService.actionIntent(this, action, id)) }
-            AlarmNotifier(this).cancel(id)
-        }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        showAlarm(intent)
+    }
+
+    private fun showAlarm(source: Intent) {
+        setIntent(source)
+        alarm = source.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID)?.let { AlarmScheduler(this).get(it) }
+        if (alarm == null) finish()
+    }
+
+    private fun act(id: String, action: String) {
+        if (alarm?.id != id) return
+        val fallback = intent.getBooleanExtra(AlarmNotifier.EXTRA_FALLBACK, false)
+        AlarmNotifier(this).action(action, id, fallback).send()
         finish()
     }
 
@@ -150,7 +168,7 @@ private fun AlarmScene(
             .padding(24.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {

@@ -51,7 +51,10 @@
     <string name="alarms_set_for_me">⏰ Set an alarm for me</string>
     <string name="alarms_exact_off">Alarms may ring a few minutes late: meyouww isn\'t allowed to set exact alarms on this phone.</string>
     <string name="alarms_exact_fix">Allow exact alarms</string>
-    <string name="alarms_fullscreen_off">The alarm screen can\'t show over your lock screen; you\'ll only see a notification.</string>
+    <string name="alarms_notifications_off">Turn on Meyouww notifications to see alarms on your lock screen.</string>
+    <string name="alarms_channel_low">Set alarm notifications to Alerting and allow pop-ups so alarms can fill your lock screen.</string>
+    <string name="alarms_fullscreen_off">Allow full-screen alerts to see alarms when your phone is locked.</string>
+    <string name="alarms_alert_settings">Settings</string>
     <string name="alarms_fullscreen_fix">Allow full-screen alarms</string>
     <string name="alarms_waiting">Waiting for your OK</string>
     <string name="alarms_request_from">%1$s wants to set an alarm</string>

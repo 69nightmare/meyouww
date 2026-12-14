@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -47,6 +48,11 @@ class AlarmService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val id = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID)
+        // An action queued by the previous notification must not stop its replacement.
+        if (intent?.action == ACTION_SNOOZE || intent?.action == ACTION_DISMISS) {
+            if (ringingId == null) stopSelfResult(startId)
+            if (ringingId == null || id != ringingId) return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_RING -> if (id != null) ring(id) else stopSelf()
             ACTION_SNOOZE -> if (id != null) {
@@ -173,51 +179,54 @@ class AlarmNotifier(private val context: Context) {
 
     fun ringing(alarm: LocalAlarm): Notification {
         ensureRingingChannel()
-        return base(alarm, RINGING_CHANNEL)
-            .setOngoing(true)
-            .setAutoCancel(false)
-            .setFullScreenIntent(screenIntent(alarm.id), true)
-            .addAction(0, context.getString(R.string.alarm_snooze), serviceAction(AlarmService.ACTION_SNOOZE, alarm.id))
-            .addAction(0, context.getString(R.string.alarm_dismiss), serviceAction(AlarmService.ACTION_DISMISS, alarm.id))
+        return ringBuilder(alarm, fallback = false)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
-    /** No foreground service allowed: the alarms channel's own sound rings, repeating until handled. */
-    fun showFallbackRing(alarm: LocalAlarm) {
-        val notification = base(alarm, ChannelIds.ALARMS)
+    /** No foreground service allowed. The channel plays the alarm sound until handled. */
+    fun showFallbackRing(alarm: LocalAlarm) = post(alarm.id, fallbackRing(alarm))
+
+    internal fun fallbackRing(alarm: LocalAlarm): Notification =
+        ringBuilder(alarm, fallback = true)
             .setContentText(context.getString(R.string.alarm_may_be_late) + " · " + subtitle(alarm))
-            .setOngoing(false)
-            .setAutoCancel(true)
-            .setFullScreenIntent(screenIntent(alarm.id), true)
-            .build()
-        notification.flags = notification.flags or Notification.FLAG_INSISTENT
-        post(alarm.id, notification)
-    }
+            .build().also { it.flags = it.flags or Notification.FLAG_INSISTENT }
 
-    fun showMissed(alarm: LocalAlarm) {
-        post(
-            alarm.id,
-            base(alarm, ChannelIds.REMINDERS)
-                .setContentTitle(context.getString(R.string.alarm_missed_title, alarm.title))
-                .setContentText(context.getString(R.string.alarm_missed_text, time(System.currentTimeMillis())))
-                .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setAutoCancel(true)
-                .setSilent(true)
-                .build(),
-        )
-    }
-
-    fun cancel(id: String) = NotificationManagerCompat.from(context).cancel(TAG_PREFIX + id, 0)
-
-    private fun base(alarm: LocalAlarm, channel: String): NotificationCompat.Builder =
-        NotificationCompat.Builder(context, channel)
+    private fun ringBuilder(alarm: LocalAlarm, fallback: Boolean): NotificationCompat.Builder {
+        val channel = if (fallback) ChannelIds.ALARMS else RINGING_CHANNEL
+        val screen = screenIntent(alarm.id, fallback)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle("⏰ " + alarm.title)
             .setContentText(subtitle(alarm))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(screenIntent(alarm.id))
+            .setOngoing(true)
+            .setContentIntent(screen)
+            .setFullScreenIntent(screen, true)
+            .addAction(0, context.getString(R.string.alarm_snooze), action(AlarmService.ACTION_SNOOZE, alarm.id, fallback))
+        // A one-tap notification action must not bypass hold-to-dismiss.
+        if (alarm.dismiss != "hold") {
+            builder.addAction(0, context.getString(R.string.alarm_dismiss), action(AlarmService.ACTION_DISMISS, alarm.id, fallback))
+        }
+        return builder
+    }
+
+    fun showMissed(alarm: LocalAlarm) = post(alarm.id, missed(alarm))
+
+    internal fun missed(alarm: LocalAlarm): Notification =
+        NotificationCompat.Builder(context, ChannelIds.REMINDERS)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
+            .setContentTitle(context.getString(R.string.alarm_missed_title, alarm.title))
+            .setContentText(context.getString(R.string.alarm_missed_text, time(System.currentTimeMillis())))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(AlarmScheduler(context).showIntent())
+            .setAutoCancel(true)
+            .setSilent(true)
+            .build()
+
+    fun cancel(id: String) = NotificationManagerCompat.from(context).cancel(TAG_PREFIX + id, 0)
 
     private fun subtitle(alarm: LocalAlarm): String = listOfNotNull(
         alarm.fromName?.let { context.getString(R.string.alarm_from, NicknameBook.nameFor(context, alarm.fromId, it)) },
@@ -226,21 +235,27 @@ class AlarmNotifier(private val context: Context) {
 
     private fun time(ms: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(ms))
 
-    private fun screenIntent(id: String): PendingIntent = PendingIntent.getActivity(
+    private fun screenIntent(id: String, fallback: Boolean): PendingIntent = PendingIntent.getActivity(
         context,
-        id.hashCode(),
+        0,
         Intent(context, AlarmActivity::class.java)
+            .setData(Uri.fromParts("meyouww-alarm", id, fallback.toString()))
             .putExtra(AlarmScheduler.EXTRA_ALARM_ID, id)
+            .putExtra(EXTRA_FALLBACK, fallback)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun serviceAction(action: String, id: String): PendingIntent = PendingIntent.getService(
-        context,
-        (action + id).hashCode(),
-        AlarmService.actionIntent(context, action, id),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
+    internal fun action(action: String, id: String, fallback: Boolean): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val intent = AlarmService.actionIntent(context, action, id)
+            .setData(Uri.fromParts("meyouww-alarm", id, null))
+        return if (fallback) {
+            PendingIntent.getBroadcast(context, 0, intent.setClass(context, AlarmReceiver::class.java), flags)
+        } else {
+            PendingIntent.getService(context, 0, intent, flags)
+        }
+    }
 
     private fun post(id: String, notification: Notification) {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -264,6 +279,7 @@ class AlarmNotifier(private val context: Context) {
     }
 
     companion object {
+        internal const val EXTRA_FALLBACK = "alarm_fallback"
         const val RINGING_CHANNEL = "alarm_ringing_v1"
         private const val TAG_PREFIX = "alarm:"
     }

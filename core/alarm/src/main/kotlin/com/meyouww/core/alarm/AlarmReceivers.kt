@@ -14,9 +14,23 @@ import androidx.core.content.ContextCompat
  */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_RING) return
         val id = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID) ?: return
         val scheduler = AlarmScheduler(context)
+        when (intent.action) {
+            AlarmService.ACTION_SNOOZE, AlarmService.ACTION_DISMISS -> {
+                // A window alarm has no running service, even when handled from the lock screen.
+                AlarmNotifier(context).cancel(id)
+                if (intent.action == AlarmService.ACTION_SNOOZE) scheduler.snooze(id) else scheduler.finished(id)
+                context.sendBroadcast(
+                    Intent(AlarmService.ACTION_STATE).setPackage(context.packageName)
+                        .putExtra(AlarmScheduler.EXTRA_ALARM_ID, id)
+                        .putExtra(AlarmService.EXTRA_RINGING, false),
+                )
+                return
+            }
+            ACTION_RING -> Unit
+            else -> return
+        }
         val alarm = scheduler.get(id) ?: return
         if (alarm.exact) {
             val started = runCatching {

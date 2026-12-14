@@ -41,6 +41,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +55,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.meyouww.core.alarm.AlarmNotifier
 import com.meyouww.core.alarm.AlarmSync
 import com.meyouww.core.alarm.LocalAlarm
 import com.meyouww.core.data.alarm.AlarmRepository
@@ -66,6 +70,7 @@ import com.meyouww.core.designsystem.component.StickerMessage
 import com.meyouww.core.designsystem.component.WhitySticker
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.AlarmInfo
+import com.meyouww.core.model.ChannelIds
 import com.meyouww.core.model.parseInstant
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -174,13 +179,7 @@ fun AlarmsScreen(
                 onClick = { openExactAlarmSettings(context) },
             )
         }
-        if (!canFullScreen(context)) {
-            Warning(
-                text = stringResource(R.string.alarms_fullscreen_off),
-                action = stringResource(R.string.alarms_fullscreen_fix),
-                onClick = { openFullScreenSettings(context) },
-            )
-        }
+        AlarmAlertWarning(state.canExact)
 
         if (state.waiting.isNotEmpty()) {
             SectionTitle(stringResource(R.string.alarms_waiting))
@@ -322,9 +321,40 @@ private fun statusText(status: String): String = when (status) {
     else -> status
 }
 
-private fun canFullScreen(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-        context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+private enum class AlarmBlocker { Notifications, Channel, FullScreen }
+
+private fun alarmBlocker(context: Context, channel: String): AlarmBlocker? {
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return null
+    if (!manager.areNotificationsEnabled()) return AlarmBlocker.Notifications
+    // The service creates its high-importance channel on the first ring. Respect later user changes.
+    val importance = manager.getNotificationChannel(channel)?.importance
+    if (importance != null && importance < NotificationManager.IMPORTANCE_HIGH) return AlarmBlocker.Channel
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !manager.canUseFullScreenIntent()) {
+        return AlarmBlocker.FullScreen
+    }
+    return null
+}
+
+@Composable
+private fun AlarmAlertWarning(exact: Boolean) {
+    val context = LocalContext.current
+    val channel = if (exact) AlarmNotifier.RINGING_CHANNEL else ChannelIds.ALARMS
+    var blocker by remember(context, channel) { mutableStateOf(alarmBlocker(context, channel)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { blocker = alarmBlocker(context, channel) }
+    val issue = blocker ?: return
+    val text = stringResource(when (issue) {
+        AlarmBlocker.Notifications -> R.string.alarms_notifications_off
+        AlarmBlocker.Channel -> R.string.alarms_channel_low
+        AlarmBlocker.FullScreen -> R.string.alarms_fullscreen_off
+    })
+    val fix = { openAlarmSettings(context, issue, channel) }
+    if (MeyouwwTheme.crayon.living) {
+        SkyWarning(text, stringResource(R.string.alarms_alert_settings), fix)
+    } else {
+        val action = if (issue == AlarmBlocker.FullScreen) R.string.alarms_fullscreen_fix else R.string.alarms_alert_settings
+        Warning(text, stringResource(action), fix)
+    }
+}
 
 private fun openExactAlarmSettings(context: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -336,13 +366,18 @@ private fun openExactAlarmSettings(context: Context) {
     }
 }
 
-private fun openFullScreenSettings(context: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
-    runCatching {
-        context.startActivity(
-            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.packageName))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+private fun openAlarmSettings(context: Context, issue: AlarmBlocker, channel: String) {
+    val pkg = Uri.fromParts("package", context.packageName, null)
+    val settings = when {
+        issue == AlarmBlocker.FullScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg)
+        issue == AlarmBlocker.Channel -> Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, channel)
+        else -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    runCatching { context.startActivity(settings) }.recoverCatching {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
     }
 }
 
@@ -379,9 +414,7 @@ private fun SkyAlarms(state: AlarmsUiState, viewModel: AlarmsViewModel, onBack: 
         if (!state.canExact) {
             SkyWarning(stringResource(R.string.alarms_exact_off), stringResource(R.string.alarms_sky_allow)) { openExactAlarmSettings(context) }
         }
-        if (!canFullScreen(context)) {
-            SkyWarning(stringResource(R.string.alarms_fullscreen_off), stringResource(R.string.alarms_sky_allow)) { openFullScreenSettings(context) }
-        }
+        AlarmAlertWarning(state.canExact)
         SkySectionHeading(stringResource(R.string.alarms_on_phone), inset = 2.dp)
         if (state.onPhone.isEmpty()) {
             StickerMessage(WhitySticker.MoodNapping, title = stringResource(R.string.alarms_none_title), body = stringResource(R.string.alarms_none_body), blob = crayon.blue)
