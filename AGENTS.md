@@ -9,3 +9,11 @@ the owner may update GitHub between sessions.
 
 Honor the user's supplied RTK instructions: prefix shell commands with `rtk`.
 Keep UI work separate from backend behavior and preserve the owner's v0.13 logic.
+
+## Publishing Meyouww updates
+
+For completed, user-requested Meyouww updates, publish directly after the release
+checks pass. Skip a separate chat confirmation unless the user asks for a preview,
+a private build or a hold. Use the project's existing signing and upgrade checks.
+If GitHub requires the owner's review, share the exact run link. Verify the public
+release and its download before reporting publication.
