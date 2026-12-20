@@ -5,11 +5,11 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com; connect-src 'self' https://zjjhihhttsqpmucgnneh.supabase.co wss://zjjhihhttsqpmucgnneh.supabase.co https://accounts.google.com https://api.github.com; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com; connect-src 'self' https://zjjhihhttsqpmucgnneh.supabase.co wss://zjjhihhttsqpmucgnneh.supabase.co https://accounts.google.com https://api.github.com; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'"
         },
         {
           "key": "Referrer-Policy",
-          "value": "no-referrer"
+          "value": "strict-origin-when-cross-origin"
         },
         {
           "key": "X-Content-Type-Options",
@@ -28,6 +28,12 @@
           "value": "same-origin-allow-popups"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/stickers/:name.webp",
+      "destination": "https://raw.githubusercontent.com/69nightmare/meyouww/7eb53c542117ac9d55e7dfc911fed8a9e17de5a2/core/designsystem/src/main/res/drawable-nodpi/whity_:name.webp"
     }
   ]
 }

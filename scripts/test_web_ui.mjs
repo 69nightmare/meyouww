@@ -9,12 +9,18 @@ const uid='11111111-1111-4111-8111-111111111111'
 const me={id:uid,display_name:'Sample',username:'sample',is_adult:true}
 let identity,rows=[],periods=[],adult=false,username=null
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
-await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(){},renderButton(el){el.textContent="Continue with Google"}}}}'}))
+await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(opts){this.options=opts},renderButton(el){el.textContent="Continue with Google";el.onclick=()=>this.options.callback({credential:"test-id-token"})}}}}'}))
 await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v0.37.0',assets:[{name:'meyouww-v0.37.0.apk'}]}}))
 await p.route('https://*.supabase.co/**',async route=>{
  const r=route.request(),name=new URL(r.url()).pathname.split('/').pop(),args=r.postDataJSON()||{}
  let json=[]
  switch(name){
+  case 'token':
+   assert.equal(args.provider,'google')
+   assert.equal(args.id_token,'test-id-token')
+   assert.equal(args.nonce.length,64)
+   json={user:me,access_token:'test-session',refresh_token:'fixture',expires_in:3600}
+   break
   case 'verify':json={user:me,access_token:'fixture',refresh_token:'test',expires_in:3600};break
   case 'profiles':json=[{...me,is_adult:adult,username}];break
   case 'complete_age_gate':adult=true;json={status:'ok'};break
@@ -54,22 +60,15 @@ await p.goto('http://127.0.0.1:4173/')
 await p.waitForSelector('[type=email]')
 await p.evaluate(()=>document.fonts.ready)
 await fit('Login')
-async function proof(label){
- const jpeg=await p.screenshot({type:'jpeg',quality:68,animations:'disabled'})
- for(const part of jpeg.toString('base64').match(/.{1,6000}/g))console.log('PREVIEW_'+label+' '+part)
-}
-console.log('3D mascot visible',await p.isVisible('#puppy') && !await p.isVisible('#backup'))
-await proof('login')
-await p.setViewportSize({width:390,height:844})
-await proof('phone')
-await p.setViewportSize({width:1280,height:840})
+await p.waitForFunction(()=>document.querySelector('#backup').hidden)
+console.log('3D mascot rendered')
 await click('#pet');await p.waitForSelector('#getapp canvas');await click('#getapp button')
 await p.fill('[type=email]','sample@example.invalid');await click('#auth .switch');await click('#auth .primary')
 await p.fill('[name=code]','123456');await click('#auth .primary')
 await p.fill('[name=year]','1990');await click('#auth input[type=checkbox]');await click('#auth .primary')
 await p.fill('[name=display]','Sample');await p.fill('[name=user]','sample');await click('#auth .primary')
 await p.waitForSelector('.spread');await p.reload();await p.waitForSelector('.spread')
-await fit('Today');await proof('desk')
+await fit('Today')
 for(const name of ['people','calendar','alarms','calls','settings','inbox','cycle','draw','chat']){
  await click('#rail [data-act='+name+']')
  await p.waitForSelector('#page .heading')
@@ -87,6 +86,14 @@ for(const name of ['people','calendar','alarms','calls','settings','inbox','cycl
  }
  await fit(name)
 }
+await click('#rail [data-act=settings]')
+await click('[data-act=logout]')
+await p.waitForSelector('#auth [type=email]')
+await click('#google')
+await p.waitForSelector('.spread')
+assert.equal(await p.evaluate(()=>localStorage.getItem('mw-web-1')),null)
+assert.ok(await p.evaluate(()=>!!sessionStorage.getItem('mw-web-1')))
+console.log('Sign-out and tab-only Google credential flow passed with fixtures')
 assert.deepEqual(errors,[])
 console.log('Sign-up, storage, cycle mark, encrypted note, pin and on-chat drawing passed')
 }finally{await browser.close()}

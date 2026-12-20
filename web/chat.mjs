@@ -4,7 +4,7 @@ import {seal,openBox} from './boxes.mjs'
 import {paint} from './draw.mjs'
 import {startCall} from './calls.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||o.art&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
-export function conversation({key,peer,id,go,friends,groups,alive}){
+export function conversation({key,peer,id,go,opened,friends,groups,alive}){
  const all=[{...me,display_name:'My notes'},...groups,...friends],self=peer.id===me.id
  const name=self?'My notes':peer.display_name
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
@@ -52,14 +52,15 @@ export function conversation({key,peer,id,go,friends,groups,alive}){
   busy=true
   try{
    const r=await action('read',{device:key.device,stamp})
-   if(r.same||!alive())return
+   if(!alive())return
+   if(r.same){opened(peer.id,rows);return}
    const next=new Map()
    for(const row of r.rows){
     const prev=cache.get(row.id)
     row.content=prev&&prev.edited===row.edited?prev.content:await openBox(row,key.secret).catch(()=>({text:'Message could not be opened'}))
     next.set(row.id,row)
    }
-   if(alive()&&!painting){rows=r.rows;cache=next;stamp=r.stamp;show()}
+   if(alive()&&!painting){rows=r.rows;cache=next;stamp=r.stamp;show();opened(peer.id,rows)}
   }finally{busy=false;if(again){again=false;guard(read)}}
  }
  const clear=()=>{reply=null;edit=null;bar.hidden=true}
@@ -72,7 +73,7 @@ export function conversation({key,peer,id,go,friends,groups,alive}){
   const payload=await seal(content,id,me.id,targets)
   if(!alive())return false
   await action(editing?'edit':'send',{id,payload})
-  timeline.scrollTop=timeline.scrollHeight;await read();return true
+  timeline.scrollTop=timeline.scrollHeight;await read().catch(()=>note('Sent. Refreshing the chat…'));return true
  }
  const refresh=async(op,arg)=>{await action(op,arg);sheet.close();await read()}
  const compose=$('.composer',page)
@@ -86,6 +87,7 @@ export function conversation({key,peer,id,go,friends,groups,alive}){
  file.onchange=()=>guard(async()=>{
   const f=file.files[0];file.value=''
   if(!f)return
+  if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>16000000)throw Error('Choose a JPG, PNG or WebP under 16 MB.')
   const image=await createImageBitmap(f)
   const c=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(image.width,image.height))
   c.width=image.width*scale;c.height=image.height*scale;c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close()
@@ -150,7 +152,7 @@ export function conversation({key,peer,id,go,friends,groups,alive}){
    modal('Search chats','<input type="search" placeholder="Search these messages" aria-label="Search messages"><label><input type="checkbox"> Pinned only</label><div class="stack results"></div>',(_,id)=>{
     sheet.close();const target=$('#m'+id)||$('.line[data-id="'+id+'"]');if(target)target.scrollIntoView({block:'center'});else options(cache.get(id))
    })
-   const filter=()=>$('.results',sheet).innerHTML=rows.filter(r=>(!$('[type=checkbox]',sheet).checked||r.pinned)&&brief(r.content).toLowerCase().includes($('input',sheet).value.toLowerCase())).reverse().map(r=>btn('jump:'+r.id,esc(brief(r.content)),'contact')).join('')
+   const filter=()=>$('.results',sheet).innerHTML=rows.filter(r=>(!$('[type=checkbox]',sheet).checked||r.pinned)&&String(r.content.text||brief(r.content)).toLowerCase().includes($('input',sheet).value.toLowerCase())).reverse().map(r=>btn('jump:'+r.id,esc(brief(r.content)),'contact')).join('')
    for(const el of $$('input',sheet))el.oninput=filter
    filter()
   }

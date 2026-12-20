@@ -6,12 +6,12 @@ let session, store, refreshing
 export const me={}
 export const kept=()=>store===localStorage
 export const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,'0')).join('')
-async function request(path,body,token){
+async function request(path,body,token,method){
   const headers={apikey}
   if(token) headers.Authorization='Bearer '+token
   const upload=body instanceof Blob
   if(body) headers['Content-Type']=upload?body.type:'application/json'
-  const response=await fetch(base+'/'+path,{method:body?'POST':'GET',headers,body:upload?body:JSON.stringify(body),cache:'no-store'})
+  const response=await fetch(base+'/'+path,{method:method||(body?'POST':'GET'),headers,body:upload?body:JSON.stringify(body),cache:'no-store'})
   const result=await response.json().catch(()=>null)
   if(!response.ok){
     const error=new Error(result?.msg||result?.message||result?.error_description||'Request failed ('+response.status+')')
@@ -55,10 +55,10 @@ function refresh(){
   }
   return refreshing
 }
-export async function api(path,body){
+export async function api(path,body,method){
   if(!session)throw Error('Sign in to continue.')
   if(session.expires_at*1000<Date.now()+60000)await refresh()
-  return request(path,body,session.access_token)
+  return request(path,body,session.access_token,method)
 }
 export const rpc=(name,body={})=>api('rest/v1/rpc/'+name,body)
 export function check(r){
@@ -73,7 +73,8 @@ export async function profile(){
 }
 export async function logout(){
   const token=session?.access_token
-  store?.removeItem(key)
+  const target=store
+  target?.removeItem(key)
   session=null
   document.body.replaceChildren()
   try{await Promise.race([request('auth/v1/logout?scope=local',{},token),new Promise(r=>setTimeout(r,2000))])}catch{}finally{location.replace('/')}

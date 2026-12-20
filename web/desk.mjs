@@ -9,6 +9,37 @@ const tabs={home:'Today',chat:'Chats',people:'Friends',calendar:'Calendar',cycle
 const rail=$('#rail')
 let friends=[],groups=[],key,view,route=0,cleanup,initial,remind
 const hint=$('#hint')
+let inbox={},reading=false
+const lastRead=id=>'mw-opened:'+me.id+':'+id
+function badges(){
+ let any=false
+ for(const [id,v] of Object.entries(inbox)){
+  const unread=Number(localStorage.getItem(lastRead(id))||0)<Date.parse(v.at)
+  any ||= unread
+  const room=$('[data-act="room:'+id+'"]')
+  room?.classList.toggle('unread',unread)
+  if(room)room.setAttribute('aria-label',room.textContent+(unread?' · New messages':''))
+ }
+ const tab=$('[data-act=chat]',rail)
+ tab.classList.toggle('unread',any)
+ tab.setAttribute('aria-label',any?'Chats, unread messages':'Chats')
+}
+function opened(peer,rows){
+ if(document.hidden)return
+ const last=rows.findLast(row=>row.by!==me.id)
+ if(last)localStorage.setItem(lastRead(peer),String(Date.parse(last.at)))
+ badges()
+}
+async function pollInbox(){
+ if(!key||reading||document.hidden)return
+ reading=true
+ try{
+  const next=await rpc('web_inbox',{p_device:key.device})
+  const fresh=Object.keys(next).some(id=>next[id].id!==inbox[id]?.id&&Date.parse(next[id].at)>Number(localStorage.getItem(lastRead(id))||0))
+  if(fresh&&Object.keys(inbox).length)note('New web message')
+  inbox=next;badges()
+ }catch{}finally{reading=false}
+}
 function mini(){
  const pref='whity:'+me.id
  const remindMe=()=>{if(document.hidden||sheet.open||!$('#call').hidden||view==='chat'||view==='draw')return
@@ -20,7 +51,7 @@ export function start(){
  rail.innerHTML='<a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a><nav>'+Object.entries(tabs).map(([id,label])=>btn(id,icon(id)+'<span>'+label+'</span>')).join('')+'</nav><a href="phone.html" class="phone">Link Android</a>'
  handle(rail,a=>go(a))
  initial=identity(me.id).then(async k=>{
-  await rpc('web_chat',{op:'enroll',arg:{device:k.device,pub:k.pub}});key=k
+  await rpc('web_chat',{op:'enroll',arg:{device:k.device,pub:k.pub}});key=k;pollInbox();setInterval(pollInbox,15000)
  }).catch(()=>note('Browser chat needs secure storage. Allow site data, then reload.'))
  go('home');mini();listen();remind=reminders()
 }
@@ -43,21 +74,21 @@ async function go(tab,id){
    if(!alive())return
    friends=pair[0];groups=pair[1].map(g=>({...g,group:true,id:g.group_id,display_name:g.members.filter(m=>m.user_id!==me.id).map(m=>m.name).join(', ')||'Group'}))
   }
-  const ctx={go,friends,groups,alive,refresh:()=>go(tab,id),remind,peer:[...friends,...groups].find(p=>p.id===id)||me}
+  const ctx={go,opened,friends,groups,alive,refresh:()=>go(tab,id),remind,peer:[...friends,...groups].find(p=>p.id===id)||me}
   if(tab==='home'){
    const unread=await rpc('unread_activity_count')
    if(!alive())return
    page.innerHTML=title(new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}),'@'+me.username,btn('inbox',icon('inbox')+' Activity'+(Number(unread)?' · '+Number(unread):'')))+
    '<article class="spread"><div><h2>'+esc(me.display_name)+'’s sketchbook</h2><p>Write to a friend or start a page of your own.</p><div class="row">'+btn('draw',icon('draw')+' Draw','primary')+btn('chat:'+me.id,'My notes')+'</div></div>'+btn('apk',whity('flowers'),'plain')+'</article>'+
    '<div class="columns"><div class="stack"><div class="row between"><h2>Your circle</h2>'+ib('people','plus','Add friends')+'</div>'+
-   (friends.slice(0,5).map(p=>btn('chat:'+p.id,person(p)+icon('next'),'contact')).join('')||empty('Find a friend by username in Friends.'))+'</div><div class="stack"><h2>On the page</h2>'+
+   (friends.slice(0,5).map(p=>btn('chat:'+p.id,person(p)+icon('next'),'contact')).join('')||empty('Add a friend by username to get started.'))+'</div><div class="stack"><h2>Plans & reminders</h2>'+
    ['calendar','cycle','alarms'].map(t=>btn(t,icon(t)+'<span class="grow">'+tabs[t]+'</span>'+icon('next'),'contact')).join('')+
-   '<a href="phone.html">Open Android messages with QR</a></div></div>'
+   '<a href="phone.html">Open Android chats with QR</a></div></div>'
    handle(page,(a,id)=>a==='apk'?$('#mini').click():go(a,typeof id==='string'?id:null))
   }else if(tab==='chat'){
    await initial;if(!alive())return
    if(!key)throw Error('Chat needs IndexedDB. Enable site storage and reload.')
-   cleanup=conversation({...ctx,key,id:typeof id==='string'?id:null})
+   cleanup=conversation({...ctx,key,id:typeof id==='string'?id:null});badges()
   }else if(tab==='people')await people(ctx)
   else if(tab==='calendar'||tab==='cycle')await planner(ctx,tab==='cycle')
   else if(tab==='alarms')await alarms(ctx)

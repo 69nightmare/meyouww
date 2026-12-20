@@ -58,5 +58,10 @@ export const opt=(v,t,on=false)=>'<option value="'+esc(v)+'" '+(on?'selected':''
 export const choices=list=>list.map(p=>opt(p.id,p.display_name+' · @'+p.username)).join('')
 export const toggle=(name,label,on=false)=>'<label class="switch"><input type="checkbox" name="'+name+'" '+(on?'checked':'')+'><span></span>'+esc(label)+'</label>'
 export const stickers=['hi','love','cool','burrito','frog','hoodie','cheeks','bear','flowers']
-export const whity=(s='hi')=>'<img class="sticker" src="assets/whity_'+(stickers.includes(s)?s:'hi')+'.webp" alt="Whity '+esc(s)+'">'
-export const stickerGrid=()=>'<div class="stickers">'+stickers.map(s=>btn('sticker:'+s,whity(s))).join('')+'</div>'
+const numbered=Array.from({length:168},(_,i)=>'p'+String(6+Math.floor(i/10)).padStart(2,'0')+'_'+String(i%10+1).padStart(2,'0'))
+export const whity=(s='hi')=>{
+ const extended=numbered.includes(s)
+ const src=extended?'/stickers/'+s+'.webp':'assets/whity_'+(stickers.includes(s)?s:'hi')+'.webp'
+ return '<img class="sticker" '+(extended?'loading="lazy" ':'')+'src="'+src+'" alt="Whity '+esc(s)+'">'
+}
+export const stickerGrid=()=>'<div class="stickers pack">'+[...stickers,...numbered].map(s=>btn('sticker:'+s,whity(s))).join('')+'</div>'

@@ -18,7 +18,7 @@ jobs:
       - run: |
           python3 scripts/test_web_window.py
           for module in web/*.mjs; do node --check "$module"; done
-          node --test scripts/test_web.mjs
+          MEYOUWW_TEST_RELAY=1 node --test scripts/test_web.mjs
       - name: Test the sign-in page and workspace with local fixtures
         run: |
           npm install --no-save --ignore-scripts --no-audit playwright@1.56.1

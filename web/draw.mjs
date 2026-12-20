@@ -5,7 +5,7 @@ export function paint(c,tools,send,exit,wall=false){
  const g=c.getContext('2d',{willReadFrequently:true}),undo=[]
  const snapshot=()=>g.getImageData(0,0,c.width,c.height)
  const keep=frame=>{undo.push(frame);if(undo.length>8)undo.shift()}
- let last,erasing=false,placed,start
+ let last,erasing=false,placed
  tools.className='brushes row'
  tools.innerHTML='<input aria-label="Ink color" type="color" value="#b03656"><input type="range" min="2" max="64" value="9" aria-label="Brush width">'+
   btn('pen',icon('draw')+' Pen','chosen')+btn('erase','Eraser')+btn('undo','Undo')+btn('reset','Reset')+btn('stick','Whity')+
@@ -71,7 +71,11 @@ export function studio({friends}){
    const path=me.id+'/'+crypto.randomUUID()+'.png',blob=await new Promise(ok=>c.toBlob(ok))
    const digest=hex(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))
    await api('storage/v1/object/wallpapers/'+path,blob)
-   const r=await run('create_wallpaper_command',{p_recipient:data.get('friend'),p_target:data.get('screen'),p_path:path,p_mime:blob.type,p_width:c.width,p_height:c.height,p_bytes:blob.size,p_sha256:digest,p_is_doodle:true,p_apply_local:null})
+   let r
+   try{r=await run('create_wallpaper_command',{p_recipient:data.get('friend'),p_target:data.get('screen'),p_path:path,p_mime:blob.type,p_width:c.width,p_height:c.height,p_bytes:blob.size,p_sha256:digest,p_is_doodle:true,p_apply_local:null})}catch(e){
+    if(!e.status||e.status<500)await api('storage/v1/object/wallpapers',{prefixes:[path]},'DELETE').catch(()=>{})
+    throw e
+   }
    sheet.close();note('Wallpaper '+r.status)
   })
  },null,true)
