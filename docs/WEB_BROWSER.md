@@ -1,6 +1,6 @@
 # Meyouww Web
 
-The `web/` directory is a static Vercel project. Keep the included headers and sticker rewrite. The Google web client must list `https://meyouww-web.vercel.app` in its authorized JavaScript origins. Supabase must accept that client ID for Google sign-in. Email uses the existing code template.
+The `web/` directory is a static Vercel project. Keep the included headers and sticker rewrite. The Google web client must list `https://meyouww.vercel.app` in its authorized JavaScript origins. Supabase must accept that client ID for Google sign-in. Email uses the existing code template.
 
 Open `/` for Google or email onboarding and independent browser chats. Open `/phone.html` to pair with an Android phone. The linked view is ephemeral. Browser messages are independent from Android Signal history. A recipient must enroll a browser before they can receive web messages. There is no recovery for a cleared private key. See [Web privacy](../web/privacy.html) for the storage model.
 
