@@ -14,6 +14,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /** The QR carries only the browser's ephemeral public key, a random room and an expiry. */
 internal class WebPairing(qr: String, now: Long = System.currentTimeMillis()) {
+    val full: Boolean
     val topic: String
     val publicKey: String
     val expires: Long
@@ -26,7 +27,8 @@ internal class WebPairing(qr: String, now: Long = System.currentTimeMillis()) {
     init {
         require(qr.length < 240)
         val parts = qr.split(':')
-        require(parts.size == 5 && parts[0] == "meyouww" && parts[1] == "web1")
+        require(parts.size == 5 && parts[0] == "meyouww" && parts[1] in setOf("web1", "web2"))
+        full = parts[1] == "web2"
         require(parts[2].matches(Regex("[a-f0-9]{32}")))
         topic = "realtime:mw-" + parts[2]
         expires = parts[3].toLong()
@@ -47,7 +49,7 @@ internal class WebPairing(qr: String, now: Long = System.currentTimeMillis()) {
         hkdf.init(SecretKeySpec(topic.toByteArray(), "HmacSHA256"))
         val prk = hkdf.doFinal(shared)
         hkdf.init(SecretKeySpec(prk, "HmacSHA256"))
-        secret = SecretKeySpec(hkdf.doFinal("meyouww-web-v1".toByteArray() + byteArrayOf(1)), "AES")
+        secret = SecretKeySpec(hkdf.doFinal((if (full) "meyouww-web-v2" else "meyouww-web-v1").toByteArray() + byteArrayOf(1)), "AES")
         shared.fill(0)
         prk.fill(0)
     }

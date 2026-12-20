@@ -15,6 +15,8 @@ class WebPairingTest {
     private val qr = "meyouww:web1:" + "a".repeat(32) + ":121000:" + Base64.getEncoder().encodeToString(key)
 
     @Test fun onlyCurrentWebCodes() {
+        assertEquals(true, WebPairing(qr.replace("web1", "web2"), 1000).full)
+        assertEquals(false, WebPairing(qr, 1000).full)
         assertThrows(IllegalArgumentException::class.java) { WebPairing(qr, 121000) }
         assertThrows(IllegalArgumentException::class.java) { WebPairing(qr.replace("web1", "add"), 1000) }
         assertThrows(IllegalArgumentException::class.java) { WebPairing(qr.replace("121000", "999999"), 1000) }

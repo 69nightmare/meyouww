@@ -1,0 +1,231 @@
+package com.meyouww.core.chat
+
+import androidx.room.withTransaction
+import com.meyouww.core.data.di.SupabaseProvider
+import java.time.Instant
+import java.util.Base64
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.*
+
+/** Routes browser traffic into the existing Android conversations, never a second chat list. */
+internal class PlatformSync(
+    private val db: ChatDatabase,
+    private val api: SupabaseProvider,
+    private val keys: KeyManager,
+    private val media: ChatMediaFiles,
+) {
+    private val dao = db.messages()
+    private val lock = Mutex()
+    private var active: Pair<String, PlatformEnvelope>? = null
+    private var registeredAt = 0L
+    private val JsonElement.obj get() = jsonObject
+    private fun JsonObject.s(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+    private fun JsonObject.flag(key: String) = s(key) == "true"
+    private fun JsonObject.millis(key: String) = runCatching { Instant.parse(s(key)).toEpochMilli() }.getOrNull()
+    private fun uuid(id: String) = UUID.fromString(id).toString().also { require(it == id) }
+
+    private suspend fun command(op: String, peer: String, group: Boolean, arg: JsonObject = buildJsonObject {}) =
+        api.call("web_chat", buildJsonObject {
+            put("op", op)
+            put("peer", peer)
+            put("is_group", group)
+            put("arg", arg)
+        })
+
+    private suspend fun device(owner: String, installation: String): PlatformEnvelope = lock.withLock {
+        check(keys.ownerId() == owner)
+        val name = "platform-v1:" + owner + ":" + installation
+        val existing = active?.takeIf { it.first == name }?.second
+        if (existing != null && System.currentTimeMillis() - registeredAt in 0L..900_000L) return@withLock existing
+        val key = existing ?: db.crypto().kv(name)?.let { PlatformEnvelope.read(it) } ?: PlatformEnvelope.create().also {
+            db.crypto().putKv(KvRow(name, it.save()))
+        }
+        command("android", owner, false, buildJsonObject {
+            put("device", key.device)
+            put("pub", key.pub)
+            put("installation", installation)
+        })
+        active = name to key
+        registeredAt = System.currentTimeMillis()
+        key
+    }
+
+    private fun content(p: ChatPayload, reply: MessageRow?, localFile: String?): JsonObject = buildJsonObject {
+        p.replyTo?.let { put("replyId", it) }
+        reply?.text?.let { put("reply", it.take(120)) }
+        val drawing = p.layeredDrawing ?: p.drawing ?: p.art?.let { ChatDrawing(listOf(it)) }
+        when {
+            drawing != null -> {
+                put("drawing", ChatJson.parseToJsonElement(drawing.encode()))
+                drawing.marks.firstOrNull()?.anchor?.let { put("anchor", it) }
+            }
+            p.kind == ChatPayload.KIND_STICKER -> put("sticker", p.sticker.orEmpty().removePrefix("whity:").removePrefix("whity_"))
+            p.kind == ChatPayload.KIND_POLL -> {
+                put("poll", p.text.orEmpty())
+                put("options", JsonArray(p.options.orEmpty().map { JsonPrimitive(it) }))
+            }
+            p.file != null -> {
+                val file = localFile?.let { media.media(it) }
+                val type = p.file.mime
+                if (file != null && file.isFile && file.length() in 1L..815000L && type in listOf("image/jpeg","image/webp","image/png","audio/mp4","audio/webm","audio/ogg")) {
+                    put(if (type.startsWith("image/")) "photo" else "audio", "data:" + type + ";base64," + Base64.getEncoder().encodeToString(file.readBytes()))
+                } else if (!p.file.thumb.isNullOrBlank()) {
+                    put("photo", "data:image/jpeg;base64," + p.file.thumb)
+                    put("text", p.file.name + " · preview")
+                } else put("text", p.file.name + " · attachment on Android")
+            }
+            else -> put("text", p.text.orEmpty())
+        }
+    }
+
+    suspend fun pin(chat: ConversationRow, id: String, on: Boolean) {
+        command("pin", chat.peerId, chat.isGroup, buildJsonObject { put("id", id); put("on", on) })
+    }
+
+    /** Normal Android delivery keeps Signal. A web-only friend can receive a shared envelope directly. */
+    suspend fun send(row: OutboxRow, installation: String, signalDelivered: Boolean): Long? {
+        val p = ChatPayload.decode(row.payload) ?: return null
+        val chat = dao.conversation(row.conversationId) ?: return null
+        val owner = keys.ownerId() ?: return null
+        val op = when (p.kind) {
+            ChatPayload.KIND_DELETE -> "delete"
+            ChatPayload.KIND_REACTION -> "react"
+            ChatPayload.KIND_VOTE -> "vote"
+            ChatPayload.KIND_EDIT -> "edit"
+            ChatPayload.KIND_SAVE -> "pin"
+            else -> if (p.visible) (if (signalDelivered) "copy" else "send") else return null
+        }
+        val id = if (p.visible) p.id else p.target ?: return null
+        val self = device(owner, installation)
+        val reply = p.replyTo?.let { dao.message(it) }?.takeIf { it.conversationId == chat.id }
+        val local = if (p.file != null) StoredAttachment.decode(dao.message(id)?.attachment)?.local else null
+        val arg = buildJsonObject {
+            put("id", id)
+            when (op) {
+                "react" -> put("emoji", p.emoji.orEmpty())
+                "vote" -> put("choice", p.choices?.firstOrNull() ?: return null)
+                "pin" -> put("on", p.saved == true)
+                "delete" -> Unit
+                else -> {
+                    val targets = command("keys", chat.peerId, chat.isGroup).jsonArray.map { it.obj }
+                    if (op == "copy" && targets.none { !it.flag("android") }) return null
+                    if (op == "send" && targets.none { it.s("owner") != owner }) return null
+                    if (op == "send" && local != null && media.media(local).length() > 815000L) return null
+                    val recipients = targets.associate { it.s("device") to it.s("pub") }
+                    check(self.device in recipients && owner == keys.ownerId())
+                    put("device", self.device)
+                    put("payload", self.seal(content(p, reply, local), id, owner, recipients))
+                }
+            }
+        }
+        val result = command(op, chat.peerId, chat.isGroup, arg).obj
+        return result.s("seq").toLongOrNull() ?: if (result.flag("ok")) 0L else null
+    }
+
+    suspend fun receive(installation: String, notices: MutableList<IncomingNotice>, resolve: suspend (String, String, Boolean) -> ConversationRow) {
+        val owner = keys.ownerId() ?: return
+        val key = device(owner, installation)
+        val rooms = command("index", owner, false, buildJsonObject { put("device", key.device) }).jsonArray
+        for (entry in rooms) {
+            val room = entry.obj
+            val chatId = uuid(room.s("chat"))
+            val cursor = "platform-index:" + key.device + ":" + chatId
+            val revision = room.s("stamp")
+            if (db.crypto().kv(cursor)?.toString(Charsets.UTF_8) == revision) continue
+            try {
+                val peer = uuid(room.s("peer"))
+                val group = room.flag("group")
+                val result = command("read", peer, group, buildJsonObject { put("device", key.device) }).obj
+                check(keys.ownerId() == owner)
+                val chat = resolve(peer, chatId, group)
+                check(chat.id == chatId && chat.peerId == peer && chat.isGroup == group)
+                for (raw in result.getValue("rows").jsonArray) {
+                    val r = raw.obj
+                    try {
+                        val id = uuid(r.s("id"))
+                        val previous = dao.message(id)
+                        val known = "platform-item:" + key.device + ":" + id
+                        if (previous == null && db.crypto().kv(known) != null) continue
+                        if (previous != null && (previous.conversationId != chat.id || previous.senderId != r.s("by") || previous.deleted)) continue
+                        val data = key.open(r)
+                        val msg = parse(chat, owner, r, data, previous) ?: continue
+                        check(keys.ownerId() == owner)
+                        db.withTransaction {
+                            val now = dao.message(msg.id)
+                            if (now != previous) return@withTransaction
+                            dao.putMessage(msg)
+                            if (previous == null) {
+                                db.crypto().putKv(KvRow(known, byteArrayOf(1)))
+                                val incoming = !msg.fromMe
+                                val recent = msg.sentAt >= chat.lastAt || chat.lastKind == null
+                                if (recent || incoming) dao.touch(chat.id, if (recent) msg.text else chat.lastText,
+                                    if (recent) msg.kind else chat.lastKind.orEmpty(), if (recent) msg.fromMe else chat.lastFromMe,
+                                    if (recent) msg.sentAt else chat.lastAt, if (incoming) 1 else 0)
+                                if (incoming) notices += IncomingNotice(chat.id, msg.senderId, chat.peerName, msg.id, msg.text, msg.sticker, chat.muted)
+                            }
+                        }
+                    } catch (e: CancellationException) { throw e }
+                      catch (_: IllegalArgumentException) { /* Ignore an unsupported message. */ }
+                      catch (_: java.security.GeneralSecurityException) { /* Never render a failed envelope. */ }
+                }
+                for (raw in (result["removed"] as? JsonArray).orEmpty()) {
+                    val target = dao.message(raw.obj.s("id")) ?: continue
+                    if (target.conversationId == chat.id && target.senderId == raw.obj.s("by") && !target.deleted) {
+                        dao.putMessage(target.copy(deleted=true, text=null, sticker=null, extra=null, attachment=null, mentions=null))
+                        if (dao.newest(chat.id)?.id == target.id) dao.setPreview(chat.id, null, "deleted", target.fromMe)
+                    }
+                }
+                db.crypto().putKv(KvRow(cursor, revision.toByteArray()))
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { /* Leave this room's cursor intact and retry independently. */ }
+        }
+    }
+
+    private fun parse(chat: ConversationRow, owner: String, r: JsonObject, body: JsonObject, prior: MessageRow?): MessageRow? {
+        val id = uuid(r.s("id"))
+        val sender = uuid(r.s("by"))
+        val mine = sender == owner
+        if (!chat.isGroup && !mine && sender != chat.peerId) return null
+        val at = (r.millis("at") ?: return null).coerceAtMost(System.currentTimeMillis())
+        val sticker = body.s("sticker").takeIf { it.matches(Regex("[A-Za-z0-9_]{1,56}")) }?.let { "whity:" + it }
+        val drawing = ChatDrawing.decode(body["drawing"]?.toString())
+        val poll = ChatRepository.cleanOptions((body["options"] as? JsonArray)?.map { it.jsonPrimitive.content })
+        val file = prior?.attachment ?: attachment(chat.id, id, sender, body)
+        val kind = when {
+            drawing != null -> ChatRepository.KIND_ART
+            sticker != null -> ChatPayload.KIND_STICKER
+            file != null -> ChatPayload.KIND_FILE
+            poll != null -> ChatPayload.KIND_POLL
+            else -> ChatPayload.KIND_TEXT
+        }
+        val text = body.s(if (poll == null) "text" else "poll").take(ChatPayload.MAX_TEXT).takeIf { it.isNotBlank() }
+        if (kind == ChatPayload.KIND_TEXT && text == null) return null
+        val reactions = (r["reactions"] as? JsonObject).orEmpty().entries.groupBy({ it.value.jsonPrimitive.content }, { it.key })
+        val extra = drawing?.encode() ?: poll?.let { options ->
+            val votes = (r["votes"] as? JsonObject).orEmpty().mapNotNull { (user, value) ->
+                value.jsonPrimitive.content.toIntOrNull()?.takeIf { it in options.indices }?.let { user to listOf(it) }
+            }.toMap()
+            PollState(options, false, votes = votes).encode()
+        }
+        return MessageRow(id, chat.id, mine, sender, kind, text, sticker, body.s("replyId").takeIf { it.length == 36 },
+            prior?.status ?: if (mine) ChatRepository.STATUS_SENT else ChatRepository.STATUS_RECEIVED,
+            r.s("seq").toLongOrNull() ?: prior?.seq ?: 0L, at, r.millis("edited"), false, ChatRepository.encodeReactions(reactions),
+            saved = prior?.saved ?: false, starred = r.flag("pinned"), attachment = file, extra = extra)
+    }
+
+    private fun attachment(chat: String, id: String, sender: String, body: JsonObject): String? {
+        val url = listOf("photo", "art", "audio").map { body.s(it) }.firstOrNull { it.startsWith("data:") } ?: return null
+        val mime = url.substringAfter("data:").substringBefore(';')
+        if (mime !in setOf("image/jpeg","image/png","image/webp","audio/webm","audio/ogg","audio/mp4")) return null
+        val bytes = Base64.getDecoder().decode(url.substringAfter("base64,",""))
+        if (bytes.size !in 1..840000) return null
+        val name = "shared-" + id + "." + mime.substringAfter('/')
+        val file = media.media(name)
+        file.writeBytes(bytes)
+        val meta = Attachment(sender + "/" + chat + "/" + id, "", "", mime, name, bytes.size.toLong())
+        return StoredAttachment(meta, name).encode()
+    }
+}

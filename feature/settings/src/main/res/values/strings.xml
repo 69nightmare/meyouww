@@ -249,8 +249,11 @@
     <string name="backup_remove_failed">Deletion could not finish. Check your connection and try again to remove any remaining copies.</string>
     <string name="web_title">Linked devices</string>
     <string name="web_scan">Link a device</string>
-    <string name="web_hint">Scan the QR code on Meyouww Web with this phone.</string>
+    <string name="web_hint">Open meyouww.vercel.app on your computer and scan the sign-in code. Sign out other sessions in your account to revoke access.</string>
     <string name="web_wait">Waiting for your browser…</string>
+    <string name="web_full_confirm">Only approve if you see %1$s on your own computer at meyouww.vercel.app. This signs the browser into your full account, including private logs, calls and chats. It can stay signed in after your phone goes offline and keep an encrypted copy of your latest 100 messages plus pins per chat.</string>
+    <string name="web_sync">Signing in and copying recent messages…</string>
+    <string name="web_done">Your computer is signed in. You can close the app.</string>
     <string name="web_active">Browser linked for up to one hour. Keep this phone online.</string>
     <string name="web_error">Could not link. Refresh the QR code and try again.</string>
     <string name="web_disconnect">Disconnect</string>

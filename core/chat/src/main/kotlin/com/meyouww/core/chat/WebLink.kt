@@ -1,6 +1,11 @@
 package com.meyouww.core.chat
 
 import android.os.SystemClock
+import com.meyouww.core.data.di.SupabaseProvider
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import com.meyouww.core.data.BackendConfig
 import com.meyouww.core.data.auth.AuthRepository
 import com.meyouww.core.data.auth.SessionState
@@ -36,14 +41,17 @@ import org.json.JSONObject
 sealed interface WebState {
     data object Idle : WebState
     data object Connecting : WebState
-    data class Confirm(val code: String) : WebState
+    data class Confirm(val code: String, val full: Boolean) : WebState
+    data object SigningIn : WebState
+    data object SignedIn : WebState
     data object Active : WebState
     data object Failed : WebState
 }
 
-/** One revocable, in-memory companion. No Supabase user tokens or Signal keys leave Android. */
+/** A web2 approval signs in a separate device. The web1 companion still ends on disconnect. */
 @Singleton
 class WebLink @Inject constructor(
+    private val supabase: SupabaseProvider,
     private val dao: MessageDao,
     private val chat: ChatRepository,
     private val auth: AuthRepository,
@@ -68,7 +76,7 @@ class WebLink @Inject constructor(
                 check(keys.ownerId() == owner)
                 val pairing = WebPairing(qr)
                 withTimeout(60 * 60_000L) { session(owner, pairing, approval) }
-                WebState.Idle
+                if (pairing.full) WebState.SignedIn else WebState.Idle
             } catch (_: Exception) {
                 WebState.Failed
             }
@@ -125,23 +133,76 @@ class WebLink @Inject constructor(
             }
         }
         try {
-            withTimeout(12_000) {
+            val hello = withTimeout(12_000) {
                 pipe.join()
                 val reply = JSONObject(inbox.receive())
                 check(reply.optString("event") == "phx_reply" && reply.getJSONObject("payload").getString("status") == "ok")
                 pipe.send(packet("pair").put("code", pair.code))
-                check(pipe.receive(inbox).getString("type") == "seen")
+                pipe.receive(inbox).also { check(it.getString("type") == "seen") }
             }
+            val proof = hello.optString("challenge")
+            if (pair.full) check(proof.matches(Regex("[a-f0-9]{64}")))
             synchronized(this@WebLink) {
                 check(decision === approval)
-                status.value = WebState.Confirm(pair.code)
+                status.value = WebState.Confirm(pair.code, pair.full)
             }
             withTimeout(pair.expires - System.currentTimeMillis()) { approval.await() }
             check(System.currentTimeMillis() < pair.expires)
             check(auth.currentUserId() == owner && keys.ownerId() == owner)
             synchronized(this@WebLink) {
                 check(decision === approval)
-                status.value = WebState.Active
+                status.value = if (pair.full) WebState.SigningIn else WebState.Active
+            }
+            if (pair.full) {
+                // The browser alone has the proof. No phone credential crosses the relay.
+                check(auth.ensureFreshSession() && auth.currentUserId() == owner)
+                val approvalId = supabase.call("approve_web_login", buildJsonObject {
+                    put("p_challenge", proof)
+                    put("p_owner", owner)
+                }).jsonObject.getValue("ticket").jsonPrimitive.content
+                check(auth.currentUserId() == owner && keys.ownerId() == owner)
+                pipe.send(packet("linked").put("ticket", approvalId).put("owner", owner))
+                withTimeout(60_000) {
+                    while (true) {
+                        val response = pipe.receive(inbox)
+                        when (response.getString("type")) {
+                            "ping" -> pipe.send(packet("pong"))
+                            "accepted" -> break
+                            else -> error("Sign in cancelled")
+                        }
+                    }
+                }
+                // Only the approved browser can now request its own recent, bounded history.
+                val chats = dao.allConversations()
+                pipe.batch("chats", "", chats.map {
+                    JSONObject().put("id", it.id).put("peer", it.peerId).put("group", it.isGroup)
+                })
+                withTimeout(180_000) {
+                    val remaining = chats.associateBy { it.id }.toMutableMap()
+                    while (true) {
+                        val request = pipe.receive(inbox)
+                        lastContact.set(SystemClock.elapsedRealtime())
+                        check(auth.currentUserId() == owner && keys.ownerId() == owner)
+                        when (request.getString("type")) {
+                            "ping" -> pipe.send(packet("pong"))
+                            "bye" -> break
+                            "open" -> {
+                                val id = request.getString("id")
+                                val conv = checkNotNull(remaining.remove(id))
+                                val rows = dao.observeWebWindow(id).first()
+                                pipe.batch("messages", id, rows.map { row ->
+                                    JSONObject().put("id", row.id).put("by", if (row.fromMe) owner else row.senderId)
+                                        .put("at", row.sentAt).put("saved", row.saved).put("starred", row.starred)
+                                        .put("kind", row.kind).put("text", row.text.orEmpty().take(4000))
+                                        .put("sticker", row.sticker.orEmpty().take(80))
+                                }, rows.map { it.id })
+                                check(conv.id == id)
+                            }
+                            else -> error("Unsupported request")
+                        }
+                    }
+                }
+                return@coroutineScope
             }
             lastContact.set(SystemClock.elapsedRealtime())
             pipe.send(packet("linked"))

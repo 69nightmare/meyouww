@@ -191,6 +191,7 @@ class ChatRepository @Inject constructor(
     private val diary: PushDiary,
 ) {
     private val messages = db.messages()
+    private val platform = PlatformSync(db, supabase, keys, media)
     private val mediaLock = Mutex()
     private val pollLock = Mutex()
     private val reminderLock = Mutex()
@@ -445,6 +446,7 @@ class ChatRepository @Inject constructor(
         val target = messages.message(messageId) ?: return@io
         if (target.conversationId != conversationId || target.deleted || target.kind == KIND_SYSTEM) return@io
         messages.setStarred(messageId, starred)
+        messages.conversation(conversationId)?.let { chat -> cleanup.launch { runCatching { platform.pin(chat, messageId, starred) } } }
     }
 
     /** Save (or unsave) a message in the chat; the other person's phone does the same. */
@@ -860,7 +862,19 @@ class ChatRepository @Inject constructor(
             val blockedPeers = mutableSetOf<String>()
             for (row in queue) {
                 if (row.peerId in blockedPeers) continue // keep each chat in order
-                val step = runCatching { deliverOne(row, installation) }.getOrElse { Step.Retry }
+                val native = runCatching { deliverOne(row, installation) }.getOrElse { Step.Retry }
+                val step = when (native) {
+                    is Step.Sent -> {
+                        // A browser copy is never allowed to undo successful Signal delivery.
+                        runCatching { platform.send(row, installation, signalDelivered = true) }
+                        native
+                    }
+                    Step.PeerNotReady -> {
+                        val seq = runCatching { platform.send(row, installation, signalDelivered = false) }.getOrNull()
+                        if (seq != null) Step.Sent(seq) else native
+                    }
+                    else -> native
+                }
                 when (step) {
                     is Step.Sent -> {
                         messages.setStatus(row.messageId, STATUS_SENT, step.seq)
@@ -1185,6 +1199,16 @@ class ChatRepository @Inject constructor(
                     }
                     if (raw.size < BATCH) break
                 }
+                // Use the same Room database, timeline, worker and notification path on both clients.
+                try {
+                    platform.receive(installation, notices) { peer, id, group ->
+                        if (!group) conversationFor(peer, id)
+                        else messages.conversation(id) ?: ConversationRow(
+                            id, id, "", null, null, false, 0L, 0, false, isGroup = true,
+                        ).also { messages.putConversation(it); groupsStale = true }
+                    }
+                } catch (e: CancellationException) { throw e }
+                  catch (_: Exception) { /* Keep Signal working during a platform rollout or outage. */ }
                 // Prekeys were used up: publish more. A friend's message may also unblock my queue.
                 if (usedPreKey) keys.ensure()
                 if (groupsStale) {

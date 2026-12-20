@@ -36,8 +36,10 @@ internal fun WebLinkSettings(viewModel: WebLinkViewModel = hiltViewModel()) {
     val state by link.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var failed by remember { mutableStateOf(false) }
-    val busy = state is WebState.Active || state is WebState.Connecting || state is WebState.Confirm
+    val busy = state is WebState.SigningIn || state is WebState.Active || state is WebState.Connecting || state is WebState.Confirm
     val hint = when {
+        state is WebState.SigningIn -> R.string.web_sync
+        state is WebState.SignedIn -> R.string.web_done
         state is WebState.Active -> R.string.web_active
         busy -> R.string.web_wait
         failed || state is WebState.Failed -> R.string.web_error
@@ -67,7 +69,7 @@ internal fun WebLinkSettings(viewModel: WebLinkViewModel = hiltViewModel()) {
         AlertDialog(
             onDismissRequest = link::disconnect,
             title = { Text(stringResource(R.string.web_confirm_title)) },
-            text = { Text(stringResource(R.string.web_confirm, request.code)) },
+            text = { Text(stringResource(if (request.full) R.string.web_full_confirm else R.string.web_confirm, request.code)) },
             confirmButton = { TextButton(onClick = link::approve) { Text(stringResource(R.string.web_allow)) } },
             dismissButton = { TextButton(onClick = link::disconnect) { Text(stringResource(android.R.string.cancel)) } },
         )
