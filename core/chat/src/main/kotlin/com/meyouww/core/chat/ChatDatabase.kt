@@ -218,8 +218,40 @@ interface CryptoDao {
 @Entity(tableName = "drawing_removals", primaryKeys = ["conversationId", "messageId"])
 data class DrawingRemoval(val conversationId: String, val messageId: String)
 
+/** A narrow projection. Files, private paths, keys, reply bodies and art stay on the phone. */
+data class WebMessage(
+    val id: String,
+    val fromMe: Boolean,
+    val kind: String,
+    val text: String?,
+    val status: String,
+    val sentAt: Long,
+    val saved: Boolean,
+    val starred: Boolean,
+    val senderId: String,
+    val editedAt: Long?,
+    val sticker: String?,
+)
+
 @Dao
 interface MessageDao {
+    // Same order as observeMessages, with a deterministic tie-break. The outer predicate
+    // adds older pins exactly once. Pinning a conversation never exports its full history.
+    @Query(
+        """
+        SELECT id, fromMe, kind, text, status, sentAt, saved, starred, senderId, editedAt, sticker
+        FROM messages
+        WHERE conversationId = :conversationId AND deleted = 0 AND kind != 'hidden_art'
+        AND (saved = 1 OR starred = 1 OR id IN (
+            SELECT id FROM messages
+            WHERE conversationId = :conversationId AND deleted = 0 AND kind != 'hidden_art'
+            ORDER BY (seq IS NULL) DESC, seq DESC, sentAt DESC, id DESC LIMIT 100
+        ))
+        ORDER BY (seq IS NULL), seq, sentAt, id
+        """,
+    )
+    fun observeWebWindow(conversationId: String): Flow<List<WebMessage>>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun rememberRemoval(row: DrawingRemoval)
 

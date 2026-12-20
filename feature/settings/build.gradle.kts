@@ -32,6 +32,7 @@ dependencies {
     implementation(project(":core:chat"))
     implementation(project(":core:alarm"))
 
+    implementation(libs.play.services.code.scanner)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

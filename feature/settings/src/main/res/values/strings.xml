@@ -247,4 +247,14 @@
     <string name="backup_remove_confirm">Permanently delete the meyouww chat backup and backed-up media in %1$s’s Google Drive? This also turns off nightly backups on this phone. Local chats stay on your phone.</string>
     <string name="backup_removed">Drive backup deleted.</string>
     <string name="backup_remove_failed">Deletion could not finish. Check your connection and try again to remove any remaining copies.</string>
+    <string name="web_title">Linked devices</string>
+    <string name="web_scan">Link a device</string>
+    <string name="web_hint">Scan the QR code on Meyouww Web with this phone.</string>
+    <string name="web_wait">Waiting for your browser…</string>
+    <string name="web_active">Browser linked for up to one hour. Keep this phone online.</string>
+    <string name="web_error">Could not link. Refresh the QR code and try again.</string>
+    <string name="web_disconnect">Disconnect</string>
+    <string name="web_confirm_title">Link this browser?</string>
+    <string name="web_confirm">Check that %1$s appears on your own computer. Only approve a link you started. This browser can read the last 100 messages and all saved and starred messages per chat, send texts and change stars.</string>
+    <string name="web_allow">Link browser</string>
 </resources>

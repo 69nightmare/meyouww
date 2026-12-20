@@ -1,0 +1,281 @@
+package com.meyouww.core.chat
+
+import android.os.SystemClock
+import com.meyouww.core.data.BackendConfig
+import com.meyouww.core.data.auth.AuthRepository
+import com.meyouww.core.data.auth.SessionState
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONArray
+import org.json.JSONObject
+
+sealed interface WebState {
+    data object Idle : WebState
+    data object Connecting : WebState
+    data class Confirm(val code: String) : WebState
+    data object Active : WebState
+    data object Failed : WebState
+}
+
+/** One revocable, in-memory companion. No Supabase user tokens or Signal keys leave Android. */
+@Singleton
+class WebLink @Inject constructor(
+    private val dao: MessageDao,
+    private val chat: ChatRepository,
+    private val auth: AuthRepository,
+    private val keys: KeyManager,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val status = MutableStateFlow<WebState>(WebState.Idle)
+    val state = status.asStateFlow()
+    private val client by lazy { OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build() }
+    private var job: Job? = null
+    private var decision: CompletableDeferred<Boolean>? = null
+
+    @Synchronized
+    fun start(qr: String) {
+        if (job?.isActive == true) return
+        val approval = CompletableDeferred<Boolean>()
+        decision = approval
+        status.value = WebState.Connecting
+        job = scope.launch {
+            val result = try {
+                val owner = checkNotNull(auth.currentUserId())
+                check(keys.ownerId() == owner)
+                val pairing = WebPairing(qr)
+                withTimeout(60 * 60_000L) { session(owner, pairing, approval) }
+                WebState.Idle
+            } catch (_: Exception) {
+                WebState.Failed
+            }
+            synchronized(this@WebLink) {
+                if (decision === approval) {
+                    decision = null
+                    status.value = result
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    fun approve() {
+        if (status.value is WebState.Confirm) decision?.complete(true)
+    }
+
+    @Synchronized
+    fun disconnect() {
+        decision = null
+        job?.cancel()
+        status.value = WebState.Idle
+    }
+
+    private suspend fun session(owner: String, pair: WebPairing, approval: CompletableDeferred<Boolean>) = coroutineScope {
+        val inbox = Channel<String>(64)
+        val socket = client.newWebSocket(
+            Request.Builder().url(BackendConfig.supabaseUrl.trimEnd('/') +
+                "/realtime/v1/websocket?vsn=1.0.0&apikey=" + BackendConfig.supabasePublishableKey).build(),
+            object : WebSocketListener() {
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    if (text.length > 64_000 || inbox.trySend(text).isFailure) inbox.close()
+                }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { inbox.close() }
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { inbox.close() }
+            },
+        )
+        val pipe = WebPipe(socket, pair)
+        val guard = launch {
+            auth.sessionState.first { it !is SessionState.SignedIn || it.userId != owner }
+            error("Account changed")
+        }
+        var listing: Job? = null
+        var window: Job? = null
+        var selected = ""
+        val visible = AtomicReference<Set<String>>(emptySet())
+        val lastContact = AtomicLong(SystemClock.elapsedRealtime())
+        val watchdog = launch {
+            while (isActive) {
+                delay(10_000)
+                check(SystemClock.elapsedRealtime() - lastContact.get() < 40_000)
+                check(auth.currentUserId() == owner && keys.ownerId() == owner)
+                pipe.heartbeat()
+            }
+        }
+        try {
+            withTimeout(12_000) {
+                pipe.join()
+                val reply = JSONObject(inbox.receive())
+                check(reply.optString("event") == "phx_reply" && reply.getJSONObject("payload").getString("status") == "ok")
+                pipe.send(packet("pair").put("code", pair.code))
+                check(pipe.receive(inbox).getString("type") == "seen")
+            }
+            synchronized(this@WebLink) {
+                check(decision === approval)
+                status.value = WebState.Confirm(pair.code)
+            }
+            withTimeout(pair.expires - System.currentTimeMillis()) { approval.await() }
+            check(System.currentTimeMillis() < pair.expires)
+            check(auth.currentUserId() == owner && keys.ownerId() == owner)
+            synchronized(this@WebLink) {
+                check(decision === approval)
+                status.value = WebState.Active
+            }
+            lastContact.set(SystemClock.elapsedRealtime())
+            pipe.send(packet("linked"))
+            listing = launch {
+                chat.conversations().distinctUntilChanged().collect { chats ->
+                    check(auth.currentUserId() == owner && keys.ownerId() == owner)
+                    val rows = chats.map {
+                        JSONObject().put("id", it.id).put("name", it.peerName.take(100))
+                            .put("group", it.isGroup).put("pinned", it.pinned)
+                            .put("unread", it.unread).put("at", it.lastAt)
+                            .put("kind", it.lastKind.orEmpty())
+                    }
+                    pipe.batch("chats", "", rows)
+                }
+            }
+            while (true) {
+                val msg = pipe.receive(inbox)
+                lastContact.set(SystemClock.elapsedRealtime())
+                check(auth.currentUserId() == owner && keys.ownerId() == owner)
+                val id = msg.optString("id")
+                when (msg.getString("type")) {
+                    "bye" -> break
+                    "ping" -> pipe.send(packet("pong"))
+                    "open" -> {
+                        window?.cancelAndJoin()
+                        visible.set(emptySet())
+                        selected = ""
+                        val conversation = dao.conversation(id)
+                        if (conversation == null) {
+                            pipe.send(packet("unavailable").put("id", id))
+                            continue
+                        }
+                        selected = id
+                        window = launch {
+                            var previous = emptyMap<String, WebMessage>()
+                            dao.observeWebWindow(id).distinctUntilChanged().collect { rows ->
+                                check(auth.currentUserId() == owner && keys.ownerId() == owner)
+                                val names = if (conversation.isGroup) chat.memberNames(id) else emptyMap()
+                                val changed = rows.filter { previous[it.id] != it }.map { row ->
+                                    JSONObject().put("id", row.id).put("mine", row.fromMe)
+                                        .put("kind", row.kind).put("text", row.text.orEmpty().take(4000))
+                                        .put("at", row.sentAt).put("status", row.status)
+                                        .put("saved", row.saved).put("starred", row.starred)
+                                        .put("edited", row.editedAt != null)
+                                        .put("sticker", row.sticker.orEmpty().take(80))
+                                        .put("author", names[row.senderId].orEmpty().take(100))
+                                }
+                                previous = rows.associateBy { it.id }
+                                visible.set(previous.keys)
+                                pipe.batch("messages", id, changed, previous.keys.toList())
+                            }
+                        }
+                    }
+                    "close" -> {
+                        window?.cancelAndJoin()
+                        selected = ""
+                        visible.set(emptySet())
+                    }
+                    "send" -> {
+                        val text = msg.optString("text")
+                        val ok = id.isNotEmpty() && id == selected && text.isNotBlank() &&
+                            text.length <= 4000 && chat.sendText(id, text) != null
+                        pipe.send(packet("sent").put("ok", ok).put("id", id))
+                    }
+                    "star" -> {
+                        val target = msg.getString("target")
+                        if (selected == id && target in visible.get()) chat.setStarred(id, target, msg.getBoolean("starred"))
+                    }
+                    else -> error("Unsupported request")
+                }
+            }
+        } finally {
+            guard.cancel()
+            watchdog.cancel()
+            listing?.cancel()
+            window?.cancel()
+            runCatching { pipe.send(packet("bye")) }
+            socket.close(1000, null)
+            inbox.cancel()
+        }
+    }
+}
+
+private fun packet(type: String) = JSONObject().put("type", type)
+
+/** Realtime v1 broadcast, with ordering and authentication above the transport. */
+private class WebPipe(private val socket: WebSocket, private val pair: WebPairing) {
+    private var ref = 0
+
+    @Synchronized
+    private fun push(event: String, data: JSONObject, topic: String = pair.topic) {
+        val wire = JSONObject().put("topic", topic).put("event", event).put("ref", (++ref).toString())
+            .put("join_ref", "1").put("payload", data)
+        check(socket.send(wire.toString()))
+    }
+
+    fun join() {
+        val config = JSONObject().put("broadcast", JSONObject().put("self", false).put("ack", false))
+            .put("presence", JSONObject().put("enabled", false)).put("private", false)
+        push("phx_join", JSONObject().put("config", config))
+    }
+
+    fun heartbeat() = push("heartbeat", JSONObject(), "phoenix")
+
+    @Synchronized
+    fun send(message: JSONObject) {
+        val frame = pair.seal(message.toString())
+        val data = JSONObject().put("n", frame.number).put("iv", frame.iv).put("body", frame.ciphertext)
+        if (frame.number == 1L) data.put("key", pair.publicKey)
+        push("broadcast", JSONObject().put("type", "broadcast").put("event", "phone").put("payload", data))
+    }
+
+    // Stream only changed rows. The ordered ID list evicts anything no longer in the window.
+    suspend fun batch(type: String, id: String, rows: List<JSONObject>, order: List<String>? = null) {
+        for (chunk in rows.chunked(8)) {
+            send(packet(type).put("id", id).put("rows", JSONArray(chunk)))
+            if (rows.size > 80) delay(20)
+        }
+        if (order != null) for (ids in order.chunked(500)) {
+            send(packet(type).put("id", id).put("order", JSONArray(ids)))
+        }
+        send(packet(type).put("id", id).put("end", true))
+    }
+
+    suspend fun receive(inbox: Channel<String>): JSONObject {
+        while (true) {
+            val wire = JSONObject(inbox.receive())
+            if (wire.optString("event") == "phx_reply") continue
+            check(wire.optString("topic") == pair.topic && wire.getString("event") == "broadcast")
+            val payload = wire.getJSONObject("payload")
+            check(payload.getString("event") == "web")
+            val data = payload.getJSONObject("payload")
+            val frame = WebPairing.Frame(data.getLong("n"), data.getString("iv"), data.getString("body"))
+            return JSONObject(pair.open(frame))
+        }
+    }
+}

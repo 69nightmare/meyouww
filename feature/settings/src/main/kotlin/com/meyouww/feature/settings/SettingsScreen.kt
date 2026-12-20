@@ -359,6 +359,7 @@ fun SettingsScreen(
 
     CrayonScreen(title = stringResource(R.string.settings_title), onBack = onBack) {
         com.meyouww.core.calls.CallSettings()
+        WebLinkSettings()
         if (crayon.living) {
             // You, on the sky: your coin, name and ID, and Edit.
             profile?.let {
