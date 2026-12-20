@@ -9,9 +9,9 @@ const read = file => readFileSync(new URL('../web/' + file, import.meta.url), 'u
 const qrcode = createRequire(import.meta.url)('../web/vendor/qrcode.js')
 
 test('static page references local assets and has matching controls', () => {
-  const html = read('index.html')
+  const html = read('phone.html')
   for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
-    if (!file.startsWith('https:')) assert.ok(read(file).length)
+    if (file !== '/' && !file.startsWith('https:')) assert.ok(read(file).length)
   }
   for (const [,id] of read('app.mjs').matchAll(/\$\('([^']+)'\)/g)) assert.ok(html.includes('id="'+id+'"'), id)
   assert.doesNotMatch(read('app.mjs')+read('link.mjs'),/innerHTML|localStorage|sessionStorage|indexedDB|service_role/)
@@ -155,4 +155,30 @@ test('public broadcast carries the browser handshake end to end', {
   t.after(()=>{link.close();socket?.close()})
   await result.promise
   await link.logout()
+})
+
+import {generate,seal,openBox} from '../web/boxes.mjs'
+test('browser envelopes open separately for each participating device',async()=>{
+  const alice=await generate(),bob=await generate()
+  assert.equal(alice.secret.extractable,false)
+  const id=crypto.randomUUID(),by=crypto.randomUUID()
+  const content={text:'A little hello',reply:'Hi',art:'🖼'}
+  const payload=await seal(content,id,by,[alice,bob])
+  assert.ok(!JSON.stringify(payload).includes(content.text))
+  assert.equal(payload.iv.length,16)
+  for(const k of [alice,bob]){
+    const row={...payload,key:payload.keys[k.device],id,by}
+    assert.deepEqual(await openBox(row,k.secret),content)
+  }
+})
+test('all web module imports resolve and required static files are present',()=>{
+ const html=read('index.html')
+ for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
+  if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
+ }
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','mascot']){
+  const js=read(m+'.mjs')
+  for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
+  assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)
+ }
 })

@@ -1,0 +1,83 @@
+// Runs on CI against the local build. No account or production chat data is used.
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+const p=await browser.newPage()
+const errors=[]
+const uid='11111111-1111-4111-8111-111111111111'
+const me={id:uid,display_name:'Sample',username:'sample',is_adult:true}
+let identity,rows=[],periods=[],adult=false,username=null
+p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
+await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(){},renderButton(el){el.textContent="Continue with Google"}}}}'}))
+await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v0.37.0',assets:[{name:'meyouww-v0.37.0.apk'}]}}))
+await p.route('https://*.supabase.co/**',async route=>{
+ const r=route.request(),name=new URL(r.url()).pathname.split('/').pop(),args=r.postDataJSON()||{}
+ let json=[]
+ switch(name){
+  case 'verify':json={user:me,access_token:'fixture',refresh_token:'test',expires_in:3600};break
+  case 'profiles':json=[{...me,is_adult:adult,username}];break
+  case 'complete_age_gate':adult=true;json={status:'ok'};break
+  case 'claim_username':username=args.p_username;json={status:'ok'};break
+  case 'web_chat':
+    if(args.op==='enroll')identity={...args.arg,owner:uid}
+    if(args.op==='keys')json=[identity]
+    if(args.op==='send'){
+     const {id,payload}=args.arg
+     rows.push({id,...payload,key:payload.keys[identity.device],by:uid,at:new Date(),votes:{},reactions:{}})
+    }
+    if(args.op==='pin')rows.find(r=>r.id===args.arg.id).pinned=true
+    if(args.op==='read')json={rows,stamp:'rows'+rows.length}
+    break
+  case 'cycle_get':json={mine:true,cycle_days:28,period_days:5,days:periods};break
+  case 'cycle_mark':periods=[{day:args.p_days[0]}];json={status:'ok'};break
+  case 'list_friend_requests':json={incoming:[],outgoing:[]};break
+  case 'web_timezone':json='UTC';break
+  case 'call_command':json={state:'unavailable',items:[]};break
+  case 'unread_activity_count':json=0;break
+ }
+ await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}})
+})
+p.setDefaultTimeout(8000)
+const widths=[1366,390,320]
+async function fit(label){
+ for(const width of widths){
+  await p.setViewportSize({width,height:800})
+  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page,.entry,#auth,.thread,.month')].map(e=>e.scrollWidth-e.clientWidth)))
+  assert.ok(extra<=1,label+' at '+width+' overflows '+extra+' px')
+ }
+ await p.setViewportSize({width:1280,height:840})
+ console.log(label+' fits')
+}
+const click=q=>p.locator(q).first().click()
+await p.goto('http://127.0.0.1:4173/')
+await p.waitForSelector('[type=email]')
+await p.evaluate(()=>document.fonts.ready)
+await fit('Login')
+await click('#pet');await p.waitForSelector('#getapp canvas');await click('#getapp button')
+await p.fill('[type=email]','sample@example.invalid');await click('#auth .switch');await click('#auth .primary')
+await p.fill('[name=code]','123456');await click('#auth .primary')
+await p.fill('[name=year]','1990');await click('#auth input[type=checkbox]');await click('#auth .primary')
+await p.fill('[name=display]','Sample');await p.fill('[name=user]','sample');await click('#auth .primary')
+await p.waitForSelector('.spread');await p.reload();await p.waitForSelector('.spread')
+await fit('Today')
+for(const name of ['people','calendar','alarms','calls','settings','inbox','cycle','draw','chat']){
+ await click('#rail [data-act='+name+']')
+ await p.waitForSelector('#page .heading')
+ assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
+ if(name==='cycle'){await click('.month .today');await p.waitForSelector('.period')}
+ if(name==='chat'){
+  await click('.threads .contact')
+  await p.fill('textarea','hello from web');await click('.composer .primary')
+  await p.waitForSelector('.words');await click('.bubble .icon');await click('[data-act=pin]')
+  await p.waitForSelector('text=You · Pinned')
+  await click('[data-act=ink]')
+  const b=await p.locator('.drawing canvas').boundingBox()
+  await p.mouse.move(b.x+40,b.y+40);await p.mouse.down();await p.mouse.move(b.x+88,b.y+66,{steps:10});await p.mouse.up()
+  await click('.brushes [data-act=send]');await p.waitForSelector('.layer')
+ }
+ await fit(name)
+}
+assert.deepEqual(errors,[])
+console.log('Sign-up, storage, cycle mark, encrypted note, pin and on-chat drawing passed')
+}finally{await browser.close()}

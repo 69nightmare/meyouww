@@ -1,0 +1,26 @@
+name: Web app checks
+on:
+  push:
+    branches: ['codex/web-studio', release]
+    paths: ['web/**','scripts/test_web*','.github/workflows/web-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: |
+          python3 scripts/test_web_window.py
+          for module in web/*.mjs; do node --check "$module"; done
+          node --test scripts/test_web.mjs
+      - name: Test the sign-in page and workspace with local fixtures
+        run: |
+          npm install --no-save --ignore-scripts --no-audit playwright@1.56.1
+          python3 -m http.server 4173 --bind 127.0.0.1 -d web >/dev/null 2>&1 &
+          node scripts/test_web_ui.mjs
