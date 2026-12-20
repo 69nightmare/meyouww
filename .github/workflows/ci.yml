@@ -14,6 +14,21 @@ permissions:
   contents: read
 
 jobs:
+  web:
+    name: Web linking and bounded chat history
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 scripts/test_web_window.py
+      - run: node --check web/app.mjs
+      - run: node --test scripts/test_web.mjs
+        env:
+          MEYOUWW_TEST_RELAY: ${{ github.event_name == 'push' && github.ref_name == 'phase-web-link' && '1' || '0' }}
+
   android:
     name: Android (unit tests, lint, debug APK)
     runs-on: ubuntu-latest

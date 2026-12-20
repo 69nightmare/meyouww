@@ -119,7 +119,7 @@ class WebLink @Inject constructor(
         val watchdog = launch {
             while (isActive) {
                 delay(10_000)
-                check(SystemClock.elapsedRealtime() - lastContact.get() < 40_000)
+                if (approval.isCompleted) check(SystemClock.elapsedRealtime() - lastContact.get() < 40_000)
                 check(auth.currentUserId() == owner && keys.ownerId() == owner)
                 pipe.heartbeat()
             }

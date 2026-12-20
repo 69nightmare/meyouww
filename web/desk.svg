@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" fill="none" stroke="#4b3854" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+ <defs>
+  <path id="shine" d="M0-15Q2-1 12 0 2 1 0 15-2 1-12 0-2-1 0-15Z" fill="#ffe894"/>
+  <path id="petal" d="M0 0C-27 0-22-22 -8-15 -16-34 9-37 10-18 25-31 35-9 16-5 37 2 18 22 8 7 7 26-15 21-5 4Z" fill="#fffdf7"/>
+ </defs>
+ <ellipse cx="232" cy="271" rx="167" ry="11" stroke="none" fill="#9981bd" opacity=".28"/>
+ <g transform="rotate(-11 92 93)">
+  <path d="M90 109C60 122 39 108 40 85 39 65 58 54 81 57S116 75 107 98L114 117Z" fill="#fffef8"/>
+  <g fill="#795c9e" stroke="none"><circle cx="57" cy="85" r="4"/><circle cx="74" cy="84" r="4"/><circle cx="91" cy="84" r="4"/></g>
+ </g>
+ <g transform="rotate(12 390 66)">
+  <path d="M369 17Q413 6 431 36T410 87Q394 96 381 91L354 105 359 82C330 62 341 25 369 17Z" fill="#ffa1b3"/>
+  <path d="M387 74C380 68 355 55 367 43Q377 34 386 46 397 31 405 41C417 53 396 67 387 74Z" fill="#fffcf5" stroke-width="2.6"/>
+ </g>
+ <path d="M130 46l-8-15m20 8-1-13M116 55l-12-6m221 2 5-10m-14 3 2-13" stroke="#725688" stroke-width="4"/>
+ <use href="#shine" transform="translate(62 166) scale(1.15)"/><use href="#shine" transform="translate(415 139) scale(.9)"/>
+ <use href="#shine" transform="translate(434 117) scale(.48)"/><use href="#shine" transform="translate(40 143) scale(.58)"/>
+ <g transform="rotate(-1 235 210)">
+  <path d="M121 255 101 165Q98 152 114 151L351 151Q367 151 364 166L346 255Z" fill="#c4a7f7"/>
+  <path d="M109 169Q108 159 119 159H339" stroke="#f3e9ff"/>
+  <path d="M93 249H382Q386 268 365 269H109Q88 268 93 249Z" fill="#9879cf"/>
+  <path d="M208 250Q210 257 215 257H254Q260 257 261 250" stroke-width="2.5"/>
+  <path d="M234 225Q199 203 215 191 225 184 234 196 243 183 254 191 270 205 234 225Z" fill="#fff9ef" stroke="#fff9ef" stroke-width="7"/>
+  <path d="M234 225Q199 203 215 191 225 184 234 196 243 183 254 191 270 205 234 225Z" fill="#ff91aa" stroke-width="2.6"/>
+  <path d="m312 179 6 7m-7 0 6-8m17 10 2 4m-3-1 4-2" stroke="#76568f"/>
+ </g>
+ <g transform="translate(92 236) rotate(-25)"><use href="#petal"/><circle cx="3" cy="-5" r="8" fill="#ffdb75"/></g>
+ <g transform="translate(400 244) rotate(10)">
+  <path d="M21-29C56-37 48 2 24-5" stroke-width="7"/><path d="M-30-36H28L23 6Q19 16 -12 14 -26 13-26 5Z" fill="#a8e3ca"/>
+  <path d="M-12-20q2 5 4 0m10 0q2 5 4 0m-14 8q5 6 10 0M-9-49q10-6 2-13m13 13q10-6 3-15" stroke-width="2.5"/>
+ </g>
+</svg>
