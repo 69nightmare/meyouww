@@ -197,7 +197,20 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.36.3 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.37.0 ]]; then
+          cat > notes.md <<'NOTES'
+          ### Meyouww Web
+
+          - Open [Meyouww Web](https://meyouww-web.vercel.app) on your computer. On Android, go to **Settings → Linked devices → Link a device**. Scan the QR code and approve only if the six digits match.
+          - View the latest 100 visible messages per chat, plus older saved and starred messages. Send texts and star messages from your browser. Files and drawings stay on your phone.
+          - Keep your phone online and the app running. Disconnect from either device. The link lasts up to an hour.
+
+          Back up your chats and install **meyouww-v0.37.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.37.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.37.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.36.3 ]]; then
           cat > notes.md <<'NOTES'
           ### Lock-screen alarms
 

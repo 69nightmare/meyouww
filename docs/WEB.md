@@ -1,8 +1,10 @@
 # Meyouww Web
 
+[Open Meyouww Web](https://meyouww-web.vercel.app) with Android v0.37.0 or newer.
+
 [Deploy the web folder to Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2F69nightmare%2Fmeyouww%2Ftree%2Fphase-web-link%2Fweb&project-name=meyouww-web&repository-name=meyouww-web)
 
-The Android build and the web client must both include this change. Open the HTTPS site on a trusted computer. In Android go to **Settings → Linked devices → Link a device**. Scan the web QR and compare all six digits before approving. Disconnect from either screen. If you are using the debug APK, it has separate app data from the release app. A debug build will not have the production app's chat history. Do not replace or uninstall a working production install to try this out.
+The Android build and the web client must both include this change. Open the HTTPS site on a trusted computer. In Android go to **Settings → Linked devices → Link a device**. Scan the web QR and compare all six digits before approving. Disconnect from either screen. The debug APK uses a different signing key. It cannot update a production installation. Do not replace or uninstall a working production install to try this out.
 
 ## Hosting
 

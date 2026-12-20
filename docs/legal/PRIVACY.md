@@ -1,6 +1,6 @@
 # Meyouww privacy notice
 
-Updated 13 December 2026. Meyouww is an Android app for adults to chat, share plans, and choose what friends or partners may do on their phones. This notice covers the GitHub test app and the production app. Features and controls depend on the installed version.
+Updated 20 December 2026. Meyouww is an Android app for adults to chat, share plans, and choose what friends or partners may do on their phones. This notice covers the GitHub test app and the production app. Features and controls depend on the installed version.
 
 ## Your information and who receives it
 
@@ -10,6 +10,7 @@ Updated 13 December 2026. Meyouww is an Android app for adults to chat, share pl
 | Private and group chats | Text, voice messages recorded when you press record, stickers, drawings, files, replies and reactions are encrypted for recipient devices. Microphone permission enables voice recording. | The server handles encrypted envelopes, attachment ciphertext, delivery timing, approximate sizes, device identifiers, conversation and group membership. Participants can read, save or export the content they receive. |
 | Voice and video calls | The microphone, optional camera and screen capture send live audio, video and shared content to participants. Meyouww does not record calls. Participants can capture what they receive. Screen sharing can expose notifications and other apps. | WebRTC encrypts media in transit. Direct connections can reveal your IP address to participants. Cloudflare helps establish connections and can relay encrypted media, seeing network addresses, timing and traffic volume. Calls rely on trusted signaling and do not use chat safety numbers. |
 | Call history and setup | Supabase processes room and participant IDs, call type, status, timestamps and temporary connection details. Call history and duration statistics use these records. | People in the call can see participants. Firebase Cloud Messaging carries a room ID and invitation or cancellation event. Supabase keeps call history separately from chat messages. |
+| Linked browser (optional) | Scanning and confirming a code lets one browser see chat names and activity, send texts, change stars and view the latest 100 visible messages per opened chat plus older saved and starred messages. | Vercel serves the site. Supabase relays encrypted updates. Both services can receive connection details such as IP address and timing. The browser holds chats in memory. Anyone with access to that browser during the session can read and send messages. |
 | Chat backups | If enabled, your phone encrypts chat history and optional media and sends it to a private app folder in your Google Drive. Supabase stores your account recovery key. | Restore needs access to your meyouww account and the relevant Drive account. Media already uploaded can remain after you turn off future uploads. |
 | Wallpapers and doodles sent as wallpapers | The image, sender, recipient, delivery status, history and reactions support remote wallpaper changes and undo. | Supabase stores the image behind access controls. The service can read wallpaper images. A phone may keep a history or undo copy and its currently applied wallpaper. |
 | Friends, presence and partners | Friendship and partner labels, membership, invitations, blocks, last seen, typing and whether a shared conversation is open support social features. | Eligible friends see presence. When two women become partners, the inviter’s existing boyfriend, if eligible, is notified after acceptance. That activity identifies the inviter. |
@@ -22,6 +23,8 @@ Updated 13 December 2026. Meyouww is an Android app for adults to chat, share pl
 Meyouww uses app-private storage, an encrypted chat database and an encrypted sign-in session. Received attachments may be decrypted to files in app-private storage. Sending a file to another app or saving it to a shared folder creates another copy. A recipient's phone, an unlocked device, a notification or an exported copy can reveal content. Chat end-to-end encryption does not extend to every feature in this notice.
 
 ## Retention and your controls
+
+End a web session in **Settings → Linked devices → Disconnect** or log out in the browser. A link lasts up to one hour. Copies someone makes during the session can remain after it ends.
 
 The chat service removes ciphertext that the receiving phone acknowledges. Database cleanup targets undelivered envelopes older than seven days. Remote media has additional cleanup after delivery or expiry. Cleanup and offline devices can delay removal. Account, relationship and calendar records support ongoing features. Turning off an upload or a notification does not itself erase existing copies.
 
