@@ -93,7 +93,7 @@ form,.stack{display:grid;gap:16px;align-content:start}
 .garden em:after,.heading h1:after{position:absolute;content:"";bottom:-.03em;height:.16em;left:-1%;width:103%;background:var(--tangerine);clip-path:polygon(0 38%,19% 12%,68% 0,94% 12%,99% 30%,95% 47%,100% 72%,62% 56%,20% 85%,4% 100%);z-index:-1}
 .garden em:after{bottom:.01em;height:.23em;background:var(--sun);transform:rotate(-2deg)}
 .garden p{color:var(--ink);margin-top:20px;font-size:clamp(16px,3.6cqw,20px);max-width:34ch;text-wrap:balance;font-weight:700}
-.mascot{position:absolute;width:min(78%,540px);height:54%;bottom:3%;left:50%;transform:translateX(-50%);display:grid;place-items:center}
+.mascot{position:absolute;width:min(78%,540px);aspect-ratio:56/45;max-height:54%;bottom:3%;left:50%;transform:translateX(-50%);display:grid;place-items:center}
 #pet{height:100%;width:100%;position:absolute;inset:0;padding:0;background:none;border:0;z-index:1}
 #pet:before{content:"";position:absolute;bottom:3%;width:55%;height:9%;border-radius:50%;background:#50683632;z-index:-1}
 #pet canvas,#backup{height:100%;width:100%;object-fit:contain;position:absolute;bottom:0;object-position:center bottom}
@@ -131,7 +131,7 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
  .garden p,.scribble{display:none}
  .garden:before{inset:40% 0 -8%}
  .garden:after{width:15%;height:26%;top:44%;right:45%}
- .mascot{width:50%;height:94%;left:auto;right:0;transform:none}
+ .mascot{width:50%;height:94%;max-height:none;aspect-ratio:auto;left:auto;right:0;transform:none}
  .entry{padding:24px}#auth h2{font-size:30px}
  footer{justify-content:center;gap:4px 12px}
 }
@@ -151,7 +151,7 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 #rail button[data-act=menu]{display:none}
 #rail .account{margin-top:auto;white-space:normal;text-align:start;padding:12px 8px;gap:10px;flex:none}
 .account small,.account strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.account .avatar{background:var(--mint)}
+#rail .account .avatar{background:var(--mint)}
 .more-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .more-tools button{padding:16px 4px;display:grid;justify-items:center}
 .more-tools [aria-current]{color:var(--berry);background:var(--rose)}
@@ -274,7 +274,10 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .simple .stamp{margin-left:auto;align-self:end}
 .simple .stamp small{font-variant-numeric:tabular-nums}
 .stamp .icon svg{width:16px}
-#workspace:has(.chats)~#toast{bottom:auto;top:max(10px,env(safe-area-inset-top))}
+.sync-notice{background:var(--sage);color:var(--pine);text-align:center;padding:8px 12px;font-size:14px;font-weight:750;flex:none}
+#workspace:has(.chats)~#toast{bottom:calc(96px + env(safe-area-inset-bottom))}
+.compose-field textarea:focus-visible{outline:none}
+.compose-field:has(textarea:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
 .thread{position:relative}
 .thread .latest{position:absolute;bottom:104px;right:20px;background:var(--white);border:1px solid var(--line);border-radius:50%;box-shadow:var(--lift);z-index:3}
 .thread .latest:hover{background:var(--rose)}

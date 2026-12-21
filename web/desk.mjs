@@ -56,11 +56,22 @@ function mini(){
   localStorage.setItem(pref,Date.now());hint.hidden=false;setTimeout(()=>hint.hidden=true,9000)}
  setTimeout(remindMe,90000);setInterval(remindMe,600000)
 }
-function afterSync(report,preferred){
+async function afterSync(report,preferred){
  const {count,chats,partial,latest}=report
  const copied=count+' message'+(count===1?'':'s')+' in '+chats+' chat'+(chats===1?'':'s')
- note(partial?'Sync stopped after '+copied+'. Sync again to finish.':count?'Synced '+copied+'.':'No messages found on the phone for this account.')
- return go('chat',preferred||latest)
+ const destination=preferred||latest
+ const nextRoute=route+1
+ await go('chat',destination)
+ if(nextRoute!==route)return
+ const status=partial?'Sync stopped after '+copied+'. Sync again to finish.':count?'Synced '+copied+'.':'No messages found on the phone for this account.'
+ const header=$(destination?'.thread header':'.threads header',page)
+ if(!header)return note(status)
+ const banner=document.createElement('div')
+ banner.className='sync-notice'
+ banner.setAttribute('role','status')
+ header.after(banner)
+ banner.textContent=status
+ setTimeout(()=>banner.remove(),partial?9000:4800)
 }
 async function syncChats(preferred){
  const {scan}=await import('./signin.mjs')

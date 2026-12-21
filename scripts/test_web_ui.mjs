@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
-const p=await browser.newPage()
+const p=await browser.newPage({timezoneId:'UTC'})
 const errors=[]
 const uid='11111111-1111-4111-8111-111111111111'
 const me={id:uid,display_name:'Sample',username:'sample',is_adult:true}
@@ -69,14 +69,13 @@ async function fit(label){
  await p.setViewportSize({width:1280,height:840})
  console.log(label+' fits')
 }
-async function proof(label){const jpeg=await p.screenshot({type:'jpeg',quality:68,animations:'disabled'});for(const piece of jpeg.toString('base64').match(/.{1,6000}/g))console.log('PREVIEW_'+label+' '+piece)}
 const click=q=>p.locator(q).first().click()
 await p.goto('http://127.0.0.1:4173/')
 await p.waitForSelector('[type=email]')
 await p.evaluate(()=>document.fonts.ready)
 await fit('Login')
 await p.waitForFunction(()=>document.querySelector('#backup').hidden)
-await proof('login');await p.setViewportSize({width:320,height:720});await proof('mobile');await p.setViewportSize({width:820,height:768});await proof('tablet');await p.setViewportSize({width:1280,height:840});console.log('3D mascot rendered')
+console.log('3D mascot rendered')
 await click('#pet');await p.waitForSelector('#getapp canvas');await click('#getapp button')
 await p.fill('[type=email]','sample@example.invalid');await click('#auth .switch');await click('#auth .primary')
 await p.fill('[name=code]','123456');await click('#auth .primary')
@@ -173,6 +172,7 @@ await fit('QR sign-in')
 phoneKey=phone(await p.evaluate(()=>window.testQR),'web2')
 push({type:'pair',code:'123456'})
 await p.waitForSelector('#mold-119')
+await p.waitForSelector('.sync-notice:has-text("Synced 101 messages")')
 assert.ok(closed)
 assert.equal(await p.locator('.bubble').count(),101)
 assert.equal(claims,1)
@@ -181,7 +181,6 @@ await click('#sheet .results button')
 await p.waitForSelector('#mold-1.jumped')
 await click('.thread .latest')
 await p.waitForFunction(()=>document.querySelector('.thread .latest').hidden)
-await proof('chat');await p.setViewportSize({width:390,height:820});await proof('chatphone');await p.setViewportSize({width:1280,height:840})
 console.log('QR login opened the newest imported chat immediately and returned to it after viewing old pins')
 await p.reload();await p.waitForSelector('.spread')
 await click('#rail [data-act=chat]')

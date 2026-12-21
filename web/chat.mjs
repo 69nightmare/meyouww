@@ -264,7 +264,7 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
    filterRooms()
    return
   }
-  if(a==='latest'){timeline.scrollTop=timeline.scrollHeight;text.focus({preventScroll:true});return}
+  if(a==='latest'){timeline.scrollTop=timeline.scrollHeight;timeline.focus({preventScroll:true});return}
   if(a==='sync')return syncChats(id&&id!==me.id?id:null)
   if(a==='people')return go('people')
   if(a==='room'||a==='back')return go('chat',a==='room'?p:null)
