@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -24,6 +25,7 @@ jobs:
            p.on('console',m=>{if(m.text().includes('origin is not allowed')) console.log('Google reported an unregistered origin')})
            p.on('response',r=>{if(r.url().startsWith('https://accounts.google.com/gsi/button'))console.log('Google widget response',r.status())})
            p.setDefaultTimeout(15000)
+           await p.route('**/mascot.mjs',route=>route.fulfill({path:'web/mascot.mjs',contentType:'application/javascript'}))
            await p.goto('https://meyouww.vercel.app/',{waitUntil:'domcontentloaded'})
            await p.waitForSelector('#auth [type=email]')
            await p.waitForFunction(()=>document.querySelector('#backup').hidden)
@@ -43,6 +45,9 @@ jobs:
             return {fps:fps.toFixed(1),median:samples.sort((a,b)=>a-b)[54].toFixed(1)}
            })
            console.log('Animation frames in headless Chrome with software WebGL',stats)
+           await p.waitForTimeout(1000)
+           const jpeg=await p.locator('#pet').screenshot({type:'jpeg',quality:74,animations:'disabled'})
+           for(const piece of jpeg.toString('base64').match(/.{1,6000}/g))console.log('PREVIEW_pet '+piece)
            await p.click('#pet');await p.waitForSelector('#getapp canvas')
            assert.ok((await p.locator('#getapp a.primary').getAttribute('href')).endsWith('.apk'))
            console.log('APK QR ready')
