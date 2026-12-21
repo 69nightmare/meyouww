@@ -99,7 +99,7 @@ for(const name of ['people','calendar','alarms','calls','settings','inbox','cycl
 await click('#rail [data-act=settings]')
 await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
-await click('#google')
+await click('#google:text-is("Continue with Google")')
 await p.waitForSelector('.spread')
 assert.equal(await p.evaluate(()=>localStorage.getItem('mw-web-1')),null)
 assert.ok(await p.evaluate(()=>!!sessionStorage.getItem('mw-web-1')))
