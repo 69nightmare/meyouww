@@ -4,14 +4,18 @@
 <link rel="stylesheet" href="world.css"><link rel="icon" href="logo.svg">
 </head><body><main class="reading"><a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a>
 <h1>How Web stores your data</h1>
-<p>Sign in with an email code or Google. Meyouww Web uses your existing Meyouww account and Supabase. The Google sign-in button loads from Google. When you open the Android download code, your browser checks GitHub for the latest release.</p>
+<p>Sign in with Google, an email code or a QR code approved in the Android app. Meyouww Web uses your existing Meyouww account and Supabase. The Google sign-in button loads from Google. When you open the Android download code, your browser checks GitHub for the latest release.</p>
 <h2>On this browser</h2>
 <p>Stay signed in saves your session in local storage. With it off, your session stays in this tab’s session storage. Sign out on a shared computer. A browser that restores tabs may also restore sessions.</p>
-<p>Each profile has a separate private chat key in this browser’s IndexedDB. Signing out leaves it here. Clearing site data removes the key and can permanently prevent you from reading earlier web messages. The site also remembers when Whity last mentioned Android and which messages you opened.</p>
-<h2>Web chats</h2>
-<p>Your browser encrypts new messages, pictures, voice notes and drawings for the six most recently enrolled browsers per participant. Someone who hasn’t opened Web won’t get a copy. A new browser cannot read earlier messages. These chats are separate from Android’s message history.</p>
-<p>The service stores encrypted message bodies, public browser keys, conversation membership, timestamps, pins, reactions and poll choices. It uses a server-managed list of public keys. Browser keys cannot be independently verified in the app.</p>
-<p>Web shows up to 100 recent messages plus your older pins. Unpinned older messages are removed as new ones arrive. A pin can retain an older message. Deleting for yourself hides your copy. Deleting your own message for everyone removes the server copy but cannot remove copies saved elsewhere.</p>
+<p>Each profile has a separate private chat key in this browser’s IndexedDB. Signing out leaves it here. Clearing site data removes the key and can permanently prevent you from reading earlier messages. The site also remembers when Whity last mentioned Android and which messages you opened.</p>
+<h2>Signing in by QR</h2>
+<p>Approving a sign-in on Android 0.38 or later grants this browser access to your account, including private plans and cycle data. Compare all six digits on both devices. Your phone approves a one-time request and your browser gets its own session. Closing the phone app does not end the session. Use Account → Sign out on the computer.</p>
+<p>Your phone also sends the latest 100 visible messages and older saved or starred messages per chat over an encrypted connection. Some older files and drawings appear as labels. The browser keeps this copy and a short preview encrypted in IndexedDB alongside its local key. Signing out leaves the encrypted copy here. Choose Account → Clear copied history to remove it. Anyone with control of this browser profile may be able to read local data.</p>
+<p>On older versions, the temporary mirror runs only while the app is connected. It ends on disconnect or after one hour.</p>
+<h2>Chats across devices</h2>
+<p>New messages, pictures, voice notes and drawings are encrypted for registered devices, including up to six recent browsers per person. An Android user needs to open version 0.38 or newer once to register. New devices cannot decrypt messages sent before enrollment. Sign in by QR to bring earlier phone history here.</p>
+<p>Android uses Signal for normal phone delivery. Copies shared with browsers use separate device keys from the service. These copies do not have Signal’s forward secrecy or safety-number verification. The service stores encrypted message bodies, public keys, conversation membership, timestamps, pins, reactions and poll choices.</p>
+<p>Web shows 100 recent messages plus older pins. New messages displace older unpinned messages. Deleting for yourself hides your copy. Deleting for everyone removes the shared server copy, but copies already saved elsewhere can remain. Copies imported by QR have local pin and removal controls.</p>
 <h2>Shared account features</h2>
 <p>Your profile, contacts, calendar, alarms, wallpapers, call history and period tracker use the same account services as Android. They are separate from encrypted Web messages. Cycle logs stay private unless you choose a partner. Manage sharing or delete the history in Period tracker. Browser reminders require an open tab.</p>
 <p>Calls use WebRTC and a Cloudflare STUN server to establish a direct connection. Peers can learn each other’s network address. The microphone and camera are requested when you start or answer a call.</p>

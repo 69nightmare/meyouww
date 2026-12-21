@@ -1,7 +1,7 @@
 @font-face{font-family:Fredoka;src:url(assets/fredoka.ttf);font-display:swap}
 @font-face{font-family:Nunito;src:url(assets/nunito.ttf);font-display:swap}
 @font-face{font-family:Gaegu;src:url(assets/gaegu_bold.ttf);font-display:swap}
-:root{--ink:#412e34;--muted:#745e64;--line:#e8dcd8;--paper:#fffaf1;--white:#fffefa;--accent:#a63148;--rose:#ffe1db;--ease:cubic-bezier(.2,.75,.25,1);--lift:0 8px 24px #6c3c3212;--curve:16px;color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;background:var(--paper);font-variant-numeric:tabular-nums slashed-zero}
+:root{--mint:#d5eee4;--lilac:#e8def7;--hover:#faeee7;--berry:#86273f;--sky:#d0e7f4;--honey:#fbe1bd;--ink:#412e34;--muted:#745e64;--line:#e8dcd8;--paper:#fffaf1;--white:#fffefa;--accent:#a63148;--rose:#ffe1db;--ease:cubic-bezier(.2,.75,.25,1);--lift:0 8px 24px #6c3c3212;--curve:16px;color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;background:var(--paper);font-variant-numeric:tabular-nums slashed-zero}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body,h1,h2,h3,p{margin:0}
@@ -16,7 +16,7 @@ img,video,canvas,audio{max-width:100%}
 svg{width:20px;height:20px;flex:none;vertical-align:middle}
 button,input,textarea,select,.primary{font:inherit;color:inherit;border-radius:12px;padding:10px 16px;border:1px solid var(--line);background:var(--white);min-height:44px}
 button,.primary{font-weight:750;cursor:pointer;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.25;transition:background-color .16s var(--ease),transform .16s var(--ease);text-decoration:none;white-space:nowrap}
-button:hover,.light:hover,.icon:hover{background:#faeee7}
+button:hover,.light:hover,.icon:hover{background:var(--hover)}
 button:active,.primary:active{transform:translateY(1px)}
 button:disabled{cursor:default;opacity:.6}
 input,select,textarea{width:100%;margin-top:4px;background:white}
@@ -29,7 +29,7 @@ select[multiple]{min-height:100px}
 .primary:hover{background:#87243a}
 .plain,.icon{background:transparent;border:0;color:var(--accent)}
 .icon{width:44px;flex:none;padding:0;color:var(--ink)}
-.light,.chosen,.selected{background:var(--rose);color:#86273f;border-color:transparent}
+.light,.chosen,.selected{background:var(--rose);color:var(--berry);border-color:transparent}
 hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0}
 form,.stack{display:grid;gap:16px;align-content:start}
 .row,.top,footer,.switch{display:flex;align-items:center;gap:12px}
@@ -49,7 +49,7 @@ form,.stack{display:grid;gap:16px;align-content:start}
 .brand i{font:24px Gaegu;color:var(--accent);transform:rotate(-6deg)}
 .phone{text-decoration:none;padding:8px}
 .welcome{align-self:center;background:var(--white);display:grid;grid-template-columns:1.15fr 1fr;min-height:clamp(604px,76svh,800px);border:1px solid var(--line);border-radius:32px;overflow:hidden;box-shadow:var(--lift)}
-.garden{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(#badfeb,#cdebf3 42%,#e4f5f1 74%,#f5f9e4);padding:clamp(32px,4vw,64px);container-type:inline-size;min-height:604px}
+.garden{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(#bce5f5,#d4eff6 46%,#f6fae0 86%);padding:clamp(32px,4vw,64px);container-type:inline-size;min-height:604px}
 .garden h1{font-size:clamp(32px,11.6cqw,68px);line-height:1.04;position:relative;letter-spacing:-.02em}
 .garden em,.heading h1{font-style:normal;position:relative;display:inline-block;isolation:isolate}
 .garden em:after,.heading h1:after{position:absolute;content:"";bottom:-.03em;height:.16em;left:-1%;width:103%;background:#f6ac91;clip-path:polygon(0 38%,19% 12%,68% 0,94% 12%,99% 30%,95% 47%,100% 72%,62% 56%,20% 85%,4% 100%);z-index:-1}
@@ -121,9 +121,9 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .contact{display:flex;align-items:center;padding:12px 8px;gap:12px;text-align:start;width:100%;border:0;border-radius:8px;white-space:normal;flex-wrap:wrap}
 .contact:not(button){border-bottom:1px solid var(--line)}
 .contact small{font-weight:600;margin-top:4px}
-.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fbe1bd;font:600 20px Fredoka;flex:none}
-.contact:nth-child(3n) .avatar{background:#d0e7f4}
-.contact:nth-child(3n+1) .avatar{background:#e7def7}
+.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--honey);font:600 20px Fredoka;flex:none}
+.contact:nth-child(3n) .avatar{background:var(--sky)}
+.contact:nth-child(3n+1) .avatar{background:var(--lilac)}
 .empty{padding:24px 0}
 #mini{position:fixed;right:20px;bottom:20px;background:transparent;border:0;padding:0;width:68px;height:68px;z-index:4;transition:transform .24s var(--ease)}
 #mini img{max-height:100%;filter:drop-shadow(0 4px 4px #73413722)}
@@ -240,9 +240,8 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 #auth details p{margin:8px 0}
 #qr-link{min-height:44px}
 #qr-link svg:last-child{margin-left:auto}
-.garden{background:linear-gradient(#bce5f5,#d4eff6 46%,#f6fae0 86%)}
 .garden h1{width:fit-content}
-.garden .sun{top:33%}
+.garden .sun{top:31%;right:4%}
 .garden .mascot{bottom:3%}
 .garden .scribble{right:1%;bottom:24%}
 .meadow{position:absolute;bottom:0;left:0;width:100%;height:auto;pointer-events:none}
@@ -257,8 +256,8 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .room-name strong,.threads .contact small,.thread header small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .room-name time{font-size:13px;font-weight:700;flex:none;color:var(--muted)}
 .threads .contact small{margin-top:2px}
-.avatar.notes{background:#d5eee4}
-.avatar.group{background:#e8def7}
+.roomlist .avatar.notes,.thread .avatar.notes{background:var(--mint)}
+.roomlist .avatar.group,.thread .avatar.group{background:var(--lilac)}
 .thread header{border-bottom:1px solid var(--line)}
 .thread header .avatar{margin-right:8px}
 .thread header .grow{margin-right:4px}
@@ -277,7 +276,7 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 }
 @media(max-width:800px){
  .garden h1{max-width:56%}
- .garden .sun{top:10%}
+ .garden .sun{top:10%;right:4%}
  .garden .mascot{bottom:5%}
  .meadow{display:none}
  .threads{padding:16px}

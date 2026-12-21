@@ -65,17 +65,13 @@ async function fit(label){
  await p.setViewportSize({width:1280,height:840})
  console.log(label+' fits')
 }
-async function proof(label){
- const jpeg=await p.screenshot({type:'jpeg',quality:64,animations:'disabled'})
- for(const piece of jpeg.toString('base64').match(/.{1,6000}/g))console.log('PREVIEW_'+label+' '+piece)
-}
 const click=q=>p.locator(q).first().click()
 await p.goto('http://127.0.0.1:4173/')
 await p.waitForSelector('[type=email]')
 await p.evaluate(()=>document.fonts.ready)
 await fit('Login')
 await p.waitForFunction(()=>document.querySelector('#backup').hidden)
-await proof('login');await p.setViewportSize({width:375,height:820});await proof('mobile');await p.setViewportSize({width:1280,height:840});console.log('3D mascot rendered')
+console.log('3D mascot rendered')
 await click('#pet');await p.waitForSelector('#getapp canvas');await click('#getapp button')
 await p.fill('[type=email]','sample@example.invalid');await click('#auth .switch');await click('#auth .primary')
 await p.fill('[name=code]','123456');await click('#auth .primary')
@@ -89,7 +85,7 @@ for(const name of ['people','calendar','alarms','calls','settings','inbox','cycl
  assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
  if(name==='cycle'){await click('.month .today');await p.waitForSelector('.period')}
  if(name==='chat'){
-  await click('[data-act="room:'+pal+'"]');await p.waitForSelector('.first-page img');await p.waitForFunction(()=>document.querySelector('.first-page img')?.complete);await proof('chat');await click('[data-act="room:'+uid+'"]')
+  await click('[data-act="room:'+uid+'"]')
   await p.fill('textarea','hello from web');await click('.composer .primary')
   await p.waitForSelector('.words');await click('.bubble .icon');await click('[data-act=pin]')
   await p.waitForSelector('text=You · Pinned')
@@ -148,6 +144,7 @@ await p.waitForSelector('.spread')
 assert.ok(closed)
 await p.reload();await p.waitForSelector('.spread')
 await click('#rail [data-act=chat]')
+await p.waitForSelector('.roomlist small:text-is("Note 119")')
 await click('[data-act="room:'+pal+'"]')
 await p.waitForSelector('#mold-119')
 assert.equal(await p.locator('.bubble').count(),101)

@@ -1,7 +1,7 @@
 import {me,rpc} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity} from './ui.mjs'
 import {seal,openBox} from './boxes.mjs'
-import {recent,combine,saveRecent} from './transfer.mjs'
+import {recent,recentPreviews,combine,saveRecent} from './transfer.mjs'
 import {paint,renderDrawing} from './draw.mjs'
 import {startCall} from './calls.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
@@ -28,6 +28,7 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
  const timeline=$('.timeline',page),text=$('textarea',page),bar=$('.reply',page),file=$('[type=file]',page)
  $('input[type=search]',page).oninput=e=>{for(const b of $$('.threads .contact',page))b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase())}
  const list=$('.roomlist',page)
+ const people=new Map(all.map(p=>[p.id,p]))
  const seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
  function preview(person,row){
   if(!alive()||!person)return
@@ -50,7 +51,7 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
    if(!alive())return
    if(row.peer===peer.id||Date.parse(row.at)<seen.get(row.peer))continue
    if(row.box)row.content=await openBox(row,key.secret).catch(()=>null)
-   preview(all.find(p=>p.id===row.peer),row)
+   preview(people.get(row.peer),row)
   }
  }
  function message(row){
@@ -223,6 +224,9 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
   })
  })
  guard(read)
+ recentPreviews(me.id).then(items=>{
+  for(const {peer:id,row} of items)if(row&&id!==peer.id&&!(seen.get(id)>=Date.parse(row.at)))preview(people.get(id),row)
+ }).catch(()=>{})
  previews().catch(()=>{})
  const timer=setInterval(()=>{if(!document.hidden)read().catch(()=>{})},4500)
  const dispose=()=>{clearInterval(timer);if(recording?.state==='recording')recording.stop();stream?.getTracks().forEach(t=>t.stop())}

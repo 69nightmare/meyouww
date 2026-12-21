@@ -21,9 +21,16 @@ const params=(iv,path)=>({name:'AES-GCM',iv,additionalData:bytes(path)})
 export async function saveRecent(owner,peer,rows){
  const path=owner+'/'+peer
  return vault(owner,async(key,store)=>{
-  const iv=crypto.getRandomValues(new Uint8Array(12))
-  const box=await crypto.subtle.encrypt(params(iv,path),key,bytes(JSON.stringify(rows)))
-  await request(store(true).put({iv,box},path))
+  async function seal(value,id){
+   const iv=crypto.getRandomValues(new Uint8Array(12))
+   const box=await crypto.subtle.encrypt(params(iv,id),key,bytes(JSON.stringify(value)))
+   return {iv,box}
+  }
+  // Keep a separate, encrypted preview so the list never reads entire threads.
+  const preview=owner+'/preview/'+peer
+  const [data,last]=await Promise.all([seal(rows,path),seal(rows.at(-1)||null,preview)])
+  const tx=store(true)
+  await Promise.all([request(tx.put(data,path)),request(tx.put(last,preview))])
  })
 }
 export async function recent(owner,peer){
@@ -32,6 +39,17 @@ export async function recent(owner,peer){
   const row=await request(store().get(path))
   if(!row)return []
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(params(row.iv,path),key,row.box)))
+ })
+}
+export async function recentPreviews(owner){
+ return vault(owner,async(key,store)=>{
+  const prefix=owner+'/preview/',range=IDBKeyRange.bound(prefix,prefix+'\uffff')
+  const tx=store(false)
+  const [paths,data]=await Promise.all([request(tx.getAllKeys(range)),request(tx.getAll(range))])
+  return Promise.all(data.map(async({iv,box},i)=>{
+   const value=await crypto.subtle.decrypt(params(iv,paths[i]),key,box)
+   return {peer:paths[i].slice(prefix.length),row:JSON.parse(new TextDecoder().decode(value))}
+  }))
  })
 }
 export async function removeRecent(owner){
