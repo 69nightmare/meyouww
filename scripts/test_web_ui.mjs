@@ -15,7 +15,7 @@ const friends=[friend,{id:'33333333-3333-4333-8333-333333333333',display_name:'J
 let challenge,identity,rows=[],periods=[],adult=false,username=null
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(opts){this.options=opts},renderButton(el){el.textContent="Continue with Google";el.onclick=()=>this.options.callback({credential:"test-id-token"})}}}}'}))
-await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v0.37.0',assets:[{name:'meyouww-v0.37.0.apk'}]}}))
+await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v0.38.0',assets:[{name:'meyouww-v0.38.0.apk'}]}}))
 await p.route('https://*.supabase.co/**',async route=>{
  const r=route.request(),name=new URL(r.url()).pathname.split('/').pop(),args=r.postDataJSON()||{}
  let json=[]
