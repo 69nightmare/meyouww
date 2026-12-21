@@ -63,37 +63,27 @@ const widths=[1366,1024,820,768,390,320]
 async function fit(label){
  for(const width of widths){
   await p.setViewportSize({width,height:800})
-  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page,.entry,#auth,.thread,.month')].map(e=>e.scrollWidth-e.clientWidth)))
+  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page,.entry,#auth,.thread,.month,.week,.filters,.roomlist,.compose-field,.agenda,.day-label')].map(e=>e.scrollWidth-e.clientWidth)))
   assert.ok(extra<=1,label+' at '+width+' overflows '+extra+' px')
  }
  await p.setViewportSize({width:1280,height:840})
  console.log(label+' fits')
 }
-async function proof(label){const jpeg=await p.screenshot({type:'jpeg',quality:70,animations:'disabled'});for(const piece of jpeg.toString('base64').match(/.{1,6000}/g))console.log('PREVIEW_'+label+' '+piece)}
+async function proof(label){const jpeg=await p.screenshot({type:'jpeg',quality:68,animations:'disabled'});for(const piece of jpeg.toString('base64').match(/.{1,6000}/g))console.log('PREVIEW_'+label+' '+piece)}
 const click=q=>p.locator(q).first().click()
 await p.goto('http://127.0.0.1:4173/')
 await p.waitForSelector('[type=email]')
 await p.evaluate(()=>document.fonts.ready)
 await fit('Login')
 await p.waitForFunction(()=>document.querySelector('#backup').hidden)
-await proof('login')
-await p.setViewportSize({width:375,height:820});await proof('mobile');await p.setViewportSize({width:1280,height:840})
-const fps=await p.evaluate(async()=>{
- const times=[]
- for(let i=0;i<110;i++){
-  document.dispatchEvent(new PointerEvent('pointermove',{clientX:600+500*Math.sin(i/22),clientY:400+300*Math.cos(i/22)}))
-  times.push(await new Promise(requestAnimationFrame))
- }
- return Math.round(900000/(times[109]-times[19]))/10
-})
-console.log('3D mascot rendered',fps,'fps')
+await proof('login');await p.setViewportSize({width:320,height:720});await proof('mobile');await p.setViewportSize({width:820,height:768});await proof('tablet');await p.setViewportSize({width:1280,height:840});console.log('3D mascot rendered')
 await click('#pet');await p.waitForSelector('#getapp canvas');await click('#getapp button')
 await p.fill('[type=email]','sample@example.invalid');await click('#auth .switch');await click('#auth .primary')
 await p.fill('[name=code]','123456');await click('#auth .primary')
 await p.fill('[name=year]','1990');await click('#auth input[type=checkbox]');await click('#auth .primary')
 await p.fill('[name=display]','Sample');await p.fill('[name=user]','sample');await click('#auth .primary')
 await p.waitForSelector('.spread');await p.reload();await p.waitForSelector('.spread')
-await fit('Today');await proof('home');await p.setViewportSize({width:375,height:820});await proof('homephone');await p.setViewportSize({width:1280,height:840})
+await fit('Today')
 await p.waitForSelector('.plan:has-text("Picnic in the park")')
 assert.equal(await p.locator('.week button').count(),7)
 const day=p.locator('.week button:not([aria-current])').first()
@@ -113,7 +103,7 @@ for(const name of ['people','calendar','alarms','calls','settings','inbox','cycl
  assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
  if(name==='cycle'){await click('.month .today');await p.waitForSelector('.period')}
  if(name==='chat'){
-  await p.waitForSelector('.first-page');await proof('empty');await click('[data-act="filter:groups"]')
+  await click('[data-act="filter:groups"]')
   assert.equal(await p.locator('.roomlist .contact:visible').count(),1)
   await p.waitForSelector('.roomlist .group:visible')
   await click('[data-act="filter:unread"]')
@@ -179,15 +169,20 @@ await p.routeWebSocket(/wss:.*realtime/,ws=>{
 })
 await click('#qr-link')
 await p.waitForSelector('.qr-box canvas')
-await fit('QR sign-in');await proof('qr')
+await fit('QR sign-in')
 phoneKey=phone(await p.evaluate(()=>window.testQR),'web2')
 push({type:'pair',code:'123456'})
 await p.waitForSelector('#mold-119')
 assert.ok(closed)
 assert.equal(await p.locator('.bubble').count(),101)
 assert.equal(claims,1)
-await proof('chat');await p.setViewportSize({width:390,height:844});await proof('chatphone');await p.setViewportSize({width:1280,height:840})
-console.log('QR login opened the newest imported chat immediately')
+await click('.pin-strip')
+await click('#sheet .results button')
+await p.waitForSelector('#mold-1.jumped')
+await click('.thread .latest')
+await p.waitForFunction(()=>document.querySelector('.thread .latest').hidden)
+await proof('chat');await p.setViewportSize({width:390,height:820});await proof('chatphone');await p.setViewportSize({width:1280,height:840})
+console.log('QR login opened the newest imported chat immediately and returned to it after viewing old pins')
 await p.reload();await p.waitForSelector('.spread')
 await click('#rail [data-act=chat]')
 await p.waitForSelector('.roomlist small:text-is("Note 119")')

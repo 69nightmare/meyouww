@@ -24,12 +24,18 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
   '<section class="thread"><header class="row">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><h2>'+esc(name)+'</h2><small>'+esc(subtitle(peer))+'</small></div>'+
   (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','search','Search messages and pins')+'</header>'+
   '<button type="button" class="pin-strip" data-act="pins" hidden>'+icon('pin')+'<strong></strong><span></span>'+icon('next')+'</button>'+
-  '<div class="timeline" tabindex="0" aria-label="Chat history"></div><div class="reply" hidden></div>'+
+  '<div class="timeline" tabindex="0" aria-label="Chat history"></div>'+
+  '<button type="button" class="latest icon" aria-label="Jump to latest message" data-act="latest" hidden>'+icon('next')+'</button><div class="reply" hidden></div>'+
   '<form class="composer"><div class="compose-field">'+ib('add','plus','Add a photo, sticker or poll')+ib('ink','draw','Draw over a message')+
   '<textarea rows="1" maxlength="4000" name="msg" placeholder="Write a message" aria-label="Your message"></textarea>'+
   ib('mic','mic','Record a voice note')+'</div><button class="primary icon" aria-label="Send">'+icon('send')+'</button></form>'+
   '<input type="file" accept="image/jpeg,image/png,image/webp" hidden></section>'
  const timeline=$('.timeline',page),text=$('textarea',page),bar=$('.reply',page),file=$('[type=file]',page)
+ const latest=$('.latest',page)
+ function updateLatest(){
+  latest.hidden=timeline.scrollHeight-timeline.scrollTop-timeline.clientHeight<160
+ }
+ timeline.addEventListener('scroll',updateLatest,{passive:true})
  const search=$('.room-search input',page)
  search.value=roomFilter.query
  search.oninput=()=>{roomFilter.query=search.value;filterRooms()}
@@ -92,7 +98,8 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
   const poll=Array.isArray(o.options)?'<b>'+esc(o.poll)+'</b>'+o.options.slice(0,8).map((s,i)=>btn('vote:'+row.id+':'+i,esc(s)+' · '+Object.values(row.votes).filter(v=>v===i).length,row.votes[me.id]===i?'light':'')).join(''):''
   const picture=/^data:image\/(jpeg|png|webp);base64,/.test(o.photo)?'<img alt="Shared photo" src="'+esc(o.photo)+'">':''
   const audio=/^data:audio\/(webm|ogg|mp4)[^,]*;base64,/.test(o.audio)?'<audio controls preload="metadata" src="'+esc(o.audio)+'"></audio>':''
-  return '<article class="bubble '+(row.by===me.id?'mine ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
+  const simple=o.text&&!o.reply&&!picture&&!poll&&!audio&&!o.sticker
+  return '<article class="bubble '+(simple?'simple ':'')+(row.by===me.id?'mine ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
    ((!joined||row.pinned)?'<small class="author">'+esc(who(row.by))+(row.pinned?' · Pinned':'')+'</small>':'')+
    (o.reply?'<blockquote>'+esc(o.reply)+'</blockquote>':'')+(o.text?'<div class="words">'+esc(o.text)+'</div>':'')+
    (o.sticker?whity(o.sticker):'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+ib('actions:'+row.id,'more','Message actions')+'</div></article>'
@@ -121,6 +128,7 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
   }).join('')||'<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div>'+(!self&&!lastSync?btn('sync','Sync earlier messages','plain'):'')+'</div>'
   preview(peer,rows.at(-1))
   timeline.scrollTop=bottom?timeline.scrollHeight:top
+  updateLatest()
   if(bottom)for(const im of $$('img',timeline))im.onload=()=>{if(timeline.scrollTop>=top)timeline.scrollTop=timeline.scrollHeight}
  }
  async function read(){
@@ -256,6 +264,7 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
    filterRooms()
    return
   }
+  if(a==='latest'){timeline.scrollTop=timeline.scrollHeight;text.focus({preventScroll:true});return}
   if(a==='sync')return syncChats(id&&id!==me.id?id:null)
   if(a==='people')return go('people')
   if(a==='room'||a==='back')return go('chat',a==='room'?p:null)
@@ -269,7 +278,13 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
   if(a==='clear'){if(edit)text.value='';clear()}
   if(a==='find'||a==='pins'){
    modal('Search this chat','<input type="search" placeholder="Search these messages" aria-label="Search messages"><label><input type="checkbox"> Pinned only</label><div class="stack results"></div>',(_,id)=>{
-    sheet.close();const target=$('#m'+id)||$('.line[data-id="'+id+'"]');if(target)target.scrollIntoView({block:'center'});else options(cache.get(id))
+    sheet.close()
+    const target=$('#m'+id)||$('.line[data-id="'+id+'"]')
+    if(target){
+     target.scrollIntoView({block:'center'})
+     target.classList.add('jumped')
+     setTimeout(()=>target.classList.remove('jumped'),1800)
+    }else if(cache.has(id))options(cache.get(id))
    })
    const filter=()=>$('.results',sheet).innerHTML=rows.filter(r=>(!$('[type=checkbox]',sheet).checked||r.pinned)&&String(r.content.text||brief(r.content)).toLowerCase().includes($('input',sheet).value.toLowerCase())).reverse().map(r=>btn('jump:'+r.id,esc(brief(r.content)),'contact')).join('')||empty('No matching messages.')
    for(const el of $$('input',sheet))el.oninput=filter

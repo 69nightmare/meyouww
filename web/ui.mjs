@@ -55,7 +55,11 @@ for(const d of $$('dialog'))d.addEventListener('close',()=>{if(d.contains($('#to
 export const title=(s,detail='',right='')=>'<header class="row between heading"><div><h1>'+esc(s)+'</h1>'+(detail?'<p>'+esc(detail)+'</p>':'')+'</div>'+right+'</header>'
 export const empty=t=>'<p class="empty">'+esc(t)+'</p>'
 export const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
-export const avatar=p=>'<span class="avatar">'+esc(Array.from(p?.display_name||p?.name||'?')[0].toUpperCase())+'</span>'
+export function avatar(p){
+ const name=p?.display_name||p?.name||'?'
+ const tint=['honey','sky','lilac','rose'][name.codePointAt(0)%4]
+ return '<span class="avatar '+tint+'">'+esc(Array.from(name)[0].toUpperCase())+'</span>'
+}
 export const person=p=>avatar(p)+'<span class="grow"><strong>'+esc(p.display_name||p.name)+'</strong><small>@'+esc(p.username)+'</small></span>'
 export const opt=(v,t,on=false)=>'<option value="'+esc(v)+'" '+(on?'selected':'')+'>'+esc(t)+'</option>'
 export const choices=list=>list.map(p=>opt(p.id,p.display_name+' · @'+p.username)).join('')

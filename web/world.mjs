@@ -5,11 +5,11 @@ const box=$('#auth'), landing=$('#landing')
 let stay=false
 const stayInput=()=>toggle('stay','Stay signed in',stay)
 function welcome(){
- box.innerHTML='<h2>Sign in or join</h2><p>New here? We’ll help you create an account.</p>'+
+ box.innerHTML='<h2>Sign in or join</h2><p>New here? Create an account below.</p>'+
   '<div id="google"><small>Connecting to Google…</small></div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
   stayInput()+'<button class="primary">Email me a code '+icon('next')+'</button></form>'+
-  '<a href="phone.html" id="qr-link">'+icon('qr')+'<span>Sign in with a QR code<small>Bring your chats over from Android</small></span>'+icon('next')+'</a>'
+  '<a href="phone.html" id="qr-link">'+icon('qr')+'<span>Sign in with a QR code<small>Sync your Android chats</small></span>'+icon('next')+'</a>'
  box.onchange=e=>{if(e.target.name==='stay')stay=e.target.checked}
  form(box,async data=>{
    const email=data.get('email').trim()
