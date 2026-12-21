@@ -1,0 +1,44 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(1);
+do $$
+declare
+ a uuid:=gen_random_uuid();b uuid:=gen_random_uuid();d uuid:=gen_random_uuid();e uuid:=gen_random_uuid();
+ mid uuid:=gen_random_uuid();sid uuid:=gen_random_uuid(); ticket uuid; ins text:=gen_random_uuid()::text;
+ r jsonb; payload jsonb:=jsonb_build_object('iv',repeat('a',16),'box',repeat('b',48),'keys',jsonb_build_object(d::text,'a',e::text,'b'));
+begin
+ insert into auth.users(id,email,email_confirmed_at) values (a,a::text||'@example.invalid',now()),(b,b::text||'@example.invalid',now());
+ update public.profiles set username='test'||left(id::text,8),display_name='Test',is_adult=true,birth_year=1990,age_confirmed_at=now() where id in (a,b);
+ insert into public.devices(user_id,installation_id) values(b,ins);
+ insert into auth.sessions(id,user_id,created_at) values(sid,b,now());
+ perform set_config('request.jwt.claims',json_build_object('sub',b,'role','authenticated','session_id',sid)::text,true);
+ perform public.web_chat('android',b,false,jsonb_build_object('device',e,'pub',repeat('B',392),'installation',ins));
+ ticket:=(public.approve_web_login(repeat('c',64),b)->>'ticket')::uuid;
+ if public.consume_web_login(ticket,repeat('b',64)) is not null then raise exception 'proof failure';end if;
+ if (public.consume_web_login(ticket,repeat('c',64))->>'owner')::uuid is distinct from b then raise exception 'login failure';end if;
+ if public.consume_web_login(ticket,repeat('c',64)) is not null then raise exception 'ticket reused';end if;
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated')::text,true);
+ perform public.web_chat('enroll',null,false,jsonb_build_object('device',d,'pub',repeat('A',392)));
+ begin perform public.web_chat('keys',b); raise exception 'bad auth'; exception when others then if sqlerrm<>'Friends only' then raise;end if;end;
+ insert into public.friendships(user_a,user_b,level)values(least(a,b),greatest(a,b),'friend');
+ if not exists(select from jsonb_array_elements(public.web_chat('keys',b)) k where (k->>'android')::boolean and (k->>'device')::uuid=e) then raise exception 'phone missing'; end if;
+ perform public.web_chat('send',b,false,jsonb_build_object('id',mid,'payload',payload));
+ perform set_config('request.jwt.claims',json_build_object('sub',b,'role','authenticated')::text,true);
+ r:=public.web_chat('index',b,false,jsonb_build_object('device',e));
+ if (r#>>'{0,peer}')::uuid is distinct from a then raise exception 'empty inbox %',r;end if;
+ r:=public.web_chat('read',a,false,jsonb_build_object('device',e));
+ if (r#>>'{rows,0,id}')::uuid is distinct from mid or r#>>'{rows,0,seq}' is null then raise exception 'cannot read %',r; end if;
+ perform public.web_chat('copy',a,false,jsonb_build_object('device',e,'id',gen_random_uuid(),'payload',payload));
+ r:=public.web_chat('read',a,false,jsonb_build_object('device',e));
+ if jsonb_array_length(r->'rows')<>1 then raise exception 'duplicate'; end if;
+ perform set_config('request.jwt.claims',json_build_object('sub',a,'role','authenticated')::text,true);
+ r:=public.web_chat('read',b,false,jsonb_build_object('device',d));
+ if jsonb_array_length(r->'rows')<>2 then raise exception 'missing copy'; end if;
+ if (public.chat_previews(d)#>>'{0,peer}')::uuid is distinct from b then raise exception 'wrong preview';end if;
+ perform public.web_chat('delete',b,false,jsonb_build_object('id',mid));
+ r:=public.web_chat('read',b,false,jsonb_build_object('device',d));
+ if (r#>>'{removed,0,id}')::uuid is distinct from mid then raise exception 'missing delete'; end if;
+end $$;
+select pass('Android and web share inboxes, accept approvals once, and exclude duplicate deliveries');
+select * from finish();
+rollback;
