@@ -47,7 +47,7 @@ function verify(email){
  form(box,async data=>{await login('verify',{email,token:data.get('code').trim(),type:'email'},stay);await enter()})
  $('input',box).focus()
 }
-async function enter(){
+async function enter(report){
  if(!me.id){welcome();return}
  if(!me.is_adult||!me.username){
   const age=!me.is_adult, year=new Date().getFullYear()
@@ -65,8 +65,7 @@ async function enter(){
  }
  const {start}=await import('./desk.mjs')
  landing.hidden=true;$('#workspace').hidden=false
- start()
- if(sessionStorage.getItem('mw-partial')){sessionStorage.removeItem('mw-partial');note('Signed in. Some older chats weren’t copied. You can sync them again in Account.')}
+ start(report)
 }
 const apkBase='https://github.com/69nightmare/meyouww/releases/download/'
 export async function download(){

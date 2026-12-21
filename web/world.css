@@ -285,3 +285,18 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 }
 @media(max-width:400px){.thread header .avatar{display:none}.first-page{padding:8px}.first-page .row{gap:8px}}
 @media(prefers-reduced-motion:reduce){.first-page{animation:none}}
+
+.sync-line{display:flex;align-items:center;gap:12px;padding:0 0 16px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.sync-line small{line-height:1.35}
+.sync-line button{flex:none;padding-inline:12px}
+.sync-dialog p,.version-tip{font-size:16px;line-height:1.5}
+.sync-dialog header .icon{flex:none}
+.sync-dialog .row,.version-tip{gap:8px}
+.sync-dialog .qr-box{justify-self:center;width:100%}
+.version-tip{color:var(--muted);font-size:14px}
+.version-tip button{padding:0;min-height:36px;text-decoration:underline;text-underline-offset:4px}
+#auth header h2{font-size:32px}
+#auth .row small,.sync-dialog .row small{flex:1;min-width:12ch}
+#auth .row button,.sync-dialog .row button{padding:8px}
+@media(max-width:1100px){.sync-line{flex-wrap:wrap;gap:8px}.sync-line small{flex:1;min-width:14ch}}
+@media(max-width:480px){.sync-dialog{padding:16px;gap:12px}.sync-dialog p{font-size:15px}.sync-dialog .qr-box{min-height:208px}.sync-dialog .qr-box canvas{width:min(208px,100%)}}

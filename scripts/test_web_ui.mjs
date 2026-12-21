@@ -12,7 +12,7 @@ const me={id:uid,display_name:'Sample',username:'sample',is_adult:true}
 const pal='22222222-2222-4222-8222-222222222222'
 const friend={id:pal,display_name:'Mira',username:'mirabelle'}
 const friends=[friend,{id:'33333333-3333-4333-8333-333333333333',display_name:'Jay',username:'jaybird'}]
-let challenge,identity,rows=[],periods=[],adult=false,username=null
+let claims=0,challenge,identity,rows=[],periods=[],adult=false,username=null
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(opts){this.options=opts},renderButton(el){el.textContent="Continue with Google";el.onclick=()=>this.options.callback({credential:"test-id-token"})}}}}'}))
 await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v0.38.0',assets:[{name:'meyouww-v0.38.0.apk'}]}}))
@@ -22,6 +22,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  switch(name){
   case 'list_friends':json=friends;break
   case 'web-login':
+   claims++
    assert.equal(createHash('sha256').update(args.proof).digest('hex'),challenge)
    assert.equal(args.ticket,pal)
    json={user:me,access_token:'qr-test',refresh_token:'fixture',expires_in:3600};break
@@ -106,7 +107,7 @@ assert.ok(await p.evaluate(()=>!!sessionStorage.getItem('mw-web-1')))
 console.log('Sign-out and tab-only Google credential flow passed with fixtures')
 await click('#rail [data-act=settings]');await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
-let wire,topic,phoneKey,closed=false
+let wire,topic,phoneKey,closed=false,phoneOwner=uid,revision=0
 await p.route('**/vendor/qrcode.js',async r=>{
  const response=await r.fetch()
  await r.fulfill({response,body:(await response.text())+';const factory=qrcode;qrcode=(...args)=>{const code=factory(...args),add=code.addData;code.addData=(value,...rest)=>{window.testQR=value;return add(value,...rest)};return code}'})
@@ -125,12 +126,14 @@ await p.routeWebSocket(/wss:.*realtime/,ws=>{
   const data=phoneKey.decode(msg.payload.payload)
   if(data.type==='seen'){
    challenge=data.challenge
-   push({type:'linked',ticket:pal,owner:uid})
+   push({type:'linked',ticket:pal,owner:phoneOwner})
   }
   if(data.type==='accepted')push({type:'chats',rows:[{id:pal,peer:pal}],end:true})
   if(data.type==='open'){
-   const rows=Array.from({length:120},(_,i)=>({by:pal,id:'old-'+i,at:Date.now()-60000*(120-i),text:'Note '+i,starred:i===1}))
-   push({type:'messages',id:pal,rows,order:rows.map(r=>r.id),end:true})
+   const rows=Array.from({length:120},(_,i)=>({by:pal,id:'old-'+i,at:Date.now()-60000*(120-i),text:(revision?'Synced ':'Note ')+i,starred:i===1}))
+   for(let i=0;i<rows.length;i+=8)push({type:'messages',id:pal,rows:rows.slice(i,i+8)})
+   push({type:'messages',id:pal,order:rows.map(r=>r.id)})
+   push({type:'messages',id:pal,end:true})
   }
   if(data.type==='bye')closed=true
  })
@@ -140,8 +143,11 @@ await p.waitForSelector('.qr-box canvas')
 await fit('QR sign-in')
 phoneKey=phone(await p.evaluate(()=>window.testQR),'web2')
 push({type:'pair',code:'123456'})
-await p.waitForSelector('.spread')
+await p.waitForSelector('#mold-119')
 assert.ok(closed)
+assert.equal(await p.locator('.bubble').count(),101)
+assert.equal(claims,1)
+console.log('QR login opened the newest imported chat immediately')
 await p.reload();await p.waitForSelector('.spread')
 await click('#rail [data-act=chat]')
 await p.waitForSelector('.roomlist small:text-is("Note 119")')
@@ -149,6 +155,31 @@ await click('[data-act="room:'+pal+'"]')
 await p.waitForSelector('#mold-119')
 assert.equal(await p.locator('.bubble').count(),101)
 assert.equal(await p.locator('.bubble .words').first().textContent(),'Note 1')
+// An existing email or Google session can import without a second login.
+await click('.sync-line [data-act=sync]')
+await p.waitForSelector('.sync-dialog canvas')
+await fit('Sync chats')
+phoneOwner=pal
+phoneKey=phone(await p.evaluate(()=>window.testQR),'web2')
+push({type:'pair',code:'654321'})
+await p.waitForSelector('.sync-dialog #qr-status:has-text("same account")')
+assert.equal(claims,1)
+await click('.sync-dialog [data-act=retry]')
+await p.waitForSelector('.sync-dialog canvas')
+phoneOwner=uid;revision=1;closed=false
+phoneKey=phone(await p.evaluate(()=>window.testQR),'web2')
+push({type:'pair',code:'654321'})
+await p.waitForSelector('#mold-119 .words:text-is("Synced 119")')
+assert.equal(claims,1)
+assert.ok(closed)
+assert.equal(await p.locator('.bubble').count(),101)
+await p.reload();await p.waitForSelector('.spread')
+await click('#rail [data-act=chat]')
+await p.waitForSelector('.roomlist small:text-is("Synced 119")')
+await click('[data-act="room:'+pal+'"]')
+await p.waitForSelector('#mold-119 .words:text-is("Synced 119")')
+assert.equal(await p.locator('.bubble').count(),101)
+console.log('In-chat sync, wrong-account rejection, retry, persistence and no duplicate messages passed')
 await click('#rail [data-act=calendar]');await p.waitForSelector('.month')
 await click('#rail [data-act=chat]');await click('[data-act="room:'+uid+'"]')
 await p.fill('textarea','The phone has disconnected')

@@ -5,7 +5,7 @@ import {recent,recentPreviews,combine,saveRecent} from './transfer.mjs'
 import {paint,renderDrawing} from './draw.mjs'
 import {startCall} from './calls.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
-export function conversation({key,peer,id,go,opened,friends,groups,alive}){
+export function conversation({key,peer,id,go,opened,syncChats,friends,groups,alive}){
  const all=[{...me,display_name:'My notes'},...groups,...friends],self=peer.id===me.id
  const name=self?'My notes':peer.display_name
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
@@ -17,6 +17,7 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
  page.className='chats '+(id?'opened':'')
  page.innerHTML='<section class="threads">'+title('Chats','',ib('people','plus','Find people'))+
   '<input type="search" placeholder="Search your circle" aria-label="Search chats">'+
+  '<div class="sync-line">'+btn('sync',icon('qr')+' Sync chats','light')+'<small role="status">Copy earlier messages from your phone.</small></div>'+
   '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong><time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':''))).join('')+'</div></section>'+
   '<section class="thread"><header class="row">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><h2>'+esc(name)+'</h2><small>'+esc(subtitle(peer))+'</small></div>'+
   (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','more','Search and pins')+'</header>'+
@@ -28,6 +29,15 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
  const timeline=$('.timeline',page),text=$('textarea',page),bar=$('.reply',page),file=$('[type=file]',page)
  $('input[type=search]',page).oninput=e=>{for(const b of $$('.threads .contact',page))b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase())}
  const list=$('.roomlist',page)
+ const syncHint=$('.sync-line small',page)
+ const lastSync=Number(localStorage.getItem('mw-sync:'+me.id))
+ if(lastSync)syncHint.textContent='Last copy · '+when(lastSync)
+ rpc('web_chat',{op:'keys',peer:me.id,is_group:false}).then(keys=>{
+  if(!alive())return
+  if(!keys.some(k=>k.owner===me.id&&k.android)){
+   syncHint.textContent='Open Android v0.38.0 or later, then scan to copy your chats.'
+  }else if(!lastSync)syncHint.textContent='Your phone is connected. Scan once for earlier messages.'
+ }).catch(()=>{})
  const people=new Map(all.map(p=>[p.id,p]))
  const seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
  function preview(person,row){
@@ -72,7 +82,7 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
    const layers=art.filter(t=>t.id===r.id||t.content.anchor===r.id)
    return '<div class="line" data-id="'+r.id+'">'+(r.content.art?'':message(r))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
     (layers.length?'<div class="artlinks">'+layers.map(t=>btn('actions:'+t.id,(t.pinned?'Pinned · ':'')+esc(who(t.by))+' · Drawing','plain')).join('')+'</div>':'')+'</div>'
-  }).join('')||'<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div></div>'
+  }).join('')||'<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div>'+(!self&&!lastSync?btn('sync','Sync earlier messages','plain'):'')+'</div>'
   preview(peer,rows.at(-1))
   timeline.scrollTop=bottom?timeline.scrollHeight:top
   if(bottom)for(const im of $$('img',timeline))im.onload=()=>{if(timeline.scrollTop>=top)timeline.scrollTop=timeline.scrollHeight}
@@ -82,7 +92,18 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
   if(busy){again=true;return}
   busy=true
   try{
-   const r=await action('read',{device:key.device,stamp})
+   let r
+   try{r=await action('read',{device:key.device,stamp})}
+   catch(error){
+    await history
+    if(!alive())return
+    if(!stamp&&archive.length&&!error.status){
+     rows=archive;cache=new Map(archive.map(m=>[m.id,m]));show()
+    }
+    syncHint.textContent='Couldn’t refresh messages. Reconnecting…'
+    throw error
+   }
+   if(syncHint.textContent.includes('Reconnecting'))syncHint.textContent=lastSync?'Last copy · '+when(lastSync):'Copy earlier messages from your phone.'
    if(!alive())return
    if(r.same){opened(peer.id,rows);return}
    const next=new Map()
@@ -193,6 +214,7 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
   rec.start()
  }
  handle(page,(a,p,q)=>{
+  if(a==='sync')return syncChats(id&&id!==me.id?id:null)
   if(a==='people')return go('people')
   if(a==='room'||a==='back')return go('chat',a==='room'?p:null)
   if(a==='call'||a==='video')return startCall(peer,a==='video')
@@ -228,8 +250,11 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
   for(const {peer:id,row} of items)if(row&&id!==peer.id&&!(seen.get(id)>=Date.parse(row.at)))preview(people.get(id),row)
  }).catch(()=>{})
  previews().catch(()=>{})
- const timer=setInterval(()=>{if(!document.hidden)read().catch(()=>{})},4500)
- const dispose=()=>{clearInterval(timer);if(recording?.state==='recording')recording.stop();stream?.getTracks().forEach(t=>t.stop())}
+ const update=()=>{if(!document.hidden)read().catch(()=>{})}
+ const timer=setInterval(update,4500)
+ document.addEventListener('visibilitychange',update)
+ addEventListener('online',update)
+ const dispose=()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);removeEventListener('online',update);if(recording?.state==='recording')recording.stop();stream?.getTracks().forEach(t=>t.stop())}
  dispose.previews=()=>previews().catch(()=>{})
  return dispose
 }
