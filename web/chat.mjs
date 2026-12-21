@@ -1,29 +1,58 @@
 import {me,rpc} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity} from './ui.mjs'
 import {seal,openBox} from './boxes.mjs'
-import {paint} from './draw.mjs'
+import {recent,combine,saveRecent} from './transfer.mjs'
+import {paint,renderDrawing} from './draw.mjs'
 import {startCall} from './calls.mjs'
-const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||o.art&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
+const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
 export function conversation({key,peer,id,go,opened,friends,groups,alive}){
  const all=[{...me,display_name:'My notes'},...groups,...friends],self=peer.id===me.id
  const name=self?'My notes':peer.display_name
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
  const action=(op,arg={})=>rpc('web_chat',{op,peer:peer.id,is_group:!!peer.group,arg})
- let rows=[],stamp,reply,edit,painting,recording,stream,busy=false,again=false,cache=new Map()
+ let rows=[],archive=[],stamp,reply,replyId,edit,painting,recording,stream,busy=false,again=false,cache=new Map()
+ const subtitle=p=>p.id===me.id?'Only you':p.group?p.members.length+' members':p.username?'@'+p.username:''
+ const face=p=>p.id===me.id?'<span class="avatar notes">'+icon('draw')+'</span>':p.group?'<span class="avatar group">'+icon('people')+'</span>':avatar(p)
+ const history=recent(me.id,peer.id).then(r=>{archive=r}).catch(()=>note('Couldn’t open the history copied from your phone.'))
  page.className='chats '+(id?'opened':'')
  page.innerHTML='<section class="threads">'+title('Chats','',ib('people','plus','Find people'))+
   '<input type="search" placeholder="Search your circle" aria-label="Search chats">'+
-  all.map(p=>btn('room:'+p.id,avatar(p)+'<span class="grow">'+esc(p.display_name)+'</span>','contact '+(p.id===peer.id?'chosen':''))).join('')+
-  '<a href="phone.html">Open my Android chats</a></section>'+
-  '<section class="thread"><header class="row">'+ib('back','back','All chats')+'<div class="grow"><h2>'+esc(name)+'</h2><small>Web · latest 100 + your pins</small></div>'+
+  '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong><time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':''))).join('')+'</div></section>'+
+  '<section class="thread"><header class="row">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><h2>'+esc(name)+'</h2><small>'+esc(subtitle(peer))+'</small></div>'+
   (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','more','Search and pins')+'</header>'+
   '<div class="timeline" tabindex="0" aria-label="Chat history"></div><div class="reply" hidden></div>'+
   '<form class="composer">'+ib('add','plus','Add a photo, sticker or poll')+ib('ink','draw','Draw over a message')+
-  '<textarea rows="1" maxlength="8000" name="msg" placeholder="Write a message" aria-label="Your message"></textarea>'+
+  '<textarea rows="1" maxlength="4000" name="msg" placeholder="Write a message" aria-label="Your message"></textarea>'+
   ib('mic','mic','Record a voice note')+'<button class="primary icon" aria-label="Send">'+icon('send')+'</button></form>'+
   '<input type="file" accept="image/jpeg,image/png,image/webp" hidden></section>'
  const timeline=$('.timeline',page),text=$('textarea',page),bar=$('.reply',page),file=$('[type=file]',page)
  $('input[type=search]',page).oninput=e=>{for(const b of $$('.threads .contact',page))b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase())}
+ const list=$('.roomlist',page)
+ const seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
+ function preview(person,row){
+  if(!alive()||!person)return
+  const el=contacts.get(person.id)
+  if(!el)return
+  const t=$('time',el),d=new Date(row?.at)
+  if(!row){
+   $('small',el).textContent=subtitle(person);t.textContent='';seen.delete(person.id)
+  }else{
+   seen.set(person.id,+d)
+   const today=d.toDateString()===new Date().toDateString()
+   t.textContent=today?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'})
+   $('small',el).textContent=(row.by===me.id&&person.id!==me.id?'You · ':'')+(row.content?brief(row.content):'Attachment')
+  }
+  el.style.order=row?-Math.floor(+d/1000):0
+ }
+ async function previews(){
+  const items=await rpc('chat_previews',{p_device:key.device})
+  for(const row of items){
+   if(!alive())return
+   if(row.peer===peer.id||Date.parse(row.at)<seen.get(row.peer))continue
+   if(row.box)row.content=await openBox(row,key.secret).catch(()=>null)
+   preview(all.find(p=>p.id===row.peer),row)
+  }
+ }
  function message(row){
   const o=row.content
   const poll=Array.isArray(o.options)?'<b>'+esc(o.poll)+'</b>'+o.options.slice(0,8).map((s,i)=>btn('vote:'+row.id+':'+i,esc(s)+' · '+Object.values(row.votes).filter(v=>v===i).length,row.votes[me.id]===i?'light':'')).join(''):''
@@ -42,7 +71,8 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
    const layers=art.filter(t=>t.id===r.id||t.content.anchor===r.id)
    return '<div class="line" data-id="'+r.id+'">'+(r.content.art?'':message(r))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
     (layers.length?'<div class="artlinks">'+layers.map(t=>btn('actions:'+t.id,(t.pinned?'Pinned · ':'')+esc(who(t.by))+' · Drawing','plain')).join('')+'</div>':'')+'</div>'
-  }).join('')||empty(self?'A private page for your notes, photos and doodles.':'Send your first web message. Friends need to open Meyouww Web once to receive it.')
+  }).join('')||'<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div></div>'
+  preview(peer,rows.at(-1))
   timeline.scrollTop=bottom?timeline.scrollHeight:top
   if(bottom)for(const im of $$('img',timeline))im.onload=()=>{if(timeline.scrollTop>=top)timeline.scrollTop=timeline.scrollHeight}
  }
@@ -55,20 +85,31 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
    if(!alive())return
    if(r.same){opened(peer.id,rows);return}
    const next=new Map()
-   for(const row of r.rows){
+   await history
+   const merged=combine(archive,r.rows,r.removed)
+   const kept=merged.filter(row=>row.archive)
+   if(archive.length!==kept.length){
+    archive=kept
+    await saveRecent(me.id,peer.id,archive).catch(()=>note('Couldn’t refresh copied history.'))
+   }
+   for(const row of merged){
+    if(row.archive){next.set(row.id,row);continue}
     const prev=cache.get(row.id)
-    row.content=prev&&prev.edited===row.edited?prev.content:await openBox(row,key.secret).catch(()=>({text:'Message could not be opened'}))
+    row.content=prev&&!prev.archive&&prev.edited===row.edited?prev.content:await openBox(row,key.secret).catch(()=>({text:'Message could not be opened'}))
+    if(row.content.drawing&&!row.content.art){
+     try{row.content.art=await renderDrawing(row.content.drawing)}catch{row.content.text='Drawing unavailable'}
+    }
     next.set(row.id,row)
    }
-   if(alive()&&!painting){rows=r.rows;cache=next;stamp=r.stamp;show();opened(peer.id,rows)}
+   if(alive()&&!painting){rows=merged;cache=next;stamp=r.stamp;show();opened(peer.id,rows)}
   }finally{busy=false;if(again){again=false;guard(read)}}
  }
- const clear=()=>{reply=null;edit=null;bar.hidden=true}
+ const clear=()=>{reply=null;replyId=null;edit=null;bar.hidden=true}
  async function send(content,editing){
   const targets=await action('keys')
   if(!targets.some(x=>x.device===key.device))throw Error('Reload this browser to refresh your chat key.')
-  if(!self&&!targets.some(x=>x.owner!==me.id))throw Error('Ask your friend to open Meyouww Web first.')
-  if(peer.group&&peer.members.some(m=>!targets.some(x=>x.owner===m.user_id))&&!confirm('Some members haven’t joined Web. Send only to available members?'))return false
+  if(!self&&!targets.some(x=>x.owner!==me.id))throw Error('Your friend needs to open the updated Meyouww app once to receive encrypted messages.')
+  if(peer.group&&peer.members.some(m=>!targets.some(x=>x.owner===m.user_id))&&!confirm('Some members haven’t set up encrypted chat yet. Send to the other members?'))return false
   const id=editing||crypto.randomUUID()
   const payload=await seal(content,id,me.id,targets)
   if(!alive())return false
@@ -81,7 +122,7 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
   const msg=text.value.trim()
   if(!msg||compose.dataset.busy)return
   compose.dataset.busy='yes'
-  try{if(await send({text:msg,reply},edit)){if(text.value.trim()===msg)text.value='';clear()}}finally{delete compose.dataset.busy}
+  try{if(await send({text:msg,reply,replyId},edit)){if(text.value.trim()===msg)text.value='';clear()}}finally{delete compose.dataset.busy}
  })
  text.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();compose.requestSubmit()}}
  file.onchange=()=>guard(async()=>{
@@ -95,6 +136,7 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
  })
  function draw(target){
   if(painting)return
+  $('.first-page',timeline)?.setAttribute('hidden','')
   const line=target&&$('.line[data-id="'+target+'"]',timeline)
   const area=line||document.createElement('div')
   if(!line){area.className='line';timeline.append(area)}
@@ -102,17 +144,27 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
   const c=document.createElement('canvas');area.append(c)
   const tools=document.createElement('div');compose.after(tools);compose.hidden=true
   area.scrollIntoView({block:'nearest'})
-  function end(){tools.remove();c.remove();compose.hidden=false;area.classList.remove('drawing');if(!line)area.remove();painting=null;guard(read)}
-  painting=paint(c,tools,async()=>{if(await send({art:c.toDataURL(),anchor:line?.dataset.id}))end()},end)
+  function end(){$('.first-page',timeline)?.removeAttribute('hidden');tools.remove();c.remove();compose.hidden=false;area.classList.remove('drawing');if(!line)area.remove();painting=null;guard(read)}
+  painting=paint(c,tools,async(canvas,marks)=>{
+   const anchor=line?.dataset.id
+   const drawing=marks&&{marks:marks.map(m=>({...m,anchor}))}
+   if(await send({art:canvas.toDataURL(),anchor,drawing}))end()
+  },end)
  }
  function options(row){
   const own=row.by===me.id
-  modal('Message','<div class="row">'+['❤️','😂','👍','😮','🥹'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'light':'')).join('')+'</div>'+
+  const actions=row.archive?'<p>Copied from your phone. Pins and removals here apply to this browser.</p>':'<div class="row">'+['❤️','😂','👍','😮','🥹'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'light':'')).join('')+'</div>'
+  modal('Message',actions+
    '<div class="row">'+btn('pin',row.pinned?'Unpin':'Pin for me')+btn('reply','Reply')+
-   (!row.content.art?btn('draw','Draw here'):'')+(own&&row.content.text?btn('edit','Edit'):'')+
-   btn('hide','Delete for me')+(own?btn('delete','Delete for everyone','plain'):'')+'</div>',
+   (!row.content.art?btn('draw','Draw here'):'')+(!row.archive&&own&&row.content.text?btn('edit','Edit'):'')+
+   btn('hide',row.archive?'Remove copy':'Delete for me')+(!row.archive&&own?btn('delete','Delete for everyone','plain'):'')+'</div>',
    (a,param)=>{
-    if(['edit','reply'].includes(a)){sheet.close();clear();if(a==='reply')reply=brief(row.content);else{edit=row.id;text.value=row.content.text;reply=row.content.reply}
+    if(row.archive&&['pin','hide'].includes(a)){
+     if(a==='hide'&&!confirm('Remove the copy on this browser?'))return
+     const changed=a==='hide'?archive.filter(r=>r.id!==row.id):archive.map(r=>r.id===row.id?{...r,pinned:!r.pinned}:r)
+     return saveRecent(me.id,peer.id,changed).then(()=>{archive=changed;stamp=undefined;sheet.close();return read()})
+    }
+    if(['edit','reply'].includes(a)){sheet.close();clear();if(a==='reply'){reply=brief(row.content);replyId=row.id}else{edit=row.id;replyId=row.content.replyId;text.value=row.content.text;reply=row.content.reply}
      bar.hidden=false;bar.innerHTML='<div class="grow">'+esc(edit?'Editing':reply)+'</div>'+ib('clear','close','Cancel');text.focus();return}
     if(a==='draw'){sheet.close();draw(row.id);return}
     if(['hide','delete'].includes(a)&&!confirm(a==='delete'?'Delete for everyone?':'Hide this message from your account?'))return
@@ -143,6 +195,8 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
   if(a==='people')return go('people')
   if(a==='room'||a==='back')return go('chat',a==='room'?p:null)
   if(a==='call'||a==='video')return startCall(peer,a==='video')
+  if(a==='wave')return send({sticker:'hi'})
+  if(a==='blank')return draw()
   if(a==='mic')return record()
   if(a==='actions')return options(cache.get(p))
   if(a==='vote')return refresh('vote',{id:p,choice:+q})
@@ -169,6 +223,9 @@ export function conversation({key,peer,id,go,opened,friends,groups,alive}){
   })
  })
  guard(read)
+ previews().catch(()=>{})
  const timer=setInterval(()=>{if(!document.hidden)read().catch(()=>{})},4500)
- return ()=>{clearInterval(timer);if(recording?.state==='recording')recording.stop();stream?.getTracks().forEach(t=>t.stop())}
+ const dispose=()=>{clearInterval(timer);if(recording?.state==='recording')recording.stop();stream?.getTracks().forEach(t=>t.stop())}
+ dispose.previews=()=>previews().catch(()=>{})
+ return dispose
 }

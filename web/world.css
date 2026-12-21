@@ -50,7 +50,7 @@ form,.stack{display:grid;gap:16px;align-content:start}
 .phone{text-decoration:none;padding:8px}
 .welcome{align-self:center;background:var(--white);display:grid;grid-template-columns:1.15fr 1fr;min-height:clamp(604px,76svh,800px);border:1px solid var(--line);border-radius:32px;overflow:hidden;box-shadow:var(--lift)}
 .garden{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(#badfeb,#cdebf3 42%,#e4f5f1 74%,#f5f9e4);padding:clamp(32px,4vw,64px);container-type:inline-size;min-height:604px}
-.garden h1{font-size:clamp(40px,12.5cqw,72px);line-height:1.04;position:relative;letter-spacing:-.02em}
+.garden h1{font-size:clamp(32px,11.6cqw,68px);line-height:1.04;position:relative;letter-spacing:-.02em}
 .garden em,.heading h1{font-style:normal;position:relative;display:inline-block;isolation:isolate}
 .garden em:after,.heading h1:after{position:absolute;content:"";bottom:-.03em;height:.16em;left:-1%;width:103%;background:#f6ac91;clip-path:polygon(0 38%,19% 12%,68% 0,94% 12%,99% 30%,95% 47%,100% 72%,62% 56%,20% 85%,4% 100%);z-index:-1}
 .garden p{color:#53404a;margin-top:16px;font-size:clamp(16px,4cqw,18px);max-width:44ch;text-wrap:balance}
@@ -89,7 +89,7 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
  .brand{font-size:24px;gap:4px}.brand img{width:32px;height:32px}.brand i,.phone{display:none}
  .welcome{grid-template-columns:1fr;border-radius:24px;min-height:0}
  .garden{padding:24px;min-height:200px;display:grid;align-content:center}
- .garden h1{font-size:clamp(24px,7.6cqw,40px)}.garden p,.scribble,.c1{display:none}
+ .garden h1{font-size:clamp(18px,6.8cqw,36px)}.garden p,.scribble,.c1{display:none}
  .mascot{width:50%;height:85%;left:auto;right:-2%;transform:none}.sun{top:10%}
  .entry{padding:24px}#auth h2{font-size:28px}
  footer{justify-content:center;gap:4px 12px}
@@ -97,7 +97,7 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 @media(max-width:480px){.garden{min-height:144px;padding:16px}.entry{padding:20px}.mascot{height:80%;width:48%}.top button{font-size:14px;padding:8px 12px}}
 
 /* The inside of the sketchbook */
-#workspace{display:grid;grid-template-columns:232px minmax(0,1fr);width:min(1480px,100%);margin:auto;height:100svh}
+#workspace{display:grid;grid-template-columns:232px minmax(0,1fr);width:100%;margin:auto;height:100svh}
 #rail{padding:24px 16px;display:flex;flex-direction:column;gap:24px;overflow-y:auto;border-right:1px solid var(--line)}
 #rail .brand{font-size:26px}#rail .brand img{width:36px;height:36px}
 #rail nav{display:grid;gap:4px}
@@ -147,16 +147,16 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .stickers button{aspect-ratio:1;padding:4px;border:0}
 .sticker{width:148px;object-fit:contain}
 .stickers .sticker{height:100%;width:100%}
-#page.chats{display:grid;grid-template-columns:clamp(256px,25vw,336px) minmax(0,1fr);padding:0;overflow:hidden}
+#page.chats{display:grid;grid-template-columns:clamp(276px,26vw,384px) minmax(0,1fr);padding:0;overflow:hidden}
 .threads{padding:24px 16px;border-right:1px solid var(--line);overflow:auto}
-.threads input,.threads .contact:last-of-type{margin-bottom:16px}
+.threads input{margin-bottom:16px}
 .threads .heading h1{font-size:32px}
 .thread{display:flex;flex-direction:column;min-height:0}
 .thread header,.composer,.reply{display:flex;align-items:center;gap:4px;padding:12px;flex-wrap:nowrap}
 .thread header h2{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:20px}
 .thread header [data-act=back]{display:none}
 .thread header small{font-size:14px}
-.timeline{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px;background-color:#fff7e9;background-image:linear-gradient(#ebd7ca52 1px,transparent 1px),linear-gradient(90deg,#ebd7ca52 1px,transparent 1px);background-size:28px 28px}
+.timeline{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px;background-color:#fff9ed;background-image:radial-gradient(#e1c9b889 1px,transparent 1.2px);background-size:20px 20px}
 .timeline .empty{text-align:center;max-width:36ch;margin:12svh auto}
 .line{display:grid;position:relative;margin-block:12px;align-items:center;isolation:isolate}
 .bubble,.layer,.drawing canvas{grid-column:1;grid-row:1}
@@ -230,3 +230,59 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .reading p{color:var(--ink)}
 #page:not(.chats) .contact,.paper{animation:show .18s var(--ease)}
 @media(prefers-reduced-motion:reduce){#page:not(.chats) .contact,.paper{animation:none}}
+
+/* Paper, ink and one familiar face */
+.qr-box{min-height:232px;display:grid;place-items:center;text-align:center;background:#fff;border:1px solid var(--line);border-radius:var(--curve)}
+.qr-box canvas{width:min(232px,100%);image-rendering:pixelated}
+#qr-status{max-width:24ch;padding:16px}
+#qr-status.code{font:600 36px Fredoka;letter-spacing:.12em}
+#auth summary{cursor:pointer;color:var(--accent)}
+#auth details p{margin:8px 0}
+#qr-link{min-height:44px}
+#qr-link svg:last-child{margin-left:auto}
+.garden{background:linear-gradient(#bce5f5,#d4eff6 46%,#f6fae0 86%)}
+.garden h1{width:fit-content}
+.garden .sun{top:33%}
+.garden .mascot{bottom:3%}
+.garden .scribble{right:1%;bottom:24%}
+.meadow{position:absolute;bottom:0;left:0;width:100%;height:auto;pointer-events:none}
+#rail .chosen svg{stroke-width:2.3}
+#rail .chosen span{font-weight:850}
+#page .threads .heading{margin-bottom:12px}
+.threads .heading .icon{background:var(--rose);color:var(--accent);border-radius:50%}
+.threads .heading h1{margin-bottom:0}
+.roomlist{display:flex;flex-direction:column;gap:4px}
+.threads .contact{flex-wrap:nowrap;border-radius:var(--curve);padding:12px;gap:12px}
+.room-name{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.room-name strong,.threads .contact small,.thread header small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-name time{font-size:13px;font-weight:700;flex:none;color:var(--muted)}
+.threads .contact small{margin-top:2px}
+.avatar.notes{background:#d5eee4}
+.avatar.group{background:#e8def7}
+.thread header{border-bottom:1px solid var(--line)}
+.thread header .avatar{margin-right:8px}
+.thread header .grow{margin-right:4px}
+.thread .composer{border-top:1px solid var(--line)}
+.thread .composer textarea{margin:0}
+.thread .composer .primary{border-radius:50%}
+.first-page{min-height:100%;display:flex;gap:8px;align-items:center;justify-content:center;text-align:center;padding:16px;flex-direction:column;animation:show .24s var(--ease)}
+.first-page .sticker{width:clamp(144px,22vw,228px);mix-blend-mode:multiply;margin-bottom:8px}
+.first-page .row{justify-content:center;margin-top:12px}
+.first-page h2{font-size:28px}
+.bubble{box-shadow:0 2px 2px #6c3c3208}
+@media(min-width:801px){
+ .thread header,.thread .composer{padding:16px 20px;gap:8px}
+ .timeline{padding:16px clamp(20px,3vw,64px)}
+ .threads input{background:#fcf8f3;border-color:#eee4dc}
+}
+@media(max-width:800px){
+ .garden h1{max-width:56%}
+ .garden .sun{top:10%}
+ .garden .mascot{bottom:5%}
+ .meadow{display:none}
+ .threads{padding:16px}
+ .thread header .avatar{width:36px;height:36px}
+ .thread header .icon{width:36px}
+}
+@media(max-width:400px){.thread header .avatar{display:none}.first-page{padding:8px}.first-page .row{gap:8px}}
+@media(prefers-reduced-motion:reduce){.first-page{animation:none}}

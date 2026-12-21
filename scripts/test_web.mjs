@@ -2,14 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
-import { generateKeyPairSync, diffieHellman, createPublicKey, createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
+import {phone} from './web_fixture.mjs'
+import {combine,adapt} from '../web/transfer.mjs'
 import { ChatWindow, pairing, connect } from '../web/link.mjs'
 
 const read = file => readFileSync(new URL('../web/' + file, import.meta.url), 'utf8')
 const qrcode = createRequire(import.meta.url)('../web/vendor/qrcode.js')
 
 test('static page references local assets and has matching controls', () => {
-  const html = read('phone.html')
+  const html = read('mirror.html')
   for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
     if (file !== '/' && !file.startsWith('https:')) assert.ok(read(file).length)
   }
@@ -33,34 +34,6 @@ test('atomic rolling window with older pins and no duplicates', () => {
   w.accept({end:true})
   assert.equal(w.rows.length,0)
 })
-
-function phone(qr) {
-  const [app,version,id,expiry,key] = qr.split(':')
-  assert.equal(app,'meyouww')
-  assert.equal(version,'web1')
-  assert.ok(expiry > Date.now() && expiry <= Date.now()+120000)
-  const topic = 'realtime:mw-'+id
-  const {publicKey,privateKey} = generateKeyPairSync('ec',{namedCurve:'prime256v1'})
-  const secret = diffieHellman({privateKey, publicKey:createPublicKey({key:Buffer.from(key,'base64'),format:'der',type:'spki'})})
-  const aes = hkdfSync('sha256',secret,topic,'meyouww-web-v1',32)
-  let n=0
-  return {
-    encode(message) {
-      const iv = randomBytes(12)
-      const cipher = createCipheriv('aes-256-gcm',aes,iv)
-      cipher.setAAD(Buffer.from(topic+':phone:'+(++n)))
-      const body = Buffer.concat([cipher.update(JSON.stringify(message)),cipher.final(),cipher.getAuthTag()])
-      return {n,iv:iv.toString('base64'),body:body.toString('base64'),key:publicKey.export({type:'spki',format:'der'}).toString('base64')}
-    },
-    decode(frame) {
-      const data = Buffer.from(frame.body,'base64')
-      const c = createDecipheriv('aes-256-gcm',aes,Buffer.from(frame.iv,'base64'))
-      c.setAAD(Buffer.from(topic+':web:'+frame.n))
-      c.setAuthTag(data.subarray(-16))
-      return JSON.parse(Buffer.concat([c.update(data.subarray(0,-16)),c.final()]).toString())
-    }
-  }
-}
 
 test('QR generation, directional encryption, replay and tamper rejection', async () => {
   const p = await pairing()
@@ -181,4 +154,21 @@ test('all web module imports resolve and required static files are present',()=>
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)
  }
+})
+
+test('combine copied phone history with new messages once, preserve pins and respect removals',()=>{
+ const archive=adapt(Array.from({length:121},(_,i)=>({id:'m'+i,at:1000*i,starred:i===3||i===5})))
+ const live=[{id:'m120',at:new Date(120000).toISOString(),content:{text:'from both devices'}}]
+ const last=combine(archive,live,[{id:'m5'}])
+ assert.equal(last.length,101)
+ assert.equal(last[0].id,'m3')
+ assert.equal(last[1].id,'m21')
+ assert.equal(last.at(-1).content.text,'from both devices')
+ assert.equal(new Set(last.map(x=>x.id)).size,last.length)
+})
+test('independent QR selects the same second protocol as the Android client',async()=>{
+ const link=await pairing(true),device=phone(link.qr,'web2')
+ assert.equal((await link.open(device.encode({type:'pair',code:'157913'}))).code,'157913')
+ const challenge='c'.repeat(64)
+ assert.deepEqual(device.decode(await link.seal({type:'seen',challenge})),{type:'seen',challenge})
 })

@@ -80,3 +80,10 @@ export async function logout(){
   try{await Promise.race([request('auth/v1/logout?scope=local',{},token),new Promise(r=>setTimeout(r,2000))])}catch{}finally{location.replace('/')}
 }
 addEventListener('storage',e=>{if(e.key===key&&session&&kept()&&JSON.parse(e.newValue||'null')?.user?.id!==session.user.id)location.reload()})
+
+export async function claimPhone(ticket,proof,owner,stay){
+ const session=await request('functions/v1/web-login',{ticket,proof})
+ if(session?.user?.id!==owner)throw Error('The approved account changed. Scan a new code.')
+ save(session,stay)
+ return profile()
+}

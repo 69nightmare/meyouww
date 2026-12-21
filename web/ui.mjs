@@ -4,6 +4,7 @@ export const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 export const page=$('#page'), sheet=$('#sheet')
 export const icons={
  home:'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
+ qr:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h4m-7 1v3m5 0h2m0-7v.2 M6.5 6.5v.1m11-.1v.1m-11 11v.1',
  chat:'M4 17a9 8 0 1 1 4 2L3 21z M8 10h8M8 14h5',
  people:'M16 21v-2a6 5 0 0 0-13 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4a4 4 0 0 1 0 7M18 14q4 1 4 7',
  calendar:'M3 6q0-1 2-1h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2z M3 10h18 M8 3v4m8-4v4M8 15h2m4 0h2',

@@ -9,13 +9,14 @@ function welcome(){
   '<div id="google"><small>Connecting to Google…</small></div><div class="or">or</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
   '<button class="primary">Email me a code</button>'+stayInput()+'</form>'+
-  '<hr><a class="row" href="phone.html">'+icon('chat')+'Open my Android chats '+icon('next')+'</a><small>Scan a QR code with your phone for your existing messages. Web chats are separate.</small>'
+  '<hr><a class="row" href="phone.html" id="qr-link">'+icon('qr')+'Sign in by QR code '+icon('next')+'</a><small>Approve once on your phone. Keep chatting on your computer when your phone is offline.</small>'
  box.onchange=e=>{if(e.target.name==='stay')stay=e.target.checked}
  form(box,async data=>{
    const email=data.get('email').trim()
    await auth('otp',{email,create_user:true})
    verify(email)
  })
+ $('#qr-link').onclick=()=>sessionStorage.setItem('mw-stay-next',String(stay))
  googleButton()
 }
 let gis
@@ -65,6 +66,7 @@ async function enter(){
  const {start}=await import('./desk.mjs')
  landing.hidden=true;$('#workspace').hidden=false
  start()
+ if(sessionStorage.getItem('mw-partial')){sessionStorage.removeItem('mw-partial');note('Signed in. Some older chats weren’t copied. You can sync them again in Account.')}
 }
 const apkBase='https://github.com/69nightmare/meyouww/releases/download/'
 export async function download(){
@@ -93,5 +95,13 @@ export async function download(){
 }
 for(const b of $$('#pet,#mini,#androidTop'))b.onclick=()=>guard(download)
 $('[data-icon]').innerHTML=icon('download')
-restore().then(enter).catch(e=>{welcome();note(e.message)})
+restore().then(async()=>{
+ if(location.pathname.endsWith('/phone.html')){
+  const {scan}=await import('./signin.mjs')
+  const keep=sessionStorage.getItem('mw-stay-next')==='true'
+  sessionStorage.removeItem('mw-stay-next')
+  return scan(keep,enter)
+ }
+ return enter()
+}).catch(e=>{welcome();note(e.message)})
 try{mascot($('#puppy'),$('#backup'))}catch{$('#puppy').hidden=true}

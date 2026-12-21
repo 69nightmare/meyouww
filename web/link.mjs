@@ -7,7 +7,7 @@ const un64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0))
 const curve = { name: 'ECDH', namedCurve: 'P-256' }
 function assert(test) { if (!test) throw new Error('Invalid link') }
 
-export async function pairing() {
+export async function pairing(full=false) {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('')
   const topic = 'realtime:mw-' + id
   const keys = await crypto.subtle.generateKey(curve, false, ['deriveBits'])
@@ -22,7 +22,7 @@ export async function pairing() {
       const bits = await crypto.subtle.deriveBits({ name:'ECDH', public:phone }, keys.privateKey, 256)
       const shared = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey'])
       key = await crypto.subtle.deriveKey({
-        name:'HKDF', hash:'SHA-256', salt:utf8.encode(topic), info:utf8.encode('meyouww-web-v1')
+        name:'HKDF', hash:'SHA-256', salt:utf8.encode(topic), info:utf8.encode(full?'meyouww-web-v2':'meyouww-web-v1')
       }, shared, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt'])
     }
     const iv = un64(frame.iv)
@@ -36,10 +36,10 @@ export async function pairing() {
     const data = await crypto.subtle.encrypt({ name:'AES-GCM', iv, additionalData:aad('web',n) },key,utf8.encode(JSON.stringify(message)))
     return { n, iv:b64(iv), body:b64(data) }
   }
-  return { topic, expires, qr:['meyouww','web1',id,expires,pub].join(':'), open, seal }
+  return { topic, expires, qr:['meyouww',full?'web2':'web1',id,expires,pub].join(':'), open, seal }
 }
 
-export function connect(onEvent) {
+export function connect(onEvent,challenge=null) {
   let socket, pair, timer, ref = 0, phase = 'connecting'
   let inbound = Promise.resolve(), outbound = Promise.resolve()
   let lastContact = 0, deadline = 0, lastPing = 0
@@ -84,15 +84,15 @@ export function connect(onEvent) {
     if (phase !== 'linked') assert(Date.now() < pair.expires)
     if (phase === 'scan' && msg.type === 'pair' && /^[0-9]{6}$/.test(msg.code)) {
       phase = 'confirm'
-      await send({type:'seen'})
+      await send(challenge?{type:'seen',challenge}:{type:'seen'})
       if (phase !== 'closed') onEvent(msg)
     } else if (phase === 'confirm' && msg.type === 'linked') {
       phase = 'linked'
       deadline = lastContact + 3600000
-      onEvent(msg)
+      await onEvent(msg)
     } else {
       assert(phase === 'linked' && ['chats','messages','pong','sent','unavailable'].includes(msg.type))
-      if (msg.type !== 'pong') onEvent(msg)
+      if (msg.type !== 'pong') await onEvent(msg)
     }
   }
   function tick() {
@@ -108,7 +108,7 @@ export function connect(onEvent) {
       if (phase === 'linked') send({type:'ping'})
     }
   }
-  pairing().then(created => {
+  pairing(!!challenge).then(created => {
     if (phase === 'closed') return
     pair = created
     deadline = Date.now() + 13000

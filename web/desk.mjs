@@ -1,6 +1,7 @@
 import {me,rpc,run,logout,kept,remember} from './api.mjs'
 import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,person,choices,opt,empty,modal,sheet,page,title,when,whity} from './ui.mjs'
 import {identity} from './boxes.mjs'
+import {removeRecent} from './transfer.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
 import {planner,alarms,reminders} from './planner.mjs'
@@ -36,8 +37,8 @@ async function pollInbox(){
  try{
   const next=await rpc('web_inbox',{p_device:key.device})
   const fresh=Object.keys(next).some(id=>next[id].id!==inbox[id]?.id&&Date.parse(next[id].at)>Number(localStorage.getItem(lastRead(id))||0))
-  if(fresh&&Object.keys(inbox).length)note('New web message')
-  inbox=next;badges()
+  if(fresh&&Object.keys(inbox).length)note('New message')
+  inbox=next;badges();if(fresh)cleanup?.previews?.()
  }catch{}finally{reading=false}
 }
 function mini(){
@@ -48,7 +49,7 @@ function mini(){
  setTimeout(remindMe,90000);setInterval(remindMe,600000)
 }
 export function start(){
- rail.innerHTML='<a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a><nav>'+Object.entries(tabs).map(([id,label])=>btn(id,icon(id)+'<span>'+label+'</span>')).join('')+'</nav><a href="phone.html" class="phone">Link Android</a>'
+ rail.innerHTML='<a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a><nav>'+Object.entries(tabs).map(([id,label])=>btn(id,icon(id)+'<span>'+label+'</span>')).join('')+'</nav>'
  handle(rail,a=>go(a))
  initial=identity(me.id).then(async k=>{
   await rpc('web_chat',{op:'enroll',arg:{device:k.device,pub:k.pub}});key=k;pollInbox();setInterval(pollInbox,15000)
@@ -83,7 +84,7 @@ async function go(tab,id){
    '<div class="columns"><div class="stack"><div class="row between"><h2>Your circle</h2>'+ib('people','plus','Add friends')+'</div>'+
    (friends.slice(0,5).map(p=>btn('chat:'+p.id,person(p)+icon('next'),'contact')).join('')||empty('Add a friend by username to get started.'))+'</div><div class="stack"><h2>Plans & reminders</h2>'+
    ['calendar','cycle','alarms'].map(t=>btn(t,icon(t)+'<span class="grow">'+tabs[t]+'</span>'+icon('next'),'contact')).join('')+
-   '<a href="phone.html">Open Android chats with QR</a></div></div>'
+   '</div></div>'
    handle(page,(a,id)=>a==='apk'?$('#mini').click():go(a,typeof id==='string'?id:null))
   }else if(tab==='chat'){
    await initial;if(!alive())return
@@ -153,11 +154,15 @@ async function settings({alive,refresh}){
  const devices=await rpc('web_chat',{op:'devices'});if(!alive())return
  page.innerHTML=title(me.display_name,'@'+me.username,btn('logout','Sign out','primary'))+
  '<div class="columns"><section class="stack"><h2>Sign-in</h2>'+toggle('stay','Stay signed in',kept())+
- '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,me.gender===v)).join('')+'</select></label><button>Save</button></form>'+btn('apk','Get the Android app')+'<a href="phone.html">Link your Android phone</a></section>'+
- '<section class="stack"><h2>Chat keys</h2><p>Web messages go to the six most recent browsers per person. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>Unlinking stops new messages until that browser signs in again. It does not sign the browser out.</p>'+
+ '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,me.gender===v)).join('')+'</select></label><button>Save</button></form>'+btn('apk','Get the Android app')+'<h2>Earlier messages</h2><p>Bring the latest 100 messages in each chat and older pins from your phone. New conversations sync automatically on registered devices.</p><a href="phone.html">Copy from phone by QR</a>'+btn('forget','Clear copied history','plain')+'</section>'+
+ '<section class="stack"><h2>Chat keys</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>Unlinking stops new messages until that browser signs in again. It does not sign the browser out.</p>'+
  devices.map(x=>'<div class="contact"><div class="grow"><b>'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'</b><small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,'Unlink'))+'</div>').join('')+'</section></div>'
  $('input[name=stay]',page).onchange=e=>remember(e.target.checked)
  form(page,async d=>{await run('set_gender',{p_gender:d.get('gender')||null});me.gender=d.get('gender');note('Saved')})
  handle(page,async(a,id)=>{if(a==='logout')return logout();if(a==='apk')return $('#mini').click()
+  if(a==='forget'){
+   if(confirm('Remove the history copied by QR from this browser? Your messages on the phone will stay there.')){await removeRecent(me.id);note('Copied history cleared')}
+   return
+  }
   if(confirm('Stop sending new chats to this browser?')){await rpc('web_chat',{op:'unlink',arg:{device:id}});refresh()}})
 }

@@ -1,4 +1,6 @@
 // Runs on CI against the local build. No account or production chat data is used.
+import {phone} from './web_fixture.mjs'
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
@@ -7,7 +9,10 @@ const p=await browser.newPage()
 const errors=[]
 const uid='11111111-1111-4111-8111-111111111111'
 const me={id:uid,display_name:'Sample',username:'sample',is_adult:true}
-let identity,rows=[],periods=[],adult=false,username=null
+const pal='22222222-2222-4222-8222-222222222222'
+const friend={id:pal,display_name:'Mira',username:'mirabelle'}
+const friends=[friend,{id:'33333333-3333-4333-8333-333333333333',display_name:'Jay',username:'jaybird'}]
+let challenge,identity,rows=[],periods=[],adult=false,username=null
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(opts){this.options=opts},renderButton(el){el.textContent="Continue with Google";el.onclick=()=>this.options.callback({credential:"test-id-token"})}}}}'}))
 await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v0.37.0',assets:[{name:'meyouww-v0.37.0.apk'}]}}))
@@ -15,6 +20,11 @@ await p.route('https://*.supabase.co/**',async route=>{
  const r=route.request(),name=new URL(r.url()).pathname.split('/').pop(),args=r.postDataJSON()||{}
  let json=[]
  switch(name){
+  case 'list_friends':json=friends;break
+  case 'web-login':
+   assert.equal(createHash('sha256').update(args.proof).digest('hex'),challenge)
+   assert.equal(args.ticket,pal)
+   json={user:me,access_token:'qr-test',refresh_token:'fixture',expires_in:3600};break
   case 'token':
    assert.equal(args.provider,'google')
    assert.equal(args.id_token,'test-id-token')
@@ -33,7 +43,7 @@ await p.route('https://*.supabase.co/**',async route=>{
      rows.push({id,...payload,key:payload.keys[identity.device],by:uid,at:new Date(),votes:{},reactions:{}})
     }
     if(args.op==='pin')rows.find(r=>r.id===args.arg.id).pinned=true
-    if(args.op==='read')json={rows,stamp:'rows'+rows.length}
+    if(args.op==='read')json={rows:args.peer===uid?rows:[],stamp:'rows'+rows.length}
     break
   case 'cycle_get':json={mine:true,cycle_days:28,period_days:5,days:periods};break
   case 'cycle_mark':periods=[{day:args.p_days[0]}];json={status:'ok'};break
@@ -55,13 +65,17 @@ async function fit(label){
  await p.setViewportSize({width:1280,height:840})
  console.log(label+' fits')
 }
+async function proof(label){
+ const jpeg=await p.screenshot({type:'jpeg',quality:64,animations:'disabled'})
+ for(const piece of jpeg.toString('base64').match(/.{1,6000}/g))console.log('PREVIEW_'+label+' '+piece)
+}
 const click=q=>p.locator(q).first().click()
 await p.goto('http://127.0.0.1:4173/')
 await p.waitForSelector('[type=email]')
 await p.evaluate(()=>document.fonts.ready)
 await fit('Login')
 await p.waitForFunction(()=>document.querySelector('#backup').hidden)
-console.log('3D mascot rendered')
+await proof('login');await p.setViewportSize({width:375,height:820});await proof('mobile');await p.setViewportSize({width:1280,height:840});console.log('3D mascot rendered')
 await click('#pet');await p.waitForSelector('#getapp canvas');await click('#getapp button')
 await p.fill('[type=email]','sample@example.invalid');await click('#auth .switch');await click('#auth .primary')
 await p.fill('[name=code]','123456');await click('#auth .primary')
@@ -75,7 +89,7 @@ for(const name of ['people','calendar','alarms','calls','settings','inbox','cycl
  assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
  if(name==='cycle'){await click('.month .today');await p.waitForSelector('.period')}
  if(name==='chat'){
-  await click('.threads .contact')
+  await click('[data-act="room:'+pal+'"]');await p.waitForSelector('.first-page img');await p.waitForFunction(()=>document.querySelector('.first-page img')?.complete);await proof('chat');await click('[data-act="room:'+uid+'"]')
   await p.fill('textarea','hello from web');await click('.composer .primary')
   await p.waitForSelector('.words');await click('.bubble .icon');await click('[data-act=pin]')
   await p.waitForSelector('text=You · Pinned')
@@ -94,6 +108,55 @@ await p.waitForSelector('.spread')
 assert.equal(await p.evaluate(()=>localStorage.getItem('mw-web-1')),null)
 assert.ok(await p.evaluate(()=>!!sessionStorage.getItem('mw-web-1')))
 console.log('Sign-out and tab-only Google credential flow passed with fixtures')
+await click('#rail [data-act=settings]');await click('[data-act=logout]')
+await p.waitForSelector('#auth [type=email]')
+let wire,topic,phoneKey,closed=false
+await p.route('**/vendor/qrcode.js',async r=>{
+ const response=await r.fetch()
+ await r.fulfill({response,body:(await response.text())+';const factory=qrcode;qrcode=(...args)=>{const code=factory(...args),add=code.addData;code.addData=(value,...rest)=>{window.testQR=value;return add(value,...rest)};return code}'})
+})
+const push=msg=>wire.send(JSON.stringify({topic,event:'broadcast',payload:{event:'phone',payload:phoneKey.encode(msg)}}))
+await p.routeWebSocket(/wss:.*realtime/,ws=>{
+ wire=ws
+ ws.onMessage(frame=>{
+  const msg=JSON.parse(frame)
+  if(msg.event==='phx_join'){
+   topic=msg.topic
+   ws.send(JSON.stringify({event:'phx_reply',ref:'1',payload:{status:'ok'}}))
+   return
+  }
+  if(msg.event!=='broadcast')return
+  const data=phoneKey.decode(msg.payload.payload)
+  if(data.type==='seen'){
+   challenge=data.challenge
+   push({type:'linked',ticket:pal,owner:uid})
+  }
+  if(data.type==='accepted')push({type:'chats',rows:[{id:pal,peer:pal}],end:true})
+  if(data.type==='open'){
+   const rows=Array.from({length:120},(_,i)=>({by:pal,id:'old-'+i,at:Date.now()-60000*(120-i),text:'Note '+i,starred:i===1}))
+   push({type:'messages',id:pal,rows,order:rows.map(r=>r.id),end:true})
+  }
+  if(data.type==='bye')closed=true
+ })
+})
+await click('#qr-link')
+await p.waitForSelector('.qr-box canvas')
+await fit('QR sign-in')
+phoneKey=phone(await p.evaluate(()=>window.testQR),'web2')
+push({type:'pair',code:'123456'})
+await p.waitForSelector('.spread')
+assert.ok(closed)
+await p.reload();await p.waitForSelector('.spread')
+await click('#rail [data-act=chat]')
+await click('[data-act="room:'+pal+'"]')
+await p.waitForSelector('#mold-119')
+assert.equal(await p.locator('.bubble').count(),101)
+assert.equal(await p.locator('.bubble .words').first().textContent(),'Note 1')
+await click('#rail [data-act=calendar]');await p.waitForSelector('.month')
+await click('#rail [data-act=chat]');await click('[data-act="room:'+uid+'"]')
+await p.fill('textarea','The phone has disconnected')
+await click('.composer .primary');await p.waitForSelector('text=The phone has disconnected')
+console.log('Independent QR login, 100 + old pin after phone exit, reload, calendar and send passed')
 assert.deepEqual(errors,[])
 console.log('Sign-up, storage, cycle mark, encrypted note, pin and on-chat drawing passed')
 }finally{await browser.close()}

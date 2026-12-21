@@ -44,3 +44,7 @@ verify_jwt = false
 # Checks the server dispatch token or validates the caller and live session itself.
 [functions.call-gateway]
 verify_jwt = false
+
+# Validates a single-use, browser-bound proof before a session exists.
+[functions.web-login]
+verify_jwt = false

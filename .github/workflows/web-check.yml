@@ -1,8 +1,8 @@
 name: Web app checks
 on:
   push:
-    branches: ['codex/web-studio', release]
-    paths: ['web/**','scripts/test_web*','.github/workflows/web-check.yml']
+    branches: ['codex/web-studio', 'codex/one-platform', release]
+    paths: ['web/**','scripts/test_web*','scripts/web_fixture.mjs','.github/workflows/web-check.yml']
   workflow_dispatch:
 permissions:
   contents: read

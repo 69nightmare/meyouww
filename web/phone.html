@@ -1,108 +1,59 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#fffaf0">
-  <title>Link Android · Meyouww Web</title>
-  <link rel="icon" href="logo.svg">
-  <link rel="preload" href="assets/fredoka.ttf" as="font" crossorigin>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="vendor/qrcode.js"></script>
-  <script type="module" src="app.mjs"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fff8ee">
+<title>Sign in by QR · Meyouww</title>
+<meta name="description" content="Chat with friends, draw together and make plans. One account on Android and the web.">
+<meta property="og:title" content="Meyouww Web">
+<meta property="og:description" content="Send a doodle. Plan a day. Stay close.">
+<meta property="og:image" content="https://meyouww.vercel.app/assets/whity_flowers.webp">
+<link rel="canonical" href="https://meyouww.vercel.app/">
+<meta property="og:url" content="https://meyouww.vercel.app/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/logo.svg">
+<link rel="preload" href="assets/fredoka.ttf" as="font" crossorigin>
+<link rel="preload" href="assets/nunito.ttf" as="font" crossorigin>
+<link rel="stylesheet" href="world.css">
+<script defer src="vendor/qrcode.js"></script>
+<script type="module" src="world.mjs"></script>
 </head>
 <body>
-<svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .4-1 1.2-1 2M12 17h.01"/></symbol>
-  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
-  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8.3 8.3 0 1 0-1.5 7M20 4v6h-6"/></symbol>
-  <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-  <symbol id="back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h17"/></symbol>
-  <symbol id="logout" viewBox="0 0 24 24"><path d="M11 4H6q-3 0-3 3v10q0 3 3 3h5m-1-8h11m-5-5 5 5-5 5"/></symbol>
-  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
-  <symbol id="pin" viewBox="0 0 24 24"><path d="m14 3 7 7-2 1-4 3-1 5-9-9 5-1 3-4Zm-4 11-7 7"/></symbol>
-  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7 1-5 5 1 7L12 18l-6 3.5 1-7-5-5 7-1Z"/></symbol>
-  <symbol id="send" viewBox="0 0 24 24"><path d="m3 11 18-8-7 18-3-8-8-2Zm8 2 10-10"/></symbol>
-  <symbol id="smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 10h.1m6.8 0h.1M8 14q4 6 8 0"/></symbol>
-</svg>
-<div id="login">
-  <header class="mast">
-    <div class="brand"><img src="logo.svg" width="44" alt="">meyouww <span>Web</span></div>
-    <a class="backto" href="/">Web sign-in</a><button id="helpBtn" class="pill"><svg><use href="#help"/></svg>Need help?</button>
-  </header>
-  <main class="book">
-    <section class="cover">
-      <div class="art" aria-hidden="true">
-        <img src="assets/whity_love.webp" class="whity" alt="">
-        <img src="desk.svg" class="desk" alt="">
+<main id="landing">
+  <header class="top"><a class="brand" href="/"><img src="logo.svg" alt="">meyouww</a>
+  <div class="row"><a class="phone" href="/">Sign in</a><button class="light" id="androidTop">Get the app <span data-icon="download"></span></button></div></header>
+  <div class="welcome">
+    <section class="garden">
+      <div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div>
+      <h1>Your chats,<br>one <em>sketchbook</em></h1>
+      <p>Doodle, talk and plan your days together</p>
+      <div class="hills"></div>
+      <div class="mascot"><button id="pet" aria-label="Get Android app with Whity"><img src="assets/whity_love.webp" alt="" id="backup"><canvas id="puppy" width="560" height="450" aria-hidden="true"></canvas></button>
+        <span class="scribble" aria-hidden="true">Whity</span>
       </div>
-      <div class="headline">
-        <h1>Your people.<br>Your little <em>world.</em></h1>
-        <p>Bring your Meyouww chats to the big screen.</p>
-      </div>
+      <svg class="meadow" viewBox="0 0 640 120" aria-hidden="true">
+        <defs><g id="flower" stroke="#739956" stroke-width="3" stroke-linecap="round">
+          <path d="M0 36Q4 14 0 0M2 27Q-12 11-17 17Q-14 24 2 27M2 18Q9 6 15 9Q16 14 2 18" fill="#8fb96f"/>
+          <path d="M0-6C8-23 18-9 9-3C25-1 15 14 6 7C8 24-11 19-7 6C-23 10-19-8-8-4C-16-17-2-19 0-6Z" fill="currentColor" stroke="none"/>
+          <circle r="5" fill="#f9b444" stroke="none"/>
+        </g></defs>
+        <path d="M12 86q6-7 11-4m100 12l-2-6m2 6l6-4m417 8l5-8m-5 8l-6-7m68-63l4-5m-4 5l-2-7" fill="none" stroke="#85ac64" stroke-linecap="round" stroke-width="4"/>
+        <use href="#flower" transform="translate(46 42) rotate(-16)" color="#fff9ee"/>
+        <use href="#flower" transform="translate(97 79) scale(.68) rotate(15)" color="#fb9a99"/>
+        <use href="#flower" transform="translate(500 84) scale(.68) rotate(-8)" color="#fff7e4"/>
+        <use href="#flower" transform="translate(565 39) rotate(16)" color="#ffd661"/>
+        <use href="#flower" transform="translate(608 69) scale(.88) rotate(-14)" color="#fffdf2"/>
+      </svg>
     </section>
-    <section class="linkpanel" aria-labelledby="linkTitle">
-      <h2 id="linkTitle">Link your device</h2>
-      <p id="subtitle">Scan this QR code with your phone.</p>
-      <div id="frame">
-        <div class="corners"></div>
-        <canvas hidden id="qr" width="440" height="440" aria-label="Meyouww pairing QR code"></canvas>
-        <div id="qrState" role="status">Getting your code…</div>
-      </div>
-      <div class="timer">
-        <button id="regenerate"><svg><use href="#refresh"/></svg><span id="timerText">Refresh code</span></button>
-      </div>
-      <ol class="steps">
-        <li>Open <strong>Meyouww</strong> on your Android phone.</li>
-        <li>Go to <strong>Settings → Linked devices</strong>.</li>
-        <li>Tap <strong>Link a device</strong>, scan and confirm.</li>
-      </ol>
-      <noscript>Turn on JavaScript to link a device.</noscript>
-    </section>
-  </main>
-  <footer><svg><use href="#lock"/></svg>Only the latest 100 messages per chat, plus saved and starred messages.</footer>
-</div>
-<main id="inbox" hidden>
-  <aside class="sidebar">
-    <header><div class="brand"><img src="logo.svg" width="36" alt="">meyouww</div>
-      <button id="logoutBtn" class="icon" title="Log out" aria-label="Log out"><svg><use href="#logout"/></svg></button>
-    </header>
-    <h1>Chats</h1>
-    <label class="search"><svg><use href="#search"/></svg><input type="search" id="query" aria-label="Search chats" placeholder="Search chats" autocomplete="off"></label>
-    <nav id="filters" aria-label="Filter chats"><button aria-pressed="true" data-filter="all">All</button><button aria-pressed="false" data-filter="unread">Unread</button><button aria-pressed="false" data-filter="groups">Groups</button></nav>
-    <div id="chats">Connecting to your phone…</div>
-    <div class="connected"><span></span>Phone linked</div>
-  </aside>
-  <section id="empty">
-    <img src="assets/whity_burrito.webp" alt="">
-    <h2>Make yourself comfy.</h2>
-    <p>Choose a chat to see the latest 100 messages and your pins.</p>
-  </section>
-  <section id="thread" hidden>
-    <header>
-      <button class="icon" id="backBtn" title="All chats" aria-label="All chats"><svg><use href="#back"/></svg></button>
-      <div id="person"></div>
-      <button id="pinsBtn" class="pill" aria-expanded="false"><svg><use href="#pin"/></svg><span> Pins</span></button>
-    </header>
-    <div id="timeline" role="log" aria-label="Messages"></div>
-    <div id="emojis" hidden></div>
-    <form id="composer">
-      <button class="icon" type="button" id="emojiBtn" title="Emoji" aria-label="Emoji" aria-expanded="false"><svg><use href="#smile"/></svg></button>
-      <textarea id="draft" placeholder="Write a message…" rows="1" maxlength="4000" aria-label="Message" autocomplete="off"></textarea>
-      <button id="sendBtn" class="icon" type="submit" title="Send" aria-label="Send"><svg><use href="#send"/></svg></button>
-    </form>
-    <div id="pins" hidden><header><h2>Pinned messages</h2><button id="closePins" class="icon" aria-label="Close pins"><svg><use href="#x"/></svg></button></header><p>Saved in the chat or starred on your phone.</p><div id="pinList"></div></div>
-  </section>
-  <div id="notice" hidden role="status"></div>
+    <section class="entry"><div id="auth" aria-live="polite"><p>Opening Meyouww…</p></div></section>
+  </div>
+  <footer><span>Meyouww for Android &amp; Web</span><span><a href="privacy.html" target="_blank" rel="noreferrer">Privacy</a> · <a href="https://github.com/69nightmare/meyouww/blob/release/docs/legal/TERMS.md" target="_blank" rel="noreferrer">Terms</a> · <a href="https://github.com/69nightmare/meyouww/tree/release/web" target="_blank" rel="noreferrer">Source</a></span></footer>
 </main>
-<dialog id="guide">
-  <form method="dialog"><button class="icon" aria-label="Close help"><svg><use href="#x"/></svg></button></form>
-  <img src="assets/whity_frog.webp" alt="" width="105">
-  <h2>Linking your phone</h2>
-  <p>Use a version of the Android app with <b>Linked devices</b> in Settings. Keep the app online while you chat.</p>
-  <p>Hold your phone steady and fit all four corners in the scanner. Refresh the code if it expires. Only approve if the numbers match on both screens.</p>
-  <p>Your browser can send texts and change stars. Files and drawings stay on your phone. Closing or reloading this tab ends the session. You can also disconnect from your phone.</p>
-  <a href="https://github.com/69nightmare/meyouww/tree/release/web" target="_blank" rel="noopener noreferrer">Source code and licences</a>
-</dialog>
-</body>
-</html>
+<main id="workspace" hidden><aside id="rail"></aside><section id="page" aria-live="off"></section>
+<button id="mini" title="Get Meyouww for Android" aria-label="Whity, get the Android app"><img src="assets/whity_hi.webp" alt=""><span id="hint" hidden>Take me along on Android</span></button></main>
+<dialog id="sheet"></dialog><dialog id="getapp"></dialog>
+<div role="status" id="toast" hidden></div>
+<section id="call" hidden></section>
+<noscript>Meyouww needs JavaScript to sign in, display your calendar and open encrypted chats.</noscript>
+</body></html>
