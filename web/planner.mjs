@@ -11,9 +11,29 @@ function zoned(d,timeZone){
  return v.year+'-'+v.month+'-'+v.day+'T'+v.hour+':'+v.minute
 }
 function eventDate(e){return e.all_day?e.local_date:date(new Date(e.starts_at))}
-export async function planner({friends,alive,remind},cycle){
+// Use the same local-day rules here and in the full calendar.
+export async function week(){
+ const today=date(new Date()),monday=shift(today,-((local(today).getDay()+6)%7))
+ const dates=days.map((label,i)=>({label,key:shift(monday,i)}))
+ const items=await rpc('list_events',{p_from:monday,p_to:dates[6].key}).catch(()=>null)
+ const events=key=>items?.filter(e=>eventDate(e)===key)||[]
+ const strip=dates.map(({label,key})=>{
+  const day=local(key),current=key===today,has=events(key).length
+  const accessible=day.toLocaleDateString([],{dateStyle:'full'})+(has?', with events':'')
+  return '<button data-act="calendar:'+key+'" aria-label="'+esc(accessible)+'" '+(current?'aria-current="date" ':'')+'class="'+(has?'planned':'')+'">'+label+'<b>'+day.getDate()+'</b></button>'
+ }).join('')
+ const agenda=events(today).sort((a,b)=>Number(b.all_day)-Number(a.all_day)||Date.parse(a.starts_at)-Date.parse(b.starts_at))
+ const plans=agenda.slice(0,3).map(e=>{
+  const time=e.all_day?'All day':new Date(e.starts_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+  return btn('calendar:'+today,'<time>'+esc(time)+'</time><strong>'+esc(e.title)+'</strong>','plan')
+ }).join('')
+ return '<div class="week">'+strip+'</div><div class="agenda">'+
+  (plans||'<p>'+(items?'No plans for today.':'Couldn’t load your plans.')+'</p>')+
+  btn('calendar:'+today,agenda.length>3?'See all '+agenda.length+' events':'Open calendar','plain')+'</div>'
+}
+export async function planner({friends,alive,remind},cycle,day){
  const today=date(new Date())
- let picked=today,owner=null,seq=0
+ let picked=(!cycle&&/^\d{4}-\d{2}-\d{2}$/.test(day))?day:today,owner=null,seq=0
  const zone=cycle?null:await rpc('web_timezone')
  async function show(){
   const request=++seq

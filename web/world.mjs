@@ -3,13 +3,13 @@ import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note} from './ui.mjs'
 import {mascot} from './mascot.mjs'
 const box=$('#auth'), landing=$('#landing')
 let stay=false
-const stayInput=()=>toggle('stay','Stay signed in on this browser',stay)
+const stayInput=()=>toggle('stay','Stay signed in',stay)
 function welcome(){
- box.innerHTML='<h2>Sign in or join</h2><p>Use your Meyouww account or create one here.</p>'+
-  '<div id="google"><small>Connecting to Google…</small></div><div class="or">or</div>'+
+ box.innerHTML='<h2>Sign in or join</h2><p>New here? We’ll help you create an account.</p>'+
+  '<div id="google"><small>Connecting to Google…</small></div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
-  '<button class="primary">Email me a code</button>'+stayInput()+'</form>'+
-  '<hr><a class="row" href="phone.html" id="qr-link">'+icon('qr')+'Sign in by QR code '+icon('next')+'</a><small>Approve once on your phone. Keep chatting on your computer when your phone is offline.</small>'
+  stayInput()+'<button class="primary">Email me a code '+icon('next')+'</button></form>'+
+  '<a href="phone.html" id="qr-link">'+icon('qr')+'<span>Sign in with a QR code<small>Bring your chats over from Android</small></span>'+icon('next')+'</a>'
  box.onchange=e=>{if(e.target.name==='stay')stay=e.target.checked}
  form(box,async data=>{
    const email=data.get('email').trim()

@@ -21,6 +21,9 @@ await p.route('https://*.supabase.co/**',async route=>{
  let json=[]
  switch(name){
   case 'list_friends':json=friends;break
+  case 'list_my_groups':json=[{group_id:'44444444-4444-4444-8444-444444444444',members:[me,...friends].map(m=>({user_id:m.id,name:m.display_name}))}];break
+  case 'web_inbox':json={[pal]:{id:'test',at:new Date(1600000000000).toISOString()}};break
+  case 'list_events':json=[{all_day:true,local_date:new Date().toISOString().slice(0,10),title:'Picnic in the park',owner:me,mine:true}];break
   case 'web-login':
    claims++
    assert.equal(createHash('sha256').update(args.proof).digest('hex'),challenge)
@@ -56,7 +59,7 @@ await p.route('https://*.supabase.co/**',async route=>{
  await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}})
 })
 p.setDefaultTimeout(8000)
-const widths=[1366,390,320]
+const widths=[1366,1024,820,768,390,320]
 async function fit(label){
  for(const width of widths){
   await p.setViewportSize({width,height:800})
@@ -66,30 +69,66 @@ async function fit(label){
  await p.setViewportSize({width:1280,height:840})
  console.log(label+' fits')
 }
+async function proof(label){const jpeg=await p.screenshot({type:'jpeg',quality:70,animations:'disabled'});for(const piece of jpeg.toString('base64').match(/.{1,6000}/g))console.log('PREVIEW_'+label+' '+piece)}
 const click=q=>p.locator(q).first().click()
 await p.goto('http://127.0.0.1:4173/')
 await p.waitForSelector('[type=email]')
 await p.evaluate(()=>document.fonts.ready)
 await fit('Login')
 await p.waitForFunction(()=>document.querySelector('#backup').hidden)
-console.log('3D mascot rendered')
+await proof('login')
+await p.setViewportSize({width:375,height:820});await proof('mobile');await p.setViewportSize({width:1280,height:840})
+const fps=await p.evaluate(async()=>{
+ const times=[]
+ for(let i=0;i<110;i++){
+  document.dispatchEvent(new PointerEvent('pointermove',{clientX:600+500*Math.sin(i/22),clientY:400+300*Math.cos(i/22)}))
+  times.push(await new Promise(requestAnimationFrame))
+ }
+ return Math.round(900000/(times[109]-times[19]))/10
+})
+console.log('3D mascot rendered',fps,'fps')
 await click('#pet');await p.waitForSelector('#getapp canvas');await click('#getapp button')
 await p.fill('[type=email]','sample@example.invalid');await click('#auth .switch');await click('#auth .primary')
 await p.fill('[name=code]','123456');await click('#auth .primary')
 await p.fill('[name=year]','1990');await click('#auth input[type=checkbox]');await click('#auth .primary')
 await p.fill('[name=display]','Sample');await p.fill('[name=user]','sample');await click('#auth .primary')
 await p.waitForSelector('.spread');await p.reload();await p.waitForSelector('.spread')
-await fit('Today')
+await fit('Today');await proof('home');await p.setViewportSize({width:375,height:820});await proof('homephone');await p.setViewportSize({width:1280,height:840})
+await p.waitForSelector('.plan:has-text("Picnic in the park")')
+assert.equal(await p.locator('.week button').count(),7)
+const day=p.locator('.week button:not([aria-current])').first()
+const picked=await day.getAttribute('data-act')
+await day.click()
+await p.waitForSelector('.month .chosen[data-act="day:'+picked.split(':')[1]+'"]')
+await p.setViewportSize({width:375,height:800})
+assert.equal(await p.locator('#rail button:visible').count(),5)
+await click('#rail [data-act=menu]')
+await click('.more-tools [data-act=alarms]')
+await p.waitForSelector('#page[data-view=alarms] .heading')
+await p.setViewportSize({width:1280,height:840})
+console.log('Week selection and compact navigation passed')
 for(const name of ['people','calendar','alarms','calls','settings','inbox','cycle','draw','chat']){
  await click('#rail [data-act='+name+']')
  await p.waitForSelector('#page .heading')
  assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
  if(name==='cycle'){await click('.month .today');await p.waitForSelector('.period')}
  if(name==='chat'){
+  await p.waitForSelector('.first-page');await proof('empty');await click('[data-act="filter:groups"]')
+  assert.equal(await p.locator('.roomlist .contact:visible').count(),1)
+  await p.waitForSelector('.roomlist .group:visible')
+  await click('[data-act="filter:unread"]')
+  await p.waitForSelector('.roomlist .unread:visible')
+  await p.fill('.room-search input','not-a-contact')
+  await click('.no-rooms [data-act=reset]')
+  assert.equal(await p.locator('.roomlist .contact:visible').count(),4)
   await click('[data-act="room:'+uid+'"]')
   await p.fill('textarea','hello from web');await click('.composer .primary')
   await p.waitForSelector('.words');await click('.bubble .icon');await click('[data-act=pin]')
   await p.waitForSelector('text=You · Pinned')
+  await click('.pin-strip')
+  assert.ok(await p.locator('#sheet input[type=checkbox]').isChecked())
+  await click('#sheet .results button')
+  console.log('Search, inbox tabs and pin shortcut passed')
   await click('[data-act=ink]')
   const b=await p.locator('.drawing canvas').boundingBox()
   await p.mouse.move(b.x+40,b.y+40);await p.mouse.down();await p.mouse.move(b.x+88,b.y+66,{steps:10});await p.mouse.up()
@@ -140,13 +179,14 @@ await p.routeWebSocket(/wss:.*realtime/,ws=>{
 })
 await click('#qr-link')
 await p.waitForSelector('.qr-box canvas')
-await fit('QR sign-in')
+await fit('QR sign-in');await proof('qr')
 phoneKey=phone(await p.evaluate(()=>window.testQR),'web2')
 push({type:'pair',code:'123456'})
 await p.waitForSelector('#mold-119')
 assert.ok(closed)
 assert.equal(await p.locator('.bubble').count(),101)
 assert.equal(claims,1)
+await proof('chat');await p.setViewportSize({width:390,height:844});await proof('chatphone');await p.setViewportSize({width:1280,height:840})
 console.log('QR login opened the newest imported chat immediately')
 await p.reload();await p.waitForSelector('.spread')
 await click('#rail [data-act=chat]')

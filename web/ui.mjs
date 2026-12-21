@@ -3,6 +3,8 @@ export const $$=(q,root=document)=>[...root.querySelectorAll(q)]
 export const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export const page=$('#page'), sheet=$('#sheet')
 export const icons={
+ search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
+ pin:'M8 3h8m-7 0v6l-4 5v1h14v-1l-4-5V3m-3 12v6',
  home:'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
  qr:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h4m-7 1v3m5 0h2m0-7v.2 M6.5 6.5v.1m11-.1v.1m-11 11v.1',
  chat:'M4 17a9 8 0 1 1 4 2L3 21z M8 10h8M8 14h5',

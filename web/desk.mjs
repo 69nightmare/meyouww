@@ -4,16 +4,23 @@ import {identity} from './boxes.mjs'
 import {removeRecent} from './transfer.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
-import {planner,alarms,reminders} from './planner.mjs'
+import {planner,alarms,reminders,week} from './planner.mjs'
 import {startCall,listen,history} from './calls.mjs'
 const tabs={home:'Today',chat:'Chats',people:'Friends',calendar:'Calendar',cycle:'Periods',alarms:'Alarms',draw:'Sketchbook',calls:'Calls',inbox:'Activity',settings:'Account'}
+const primary=['home','chat','people','calendar']
+const secondary=['draw','alarms','cycle','calls','inbox','settings']
+const navItem=id=>btn(id,icon(id)+'<span>'+tabs[id]+'</span>')
 const rail=$('#rail')
 let friends=[],groups=[],key,view,route=0,cleanup,initial,remind,enrollmentError
 const hint=$('#hint')
 let inbox={},reading=false
+const roomFilter={tab:'all',query:''}
 const lastRead=id=>'mw-opened:'+me.id+':'+id
 function badges(){
  let any=false
+ for(const room of page.querySelectorAll(".roomlist .unread")){
+  if(!inbox[room.dataset.act.slice(5)]){room.classList.remove("unread");room.removeAttribute("aria-label")}
+ }
  for(const [id,v] of Object.entries(inbox)){
   const unread=Number(localStorage.getItem(lastRead(id))||0)<Date.parse(v.at)
   any ||= unread
@@ -21,6 +28,7 @@ function badges(){
   room?.classList.toggle('unread',unread)
   if(room)room.setAttribute('aria-label',room.textContent+(unread?' · New messages':''))
  }
+ cleanup?.filter?.()
  const tab=$('[data-act=chat]',rail)
  tab.classList.toggle('unread',any)
  tab.setAttribute('aria-label',any?'Chats, unread messages':'Chats')
@@ -66,8 +74,15 @@ async function syncChats(preferred){
  catch(error){d.close();throw error}
 }
 export function start(report){
- rail.innerHTML='<a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a><nav>'+Object.entries(tabs).map(([id,label])=>btn(id,icon(id)+'<span>'+label+'</span>')).join('')+'</nav>'
- handle(rail,a=>go(a))
+ rail.innerHTML='<a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a>'+
+  '<nav aria-label="Main">'+primary.map(navItem).join('')+btn('menu',icon('more')+'<span>More</span>')+
+  '<div class="tools">'+secondary.slice(0,-1).map(navItem).join('')+'</div></nav>'+
+  '<button type="button" data-act="settings" class="account" aria-label="Account" title="Account">'+person(me)+icon('next')+'</button>'
+ handle(rail,a=>{
+  if(a!=='menu')return go(a)
+  modal('More','<div class="more-tools">'+secondary.map(navItem).join('')+'</div>',tab=>go(tab))
+  $('.more-tools [data-act="'+view+'"]')?.setAttribute('aria-current','page')
+ })
  initial=identity(me.id).then(async k=>{
   await rpc('web_chat',{op:'enroll',arg:{device:k.device,pub:k.pub}});key=k;pollInbox();setInterval(pollInbox,15000)
  }).catch(e=>{enrollmentError=e;note('Couldn’t connect chats. Open Chats to retry.')})
@@ -92,7 +107,7 @@ async function go(tab,id){
  view=tab;page.dataset.view=tab;page.className='';page.scrollTop=0;page.onclick=page.onsubmit=null
  document.title=tabs[tab]+' · Meyouww'
  for(const b of rail.querySelectorAll('button')){
-  b.classList.toggle('chosen',b.dataset.act===tab)
+  b.classList.toggle('chosen',b.dataset.act===tab||(b.dataset.act==='menu'&&secondary.includes(tab)))
   if(b.dataset.act===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
  }
  page.innerHTML=empty('Opening '+tabs[tab].toLowerCase()+'…')
@@ -105,21 +120,27 @@ async function go(tab,id){
   }
   const ctx={go,opened,syncChats,friends,groups,alive,refresh:()=>go(tab,id),remind,peer:[...friends,...groups].find(p=>p.id===id)||me}
   if(tab==='home'){
-   const unread=await rpc('unread_activity_count')
+   const [unread,calendar]=await Promise.all([rpc('unread_activity_count').catch(()=>0),week()])
    if(!alive())return
-   page.innerHTML=title(new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}),'@'+me.username,btn('inbox',icon('inbox')+' Activity'+(Number(unread)?' · '+Number(unread):'')))+
-   '<article class="spread"><div><h2>'+esc(me.display_name)+'’s sketchbook</h2><p>Write to a friend or start a page of your own.</p><div class="row">'+btn('chat',icon('chat')+' Chats','primary')+btn('draw',icon('draw')+' Draw')+btn('sync',icon('qr')+' Sync chats')+'</div></div>'+btn('apk',whity('flowers'),'plain')+'</article>'+
-   '<div class="columns"><div class="stack"><div class="row between"><h2>Your circle</h2>'+ib('people','plus','Add friends')+'</div>'+
-   (friends.slice(0,5).map(p=>btn('chat:'+p.id,person(p)+icon('next'),'contact')).join('')||empty('Add a friend by username to get started.'))+'</div><div class="stack"><h2>Plans & reminders</h2>'+
-   ['calendar','cycle','alarms'].map(t=>btn(t,icon(t)+'<span class="grow">'+tabs[t]+'</span>'+icon('next'),'contact')).join('')+
-   '</div></div>'
+   const today=new Date(),hour=today.getHours()
+   const greeting=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
+   const dateLabel=today.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})
+   page.innerHTML=title('Today','',btn('inbox',icon('inbox')+' Activity'+(Number(unread)?' · '+Number(unread):''),'plain'))+
+    '<article class="spread"><div><p>'+esc(dateLabel)+'</p><h2>'+greeting+', '+esc(me.display_name)+'!</h2>'+
+    '<div class="row">'+btn('chat',icon('chat')+' Open chats','primary')+btn('draw',icon('draw')+' Draw')+'</div></div>'+
+    '<button type="button" data-act="apk" aria-label="Get Meyouww for Android" class="plain">'+whity('flowers')+'</button></article>'+
+    '<div class="columns today-grid"><section><div class="row between"><h2>Your circle</h2>'+ib('people','plus','Add friends')+'</div>'+
+    (friends.slice(0,5).map(p=>btn('chat:'+p.id,person(p)+icon('chat'),'contact')).join('')||empty('Add a friend by username to start a chat.'))+
+    btn('sync',icon('qr')+' Sync chats from Android','plain')+'</section>'+
+    '<section><div class="row between"><h2>This week</h2>'+ib('calendar','calendar','Open calendar')+'</div>'+calendar+
+    '<div class="shortcuts">'+['alarms','cycle'].map(t=>btn(t,icon(t)+'<span class="grow">'+tabs[t]+'</span>'+icon('next'),'contact')).join('')+'</div></section></div>'
    handle(page,(a,id)=>a==='sync'?syncChats():a==='apk'?$('#mini').click():go(a,typeof id==='string'?id:null))
   }else if(tab==='chat'){
    await initial;if(!alive())return
    if(!key)throw Error(enrollmentError?.message||'Allow site storage, then reload to open chats.')
-   cleanup=conversation({...ctx,key,id:typeof id==='string'?id:null});badges()
+   cleanup=conversation({...ctx,key,roomFilter,id:typeof id==='string'?id:null});badges()
   }else if(tab==='people')await people(ctx)
-  else if(tab==='calendar'||tab==='cycle')await planner(ctx,tab==='cycle')
+  else if(tab==='calendar'||tab==='cycle')await planner(ctx,tab==='cycle',id)
   else if(tab==='alarms')await alarms(ctx)
   else if(tab==='draw')studio(ctx)
   else if(tab==='calls')await history(ctx)
