@@ -123,8 +123,8 @@ await click('.identity .avatar');await p.waitForSelector('.dp-full img');assert.
 await click('#sheet [data-act=turn]');const before=avatar;await click('#sheet [data-act=keep]');await p.waitForSelector('#sheet',{state:'hidden'});assert.notEqual(avatar,before);await p.waitForSelector('.identity .avatar[data-dp="'+avatar+'"]')
 // A friend's photo: a tap shows it, Turn sets it upright here and it stays that way.
 mira.avatar=mira.id+'/'+id(4)+'.jpg';await click('#rail [data-act=chat]');await p.waitForSelector('.roomlist .avatar.photo img')
-await click('.roomlist .contact strong:text-is("Mira")');await p.waitForSelector('.thread header .avatar.photo img');const at=await p.locator('.thread header .avatar').boundingBox(),pic=await p.locator('.thread header .avatar img').boundingBox()
-assert.ok(Math.abs(at.x-pic.x)<.6&&Math.abs(at.y-pic.y)<.6&&Math.abs(at.width-pic.width)<.6&&Math.abs(at.height-pic.height)<.6,'the photo fills its circle')
+await click('.roomlist .contact strong:text-is("Mira")');await p.waitForSelector('.thread header .avatar.photo img');const off=await p.evaluate(()=>{const c=document.querySelector('.thread header .avatar'),a=c.getBoundingClientRect(),b=c.firstElementChild.getBoundingClientRect();return Math.max(...['x','y','width','height'].map(k=>Math.abs(a[k]-b[k])))})
+assert.ok(off<.6,'the photo fills its circle: '+off)
 await click('.thread header .avatar');await p.waitForSelector('#sheet h2:text-is("Mira")');await click('#sheet [data-act=turn]');await shot('dp-full')
 await click('#sheet [data-act=close]');const leaning=()=>p.evaluate(()=>[...document.querySelectorAll('.avatar[data-dp^="'+document.querySelector('.thread header .avatar').dataset.dp+'"] img')].map(i=>i.style.rotate))
 assert.ok((await leaning()).length>=2&&(await leaning()).every(r=>r==='90deg'));await shot('dp-chat')
