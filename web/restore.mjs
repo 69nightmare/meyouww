@@ -1,8 +1,9 @@
 import {me,rpc,clientId,signedInAs,driveHint} from './api.mjs'
 import {$,btn,ib,esc,icon,handle,when,note} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
-import {authorizeDrive,downloadManifest,openManifest,projectHistory,fetchPhotos,listDrive,uploadDrive,deleteDrive,isManifest,manifestName,RestoreError} from './drive.mjs'
-import {restoreRecent} from './transfer.mjs'
+import {authorizeDrive,downloadManifest,openManifest,projectHistory,fetchPhotos,fetchWallpapers,listDrive,uploadDrive,deleteDrive,isManifest,manifestName,RestoreError} from './drive.mjs'
+import {restoreRecent,keptWallpaper} from './transfer.mjs'
+import {saveWallpaper} from './walls.mjs'
 import {mergeBackup,sealBackup,sealBytes} from './backup.mjs'
 import {openBox} from './boxes.mjs'
 
@@ -25,6 +26,8 @@ async function pull({owner,signal,valid,status}){
  if(!valid())return
  status('Bringing back photos…')
  await fetchPhotos(token,credentials.key,history,signal,(n,all)=>{if(valid())status('Bringing back photos '+n+' of '+all+'…')})
+ // Wallpapers are extra: never let them stop the chats from coming back.
+ await fetchWallpapers(token,credentials.key,signal,async(id,blob)=>{if(valid()&&!await keptWallpaper(owner,id))await saveWallpaper(owner,id,blob)}).catch(e=>{if(signal.aborted)throw e})
  token=null
  if(!valid())return
  status('Saving chats from '+when(manifest.createdAt)+'…')

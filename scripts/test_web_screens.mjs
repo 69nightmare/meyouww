@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
 const shots=process.env.SHOTS
+const picture=readFileSync(new URL('../web/assets/whity_flowers.webp',import.meta.url))
 try{
 const id=n=>String(n).repeat(8)+'-1111-4111-8111-'+String(n).repeat(12)
 const me={id:id(1),display_name:'Sample',username:'sample',is_adult:true,gender:'other',avatar_path:null}
@@ -19,6 +20,7 @@ await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'applic
 await p.route('https://*.supabase.co/**',async r=>{
  const req=r.request(),path=new URL(req.url()).pathname,name=path.split('/').pop(),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
  if(req.method()==='OPTIONS')return r.fulfill({status:204,headers})
+ if(path.includes('/object/authenticated/wallpapers/'))return r.fulfill({headers,contentType:'image/webp',body:picture})
  if(path.includes('/object/authenticated/'))return r.fulfill({headers,contentType:'image/jpeg',body:uploads.at(-1)?.body||Buffer.alloc(0)})
  if(path.includes('/storage/')){
   if(req.method()==='POST')uploads.push({path,type:req.headers()['content-type'],body:req.postDataBuffer()})
@@ -39,6 +41,8 @@ await p.route('https://*.supabase.co/**',async r=>{
  if(name==='set_presence')json={status:'ok'}
  if(name==='peer_presence')json={status:'ok',online:false}
  if(name==='list_sent_wallpapers')json=sent
+ if(name==='list_received_wallpapers')json=[{id:id(6),sender:mira,target:'lock',status:'delivered',created_at:new Date()},{id:id(8),sender:mira,target:'lock',status:'applied',created_at:new Date(Date.now()-9e6)}]
+ if(name==='wallpaper_commands')json=[{id:id(6),storage_path:mira.id+'/'+id(6)+'.webp',media_swept_at:null},{id:id(8),storage_path:mira.id+'/'+id(8)+'.webp',media_swept_at:'2026-12-22T00:00:00Z'}]
  if(name==='create_wallpaper_command'){sent=[{id:id(5),recipient:mira,target:a.p_target,status:'sent',created_at:new Date()}];json={status:'sent',mode:'auto',command_id:id(5)}}
  if(name==='cancel_wallpaper_command'){sent=[{...sent[0],status:'cancelled'}];json={status:'ok'}}
  if(name==='get_contact_permissions')json={status:'ok',permissions:{version:3,wallpaper_mode:'ask',wallpaper_lock:true,wallpaper_home:true,doodle_wallpapers:true,receipts:true,alarm_requests:true,alarm_auto:true,ringer_allowed:false,wallpaper_daily_limit:5}}
@@ -77,7 +81,6 @@ await click('#call .hang');await p.waitForSelector('#call',{state:'hidden'})
 console.log('Outgoing and incoming calls passed')
 
 // A photo wallpaper goes to the friend's phone with a matching checksum
-const picture=readFileSync(new URL('../web/assets/whity_flowers.webp',import.meta.url))
 await click('#rail [data-act=people]');await click('[data-act^=open]');await click('#sheet [data-act=wallpaper]')
 await p.waitForSelector('.drawpad canvas')
 await p.setInputFiles('.drawpad [type=file]',{name:'a.webp',mimeType:'image/webp',buffer:picture})
@@ -118,6 +121,11 @@ console.log('Profile photo passed')
 await click('#rail [data-act=stickers]');await p.waitForSelector('.largeDeck');await p.keyboard.press('ArrowRight');await p.waitForSelector('.deckctrl b:text-is("2 / 19")')
 await click('.largeDeck .primary');await click('#sheet [data-act="to:'+mira.id+'"]')
 await p.waitForSelector('.thread h2:text-is("Mira")')
+// The chat shows the wallpaper this browser sent and one still on the server. One already deleted there keeps the app's placeholder.
+await p.waitForFunction(()=>document.querySelectorAll('.wall .wallpic img').length===2)
+assert.equal(await p.locator('.wall').count(),3);assert.equal(await p.locator('.wall div.wallpic').textContent(),'🎨')
+await click('.wall button.wallpic');await p.waitForSelector('#sheet .wallbig');await shot('wallpaper');await click('#sheet [data-act=close]')
+console.log('Wallpaper pictures passed')
 // Lists and buttons in the picker keep their shape
 await click('.composer [data-act=stickers]')
 const cell=await p.locator('#sheet .pack button').first().boundingBox();assert.ok(Math.abs(cell.width-cell.height)<6,'sticker cells are squashed')

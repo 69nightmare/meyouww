@@ -126,6 +126,16 @@ export async function recentPreviews(owner){
   }))
  })
 }
+/** Small wallpaper pictures, kept encrypted like the chats. The server deletes its copy once one is applied. */
+export const keepWallpaper=(owner,id,bytes)=>vault(owner,async(key,store)=>{
+ const path=owner+'/wall/'+id,iv=crypto.getRandomValues(new Uint8Array(12))
+ const box=await crypto.subtle.encrypt(params(iv,path),key,bytes)
+ await request(store(true).put({iv,box},path))
+})
+export const keptWallpaper=(owner,id)=>vault(owner,async(key,store)=>{
+ const path=owner+'/wall/'+id,row=await request(store().get(path))
+ return row?new Blob([await crypto.subtle.decrypt(params(row.iv,path),key,row.box)],{type:'image/jpeg'}):null
+})
 export function removeRecent(owner){
  return locked(owner,()=>vault(owner,async(key,store)=>{
   await request(store(true).delete(IDBKeyRange.bound(owner+'/',owner+'/\uffff')))

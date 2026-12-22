@@ -1,5 +1,6 @@
 import {me,api,rpc,run,check,profile,logout,kept,remember} from './api.mjs'
-import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,choices,opt,empty,modal,sheet,page,title,when,whity,palettes,palette,setPalette,still,setStill} from './ui.mjs'
+import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,bondPill,burst,choices,opt,empty,modal,sheet,page,title,when,whity} from './ui.mjs'
+import {phaseAt,phases,phaseNames,minute,sky,setSky,motion,motions,setMotion} from './sky.mjs'
 import {identity} from './boxes.mjs'
 import {restoreDialog,syncFromDrive,stopAutoSync,backupDialog,backupNote} from './restore.mjs'
 import {watchPhotos,framePhoto,removePhoto} from './photos.mjs'
@@ -10,10 +11,10 @@ import {studio} from './draw.mjs'
 import {planner,alarms,reminders,week,addEvent,cancelEvent} from './planner.mjs'
 import {collection} from './stickers.mjs'
 import {startCall,listen,history} from './calls.mjs'
-const tabs={home:'Today',chat:'Chats',people:'Friends',calendar:'Calendar',draw:'Sketch',calls:'Calls',stickers:'Stickers',alarms:'Alarms',cycle:'Cycle',inbox:'Activity',settings:'Profile'}
+const tabs={home:'Home',chat:'Chats',people:'Friends',calendar:'Calendar',draw:'Create',calls:'Calls',stickers:'Stickers',alarms:'Alarms',cycle:'Cycle',inbox:'Activity',settings:'Profile'}
 const primary=['home','chat','calendar','draw']
 const secondary=Object.keys(tabs).filter(t=>!primary.includes(t))
-const glyphs={stickers:'sticker'}
+const glyphs={stickers:'sticker',draw:'spark'}
 const navItem=id=>btn(id,icon(glyphs[id]||id)+'<span>'+tabs[id]+'</span>',primary.includes(id)?'':'extra')
 const rail=$('#rail')
 let friends=[],groups=[],key,view,route=0,cleanup,initial,remind,enrollmentError
@@ -29,9 +30,9 @@ function badges(){
  for(const [id,v] of Object.entries(inbox)){
   const unread=Number(localStorage.getItem(lastRead(id))||0)<Date.parse(v.at)
   any ||= unread
-  const room=$('[data-act="room:'+id+'"]')
+  const room=$('.roomlist [data-act="room:'+id+'"]')
   room?.classList.toggle('unread',unread)
-  if(room)room.setAttribute('aria-label',room.textContent+(unread?' · New messages':''))
+  if(room)room.setAttribute('aria-label',$('strong',room).textContent+' · '+$('small',room).textContent+(unread?' · New messages':''))
  }
  cleanup?.filter?.()
  const tab=$('[data-act=chat]',rail)
@@ -82,6 +83,12 @@ function mini(){
   if(Date.now()-Number(localStorage.getItem(pref)||0)<3*86400000)return
   localStorage.setItem(pref,Date.now());hint.hidden=false;setTimeout(()=>hint.hidden=true,9000)}
  setTimeout(remindMe,90000);setInterval(remindMe,600000)
+}
+const whityLines=phase=>[({dawn:'Good morning! ☀️',day:'So happy to see you!',gold:'How was your day? 🌇',dusk:'How was your day? 🌇',night:'It’s late… sleepy time soon 🌙'})[phase],'Best day ever!','Comfy and calm.','Psst… I can smell a treat 🍪']
+let pats=0
+function pet(){
+ const stage=$('.stage',page)
+ burst(stage);$('.say',stage).textContent=whityLines(phaseAt(minute()))[++pats%4]
 }
 async function afterSync(report,preferred){
  const {count,chats,partial,latest}=report
@@ -194,18 +201,21 @@ async function go(tab,id,share){
    if(!alive())return
    copied=new Map(previews.filter(p=>p.row).map(p=>[p.peer,Date.parse(p.row.at)]))
    activity(unread)
-   const dateLabel=new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})
-   page.innerHTML='<article class="morning"><div><em>'+esc(dateLabel)+'</em><h1>Hey, '+esc(me.display_name)+'!</h1>'+
+   const phase=phaseAt(minute()),hour=new Date().getHours()
+   const hello=hour<5||hour>=21?'Good night':hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
+   page.innerHTML='<article class="morning"><div class="hey"><em>'+hello+'</em><h1>'+esc(me.display_name)+'</h1>'+
     '<div class="row">'+btn('chat',icon('chat')+' Open chats','primary')+(Number(unread)?btn('inbox',icon('inbox')+' '+Number(unread)+' new'):'')+'</div></div>'+
-    '<button type="button" data-act="apk" aria-label="Get Meyouww for Android" class="portrait">'+whity('flowers')+'</button></article>'+
-    '<div class="split today-grid"><section><div class="headrow"><h2>Today’s plans</h2>'+ib('add','plus','Add a plan')+'</div>'+calendar+'</section>'+
-    '<section><div class="headrow"><h2>Recent chats</h2>'+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
-    '<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div></section></div>'
+    '<button type="button" data-act="pet" aria-label="Pet Whity" class="stage"><span class="say">'+whityLines(phase)[0]+'</span>'+whity(phase==='night'?'Sleepy':'flowers')+'</button></article>'+
+    '<div class="split today-grid"><div class="col"><section><div class="headrow"><h2>Today</h2><small class="grow">'+esc(new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'}))+'</small>'+btn('calendar',esc(new Date().toLocaleDateString([],{month:'long'}))+icon('down'),'pill')+'</div>'+calendar+'</section>'+
+    '<button type="button" class="tile" data-act="alarms" data-tone="blue"><span class="coin">'+icon('alarms')+'</span><span class="grow"><strong>Alarms</strong><small>Set one for yourself or wake up a friend</small></span>'+icon('next')+'</button></div>'+
+    '<section><div class="headrow"><h2>Your people</h2>'+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
+    '<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div></section></div>'+
+    btn('add',icon('plus')+' Add a plan','primary fab')
    recents()
    handle(page,async(a,id)=>{
     if(a==='restore')return restoreChats()
     if(a==='sync')return syncChats()
-    if(a==='apk')return $('#mini').click()
+    if(a==='pet')return pet()
     if(['call','video'].includes(a))return contact(a,id)
     const refresh=()=>{remind();if(alive())go('home')}
     if(a==='add')return addEvent(friends,null,refresh)
@@ -252,10 +262,9 @@ async function people({alive,refresh}){
  const [r,blocked]=await Promise.all([rpc('list_friend_requests'),rpc('list_blocked')]);if(!alive())return
  const request=(x,incoming)=>'<div class="item">'+person(x.user)+(incoming?btn('accept:'+x.id,'Accept','pill')+btn('decline:'+x.id,'Decline','pill'):btn('cancel:'+x.id,'Cancel','pill'))+'</div>'
  const requests=r.incoming.map(x=>request(x,true)).join('')+r.outgoing.map(x=>request(x,false)).join('')
- const bond=p=>p.invite?.direction==='in'?'Invitation waiting':(s=>s&&s[0].toUpperCase()+s.slice(1))(p.label||(p.level&&p.level!=='friend'?p.level.replace('_',' '):''))
  page.innerHTML=title('Friends','',btn('group',icon('people')+' New group','pill')+btn('add',icon('personAdd')+' Add friend','pill'))+
  (requests?'<section><h2>Requests</h2>'+requests+'</section>':'')+
- '<div class="friendsGrid">'+friends.map(p=>'<section data-person="'+p.id+'">'+avatar(p)+'<h2>'+esc(p.display_name)+'</h2><p>@'+esc(p.username)+'</p>'+(bond(p)?'<small class="bond">'+icon('hearts')+esc(bond(p))+'</small>':'')+'<div class="row">'+reach(p)+ib('open:'+p.id,'more','More about '+p.display_name)+'</div></section>').join('')+
+ '<div class="friendsGrid">'+friends.map(p=>'<section data-person="'+p.id+'">'+avatar(p)+'<h2>'+esc(p.display_name)+'</h2><p>@'+esc(p.username)+'</p>'+(p.invite?.direction==='in'?'<small class="bond">'+icon('hearts')+'Invitation waiting</small>':bondPill(p))+'<div class="row">'+reach(p)+ib('open:'+p.id,'more','More about '+p.display_name)+'</div></section>').join('')+
  groups.map(g=>'<section>'+face(g)+'<h2>'+esc(g.display_name)+'</h2><p>'+g.members.length+' members</p><div class="row">'+reach(g)+ib('manage:'+g.id,'more','Group members')+'</div></section>').join('')+'</div>'+
  (friends.length||groups.length?'':'<section class="nap">'+whity('hi')+'<h2>Bring your people</h2><p>Add friends to chat, call and make plans.</p>'+btn('add',icon('personAdd')+' Add friend','primary')+'</section>')+
  (Array.isArray(blocked)&&blocked.length?'<section><h2>Blocked</h2>'+blocked.map(x=>'<div class="item">'+person(x.user||x)+btn('unblock:'+(x.user||x).id,'Unblock','pill')+'</div>').join('')+'</section>':'')
@@ -343,8 +352,10 @@ async function settings({alive,refresh}){
  // Older servers can only stop new messages. Say what will really happen.
  const ends=devices.some(x=>'can_end' in x)
  page.innerHTML=title('Profile')+
- '<div class="split"><section class="identity">'+avatar(me)+'<h2>'+esc(me.display_name)+'</h2><p>@'+esc(me.username)+'</p><div class="row">'+btn('photo',icon('photo')+(me.avatar_path?' Change photo':' Add photo'))+btn('rename','Edit name')+(me.avatar_path?btn('unphoto','Remove photo','plain'):'')+btn('logout',icon('lock')+' Sign out')+'</div></section>'+
- '<section class="prefs"><h2>Personalise</h2>'+btn('palette',icon('theme')+' Colour palette')+btn('motion',icon('motion')+(still()?' Turn motion on':' Reduce motion'))+btn('collection',icon('sticker')+' Whity stickers')+btn('apk',icon('phone')+' Get the Android app')+'</section>'+
+ '<div class="split"><section class="identity">'+avatar(me)+'<h2>'+esc(me.display_name)+'</h2><p>@'+esc(me.username)+'</p><div class="row">'+btn('photo',icon('photo')+(me.avatar_path?' Change photo':' Add photo'))+btn('rename','Edit name')+(me.avatar_path?btn('unphoto','Remove photo','plain'):'')+btn('logout',icon('signout')+' Sign out')+'</div></section>'+
+ '<section class="stack look"><h2>Look</h2><h3>Living Sky</h3><div class="segments" role="group" aria-label="Sky">'+[['auto','Follow my day'],...phases.map(p=>[p,phaseNames[p]])].map(([v,l])=>'<button type="button" data-act="sky:'+v+'" aria-pressed="'+(sky()===v)+'">'+l+'</button>').join('')+'</div>'+
+ '<h3>Motion</h3><div class="segments" role="group" aria-label="Motion">'+motions.map(([v,l])=>'<button type="button" data-act="motion:'+v+'" aria-pressed="'+(motion()===v)+'">'+l+'</button>').join('')+'</div>'+
+ '<div class="row">'+btn('collection',icon('sticker')+' Whity stickers')+btn('apk',icon('phone')+' Get the Android app')+'</div></section>'+
  '<section class="stack"><h2>Your Google Drive backup</h2><p>One encrypted backup in your own Drive, shared by your phone and the web. Restoring brings the latest 100 messages per chat and older pins to this browser.</p><small>'+esc(backupNote())+'</small>'+btn('backup',icon('send')+' Back up now','primary')+btn('restore',icon('download')+' Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
  '<section class="stack"><h2>Account</h2>'+toggle('stay','Stay signed in',kept())+
  '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,(me.gender||'')===v)).join('')+'</select></label><button>Save</button></form></section>'+
@@ -362,8 +373,11 @@ async function settings({alive,refresh}){
    return backupDialog({key,friends,groups,done:s=>{note(s);refresh()}})
   }
   if(a==='rename')return modal('Edit name','<form><label>Name<input name="display" required maxlength="40" autocomplete="name" value="'+esc(me.display_name)+'"></label><small>You can change your name once every 15 days.</small><button class="primary">Save</button></form>',null,async d=>{await rename(d);refreshMe()})
-  if(a==='motion'){setStill(!still());return refresh()}
-  if(a==='palette')return modal('Colour palette','<div class="swatches">'+palettes.map(([v,name])=>'<button type="button" data-act="choose:'+v+'" aria-pressed="'+(palette()===v)+'"><i data-swatch="'+v+'"></i>'+name+(palette()===v?icon('check'):'')+'</button>').join('')+'</div>',(_,v)=>{setPalette(v);sheet.close()})
+  if(a==='sky'||a==='motion'){
+   a==='sky'?setSky(id):setMotion(id)
+   for(const b of page.querySelectorAll('[data-act^="'+a+':"]'))b.setAttribute('aria-pressed',String(b.dataset.act===a+':'+id))
+   return
+  }
   if(a==='sync')return syncChats()
   if(a==='restore')return restoreChats()
   if(a==='forget'){

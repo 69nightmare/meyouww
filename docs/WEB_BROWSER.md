@@ -26,4 +26,8 @@ To verify against a real account, create an Android backup containing text, a st
 
 `web/marks.mjs` follows `ChatArt.anchored()` and `position()` in `ChatArtLayer.kt`. Anchors are row keys: `m:<message id>`, `w:<wallpaper id>` or `e2ee`. Wide windows keep a 400 px page on the side of the anchored message. Change both files together. `web/cycle.mjs` mirrors `CycleMath` and shares its test cases.
 
+## Living Sky
+
+`web/sky.mjs` mirrors `Sky.kt` and `LivingSky.kt`; `scripts/test_web.mjs` compares the colours with the Kotlin file. `web/garden.mjs` is the WebGL 2 scene, without libraries: displaced meshes with triplanar textures, instanced grass and flowers in the wind, image-based light with a filmic curve, soft shadows, GTAO and light shafts. The shafts read a small picture of the page’s boxes, stickers and drawings, listed in `boxes` and `cutouts` in `sky.mjs`. Add new kinds of cards there. Set `localStorage['mw-scene']='force'` to run the scene on a software renderer.
+
 Run `scripts/test_web_ui.mjs` and `scripts/test_web_screens.mjs` against a local server on port 4173. Set `TEST_BROWSER=chromium` to use Playwright’s own browser.

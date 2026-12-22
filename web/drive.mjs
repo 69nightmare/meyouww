@@ -110,6 +110,17 @@ export async function fetchPhotos(token,base64Key,history,signal,progress){
  }
  return done
 }
+/** The phone's own wallpaper pictures, newest first, from Android versions that back them up. */
+export async function fetchWallpapers(token,base64Key,signal,save){
+ const list=(await listDrive(token,signal)).map(f=>({...f,wall:/^m-w-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.(png|webp|jpg)$/i.exec(f.name)})).filter(f=>f.wall&&Number(f.size)>28&&Number(f.size)<6291456).slice(0,40)
+ if(!list.length)return
+ const read=reader(token,signal),raw=encodeBytes(base64Key),key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
+ raw.fill(0)
+ for(const f of list)try{
+  const blob=new Uint8Array(await (await read(endpoint+'/'+f.id+'?alt=media')).arrayBuffer())
+  await save(f.wall[1],new Blob([await crypto.subtle.decrypt({name:'AES-GCM',iv:blob.subarray(0,12),tagLength:128},key,blob.subarray(12))]))
+ }catch(e){signal.throwIfAborted()}
+}
 export async function downloadManifest(token,signal){
  const read=reader(token,signal)
  let next='',file

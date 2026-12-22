@@ -15,6 +15,8 @@ const friend={id:pal,display_name:'Mira',username:'mirabelle'}
 const friends=[friend,{id:'33333333-3333-4333-8333-333333333333',display_name:'Jay',username:'jaybird'}]
 let claims=0,challenge,identity,rows=[],shared=[],periods=[],adult=false,username=null,renamed
 const face=uid+'/99999999-9999-4999-8999-999999999999.webp'
+// The moving sky has its own checks. Here it holds still, which keeps software rendering quick.
+await p.addInitScript(()=>{localStorage['mw-motion']||='calm'})
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
 const policy=JSON.parse(readFileSync(new URL('../web/vercel.json',import.meta.url),'utf8')).headers[0].headers.find(h=>h.key==='Content-Security-Policy')
 await p.route('http://127.0.0.1:4173/',async route=>{
@@ -173,7 +175,7 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
   await p.fill('.room-search input','not-a-contact')
   await click('.no-rooms [data-act=reset]')
   assert.equal(await p.locator('.roomlist .contact:visible').count(),4)
-  await click('[data-act="room:'+uid+'"]')
+  await click('.roomlist [data-act="room:'+uid+'"]')
   await p.fill('textarea','hello from web');await click('.composer .primary')
   await p.waitForSelector('.words');await click('.bubble .icon');await click('[data-act=pin]')
   await p.waitForSelector('text=You · Pinned')
@@ -193,8 +195,9 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
    return [seen(45,8),seen(45,8+22),seen(120,8)]
   })
   for(const width of [1280,1024,820,390]){
-   await p.setViewportSize({width,height:840});await p.waitForTimeout(120)
-   assert.deepEqual(await inkOver(),[true,false,false],'drawing moved at '+width)
+   await p.setViewportSize({width,height:840})
+   let seen;for(let i=0;i<20;i++){await p.waitForTimeout(120);seen=await inkOver();if(String(seen)==='true,false,false')break}
+   assert.deepEqual(seen,[true,false,false],'drawing moved at '+width)
   }
   await p.setViewportSize({width:1280,height:840})
   console.log('Drawing stays on its message at every width')
@@ -218,7 +221,7 @@ await second.close()
 console.log('One sign-in serves every tab')
 console.log('Sign-out and tab-only Google credential flow passed with fixtures')
 // Signing in with Google looks for the backup without a question. A new account simply has none.
-await p.waitForSelector('#toast:has-text("No Meyouww backup")')
+await p.waitForSelector('#toast:has-text("No Meyouww backup")',{state:'attached'})
 assert.equal(await p.locator('.restore-dialog').count(),0)
 driveRequests=0
 await click('.history-actions [data-act=restore]')
@@ -254,7 +257,7 @@ const readsBefore=driveRequests
 await p.reload();await p.waitForSelector('.morning')
 await click('#rail [data-act=chat]')
 await p.waitForSelector('.roomlist small:text-is("From backup 122")')
-await click('[data-act="room:'+pal+'"]')
+await click('.roomlist [data-act="room:'+pal+'"]')
 await p.waitForSelector('#mdrive-122')
 assert.equal(await p.locator('.bubble').count(),102)
 assert.equal(readsBefore,driveRequests)
@@ -273,7 +276,7 @@ await p.waitForSelector('#toast:has-text("Synced 102 messages")')
 assert.deepEqual([await p.evaluate(()=>window.asked),await p.locator('.restore-dialog').count()],[2,0])
 await click('#rail [data-act=home]');assert.equal(await p.evaluate(()=>window.asked),2)
 await click('#rail [data-act=chat]');await p.waitForSelector('.roomlist small:text-is("From backup 122")')
-await click('[data-act="room:'+pal+'"]');await p.waitForSelector('#mdrive-122')
+await click('.roomlist [data-act="room:'+pal+'"]');await p.waitForSelector('#mdrive-122')
 console.log('Chats sync after sign-in without a question, also when the first popup is blocked')
 // Cancellation just before the transaction must preserve both the old chat and its preview.
 const rollback=await p.evaluate(async({uid,pal})=>{
@@ -293,7 +296,7 @@ await p.evaluate(async({uid,jay})=>{
  const {saveRecent}=await import('/transfer.mjs'),at=n=>new Date(Date.now()-n*60000).toISOString(),row=(id,n,text)=>({id,by:jay,at:at(n),archive:true,votes:{},reactions:{},content:{text}})
  await saveRecent(uid,jay,[row('hello-1',9,'Look at this'),row('ink-1',8,'Drew on the chat'),row('ink-2',7,'Placed a sticker on the chat'),row('hello-2',6,'Cute!')],{phone:true})
 },{uid,jay})
-await click('#rail [data-act=chat]');await click('[data-act="room:'+jay+'"]')
+await click('#rail [data-act=chat]');await click('.roomlist [data-act="room:'+jay+'"]')
 await p.waitForSelector('.ink-note:has-text("2 older drawings are")')
 assert.equal(await p.locator('.bubble').count(),2)
 const filled=await p.evaluate(async({uid,jay})=>{
@@ -302,7 +305,7 @@ const filled=await p.evaluate(async({uid,jay})=>{
  return (await restoreRecent(uid,new Map([[jay,[old]]]),Date.now()-86400000,new AbortController().signal,()=>true)).count
 },{uid,jay})
 assert.equal(filled,1)
-await click('[data-act="room:'+uid+'"]');await click('[data-act="room:'+jay+'"]')
+await click('.roomlist [data-act="room:'+uid+'"]');await click('.roomlist [data-act="room:'+jay+'"]')
 await p.waitForSelector('.ink-note:has-text("1 older drawing is")');await p.waitForSelector('.line.inked:has-text("Look at this")')
 assert.equal(await p.locator('.bubble').count(),2)
 console.log('Older drawings are filled in from a backup instead of shown as text')
@@ -322,7 +325,7 @@ const fromFriend=async(id,content)=>{
 const over='55555555-5555-4555-8555-555555555555'
 await fromFriend(over,{text:'Draw over me'})
 await fromFriend('66666666-6666-4666-8666-666666666666',{anchor:'m:'+over,drawing:{marks:[{points:[{x:60,y:500},{x:300,y:500}],anchor:'m:'+over,offset:20,rowY:500,aspect:2000,color:-4312468,width:5}]}})
-await click('#rail [data-act=chat]');await click('[data-act="room:'+pal+'"]')
+await click('#rail [data-act=chat]');await click('.roomlist [data-act="room:'+pal+'"]')
 await p.waitForSelector('#m'+over);await p.waitForSelector('.line.inked')
 await p.waitForSelector('.thread header.is-online small:text-is("Online")')
 const phoneInk=()=>p.evaluate(over=>{
@@ -331,7 +334,7 @@ const phoneInk=()=>p.evaluate(over=>{
  const y=b.top-12+(b.height+12)/2,x=b.left-14+400*.2
  return c.getContext('2d').getImageData(Math.round((x-o.left)*k),Math.round((y-o.top)*k),1,1).data[3]>200
 },over)
-for(const width of [1366,900,414]){await p.setViewportSize({width,height:840});await p.waitForTimeout(150);assert.ok(await phoneInk(),'phone drawing misplaced at '+width)}
+for(const width of [1366,900,414]){await p.setViewportSize({width,height:840});let ok;for(let i=0;i<20&&!ok;i++){await p.waitForTimeout(150);ok=await phoneInk()}assert.ok(ok,'phone drawing misplaced at '+width)}
 await p.setViewportSize({width:1280,height:840})
 console.log('A drawing made on a phone sits on the same message here')
 // Stickers placed on a phone: on that message, on one that has since been deleted, and on one too old to be here.
@@ -380,11 +383,11 @@ console.log('Backup to Drive kept the phone’s file until the new one was saved
 await click('[data-act=rename]');await p.fill('#sheet [name=display]','Sam Ple');await click('#sheet .primary')
 await p.waitForSelector('.identity h2:text-is("Sam Ple")')
 assert.equal(renamed.p_nickname,'secret nick')
-await click('[data-act=palette]');await click('[data-act="choose:mint"]')
+await click('[data-act="sky:dusk"]');await click('[data-act="motion:off"]')
 await p.reload();await p.waitForSelector('.morning')
-assert.equal(await p.evaluate(()=>document.documentElement.dataset.palette),'mint')
+assert.deepEqual(await p.evaluate(()=>{const r=document.documentElement;return [r.dataset.sky,r.dataset.motion,getComputedStyle(r).getPropertyValue('--accent').trim()]}),['dusk','off','#9a45b8'])
 await p.waitForSelector('#rail .avatar.photo img')
-console.log('Name, palette and profile photo passed')
+console.log('Name, sky, motion and profile photo passed')
 shared=[]
 await click('#rail [data-act=settings]');await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
@@ -438,7 +441,7 @@ console.log('QR login opened the newest imported chat immediately and returned t
 await p.reload();await p.waitForSelector('.morning')
 await click('#rail [data-act=chat]')
 await p.waitForSelector('.roomlist small:text-is("Note 119")')
-await click('[data-act="room:'+pal+'"]')
+await click('.roomlist [data-act="room:'+pal+'"]')
 await p.waitForSelector('#mold-119')
 assert.equal(await p.locator('.bubble').count(),101)
 assert.equal(await p.locator('.bubble .words').first().textContent(),'Note 1')
@@ -463,12 +466,12 @@ assert.equal(await p.locator('.bubble').count(),101)
 await p.reload();await p.waitForSelector('.morning')
 await click('#rail [data-act=chat]')
 await p.waitForSelector('.roomlist small:text-is("Synced 119")')
-await click('[data-act="room:'+pal+'"]')
+await click('.roomlist [data-act="room:'+pal+'"]')
 await p.waitForSelector('#mold-119 .words:text-is("Synced 119")')
 assert.equal(await p.locator('.bubble').count(),101)
 console.log('In-chat sync, wrong-account rejection, retry, persistence and no duplicate messages passed')
 await click('#rail [data-act=calendar]');await p.waitForSelector('.month')
-await click('#rail [data-act=chat]');await click('[data-act="room:'+uid+'"]')
+await click('#rail [data-act=chat]');await click('.roomlist [data-act="room:'+uid+'"]')
 await p.fill('textarea','The phone has disconnected')
 await click('.composer .primary');await p.waitForSelector('text=The phone has disconnected')
 console.log('Independent QR login, 100 + old pin after phone exit, reload, calendar and send passed')

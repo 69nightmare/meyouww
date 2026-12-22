@@ -21,7 +21,8 @@ Choose **Profile → Back up now** and pick the Google account you use for Andro
 | Feature | Phone and web |
 |---|---|
 | Drawings and stickers on chat | Hang from the same message, at phone size, in both, with the same Whity. To remove one, open the message’s menu or **+ → Drawings here**. Everyone needs Android v0.38.0 or later. |
-| Wallpapers | Send a sketch or photo from **Sketch**. The Android app applies it on your friend’s phone, following their permissions. |
+| Living Sky | The same colours, hours, buttons and cards. Choose a sky or its motion in **Profile → Look**. |
+| Wallpapers | Send a sketch or photo from **Create**. The Android app applies it on your friend’s phone, following their permissions. The chat shows the picture if this browser sent it, the server still has it or your Drive backup includes it. Backups include wallpapers from the Android version after v0.38.1. |
 | Profile photo, name, friends and permissions | One account. Change them in either place. |
 | Cycle, calendar and alarms | One database and the same cycle calculation. |
 | Online and typing | Shared both ways. |
@@ -42,6 +43,10 @@ Sign out from **Profile**. Use **Clear copied history** to remove the local impo
 Android v0.37.0 supports only the [temporary mirror](https://meyouww.vercel.app/mirror.html), which needs the phone online and closes after an hour.
 
 See [hosting and testing](WEB_BROWSER.md) for setup details.
+
+## The sky behind the app
+
+The moon has tonight’s real shape, and the garden and light follow the time of day. Bubbles, cards, stickers and drawings throw shadows through the light. It needs WebGL 2 and a graphics chip. The scene gets simpler by itself if the computer is slow, and other browsers show a flat sky. **Motion → Calm** holds it still and **Off** also removes the small animations. It also rests after two minutes without a touch.
 
 ## Checks
 

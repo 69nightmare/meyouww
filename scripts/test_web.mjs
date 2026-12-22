@@ -166,12 +166,28 @@ test('A message under a recent drawing is kept, however old',async()=>{
  rows[149].content={drawing:{marks:[{anchor:'m:r120'},{anchor:'m:r3'}]}};rows[3].content={drawing:{marks:[{anchor:'m:r1'}]}}
  assert.deepEqual(combine(rows,[]).slice(0,3).map(r=>r.id),['r1','r3','r50'])
 })
+test('Living Sky has the app’s colours, hours and moon',async()=>{
+ const sky=await import('../web/sky.mjs')
+ const kotlin=readFileSync(new URL('../core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/theme/Sky.kt',import.meta.url),'utf8')
+ for(const phase of sky.phases){
+  const block=kotlin.slice(kotlin.indexOf('val '+phase+' = SkyColors('));const body=block.slice(0,block.indexOf('\n    )'))
+  const app=Object.fromEntries([...body.matchAll(/(\w+) = 0x([0-9A-F]{8})/g)].map(([,k,v])=>[k,'#'+(v.slice(2)+(k==='shadow'?v.slice(0,2):'')).toLowerCase()]))
+  app.sunX=parseFloat(/sunX = (-?[\d.]+)f/.exec(body)[1])
+  assert.deepEqual(sky.palettes[phase],app,phase)
+ }
+ assert.deepEqual([0,299,300,480,960,1110,1200].map(sky.phaseAt),['night','night','dawn','day','gold','dusk','night'])
+ assert.deepEqual(sky.layers(735),[0,1,0,0,0])
+ // New, first quarter, full: from the almanac for December 2026.
+ for(const [at,lit,waxing] of [['2026-12-09T00:51Z',0,null],['2026-12-17T05:42Z',.5,true],['2026-12-24T01:28Z',1,null],['2026-12-30T19:00Z',.5,false]]){
+  const m=sky.moonAt(Date.parse(at));assert.ok(Math.abs(m.lit-lit)<.02,at+' '+m.lit);if(waxing!==null)assert.equal(m.waxing,waxing)
+ }
+})
 test('all web module imports resolve and required static files are present',()=>{
  const html=read('index.html')
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
   if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
  }
- for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity']){
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden']){
   const js=read(m+'.mjs')
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)

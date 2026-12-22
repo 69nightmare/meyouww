@@ -41,7 +41,7 @@ export function collection(ctx){
   }
   const sticker=names[index]
   modal('Send to',[...friends,...groups].map(p=>btn('to:'+p.id,face(p)+'<span class="grow"><strong>'+esc(p.display_name)+'</strong></span>'+icon('send'),'contact')).join('')+
-   btn('to:'+me.id,'<span class="avatar notes">'+icon('draw')+'</span><span class="grow"><strong>My notes</strong></span>'+icon('send'),'contact'),
+   btn('to:'+me.id,'<span class="avatar notes" data-tone="butter">'+icon('draw')+'</span><span class="grow"><strong>My notes</strong></span>'+icon('send'),'contact'),
    (op,id)=>go('chat',id,{sticker}))
  })
  const keys=e=>{

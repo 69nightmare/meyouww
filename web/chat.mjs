@@ -1,10 +1,11 @@
 import {me,rpc} from './api.mjs'
-import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity,burst} from './ui.mjs'
+import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity,burst,bondPill} from './ui.mjs'
 import {seal,openBox} from './boxes.mjs'
 import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch} from './ink.mjs'
 import {anchored} from './marks.mjs'
 import {phoneName} from './whity.mjs'
+import {wallpaperPictures} from './walls.mjs'
 import {startCall} from './calls.mjs'
 import {looking,typing,presence,lastSeen,markOnline} from './presence.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
@@ -13,25 +14,27 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const name=self?'My notes':peer.display_name
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
  const action=(op,arg={})=>rpc('web_chat',{op,peer:peer.id,is_group:!!peer.group,arg})
+ const pictures=new Map()
  let overlays=[],rows=[],walls=[],archive=[],stamp,reply,replyId,edit,painting,recording,stream,busy=false,again=false,cache=new Map()
  const subtitle=p=>p.id===me.id?'Only you':p.group?p.members.length+' members':p.username?'@'+p.username:''
- const face=p=>p.id===me.id?'<span class="avatar notes">'+icon('draw')+'</span>':p.group?'<span class="avatar group">'+icon('people')+'</span>':avatar(p)
+ const face=p=>p.id===me.id?'<span class="avatar notes" data-tone="butter">'+icon('draw')+'</span>':p.group?'<span class="avatar group" data-tone="butter">'+icon('people')+'</span>':avatar(p)
  const history=recent(me.id,peer.id).then(r=>{archive=r}).catch(()=>note('Couldn’t open local chat history.'))
  page.className='chats '+(id?'opened':'')
- page.innerHTML='<section class="threads">'+title('Chats','',ib('people','plus','Find people'))+
-  '<label class="room-search">'+icon('search')+'<input type="search" placeholder="Search chats" aria-label="Search chats"></label>'+
+ page.innerHTML='<section class="threads">'+title('Your people','',ib('people','personAdd','Friends and requests'))+
+  '<label class="room-search">'+icon('search')+'<input type="search" placeholder="Search your people" aria-label="Search chats"></label>'+
+  '<div class="coins" aria-label="Online now">'+friends.map((p,i)=>'<button type="button" data-act="room:'+p.id+'" data-person="'+p.id+'" style="--i:'+i%5+'">'+avatar(p)+'<span>'+esc(p.display_name)+'</span></button>').join('')+'</div>'+
   '<div class="filters" role="group" aria-label="Filter chats">'+btn('filter:all','All')+btn('filter:unread','Unread')+btn('filter:groups','Groups')+'</div>'+
-  '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong><time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':'')).replace('<button ','<button data-person="'+p.id+'" ')).join('')+'</div>'+
+  '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong>'+bondPill(p)+'<time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':'')).replace('<button ','<button data-person="'+p.id+'" ')).join('')+'</div>'+
   '<div class="no-rooms" hidden><p role="status"></p>'+btn('reset','Show all chats','plain')+'</div>'+
   '<div class="sync-line"><div class="history-actions">'+btn('restore',icon('download')+' Restore','plain')+btn('sync',icon('qr')+' Sync chats','plain')+'</div><small role="status">Restore from Drive or sync with Android.</small></div></section>'+
-  '<section class="thread"><header class="row" data-person="'+peer.id+'">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><h2>'+esc(name)+'</h2><small>'+esc(subtitle(peer))+'</small></div>'+
+  '<section class="thread"><header class="row" data-person="'+peer.id+'">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><div class="named"><h2>'+esc(name)+'</h2>'+(self?'':bondPill(peer))+'</div><small>'+esc(subtitle(peer))+'</small></div>'+
   (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','search','Search messages and pins')+'</header>'+
   '<button type="button" class="pin-strip" data-act="pins" hidden>'+icon('pin')+'<strong></strong><span></span>'+icon('next')+'</button>'+
   '<div class="timeline" tabindex="0" aria-label="Chat history"></div>'+
   '<button type="button" class="latest icon" aria-label="Jump to latest message" data-act="latest" hidden>'+icon('next')+'</button><div class="reply" hidden></div>'+
-  '<form class="composer"><div class="compose-field">'+ib('add','plus','Add a photo, sticker or poll')+ib('ink','draw','Draw over a message')+
-  '<textarea rows="1" maxlength="4000" name="msg" placeholder="Write a message" aria-label="Your message"></textarea>'+
-  ib('stickers','sticker','Send a Whity sticker')+ib('mic','mic','Record a voice note')+'</div><button class="primary icon" aria-label="Send">'+icon('send')+'</button></form>'+
+  '<form class="composer">'+ib('add','plus','Add a photo, sticker or poll')+'<div class="compose-field">'+
+  '<textarea rows="1" maxlength="4000" name="msg" placeholder="Message" aria-label="Your message"></textarea>'+
+  ib('stickers','smile','Send a Whity sticker')+'</div>'+ib('ink','draw','Draw over a message')+ib('mic','mic','Record a voice note')+'<button class="primary icon" aria-label="Send">'+icon('send')+'</button></form>'+
   '<input type="file" accept="image/jpeg,image/png,image/webp" hidden></section>'
  const timeline=$('.timeline',page),ink=inkSheet($('.timeline',page)),text=$('textarea',page),bar=$('.reply',page),file=$('[type=file]',page)
  const latest=$('.latest',page)
@@ -142,7 +145,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    const newDay=!previous||day!==new Date(previous.at).toDateString()
    const label=day===today.toDateString()?'Today':day===yesterday.toDateString()?'Yesterday':dayLabel.format(d)
    const joined=!newDay&&previous.by===r.by&&!previous.content.art&&d-Date.parse(previous.at)<300000
-   if(r.wallpaper)return (newDay?'<div class="day-label"><span>'+esc(label)+'</span></div>':'')+'<div class="line'+(inked.some(d=>d.marks.some(m=>m.anchor==='w:'+r.id))?' inked':'')+'" data-key="w:'+r.id+'"><article class="bubble simple wall '+(r.by===me.id?'mine':'')+'">'+icon('photo')+'<div class="words">'+esc(r.wallpaper)+'</div><div class="stamp"><small>'+clock.format(new Date(r.at))+'</small></div></article></div>'
+   if(r.wallpaper)return (newDay?'<div class="day-label"><span>'+esc(label)+'</span></div>':'')+'<div class="line'+(inked.some(d=>d.marks.some(m=>m.anchor==='w:'+r.id))?' inked':'')+'" data-key="w:'+r.id+'"><article class="bubble wall '+(r.by===me.id?'mine':'')+'">'+(pictures.has(r.id)?'<button type="button" class="wallpic" data-act="wall:'+r.id+'" aria-label="View wallpaper"><img alt="Wallpaper" src="'+pictures.get(r.id)+'"></button>':'<div class="wallpic" title="This picture is only on your phone">🎨</div>')+'<div class="stamp"><small>'+esc(r.wallpaper)+' · '+clock.format(new Date(r.at))+'</small></div></article></div>'
    const layers=art.filter(t=>t.id===r.id||t.content.anchor===r.id)
    return (newDay?'<div class="day-label"><span>'+esc(label)+'</span></div>':'')+
     '<div class="line'+(joined?' follow':'')+(inked.some(d=>d.marks.some(m=>m.anchor==='m:'+r.id))?' inked':'')+'" data-id="'+r.id+'" data-key="m:'+r.id+'">'+(r.content.art?'':message(r,joined))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
@@ -310,6 +313,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   if(a==='blank')return draw()
   if(a==='mic')return record()
   if(a==='actions')return options(cache.get(p))
+  if(a==='wall')return modal('Wallpaper','<img class="wallbig" alt="Wallpaper" src="'+pictures.get(p)+'">')
   if(a==='vote')return refresh('vote',{id:p,choice:+q})
   if(a==='ink')return draw([...rows].reverse().find(r=>!r.content.art&&!r.content.drawing)?.id)
   if(a==='clear'){if(edit)text.value='';clear()}
@@ -371,16 +375,17 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
     id:w.id,by:w.by,at:w.created_at,content:{},
     wallpaper:'Wallpaper · '+(words[w.status]||'on its way')+[mood?.[w.id]?.mine,mood?.[w.id]?.theirs].filter(Boolean).map(e=>' '+e).join('')}))
    if(walls.length&&!painting)show()
+   wallpaperPictures(me.id,walls.map(w=>w.id),(id,url)=>{if(!alive())return URL.revokeObjectURL(url);pictures.set(id,url);if(!painting)show()}).catch(()=>{})
   }).catch(()=>{})
  }else looking(null)
- const online=()=>{if(!document.hidden&&alive())markOnline($('.roomlist',page),friends)}
+ const online=()=>{if(!document.hidden&&alive())markOnline($('.threads',page),friends)}
  online()
  const circle=setInterval(online,45000)
  const update=()=>{if(!document.hidden){read().catch(()=>{});status()}}
  const timer=setInterval(update,4500)
  document.addEventListener('visibilitychange',update)
  addEventListener('online',update)
- const dispose=()=>{clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);if(recording?.state==='recording')recording.stop();stream?.getTracks().forEach(t=>t.stop())}
+ const dispose=()=>{for(const url of pictures.values())URL.revokeObjectURL(url);clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);if(recording?.state==='recording')recording.stop();stream?.getTracks().forEach(t=>t.stop())}
  dispose.filter=filterRooms
  dispose.previews=()=>previews().catch(()=>{})
  return dispose

@@ -191,13 +191,15 @@ class ChatBackup @Inject constructor(
                 val existing = drive.list()
                 var files = 0
                 if (_state.value.includeMedia) {
-                    val wanted = messages.filter { !it.deleted }.mapNotNull { StoredAttachment.decode(it.attachment)?.local }.toSet()
+                    // Wallpapers in the chats too: the server deletes them once applied, so these are the only copies.
+                    val walls = wallpaperFiles()
+                    val wanted = messages.filter { !it.deleted }.mapNotNull { StoredAttachment.decode(it.attachment)?.local }.toSet() + walls.keys
                     val have = existing.filter { it.name.startsWith(MEDIA_PREFIX) }.associateBy { it.name.removePrefix(MEDIA_PREFIX) }
-                    val missing = wanted.filter { it !in have && media.media(it).exists() }
+                    val missing = wanted.filter { it !in have && (walls[it] ?: media.media(it)).exists() }
                     files = wanted.count { it in have }
                     _state.update { it.copy(done = 0, total = missing.size) }
                     for (name in missing) {
-                        val plain = media.media(name)
+                        val plain = walls[name] ?: media.media(name)
                         mediaBlob.outputStream().buffered().use { out -> plain.inputStream().buffered().use { MediaCrypto.encrypt(it, out, key) } }
                         drive.upload(MEDIA_PREFIX + name, mediaBlob)
                         files++
@@ -331,6 +333,14 @@ class ChatBackup @Inject constructor(
     }
 
     /** Files that messages point to but that aren't on this phone. */
+    /** The chat's kept wallpapers (core:notifications WallpaperGallery) by their name in the backup. */
+    private fun wallpaperFiles(): Map<String, File> =
+        File(context.filesDir, WALLPAPERS).listFiles().orEmpty()
+            .filter { it.isFile && WALLPAPER_NAME.matches(it.name) }
+            .sortedByDescending { it.lastModified() }
+            .take(MAX_WALLPAPERS)
+            .associateBy { WALLPAPER_PREFIX + it.name }
+
     private suspend fun missingFiles(): List<String> =
         dao.liveAttachments().mapNotNull { StoredAttachment.decode(it)?.local }.distinct().filter { !media.media(it).exists() }
 
@@ -346,6 +356,12 @@ class ChatBackup @Inject constructor(
     private companion object {
         const val MANIFEST = "meyouww-chats-v1"
         const val MEDIA_PREFIX = "m-"
+
+        /** After [MEDIA_PREFIX]: a wallpaper's command ID and extension. The web shows these in the chat. */
+        const val WALLPAPER_PREFIX = "w-"
+        const val WALLPAPERS = "wallpaper_gallery"
+        const val MAX_WALLPAPERS = 60
+        val WALLPAPER_NAME = Regex("[0-9a-f-]{36}\\.(png|webp|jpg)")
         const val K_NIGHTLY = "nightly"
         const val K_MEDIA = "include_media"
         const val K_WIFI = "wifi_only"

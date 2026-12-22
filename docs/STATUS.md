@@ -22,7 +22,14 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
-## Next: fixes from the security check (22 Dec, not published)
+## Web: Living Sky and wallpaper pictures (22 Dec)
+
+- The web has the app's Living Sky on every screen. It replaces the four palettes.
+- Behind it are a textured moon in its real phase and a garden, with light that the page's own cards, bubbles and stickers block. Weaker computers get a simpler or flat version. Real graphics chips have not been tested.
+- Web chats show the wallpaper's picture instead of only its status.
+- Android's next version adds wallpapers in chats to the Drive backup, so the web can show older ones.
+
+## Fixes from the security check (22 Dec; website published, database and Android not yet)
 
 Deploy in this order: the migration `20261222160000_safety_gaps.sql`, then the `call-gateway` and `push-dispatch` functions, then the website and Android.
 

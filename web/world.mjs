@@ -1,6 +1,8 @@
+import {startSky} from './sky.mjs'
 import {auth,restore,login,logout,profile,me,run,clientId,hex} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
+startSky()
 const box=$('#auth'), landing=$('#landing')
 let stay=false,justIn=false
 const stayInput=()=>toggle('stay','Stay signed in',stay)

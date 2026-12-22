@@ -1,5 +1,5 @@
 import {sets,pictureOf,phoneName} from './whity.mjs'
-import {beam,glyph} from './chat-art.mjs'
+import {glyph,toneOf} from './chat-art.mjs'
 export const $=(q,root=document)=>root.querySelector(q)
 export const $$=(q,root=document)=>[...root.querySelectorAll(q)]
 export const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -40,12 +40,16 @@ for(const d of $$('dialog'))d.addEventListener('close',()=>{if(d.contains($('#to
 export const title=(s,detail='',right='')=>'<header class="row between heading"><div><h1>'+esc(s)+'</h1>'+(detail?'<p>'+esc(detail)+'</p>':'')+'</div>'+right+'</header>'
 export const empty=t=>'<p class="empty">'+esc(t)+'</p>'
 export const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+/** A round 3D coin with their photo or first letter, in the colour of your relationship. */
 export function avatar(p){
- const name=p?.display_name||p?.name||'?'
- const photo=p?.avatar||p?.avatar_path
- return '<span class="avatar beam" aria-hidden="true"'+(photo?' data-photo="'+esc(photo)+'"':'')+'>'+beam(p?.username||name)+'</span>'
+ const name=String(p?.display_name||p?.name||p?.username||'?').trim()||'?',photo=p?.avatar||p?.avatar_path
+ return '<span class="avatar" data-tone="'+toneOf(p)+'" aria-hidden="true"'+(photo?' data-photo="'+esc(photo)+'"':'')+'>'+esc([...name][0].toUpperCase())+'</span>'
 }
-export const face=p=>p.group?'<span class="avatar group">'+icon('people')+'</span>':avatar(p)
+const bonds={best_friend:'Best Friend',friend:'Friend',partner:'Partner'}
+export const bondOf=p=>p?.group||!p?.level?'':p.level==='partner'&&p.label?p.label[0].toUpperCase()+p.label.slice(1):bonds[p.level]||''
+/** "Girlfriend", "Best Friend": the little pill beside a name. */
+export const bondPill=p=>bondOf(p)?'<span class="level" data-tone="'+toneOf(p)+'">'+esc(bondOf(p))+'</span>':''
+export const face=p=>p.group?'<span class="avatar group" data-tone="butter">'+icon('people')+'</span>':avatar(p)
 // A person or group with the three ways to reach them.
 export const reach=p=>ib('chat:'+p.id,'chat','Message '+p.display_name)+ib('call:'+p.id,'calls','Call '+p.display_name)+ib('video:'+p.id,'video','Video call '+p.display_name)
 export const contactLine=p=>'<div class="item">'+face(p)+'<span class="grow">'+esc(p.display_name)+'</span>'+reach(p)+'</div>'
@@ -53,23 +57,8 @@ export const person=p=>avatar(p)+'<span class="grow"><strong>'+esc(p.display_nam
 export const opt=(v,t,on=false)=>'<option value="'+esc(v)+'" '+(on?'selected':'')+'>'+esc(t)+'</option>'
 export const choices=list=>list.map(p=>opt(p.id,p.display_name+' · @'+p.username)).join('')
 export const toggle=(name,label,on=false)=>'<label class="switch"><input type="checkbox" name="'+name+'" '+(on?'checked':'')+'><span></span>'+esc(label)+'</label>'
-// Looks are a choice for this browser. Nothing here is sent to the account.
-export const palettes=[['berry','Wild berry'],['mint','Pistachio'],['purple','Lavender'],['blue','Blueberry']]
 const root=document.documentElement
-const saved=k=>{try{return localStorage.getItem(k)}catch{return null}}
-const store=(k,v)=>{try{localStorage.setItem(k,v)}catch{}}
-export const palette=()=>root.dataset.palette
-export function setPalette(v){
- root.dataset.palette=palettes.some(([id])=>id===v)?v:'berry'
- store('mw-palette',root.dataset.palette)
-}
-export const still=()=>root.dataset.motion==='off'
-export const calm=()=>still()||matchMedia('(prefers-reduced-motion: reduce)').matches
-export function setStill(on){
- root.dataset.motion=on?'off':'on'
- store('mw-motion',root.dataset.motion)
-}
-setPalette(saved('mw-palette'));setStill(saved('mw-motion')==='off')
+export const calm=()=>root.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches
 export function burst(el){
  if(calm()||!el?.isConnected)return
  const box=el.getBoundingClientRect(),colors=['#ec5579','#996bea','#ffbe46','#4eb29b','#e9865a']
