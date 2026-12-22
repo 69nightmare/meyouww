@@ -405,16 +405,3 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 @keyframes letters{0%,12%{transform:none}38%,100%{transform:translateY(calc(-1*var(--line)))}}
 .opening{display:grid;place-items:center;min-height:60vh;font:400 clamp(26px,4vw,38px) Mochiy,Fredoka,system-ui;color:var(--on-sky);animation:rec-show .3s .12s both}
 :root[data-motion=off] .letters i{animation:none}
-/* The loading screen: the sky of the hour (early.js), which lifts away on a cloud */
-#splash{position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:18px;font:400 clamp(38px,9vw,62px) Mochiy,Fredoka,system-ui;color:#2b2530;background:linear-gradient(#8fcbfa,#c6e6ff 50%,#eaf6ff);animation:splash-late .5s 9s both}
-#splash img{width:clamp(92px,22vw,124px);border-radius:26%;box-shadow:0 7px 0 #0000001f,0 18px 30px -8px #00000047;animation:bob 2.6s ease-in-out infinite}
-:root[data-sky=dawn] #splash{color:#3a2a32;background:linear-gradient(#b9c8f2,#f7c3d2 50%,#ffe0bf)}
-:root[data-sky=gold] #splash{background:linear-gradient(#8fb4ee,#ffcfa6 50%,#ffb58c)}
-:root[data-sky=dusk] #splash{color:#fff;background:linear-gradient(#4a3f96,#7353ae 50%,#8e4884)}
-:root[data-sky=night] #splash{color:#fff3ec;background:linear-gradient(#14103a,#2a2063 50%,#4b2f78)}
-#splash:after{content:"";position:absolute;left:-6%;right:-6%;top:calc(100% - 1px);height:74px;background:radial-gradient(circle at 50% 0,var(--puff,#eaf6ff) 69%,#0000 70%) 0 0/148px 74px repeat-x}
-:root[data-sky=dawn] #splash{--puff:#ffe0bf}:root[data-sky=gold] #splash{--puff:#ffb58c}:root[data-sky=dusk] #splash{--puff:#8e4884}:root[data-sky=night] #splash{--puff:#4b2f78}
-#splash.gone{pointer-events:none;animation:splash-lift .62s cubic-bezier(.65,0,.3,1) both}
-@keyframes splash-lift{to{transform:translateY(calc(-100% - 80px))}}
-/* If the scripts never arrive, the page behind still shows. */
-@keyframes splash-late{to{opacity:0;visibility:hidden}}

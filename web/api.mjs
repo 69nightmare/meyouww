@@ -45,6 +45,8 @@ export async function login(grant,body,stay){
   save(await auth(grant==='verify'?'verify':'token?grant_type='+grant,body),stay)
   return profile()
 }
+/** This browser holds a sign-in, whether or not the server answers right now. */
+export const hasSession=()=>!!localStorage.getItem(key)
 export async function restore(){
   // Earlier versions kept a brief sign-in inside one tab.
   const tab=sessionStorage.getItem(key)

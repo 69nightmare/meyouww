@@ -166,6 +166,18 @@ test('A message under a recent drawing is kept, however old',async()=>{
  rows[149].content={drawing:{marks:[{anchor:'m:r120'},{anchor:'m:r3'}]}};rows[3].content={drawing:{marks:[{anchor:'m:r1'}]}}
  assert.deepEqual(combine(rows,[]).slice(0,3).map(r=>r.id),['r1','r3','r50'])
 })
+test('pages load their files side by side, and keep what does not change',()=>{
+ const read=f=>readFileSync(new URL('../web/'+f,import.meta.url),'utf8')
+ const reach=(names,seen=new Set())=>{for(const n of names)if(!seen.has(n)){seen.add(n);reach([...read(n+'.mjs').matchAll(/^import .*from '\.\/([\w-]+)\.mjs'/gm)].map(m=>m[1]),seen)}return seen}
+ const first=reach(['world']),all=reach(['world','desk','signin'])
+ for(const page of ['index.html','phone.html'])assert.deepEqual([...read(page).matchAll(/modulepreload" href="([\w-]+)\.mjs/g)].map(m=>m[1]).sort(),[...first].sort(),page)
+ const later=/if\(signedIn\)'([^']+)'/.exec(read('early.js'))[1].split(' ')
+ assert.deepEqual(later.sort(),[...all].filter(n=>!first.has(n)).sort())
+ const rules=JSON.parse(read('vercel.json')).headers.map(h=>[new RegExp('^'+h.source+'$'),h.headers.find(x=>x.key==='Cache-Control')?.value]).filter(r=>r[1])
+ const kept=path=>rules.filter(([r])=>r.test(path)).map(r=>r[1])
+ for(const p of ['/','/world.mjs','/sky.css','/sw.js','/privacy.html'])assert.deepEqual(kept(p),['no-cache'],p)
+ for(const p of ['/assets/nunito.ttf','/vendor/qrcode.js','/stickers/p06_01.webp']){assert.equal(kept(p).length,1,p);assert.match(kept(p)[0],/max-age=\d{6,}/)}
+})
 test('Living Sky has the app’s colours, hours and moon',async()=>{
  const sky=await import('../web/sky.mjs')
  const kotlin=readFileSync(new URL('../core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/theme/Sky.kt',import.meta.url),'utf8')

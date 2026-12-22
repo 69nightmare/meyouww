@@ -39,6 +39,8 @@ export function modal(title,html,fn,submit){
 for(const d of $$('dialog'))d.addEventListener('close',()=>{if(d.contains($('#toast'))){$('#toast').hidden=true;document.body.append($('#toast'))}})
 export const title=(s,detail='',right='')=>'<header class="row between heading"><div><h1>'+esc(s)+'</h1>'+(detail?'<p>'+esc(detail)+'</p>':'')+'</div>'+right+'</header>'
 export const empty=t=>'<p class="empty">'+esc(t)+'</p>'
+/** The same letters in a line of text: "Connecting…". */
+export const waiting=words=>'<span class="letters" role="status" aria-label="'+esc(words)+'">'+[...words].map((c,i)=>'<i aria-hidden="true" style="--i:'+i+'">'+esc(c)+'</i>').join('')+'</span>'
 /** A word whose letters keep rolling, for the moments something is still loading. */
 export const rolling=(text,label)=>'<div class="opening" role="status" aria-label="'+esc(label)+'"><span class="letters" aria-hidden="true">'+[...text].map((c,i)=>'<i style="--i:'+i+'">'+esc(c)+'</i>').join('')+'</span></div>'
 export const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})

@@ -41,6 +41,8 @@ _Updated 22 December 2026._
 - Reading back stays in place when messages, edits or pictures arrive. Only changed messages are drawn again.
 - Chats open in place on a computer and slide on a phone. A chat opened before shows at once.
 - A loading screen in the sky of the hour shows Whity and rolling letters, then lifts away once the first page is ready. Pages that are still loading show their name the same way.
+- Fonts, pictures and stickers stay in the browser for a week or more; pages and code are only sent again when they changed. Files load side by side. Before, every visit downloaded about 1 MB.
+- A lost file is fetched again once, then the loading screen offers Try again. When the server can't be reached, a signed-in person sees that they are still signed in, not the sign-in page.
 - Text buttons roll their letters up on hover, keyboard focus and tap (`web/roll.mjs`). Motion → Off turns it off.
 - Voice notes record in one pill that opens from the microphone: throw away, a turning stop square, bars that follow the voice, the time, and send. Stopping first lets you listen before sending.
 

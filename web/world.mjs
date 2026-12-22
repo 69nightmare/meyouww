@@ -1,6 +1,6 @@
 import {startSky} from './sky.mjs'
-import {auth,restore,login,logout,profile,me,run,clientId,hex,installed} from './api.mjs'
-import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note,calm} from './ui.mjs'
+import {auth,hasSession,restore,login,logout,profile,me,run,clientId,hex,installed} from './api.mjs'
+import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note,calm,waiting} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
 import {startRolling} from './roll.mjs'
 import {prepare,install,onInstall,ios,android} from './install.mjs'
@@ -14,7 +14,8 @@ let lifted=false
 function reveal(){
  const splash=$('#splash')
  if(!splash||lifted)return
- lifted=true
+ lifted=true;document.documentElement.dataset.ready='1'
+ try{sessionStorage.removeItem('mw-retry')}catch{}
  const off=()=>splash.remove()
  if(calm())return off()
  setTimeout(()=>{splash.classList.add('gone');splash.addEventListener('animationend',e=>{if(e.target===splash)off()});setTimeout(off,900)},Math.max(0,900-performance.now()))
@@ -29,7 +30,7 @@ function revealPage(){
 function welcome(){
  reveal()
  box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
-  '<div id="google"><small>Connecting to Google…</small></div><div class="or">or use your email</div>'+
+  '<div id="google"><small>'+waiting('Connecting to Google…')+'</small></div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
   stayInput()+'<button class="primary">Email me a code '+icon('next')+'</button></form>'+
   '<a href="phone.html" id="qr-link">'+icon('qr')+'<span>Sign in by QR code<small>Sync your Android chats</small></span>'+icon('next')+'</a>'+
@@ -95,7 +96,7 @@ const apkBase='https://github.com/69nightmare/meyouww/releases/download/'
 export async function download(){
  const d=$('#getapp')
  $('#hint').hidden=true
- d.innerHTML='<header class="row between"><h2>Meyouww for Android</h2>'+ib('close','close','Close')+'</header><p>Checking the latest release…</p>'
+ d.innerHTML='<header class="row between"><h2>Meyouww for Android</h2>'+ib('close','close','Close')+'</header><p>'+waiting('Checking the latest release…')+'</p>'
  handle(d,()=>d.close());if(!d.open)d.showModal()
  let tag='v0.38.1', live=false
  try{
@@ -124,7 +125,21 @@ if(top){
  show();onInstall(show);top.onclick=()=>guard(install)
 }
 $('[data-icon]').innerHTML=icon('download')
-restore().then(async()=>{
+/** Signed in, but the server can't be reached. That is not a reason to ask anyone to sign in again. */
+let attempt=0
+function unreachable(e){
+ if(!hasSession()){welcome();note(e.message);return}
+ if(attempt++<2){setTimeout(begin,1500*attempt);return}
+ reveal()
+ box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Can’t reach Meyouww</h2><p>You’re still signed in. Check your connection and try again.</p></div>'+btn('again','Try again','primary')+btn('exit','Sign out','plain')
+ handle(box,a=>a==='again'?begin():logout())
+ addEventListener('online',begin,{once:true})
+}
+let beginning=false
+function begin(){
+ if(beginning||!$('#workspace').hidden)return
+ beginning=true
+ return restore().then(async()=>{
  if(location.pathname.endsWith('/phone.html')){
   const {scan}=await import('./signin.mjs')
   const keep=sessionStorage.getItem('mw-stay-next')!=='false'
@@ -133,4 +148,6 @@ restore().then(async()=>{
   return scan(keep,enter)
  }
  return enter()
-}).catch(e=>{welcome();note(e.message)})
+ }).catch(unreachable).finally(()=>{beginning=false})
+}
+begin()

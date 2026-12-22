@@ -1,6 +1,6 @@
 import {connect,ChatWindow} from './link.mjs'
 import {claimPhone,hex,me} from './api.mjs'
-import {$,btn,ib,handle,esc,toggle} from './ui.mjs'
+import {$,btn,ib,handle,esc,toggle,waiting} from './ui.mjs'
 import {adapt,saveRecent} from './transfer.mjs'
 import {anchored} from './marks.mjs'
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -16,7 +16,7 @@ export async function scan(stay,enter,dialog){
  slot.innerHTML='<header class="row between"><h2>'+(sync?'Sync chats':'Sign in by QR')+'</h2>'+(dialog?ib('close','close','Close'):'')+'</header>'+
   (sync?'<p>Copy the latest 100 messages per chat and older pins from <strong>@'+esc(me.username)+'</strong> to this browser.</p>':'')+
   '<p>On Android, open <strong>Settings → Linked devices → Link a device</strong>. Scan below and compare the six digits.</p>'+
-  '<div class="qr-box"><canvas hidden aria-label="Scan with Meyouww for Android"></canvas><div id="qr-status" role="status">Preparing code…</div></div>'+
+  '<div class="qr-box"><canvas hidden aria-label="Scan with Meyouww for Android"></canvas><div id="qr-status" role="status">'+waiting('Preparing code…')+'</div></div>'+
   (sync?'':'<div id="qr-options">'+toggle('stay','Stay signed in on this browser',stay)+'</div>')+
   '<div class="row between"><small id="qr-time">Only approve your own computer.</small>'+btn('retry','New code','plain')+'</div>'+
   '<div class="version-tip">Requires Android app v0.38.0 or later. '+btn('update','Get the update','plain')+'</div>'+

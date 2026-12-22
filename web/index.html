@@ -22,7 +22,31 @@
 <link rel="preload" href="assets/fredoka.ttf" as="font" crossorigin>
 <link rel="preload" href="assets/nunito.ttf" as="font" crossorigin>
 <link rel="preload" href="assets/whity_hi.webp" as="image">
+<style>
+/* The loading screen. It is in the page itself so it never waits for a style sheet. */
+@font-face{font-family:Mochiy;src:url(assets/mochiy.ttf);font-display:swap}
+body{margin:0}
+.letters{--line:1.35em;display:inline-flex;height:var(--line);line-height:var(--line);overflow-y:clip;white-space:pre}
+.letters i{display:block;font-style:normal;text-shadow:0 var(--line) currentColor;animation:letters 1.9s ease-in-out calc(var(--i)*75ms) infinite}
+@keyframes letters{0%,12%{transform:none}38%,100%{transform:translateY(calc(-1*var(--line)))}}
+@keyframes bob{50%{transform:translateY(-5px)}}
+#splash{position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:18px;font:400 clamp(38px,9vw,62px) Mochiy,Fredoka,system-ui;color:#2b2530;background:linear-gradient(#8fcbfa,#c6e6ff 50%,#eaf6ff);text-align:center}
+#splash img{width:clamp(92px,22vw,124px);border-radius:26%;box-shadow:0 7px 0 #0000001f,0 18px 30px -8px #00000047;animation:bob 2.6s ease-in-out infinite}
+:root[data-sky=dawn] #splash{color:#3a2a32;background:linear-gradient(#b9c8f2,#f7c3d2 50%,#ffe0bf)}
+:root[data-sky=gold] #splash{background:linear-gradient(#8fb4ee,#ffcfa6 50%,#ffb58c)}
+:root[data-sky=dusk] #splash{color:#fff;background:linear-gradient(#4a3f96,#7353ae 50%,#8e4884)}
+:root[data-sky=night] #splash{color:#fff3ec;background:linear-gradient(#14103a,#2a2063 50%,#4b2f78)}
+#splash:after{content:"";position:absolute;left:-6%;right:-6%;top:calc(100% - 1px);height:74px;background:radial-gradient(circle at 50% 0,var(--puff,#eaf6ff) 69%,#0000 70%) 0 0/148px 74px repeat-x}
+:root[data-sky=dawn] #splash{--puff:#ffe0bf}:root[data-sky=gold] #splash{--puff:#ffb58c}:root[data-sky=dusk] #splash{--puff:#8e4884}:root[data-sky=night] #splash{--puff:#4b2f78}
+#splash.gone{pointer-events:none;animation:splash-lift .62s cubic-bezier(.65,0,.3,1) both}
+@keyframes splash-lift{to{transform:translateY(calc(-100% - 80px))}}
+#splash p{margin:0;max-width:300px;color:inherit!important;font:600 16px/1.4 Nunito,system-ui,sans-serif}
+#splash button{min-height:46px;padding:10px 24px;border:0;border-radius:99px;background:#ffd9e4;color:#3a2a32;box-shadow:0 5px 0 #f4afc4;font:700 16px Nunito,system-ui,sans-serif;cursor:pointer}
+:root[data-motion=off] #splash :is(img,i),:root[data-motion=off] #splash{animation:none}
+@media(prefers-reduced-motion:reduce){#splash :is(img,i){animation:none}}
+</style>
 <script src="early.js"></script>
+<link rel="modulepreload" href="world.mjs"><link rel="modulepreload" href="sky.mjs"><link rel="modulepreload" href="garden.mjs"><link rel="modulepreload" href="api.mjs"><link rel="modulepreload" href="ui.mjs"><link rel="modulepreload" href="whity.mjs"><link rel="modulepreload" href="chat-art.mjs"><link rel="modulepreload" href="google.mjs"><link rel="modulepreload" href="roll.mjs"><link rel="modulepreload" href="install.mjs">
 <link rel="preload" href="assets/mochiy.ttf" as="font" crossorigin>
 <link rel="stylesheet" href="world.css"><link rel="stylesheet" href="sky.css">
 <script defer src="vendor/qrcode.js"></script>

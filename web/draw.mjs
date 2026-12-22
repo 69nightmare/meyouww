@@ -1,6 +1,6 @@
 import {api,rpc,run,hex,me} from './api.mjs'
 import {saveWallpaper} from './walls.mjs'
-import {$,btn,ib,icon,empty,esc,face,modal,handle,guard,note,page,choices,opt,stickerGrid,sheet,title,when} from './ui.mjs'
+import {waiting,$,btn,ib,icon,empty,esc,face,modal,handle,guard,note,page,choices,opt,stickerGrid,sheet,title,when} from './ui.mjs'
 /** A page of paper: pen, eraser, photos and Whity. send(canvas, hasPhoto) gets the finished picture. */
 function paint(c,tools,send){
  c.width=1080;c.height=1920
@@ -85,7 +85,7 @@ const pictureBlob=c=>new Promise(ok=>c.toBlob(b=>b?.type==='image/webp'?ok(b):c.
 export async function studio({friends,alive,refresh,recipient}){
  page.innerHTML=title('Create','Send a wallpaper to a friend. The Android app puts it on their phone.')+
  '<div class="drawpad"><canvas aria-label="Drawing paper"></canvas><div class="controls"></div></div>'+
- '<section class="deliveries"><h2>Wallpapers</h2>'+empty('Checking deliveries…')+'</section>'
+ '<section class="deliveries"><h2>Wallpapers</h2>'+'<p class="empty">'+waiting('Checking deliveries…')+'</p>'+'</section>'
  paint($('canvas',page),$('.controls',page),(c,photo)=>{
   modal('Send a wallpaper',friends.length?'<form><label>Friend<select name="friend">'+friends.map(p=>opt(p.id,p.display_name+' · @'+p.username,p.id===recipient)).join('')+'</select></label><label>Screen<select name="screen"><option value="lock">Lock screen</option><option value="home">Home screen</option><option value="both">Both</option></select></label>'+
    '<label>When<select name="when"><option value="">Now</option><option value="later">At a time</option></select></label><label data-later hidden>Their local time<input type="datetime-local" name="at"></label>'+

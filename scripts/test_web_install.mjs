@@ -106,6 +106,29 @@ for(const i of manifest.icons){
  console.log('Signing out ends alerts')
 }
 {
+ // A weak connection. One file is lost once: the page comes back by itself. Lost again: it says so.
+ const {context,p,errors}=await open();let lose=1
+ await context.route('**/sky.css',r=>lose-->0?r.abort():r.continue())
+ await p.goto(site);await p.waitForSelector('#auth [type=email]',{timeout:9000});await p.waitForSelector('#splash',{state:'detached'})
+ lose=9;await p.goto('about:blank');await p.goto(site,{waitUntil:'commit'}).catch(()=>{});lose=9
+ await context.route('**/garden.mjs',r=>r.abort());await p.goto(site,{waitUntil:'commit'})
+ await p.waitForSelector('#splash button:has-text("Try again")',{timeout:12000})
+ // It has its own style, even without the style sheet.
+ assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#splash')).position),'fixed')
+ if(shots)await p.screenshot({path:shots+'/splash-lost.png'})
+ assert.deepEqual(errors,[]);await context.close()
+ console.log('A lost file is fetched again, and never leaves the loading screen stuck')
+}
+{
+ // Signed in, but the server can't be reached: still signed in, not asked to sign in again.
+ const {context,p,signIn,click}=await open();await signIn();let down=true
+ await context.route('https://*.supabase.co/**',r=>down?r.abort():r.fallback())
+ await p.reload();await p.waitForSelector('text=You’re still signed in',{timeout:15000})
+ assert.equal(await p.locator('#auth [type=email]').count(),0);assert.ok(await p.evaluate(()=>localStorage.getItem('mw-web-1')))
+ down=false;await click('[data-act=again]');await p.waitForSelector('.morning');await context.close()
+ console.log('A lost connection never looks like being signed out')
+}
+{
  // Without a connection there is a page, not a browser error. This server really goes away.
  const types={html:'text/html',mjs:'text/javascript',js:'text/javascript',css:'text/css',png:'image/png',webp:'image/webp',webmanifest:'application/manifest+json'}
  const server=createServer((q,r)=>{
