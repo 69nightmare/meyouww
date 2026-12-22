@@ -146,12 +146,32 @@ test('browser envelopes open separately for each participating device',async()=>
     assert.deepEqual(await openBox(row,k.secret),content)
   }
 })
+test('Stickers go by the same names as on the phone',async()=>{
+ const {album,sets,pictureOf,phoneName}=await import('../web/whity.mjs')
+ const kotlin=readFileSync(new URL('../core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/component/Whity.kt',import.meta.url),'utf8')
+ const phone=[...kotlin.matchAll(/^\s+([A-Z]\w*)\(R\.drawable\.whity_(\w+), R\.string/gm)].map(m=>[m[1],m[2]])
+ assert.equal(phone.length,187)
+ assert.deepEqual([...album],phone)
+ const titles=[...readFileSync(new URL('../core/designsystem/src/main/res/values/strings.xml',import.meta.url),'utf8').matchAll(/whity_pack_\d+">([^<]*)</g)].map(m=>m[1].replace('&amp;','&'))
+ assert.deepEqual(sets.map(s=>s[0]),titles)
+ assert.deepEqual(sets.flatMap(s=>s[1]),phone.map(s=>s[1]))
+ assert.deepEqual([sets[1][0],sets[1][1][0],sets.at(-1)[1].at(-1)],['Moods','p06_01','p22_08'])
+ assert.deepEqual([pictureOf('whity:MoodWave'),pictureOf('p06_01'),pictureOf('whity:LoveYou'),pictureOf('FromTheFuture')],['p06_01','p06_01','love_you',undefined])
+ assert.deepEqual([phoneName('p06_01'),phoneName('hi'),phoneName('MoodWave')],['MoodWave','Hi','MoodWave'])
+})
+test('A message under a recent drawing is kept, however old',async()=>{
+ const {combine}=await import('../web/transfer.mjs')
+ const at=n=>new Date(1700000000000+n*1000).toISOString()
+ const rows=Array.from({length:150},(_,i)=>({id:'r'+i,at:at(i),content:{text:'x'}}))
+ rows[149].content={drawing:{marks:[{anchor:'m:r120'},{anchor:'m:r3'}]}};rows[3].content={drawing:{marks:[{anchor:'m:r1'}]}}
+ assert.deepEqual(combine(rows,[]).slice(0,3).map(r=>r.id),['r1','r3','r50'])
+})
 test('all web module imports resolve and required static files are present',()=>{
  const html=read('index.html')
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
   if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
  }
- for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google']){
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity']){
   const js=read(m+'.mjs')
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)

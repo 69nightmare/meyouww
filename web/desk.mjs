@@ -1,4 +1,4 @@
-import {me,api,rpc,run,check,profile,logout,kept,remember,usesGoogle} from './api.mjs'
+import {me,api,rpc,run,check,profile,logout,kept,remember} from './api.mjs'
 import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,choices,opt,empty,modal,sheet,page,title,when,whity,palettes,palette,setPalette,still,setStill} from './ui.mjs'
 import {identity} from './boxes.mjs'
 import {restoreDialog,syncFromDrive,stopAutoSync,backupDialog,backupNote} from './restore.mjs'
@@ -140,7 +140,7 @@ function historyChanged(){
  if($('textarea',page)?.value||$('.drawing',page)||sheet.open)return note('Your chats are synced. Reopen this chat to see them.')
  return go('chat',$('.roomlist .chosen',page)?.dataset.act.split(':')[1])
 }
-export function start(report,googleLogin=false){
+export function start(report,justIn=false){
  rail.innerHTML='<a href="/" class="brand"><img src="assets/app_icon.webp" alt="">meyouww</a>'+
   '<nav aria-label="Main">'+Object.keys(tabs).filter(t=>t!=='settings').map(navItem).join('')+btn('menu',icon('more')+'<span>More</span>')+'</nav>'+
   '<button type="button" data-act="settings" class="account" aria-label="Profile" title="Profile">'+person(me)+icon('next')+'</button>'
@@ -154,8 +154,8 @@ export function start(report,googleLogin=false){
  }).catch(e=>{enrollmentError=e;note('Couldn’t connect chats. Open Chats to retry.')})
  if(report)afterSync(report)
  else go('home').then(()=>{
-  // Every Google sign-in, and once on a browser that was already signed in but has no copy yet.
-  if(googleLogin||usesGoogle()&&!localStorage.getItem('mw-sync:'+me.id)&&!localStorage.getItem('mw-drive-offered:'+me.id))guard(autoSync)
+  // Every sign-in, and once on a browser that was already signed in but has no copy yet. QR copies from the phone instead.
+  if(justIn||!localStorage.getItem('mw-sync:'+me.id)&&!localStorage.getItem('mw-drive-offered:'+me.id))guard(autoSync)
  })
  watchPhotos();heartbeat();mini();listen(known);remind=reminders()
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollInbox()})
@@ -339,14 +339,16 @@ async function settings({alive,refresh}){
  await initial
  const refreshMe=()=>{$('.account',rail).innerHTML=person(me)+icon('next');refresh()}
  const devices=await rpc('web_chat',{op:'devices'});if(!alive())return
+ // Older servers can only stop new messages. Say what will really happen.
+ const ends=devices.some(x=>'can_end' in x)
  page.innerHTML=title('Profile')+
  '<div class="split"><section class="identity">'+avatar(me)+'<h2>'+esc(me.display_name)+'</h2><p>@'+esc(me.username)+'</p><div class="row">'+btn('photo',icon('photo')+(me.avatar_path?' Change photo':' Add photo'))+btn('rename','Edit name')+(me.avatar_path?btn('unphoto','Remove photo','plain'):'')+btn('logout',icon('lock')+' Sign out')+'</div></section>'+
  '<section class="prefs"><h2>Personalise</h2>'+btn('palette',icon('theme')+' Colour palette')+btn('motion',icon('motion')+(still()?' Turn motion on':' Reduce motion'))+btn('collection',icon('sticker')+' Whity stickers')+btn('apk',icon('phone')+' Get the Android app')+'</section>'+
  '<section class="stack"><h2>Your Google Drive backup</h2><p>One encrypted backup in your own Drive, shared by your phone and the web. Restoring brings the latest 100 messages per chat and older pins to this browser.</p><small>'+esc(backupNote())+'</small>'+btn('backup',icon('send')+' Back up now','primary')+btn('restore',icon('download')+' Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
  '<section class="stack"><h2>Account</h2>'+toggle('stay','Stay signed in',kept())+
  '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,(me.gender||'')===v)).join('')+'</select></label><button>Save</button></form></section>'+
- '<section class="stack wide"><h2>Your browsers</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>Don’t recognise one, or lost a computer? Sign it out here. It loses access at once.</p><div>'+
- devices.map(x=>'<div class="item">'+icon('lock')+'<div class="grow">'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'<small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,'Sign out','pill'))+'</div>').join('')+'</div></section></div>'
+ '<section class="stack wide"><h2>Your browsers</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>'+(ends?'Don’t recognise one, or lost a computer? Sign it out here. It loses access at once.':'Unlinking stops new messages until that browser signs in again. To sign it out too, sign out and back in on your phone.')+'</p><div>'+
+ devices.map(x=>'<div class="item">'+icon('lock')+'<div class="grow">'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'<small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,ends?'Sign out':'Unlink','pill'))+'</div>').join('')+'</div></section></div>'
  $('input[name=stay]',page).onchange=e=>remember(e.target.checked)
  form(page,async d=>{await run('set_gender',{p_gender:d.get('gender')||null});me.gender=d.get('gender');note('Saved')})
  handle(page,async(a,id)=>{if(a==='logout')return logout();if(a==='apk')return $('#mini').click()
@@ -367,7 +369,7 @@ async function settings({alive,refresh}){
    if(confirm('Clear restored chats from this browser? Your phone and Drive backup won’t change.')){await removeRecent(me.id);localStorage.removeItem('mw-sync:'+me.id);note('Copied history cleared')}
    return
   }
-  if(a==='unlink'&&confirm('Sign out that browser?')){
+  if(a==='unlink'&&confirm(ends?'Sign out that browser?':'Stop sending new chats to that browser?')){
    const r=await rpc('web_chat',{op:'unlink',arg:{device:id}})
    note(r.ended?'Signed out':'It gets no new messages, but may still be signed in. To be sure, sign out and back in on your phone.');refresh()
   }})

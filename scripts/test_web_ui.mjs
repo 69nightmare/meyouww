@@ -21,6 +21,12 @@ await p.route('http://127.0.0.1:4173/',async route=>{
  const source=await route.fetch()
  await route.fulfill({response:source,headers:{...source.headers(),'content-security-policy':policy.value}})
 })
+// Vercel serves these from the Android pictures.
+const pictures=new Set()
+await p.route('**/stickers/*.webp',r=>{
+ const name=new URL(r.request().url()).pathname.split('/').pop();pictures.add(name)
+ return r.fulfill({contentType:'image/webp',body:readFileSync(new URL('../core/designsystem/src/main/res/drawable-nodpi/whity_'+name,import.meta.url))})
+})
 let backup=driveBackup(pal,pal),driveMode='empty',driveRequests=0,blockPopup=false
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:`
  window.blockPopup=${blockPopup};window.asked=0
@@ -97,10 +103,10 @@ await p.route('https://*.supabase.co/**',async route=>{
   case 'peer_presence':json={status:'ok',online:args.p_user===pal,last_seen:new Date()};break
   case 'web_chat':
     if(args.op==='enroll')identity={...args.arg,owner:uid}
-    if(args.op==='keys')json=[identity]
+    if(args.op==='keys')json=args.peer===pal?[identity,{...identity,device:'abababab-abab-4bab-8bab-abababababab',owner:pal}]:[identity]
     if(args.op==='send'){
      const {id,payload}=args.arg
-     rows.push({id,...payload,key:payload.keys[identity.device],by:uid,at:new Date(),votes:{},reactions:{}})
+     ;(args.peer===pal?shared:rows).push({id,...payload,key:payload.keys[identity.device],by:uid,at:new Date(),votes:{},reactions:{}})
     }
     if(args.op==='pin')rows.find(r=>r.id===args.arg.id).pinned=true
     if(args.op==='read')json={rows:args.peer===uid?rows:args.peer===pal?shared:[],stamp:'rows'+rows.length+shared.length}
@@ -157,7 +163,7 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
  assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
  if(name==='cycle'){await click('.month .today');await p.waitForSelector('.period')}
  if(name==='people')assert.equal(await p.locator('.friendsGrid section').count(),3)
- if(name==='stickers'){await click('[data-act="turn:1"]');await p.waitForSelector('.deckctrl b:text-is("2 / 177")')}
+ if(name==='stickers'){await click('[data-act="turn:1"]');await p.waitForSelector('.deckctrl b:text-is("2 / 19")')}
  if(name==='chat'){
   await click('[data-act="filter:groups"]')
   assert.equal(await p.locator('.roomlist .contact:visible').count(),1)
@@ -179,7 +185,7 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
   const b=await p.locator('.bubble').first().boundingBox()
   const right=b.x+b.width
   await p.mouse.move(right-70,b.y+8);await p.mouse.down();await p.mouse.move(right-20,b.y+8,{steps:12});await p.mouse.up()
-  await click('.brushes [data-act=send]');await p.waitForSelector('.artlinks.mine button');await p.waitForSelector('.brushes',{state:'detached'})
+  await click('.brushes [data-act=send]');await p.waitForSelector('.line.inked .bubble.mine');await p.waitForSelector('.brushes',{state:'detached'})
   // Ink must sit over the same words after the window changes, as it does between a phone and a computer.
   const inkOver=()=>p.evaluate(()=>{
    const c=document.querySelector('canvas.ink'),o=c.getBoundingClientRect(),b=document.querySelector('.bubble').getBoundingClientRect(),k=c.width/o.width
@@ -253,11 +259,12 @@ await p.waitForSelector('#mdrive-122')
 assert.equal(await p.locator('.bubble').count(),102)
 assert.equal(readsBefore,driveRequests)
 console.log('Drive with production CSP, cancelled consent, no backup, wrong owner, repeat restore and reload passed')
-// Signing in again: Google's window is blocked, so the next click brings the chats back by itself.
+// Signing in by email: Google's window can't open yet, so the next click brings the chats back by itself.
 await p.evaluate(async uid=>{const m=await import('/transfer.mjs');await m.removeRecent(uid);localStorage.removeItem('mw-sync:'+uid)},uid)
 blockPopup=true
 await click('#rail [data-act=settings]');await click('[data-act=logout]');await p.waitForSelector('#auth [type=email]')
-await click('#google:text-is("Continue with Google")');await p.waitForSelector('.morning')
+await p.fill('[type=email]','sample@example.invalid');await click('#auth .primary')
+await p.fill('[name=code]','123456');await click('#auth .primary');await p.waitForSelector('.morning')
 await p.waitForFunction(()=>window.asked===1)
 assert.equal(await p.evaluate(uid=>localStorage.getItem('mw-sync:'+uid),uid),null)
 blockPopup=false
@@ -308,7 +315,7 @@ const over='55555555-5555-4555-8555-555555555555'
 await fromFriend(over,{text:'Draw over me'})
 await fromFriend('66666666-6666-4666-8666-666666666666',{anchor:'m:'+over,drawing:{marks:[{points:[{x:60,y:500},{x:300,y:500}],anchor:'m:'+over,offset:20,rowY:500,aspect:2000,color:-4312468,width:5}]}})
 await click('#rail [data-act=chat]');await click('[data-act="room:'+pal+'"]')
-await p.waitForSelector('#m'+over);await p.waitForSelector('.line.inked .artlinks button')
+await p.waitForSelector('#m'+over);await p.waitForSelector('.line.inked')
 await p.waitForSelector('.thread header.is-online small:text-is("Online")')
 const phoneInk=()=>p.evaluate(over=>{
  const c=document.querySelector('canvas.ink'),o=c.getBoundingClientRect(),b=document.querySelector('#m'+over).getBoundingClientRect(),k=c.width/o.width
@@ -319,6 +326,39 @@ const phoneInk=()=>p.evaluate(over=>{
 for(const width of [1366,900,414]){await p.setViewportSize({width,height:840});await p.waitForTimeout(150);assert.ok(await phoneInk(),'phone drawing misplaced at '+width)}
 await p.setViewportSize({width:1280,height:840})
 console.log('A drawing made on a phone sits on the same message here')
+// Stickers placed on a phone: on that message, on one that has since been deleted, and on one too old to be here.
+const stamp=(anchor,x,sticker)=>({points:[{x,y:400}],anchor,offset:10,rowY:500,aspect:2000,sticker:'whity:'+sticker,stickerSize:70,rotation:20})
+await fromFriend('77777777-7777-4777-8777-777777777777',{drawing:{marks:[stamp('m:'+over,820,'MoodWave')]}})
+await fromFriend('88888888-8888-4888-8888-888888888888',{drawing:{marks:[stamp('m:99999999-9999-4999-8999-999999999999',600,'LoveYou')]}})
+await fromFriend('99999999-1111-4111-8111-999999999999',{sticker:'PartyWow'})
+await p.waitForSelector('.bubble img[alt="Whity party wow"]',{timeout:20000})
+await p.evaluate(()=>{const t=document.querySelector('.timeline');t.scrollTop=t.scrollHeight})
+const stampAt=x=>p.waitForFunction(([over,x])=>{
+ const c=document.querySelector('canvas.ink'),o=c.getBoundingClientRect(),b=document.querySelector('#m'+over).getBoundingClientRect(),k=c.width/o.width
+ const y=b.top-12+(b.height+12)/2,px=b.left-14+400*x/1000
+ const d=c.getContext('2d').getImageData(Math.round((px-o.left-12)*k),Math.round((y-o.top-12)*k),Math.round(24*k),Math.round(24*k)).data
+ return d.filter((v,i)=>i%4===3&&v>200).length>d.length/4*.6
+},[over,x])
+await stampAt(820);await stampAt(600)
+assert.ok(pictures.has('p06_01.webp')&&pictures.has('love_you.webp'),'the phone’s own stickers')
+if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/stickers.png'})
+await click('.composer [data-act=stickers]')
+assert.deepEqual([await p.locator('#sheet .packs button').count(),await p.locator('#sheet .pack button:visible').count()],[18,19])
+await click('#sheet .packs button:has-text("Moods")')
+assert.equal(await p.locator('#sheet .pack button:visible').count(),10)
+if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/packs.png'})
+await click('#sheet [data-act="sticker:p06_02"]')
+await p.waitForSelector('.bubble.mine img[alt="Whity mood cozy"]')
+console.log('Placed and sent stickers match the phone')
+// No labels between the messages. Drawings are listed in the message's menu and in Share.
+assert.doesNotMatch(await p.locator('.timeline').innerText(),/Drawing/)
+await p.locator('#m'+over+' [data-act^=actions]').click()
+assert.equal(await p.locator('#sheet .contact').count(),3)
+await click('#sheet .contact:has-text("Sticker")');await p.waitForSelector('#sheet h2:text-is("Drawing")')
+await click('#sheet [data-act=close]');await click('.composer [data-act=add]');await click('#sheet [data-act=drawings]')
+await p.waitForSelector('#sheet h2:text-is("Drawings on this chat")');assert.equal(await p.locator('#sheet .contact').count(),3)
+if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/layers.png'})
+await click('#sheet [data-act=close]')
 await click('#rail [data-act=settings]')
 await click('[data-act=backup]')
 await p.waitForSelector('.restore-dialog')

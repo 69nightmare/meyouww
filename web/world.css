@@ -214,8 +214,6 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .line:has(.jumped) .bubble,.line.jumped{outline:3px solid var(--tangerine);outline-offset:2px}
 .bubble img{border-radius:12px;max-height:360px;object-fit:contain}
 .layer{width:100%;aspect-ratio:100/42;align-self:center;z-index:1;pointer-events:none}
-.artlinks{display:flex;grid-column:1;flex-wrap:wrap;gap:4px}
-.artlinks button{font-size:14px;white-space:normal}
 .composer textarea{flex:1;resize:none;margin:0;min-height:44px;max-height:128px;field-sizing:content;padding:10px 12px}
 .composer .primary.icon{color:white;background:var(--accent)}
 .reply{background:var(--paper)}
@@ -638,12 +636,8 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .ink.drawing{pointer-events:auto;touch-action:none;cursor:crosshair}
 .ink-frame{position:absolute;z-index:1;pointer-events:none;border-inline:2px dashed color-mix(in srgb,var(--brand) 55%,transparent);background:#ffffff40}
 .chats .line.inked .bubble{max-width:min(312px,82%)}
-.chats .artlinks{justify-self:start}
-.chats .artlinks.mine{justify-self:end}
 .ink-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;width:fit-content;margin:0 auto 14px;padding:4px 16px;border-radius:20px;background:var(--lavender);color:var(--plum);font-size:14px}
 .ink-note button{padding:4px 6px;min-height:36px}
-.artlinks.loose{justify-content:center}
-.artlinks button{min-height:32px;padding:4px 8px}
 .bubble.wall{align-items:center!important;color:var(--plum);background:var(--lavender);border-color:#e2d5ef}
 .is-online .avatar{overflow:visible;box-shadow:0 0 0 2px #fff,0 0 0 4px #2f9e6b}
 .is-online .avatar>*{border-radius:50%}
@@ -780,3 +774,12 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 @media(max-width:340px){.friendsGrid{grid-template-columns:minmax(0,1fr)}}
 :root[data-motion=off] :is(*,*:before,*:after){animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Sticker packs, as in the app: a button per pack, then that pack's stickers. */
+.packs{display:flex;gap:6px;overflow-x:auto;padding:4px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.packs button{flex:none;display:flex;align-items:center;gap:5px;min-height:40px;padding:3px 12px 3px 6px;border:1px solid var(--pale);border-radius:14px;background:transparent;color:var(--muted);font-size:13px;font-weight:750;white-space:nowrap}
+.packs .sticker{width:30px;height:30px;object-fit:contain}
+.packs [aria-pressed=true]{background:var(--rose);border-color:var(--brand);color:var(--berry)}
+#sheet .packs{margin-bottom:6px}
+.stickers.pack[hidden]{display:none}
+@media(min-width:900px){#page .packs{flex-wrap:wrap;overflow:visible}}

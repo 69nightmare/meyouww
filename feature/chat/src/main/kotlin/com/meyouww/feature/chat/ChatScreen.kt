@@ -219,8 +219,17 @@ private enum class ChatControls { Message, Drawing }
 private val QUICK_REACTIONS = listOf("❤️", "😂", "😮", "😢", "👍", "🙏")
 
 /** Sticker keys in messages: "whity:<name>". */
-internal fun stickerFor(key: String?): WhitySticker? =
-    key?.removePrefix("whity:")?.let { name -> WhitySticker.entries.firstOrNull { it.name == name } }
+/** Up to v0.38.1's web app, stickers sent from a browser carried the picture's name (p06_01, love_you). */
+private val PACK_PICTURE = Regex("p(\\d{2})_(\\d{2})")
+
+internal fun stickerFor(key: String?): WhitySticker? {
+    val name = key?.removePrefix("whity:") ?: return null
+    WhitySticker.entries.firstOrNull { it.name == name }?.let { return it }
+    PACK_PICTURE.matchEntire(name)?.destructured?.let { (pack, number) ->
+        return WhitySticker.entries.filter { it.pack == pack.toInt() }.getOrNull(number.toInt() - 1)
+    }
+    return WhitySticker.entries.firstOrNull { it.pack == 0 && it.name.equals(name.replace("_", ""), ignoreCase = true) }
+}
 
 @Composable
 fun ChatScreen(

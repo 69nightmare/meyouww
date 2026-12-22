@@ -1,6 +1,7 @@
 // The drawing sheet over a chat. Where marks go is decided in marks.mjs.
 import {$,btn,icon,modal,handle,note,sheet,stickerGrid,whity} from './ui.mjs'
 import {PHONE,EDGE,clamp,place,hang,segments,packets} from './marks.mjs'
+import {pictureOf,phoneName} from './whity.mjs'
 const pictures=new Map()
 function picture(name,done){
  let p=pictures.get(name)
@@ -8,7 +9,8 @@ function picture(name,done){
   const box=document.createElement('div');box.innerHTML=whity(name)
   p={img:$('img',box),wait:new Set()};p.img.loading='eager'
   pictures.set(name,p)
-  p.img.decode().then(()=>{p.ready=true},()=>pictures.delete(name)).finally(()=>{for(const f of p.wait)f();p.wait.clear()})
+  // A picture that can't load now is tried again a little later, not on every repaint.
+  p.img.decode().then(()=>{p.ready=true},()=>setTimeout(()=>{pictures.delete(name);done()},8000)).finally(()=>{for(const f of p.wait)f();p.wait.clear()})
  }
  if(!p.ready)p.wait.add(done)
  return p.ready?p.img:null
@@ -76,7 +78,9 @@ export function inkSheet(timeline){
   }
   g.globalCompositeOperation='source-over'
   for(const [m,[x,y]] of stamps){
-   const img=picture(m.sticker.slice(6),redraw),size=m.stickerSize??60
+   // Newer phones may know stickers this page doesn't. Leave those out rather than show another one.
+   const file=pictureOf(m.sticker);if(!file)continue
+   const img=picture(file,redraw),size=m.stickerSize??60
    if(!img)continue
    const fit=Math.min(size/img.naturalWidth,size/img.naturalHeight),iw=img.naturalWidth*fit,ih=img.naturalHeight*fit
    g.save();g.translate(x,y);g.rotate((m.rotation||0)*Math.PI/180);g.drawImage(img,-iw/2,-ih/2,iw,ih);g.restore()
@@ -172,7 +176,7 @@ export function sketch(ink,timeline,tools,side,send,exit){
   if(a==='reset'&&marks.length){keep();marks=[];held=-1;return show()}
   if(a==='stick')return modal('Place Whity',stickerGrid(),(_,s)=>{
    const p=page()
-   keep();marks=[...marks,hung({points:[point(p.left+p.width/2,p.height/2)],sticker:'whity:'+s,stickerSize:90,rotation:0})]
+   keep();marks=[...marks,hung({points:[point(p.left+p.width/2,p.height/2)],sticker:'whity:'+phoneName(s),stickerSize:90,rotation:0})]
    held=marks.length-1;sheet.close();show();note('Drag Whity into place. Use the sliders to resize or turn.')
   })
   if(a==='exit')return end()

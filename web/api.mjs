@@ -12,7 +12,6 @@ function forget(){localStorage.removeItem(key);localStorage.removeItem(brief);se
 export const me={}
 export const kept=()=>localStorage.getItem(brief)!=='1'
 export const signedInAs=uid=>session?.user?.id===uid&&me.id===uid&&!!uid
-export const usesGoogle=()=>session?.user?.app_metadata?.provider==='google'
 export const driveHint=()=>session?.user?.email||''
 export const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,'0')).join('')
 async function request(path,body,token,method,signal){

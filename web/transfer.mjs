@@ -131,10 +131,18 @@ export function removeRecent(owner){
   await request(store(true).delete(IDBKeyRange.bound(owner+'/',owner+'/\uffff')))
  }))
 }
+/** The last 100 rows, kept ones, and whatever a kept drawing or sticker sits on. */
+export function recentWindow(rows,kept,marks){
+ const keep=new Set(rows.filter((m,i)=>i>=rows.length-100||kept(m)))
+ const byId=new Map(rows.map(m=>['m:'+m.id,m]))
+ // Rows added on the way are visited too, so a drawing over an older drawing keeps both.
+ for(const m of keep)for(const mark of marks(m)||[]){const under=byId.get(mark?.anchor);if(under)keep.add(under)}
+ return rows.filter(m=>keep.has(m))
+}
 export function combine(archive,live,removed=[]){
  const ids=new Set([...removed,...live].map(r=>r.id))
  const union=archive.filter(r=>!ids.has(r.id)).concat(live).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))
- return union.filter((m,i)=>i>=union.length-100||m.pinned)
+ return recentWindow(union,m=>m.pinned,m=>m.content?.drawing?.marks)
 }
 const labels=new Set(['Drew on the chat','Placed a sticker on the chat','Drawing on your phone','Attachment on your phone','Message on your phone'])
 /** A copied message that only says something is on the phone. */

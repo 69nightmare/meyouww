@@ -2,7 +2,7 @@ import {auth,restore,login,logout,profile,me,run,clientId,hex} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
 const box=$('#auth'), landing=$('#landing')
-let stay=false,googleLogin=false
+let stay=false,justIn=false
 const stayInput=()=>toggle('stay','Stay signed in',stay)
 function welcome(){
  box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
@@ -29,7 +29,7 @@ async function googleButton(){
   google.accounts.id.initialize({client_id:clientId,nonce,auto_select:false,callback:r=>guard(async()=>{
    if(!slot.isConnected)return
    await login('id_token',{provider:'google',id_token:r.credential,nonce:raw},stay)
-   googleLogin=true
+   justIn=true
    await enter()
   })})
   slot.replaceChildren()
@@ -39,12 +39,14 @@ async function googleButton(){
 function verify(email){
  box.innerHTML='<h2>Check your inbox</h2><p>Enter the code sent to '+esc(email)+'</p><form><label>Email code<input inputmode="numeric" autocomplete="one-time-code" name="code" pattern="[0-9]{6,10}" required></label>'+stayInput()+'<button class="primary">Continue</button></form>'+btn('back','Use a different email','plain')
  handle(box,welcome)
- form(box,async data=>{await login('verify',{email,token:data.get('code').trim(),type:'email'},stay);await enter()})
+ form(box,async data=>{await login('verify',{email,token:data.get('code').trim(),type:'email'},stay);justIn=true;await enter()})
  $('input',box).focus()
 }
 async function enter(report){
  if(!me.id){welcome();return}
  if(!me.is_adult||!me.username){
+  // A new account has nothing to bring back.
+  justIn=false;try{localStorage.setItem('mw-drive-offered:'+me.id,'1')}catch{}
   const age=!me.is_adult, year=new Date().getFullYear()
   box.innerHTML='<h2>'+(age?'Confirm your age':'Make it yours')+'</h2><form>'+
    (age?'<p>Meyouww is for adults. You can’t change your birth year later.</p><label>Birth year<input name="year" type="number" min="'+(year-120)+'" max="'+(year-18)+'" required></label><label><input type="checkbox" required> I am at least 18 years old</label>':
@@ -60,7 +62,7 @@ async function enter(report){
  }
  const {start}=await import('./desk.mjs')
  landing.hidden=true;$('#workspace').hidden=false
- start(report,googleLogin)
+ start(report,justIn)
 }
 const apkBase='https://github.com/69nightmare/meyouww/releases/download/'
 export async function download(){

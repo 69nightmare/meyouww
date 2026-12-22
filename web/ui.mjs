@@ -1,3 +1,4 @@
+import {sets,pictureOf,phoneName} from './whity.mjs'
 import {beam,glyph} from './chat-art.mjs'
 export const $=(q,root=document)=>root.querySelector(q)
 export const $$=(q,root=document)=>[...root.querySelectorAll(q)]
@@ -86,11 +87,21 @@ export function burst(el){
 }
 export const stars=()=>'<div class="nebula" aria-hidden="true">'+Array.from({length:27},(_,i)=>'<i style="left:'+(i*41+7)%97+'%;top:'+(i*73+4)%92+'%;--i:'+i+'">'+(i%4?'·':'✦')+'</i>').join('')+'</div>'
 export const orbit=p=>'<div class="orbit"><i></i><i></i><i></i>'+face(p)+'</div>'
-export const stickers=['hi','love','cool','burrito','frog','hoodie','cheeks','bear','flowers']
-export const numbered=Array.from({length:168},(_,i)=>'p'+String(6+Math.floor(i/10)).padStart(2,'0')+'_'+String(i%10+1).padStart(2,'0'))
+const local=['hi','love','cool','burrito','frog','hoodie','cheeks','bear','flowers']
 export const whity=(s='hi')=>{
- const extended=numbered.includes(s)
- const src=extended?'/stickers/'+s+'.webp':'assets/whity_'+(stickers.includes(s)?s:'hi')+'.webp'
- return '<img class="sticker" '+(extended?'loading="lazy" ':'')+'src="'+src+'" alt="Whity '+esc(s)+'">'
+ const file=pictureOf(s)||'hi',here=local.includes(file)
+ return '<img class="sticker" '+(here?'':'loading="lazy" ')+'src="'+(here?'assets/whity_'+file:'/stickers/'+file)+'.webp" alt="Whity '+esc(phoneName(s).replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase())+'">'
 }
-export const stickerGrid=()=>'<div class="stickers pack">'+[...stickers,...numbered].map(s=>btn('sticker:'+s,whity(s))).join('')+'</div>'
+/** One button per pack with its first sticker, like the picker in the app. */
+export const packTabs=(on,attr)=>'<div class="packs" role="group" aria-label="Sticker packs">'+sets.map(([name,list],i)=>'<button type="button" '+attr(i)+' aria-pressed="'+(i===on)+'">'+whity(list[0]).replace(/alt="[^"]*"/,'alt=""')+esc(name)+'</button>').join('')+'</div>'
+let shownPack=0
+export const stickerGrid=()=>packTabs(shownPack,i=>'data-pack="'+i+'"')+
+ sets.map(([name,list],i)=>'<div class="stickers pack" aria-label="'+esc(name)+'"'+(i===shownPack?'':' hidden')+'>'+list.map(s=>btn('sticker:'+s,whity(s))).join('')+'</div>').join('')
+document.addEventListener('click',e=>{
+ const tab=e.target.closest?.('[data-pack]');if(!tab)return
+ shownPack=+tab.dataset.pack
+ const box=tab.closest('.packs')
+ for(const b of box.children)b.setAttribute('aria-pressed',String(b===tab))
+ box.parentElement.querySelectorAll('.stickers.pack').forEach((g,i)=>{g.hidden=i!==shownPack;g.scrollTop=0})
+ tab.scrollIntoView({block:'nearest',inline:'center'})
+})

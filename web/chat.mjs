@@ -4,6 +4,7 @@ import {seal,openBox} from './boxes.mjs'
 import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch} from './ink.mjs'
 import {anchored} from './marks.mjs'
+import {phoneName} from './whity.mjs'
 import {startCall} from './calls.mjs'
 import {looking,typing,presence,lastSeen,markOnline} from './presence.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
@@ -12,7 +13,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const name=self?'My notes':peer.display_name
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
  const action=(op,arg={})=>rpc('web_chat',{op,peer:peer.id,is_group:!!peer.group,arg})
- let rows=[],walls=[],archive=[],stamp,reply,replyId,edit,painting,recording,stream,busy=false,again=false,cache=new Map()
+ let overlays=[],rows=[],walls=[],archive=[],stamp,reply,replyId,edit,painting,recording,stream,busy=false,again=false,cache=new Map()
  const subtitle=p=>p.id===me.id?'Only you':p.group?p.members.length+' members':p.username?'@'+p.username:''
  const face=p=>p.id===me.id?'<span class="avatar notes">'+icon('draw')+'</span>':p.group?'<span class="avatar group">'+icon('people')+'</span>':avatar(p)
  const history=recent(me.id,peer.id).then(r=>{archive=r}).catch(()=>note('Couldn’t open local chat history.'))
@@ -116,7 +117,6 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   // Ink over an earlier drawing belongs to the message under both.
   const roots=new Map(drawn.map(r=>['m:'+r.id,r.content.drawing.marks[0].anchor]))
   const root=key=>{const seen=new Set();while(roots.has(key)&&!seen.has(key)){seen.add(key);key=roots.get(key)}return seen.has(key)?'e2ee':key}
-  const inked=drawn.map(r=>({row:r,side:['left','right'].includes(r.content.side)?r.content.side:null,marks:r.content.drawing.marks.map(m=>({...m,anchor:root(m.anchor)}))}))
   const pins=rows.filter(r=>r.pinned),strip=$('.pin-strip',page)
   strip.hidden=!pins.length
   if(pins.length){
@@ -129,16 +129,24 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   // Wallpapers sit between the messages, as they do on the phone.
   const oldest=rows.length>=100?Date.parse(rows[0].at):0
   base.push(...walls.filter(w=>Date.parse(w.at)>=oldest));base.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))
+  // If the message under a drawing is gone or too old to be here, use the one that came just before it.
+  const here=new Set(base.map(r=>(r.wallpaper?'w:':'m:')+r.id))
+  const settle=(key,at)=>{
+   if(key==null||key==='e2ee'||here.has(key))return key
+   const near=base.findLast(b=>Date.parse(b.at)<=Date.parse(at))||base[0]
+   return near?(near.wallpaper?'w:':'m:')+near.id:'e2ee'
+  }
+  const inked=drawn.map(r=>({row:r,side:['left','right'].includes(r.content.side)?r.content.side:null,marks:r.content.drawing.marks.map(m=>({...m,anchor:settle(root(m.anchor),r.at)}))}))
   timeline.innerHTML=base.map((r,i)=>{
    const d=new Date(r.at),day=d.toDateString(),previous=base[i-1]
    const newDay=!previous||day!==new Date(previous.at).toDateString()
    const label=day===today.toDateString()?'Today':day===yesterday.toDateString()?'Yesterday':dayLabel.format(d)
    const joined=!newDay&&previous.by===r.by&&!previous.content.art&&d-Date.parse(previous.at)<300000
    if(r.wallpaper)return (newDay?'<div class="day-label"><span>'+esc(label)+'</span></div>':'')+'<div class="line'+(inked.some(d=>d.marks.some(m=>m.anchor==='w:'+r.id))?' inked':'')+'" data-key="w:'+r.id+'"><article class="bubble simple wall '+(r.by===me.id?'mine':'')+'">'+icon('photo')+'<div class="words">'+esc(r.wallpaper)+'</div><div class="stamp"><small>'+clock.format(new Date(r.at))+'</small></div></article></div>'
-   const layers=art.filter(t=>t.id===r.id||t.content.anchor===r.id),hung=inked.filter(d=>d.marks[0].anchor==='m:'+r.id).map(d=>d.row)
+   const layers=art.filter(t=>t.id===r.id||t.content.anchor===r.id)
    return (newDay?'<div class="day-label"><span>'+esc(label)+'</span></div>':'')+
     '<div class="line'+(joined?' follow':'')+(inked.some(d=>d.marks.some(m=>m.anchor==='m:'+r.id))?' inked':'')+'" data-id="'+r.id+'" data-key="m:'+r.id+'">'+(r.content.art?'':message(r,joined))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
-    (layers.length+hung.length?'<div class="artlinks'+(r.by===me.id?' mine':'')+'">'+[...layers,...hung].map(t=>btn('actions:'+t.id,(t.pinned?'Pinned · ':'')+esc(who(t.by))+' · Drawing','plain')).join('')+'</div>':'')+'</div>'
+    '</div>'
   }).join('')||'<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div>'+(!self&&!lastSync?btn('restore','Restore earlier messages','plain'):'')+'</div>'
   ink.show(inked)
   const tail=timeline.lastElementChild
@@ -147,8 +155,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    if(el)el.animate([{opacity:0,transform:'translateY(12px) scale(.94)'},{opacity:1,transform:'none'}],{duration:310,easing:'cubic-bezier(.15,.84,.33,1.25)'})
   }
   if(labels)timeline.insertAdjacentHTML('afterbegin','<div class="ink-note"><span>'+(labels===1?'1 older drawing is':labels+' older drawings are')+' still on your phone.</span>'+btn('restore','Bring back from Drive','plain')+'</div>')
-  const loose=inked.filter(d=>d.marks[0].anchor==null||d.marks[0].anchor==='e2ee'||d.marks[0].anchor.startsWith('w:')).map(d=>d.row)
-  if(loose.length)timeline.insertAdjacentHTML('afterbegin','<div class="artlinks loose">'+loose.map(t=>btn('actions:'+t.id,esc(who(t.by))+' · Drawing','plain')).join('')+'</div>')
+  // The app has no labels in the chat for these. They are listed in a menu instead.
+  overlays=[...art.map(t=>({row:t,on:'m:'+(t.content.anchor||t.id)})),...inked.map(d=>({row:d.row,on:d.marks[0].anchor}))]
   preview(peer,rows.at(-1))
   timeline.scrollTop=bottom?timeline.scrollHeight:top
   updateLatest()
@@ -193,6 +201,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  }
  const clear=()=>{reply=null;replyId=null;edit=null;bar.hidden=true}
  async function send(content,editing){
+  if(content.sticker)content={...content,sticker:phoneName(content.sticker)}
   const targets=await action('keys')
   if(!targets.some(x=>x.device===key.device))throw Error('Reload this browser to refresh your chat key.')
   if(!self&&!targets.some(x=>x.owner!==me.id))throw Error('Your friend needs to open the updated Meyouww app once to receive encrypted messages.')
@@ -233,14 +242,23 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    (marks,side)=>send({drawing:{marks},anchor:marks[0].anchor,side}),
    ()=>{painting=null;tools.remove();compose.hidden=false;$('.first-page',timeline)?.removeAttribute('hidden');guard(read)})
  }
+ const layerButtons=list=>list.map(({row:t})=>{
+  const only=t.content.drawing?.marks?.every(m=>m.sticker)
+  return btn('actions:'+t.id,icon(only?'sticker':'draw')+'<span class="grow"><strong>'+(only?'Sticker':'Drawing')+'</strong><small>'+esc(who(t.by))+' · '+when(t.at)+(t.pinned?' · Pinned':'')+'</small></span>'+icon('next'),'contact')
+ }).join('')
+ function drawings(){
+  modal('Drawings on this chat',layerButtons([...overlays].sort((a,b)=>Date.parse(b.row.at)-Date.parse(a.row.at)))||empty('Nothing is drawn on this chat yet.'),(_,id)=>options(cache.get(id)))
+ }
  function options(row){
+  const over=overlays.filter(o=>o.on==='m:'+row.id&&o.row.id!==row.id)
   const own=row.by===me.id
   const actions=row.archive?'<p>Restored history. Pins and removals here apply to this browser.</p>':'<div class="row">'+['❤️','😂','👍','😮','🥹'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'light':'')).join('')+'</div>'
-  modal('Message',actions+
+  modal(row.content.art||row.content.drawing?'Drawing':'Message',actions+
    '<div class="row">'+btn('pin',row.pinned?'Unpin':'Pin for me')+btn('reply','Reply')+
    (!row.content.art&&!row.content.drawing?btn('draw','Draw here'):'')+(!row.archive&&own&&row.content.text?btn('edit','Edit'):'')+
-   btn('hide',row.archive?'Remove copy':'Delete for me')+(!row.archive&&own?btn('delete','Delete for everyone','plain'):'')+'</div>',
+   btn('hide',row.archive?'Remove copy':'Delete for me')+(!row.archive&&own?btn('delete','Delete for everyone','plain'):'')+'</div>'+(over.length?'<h3>On this message</h3>'+layerButtons(over):''),
    (a,param,el)=>{
+    if(a==='actions')return options(cache.get(param))
     if(a==='react'&&row.reactions[me.id]!==param)burst(el)
     if(row.archive&&['pin','hide'].includes(a)){
      if(a==='hide'&&!confirm('Remove the copy on this browser?'))return
@@ -315,10 +333,11 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    burst(el)
    if(await send({sticker:value}))sheet.close()
   })
-  if(a==='add')modal('Share','<div class="row">'+btn('photo',icon('photo')+' Photo')+btn('poll','Poll')+btn('blank',icon('draw')+' New sketch')+(self||peer.group?'':btn('wallpaper',icon('phone')+' Wallpaper'))+'</div>'+stickerGrid()+(peer.group?'<h3>Mention</h3><div class="row">'+peer.members.map(m=>btn('at:'+m.username,'@'+esc(m.username))).join('')+'</div>':''),async (op,value)=>{
+  if(a==='add')modal('Share','<div class="row">'+btn('photo',icon('photo')+' Photo')+btn('poll','Poll')+btn('blank',icon('draw')+' New sketch')+(overlays.length?btn('drawings',icon('eraser')+' Drawings here'):'')+(self||peer.group?'':btn('wallpaper',icon('phone')+' Wallpaper'))+'</div>'+stickerGrid()+(peer.group?'<h3>Mention</h3><div class="row">'+peer.members.map(m=>btn('at:'+m.username,'@'+esc(m.username))).join('')+'</div>':''),async (op,value)=>{
    if(op==='wallpaper')return go('draw',peer.id)
    if(op==='photo'){sheet.close();file.click()}
    if(op==='blank'){sheet.close();draw()}
+   if(op==='drawings')return drawings()
    if(op==='at'){sheet.close();text.value+='@'+value+' ';text.focus()}
    if(op==='sticker'&&await send({sticker:value}))sheet.close()
    if(op==='poll')modal('New poll','<form><label>Question<input name="q" required maxlength="200"></label><label>Options, one per line<textarea rows="5" name="options" required maxlength="800"></textarea></label><small>Members can see votes.</small><button class="primary">Send poll</button></form>',null,async d=>{

@@ -115,7 +115,7 @@ assert.equal(avatar,null)
 console.log('Profile photo passed')
 
 // A sticker chosen on its own page lands in the chosen chat
-await click('#rail [data-act=stickers]');await p.waitForSelector('.largeDeck');await p.keyboard.press('ArrowRight');await p.waitForSelector('.deckctrl b:text-is("2 / 177")')
+await click('#rail [data-act=stickers]');await p.waitForSelector('.largeDeck');await p.keyboard.press('ArrowRight');await p.waitForSelector('.deckctrl b:text-is("2 / 19")')
 await click('.largeDeck .primary');await click('#sheet [data-act="to:'+mira.id+'"]')
 await p.waitForSelector('.thread h2:text-is("Mira")')
 // Lists and buttons in the picker keep their shape

@@ -31,7 +31,8 @@ Deploy in this order: the migration `20261222160000_safety_gaps.sql`, then the `
 - Browsers can be signed out from the web or Android, at once. A new browser is announced on the person's other devices.
 - Uploads must match the app's own file names and have limits: 40 profile photos, 200 wallpapers, 1,500 chat files and 2 GB per folder for each person. Unused pictures are removed after a day.
 - Cloudflare relay passes are cancelled when their owner leaves the call, except a group call's host, whose pass lasts until someone else leaves or the call ends.
-- The web syncs from Drive after Google sign-in without asking.
+- The web syncs from Drive after Google or email sign-in without asking. QR sign-in copies from the phone.
+- Web stickers use the phone's names (`web/whity.mjs`), so placed and sent stickers show the right picture on both sides. Packs match the app. Android's next version also reads stickers older web versions sent.
 
 Still open: web chat keys come from the server and messages aren't signed by their sender, so web chat relies on the server being honest. An admin can still add back someone who left a group.
 

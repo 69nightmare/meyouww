@@ -1,5 +1,5 @@
 // Android stores one authenticated manifest, plus one file per photo, video or document.
-import {adapt} from './transfer.mjs'
+import {adapt,recentWindow} from './transfer.mjs'
 import {anchored} from './marks.mjs'
 
 const appData='https://www.googleapis.com/auth/drive.appdata'
@@ -200,7 +200,7 @@ export function projectHistory(manifest,owner,allowed,blocked=new Set()){
  for(const [peer,bucket] of buckets){
   const sorted=[...bucket.values()].sort((a,b)=>
    Number(a.seq==null)-Number(b.seq==null)||(a.seq??0)-(b.seq??0)||a.sentAt-b.sentAt||(a.id<b.id?-1:1))
-  const rows=sorted.filter((m,i)=>i>=sorted.length-100||m.saved===true||m.starred===true)
+  const rows=recentWindow(sorted,m=>m.saved===true||m.starred===true,m=>details(m).drawing?.marks)
   const visible=adapt(rows.map(m=>({
    id:m.id,by:m.fromMe?owner:uuid.test(m.senderId)?m.senderId:peer,at:m.sentAt,
    kind:m.kind==='canvas'?'chat_art':m.kind,

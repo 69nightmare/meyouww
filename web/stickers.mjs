@@ -1,15 +1,16 @@
-import {$,$$,btn,ib,icon,handle,modal,page,title,whity,stickers,numbered,calm,face,esc} from './ui.mjs'
+import {$,$$,btn,ib,icon,handle,modal,page,title,whity,packTabs,calm,face,esc} from './ui.mjs'
 import {me} from './api.mjs'
-const names=['flowers',...stickers.filter(s=>s!=='flowers'),...numbered]
-let index=0
-export function collection({friends,groups,go}){
+import {sets} from './whity.mjs'
+let pack=0,index=0
+export function collection(ctx){
+ const {friends,groups,go}=ctx,names=sets[pack][1]
  const at=n=>names[(index+n)%names.length]
  const cards=()=>[2,1,0].map(n=>'<div class="print p'+n+'">'+whity(at(n))+'</div>').join('')
  page.innerHTML=title('Whity stickers')+
   '<div class="split"><section class="largeDeck"><div class="cardwall" id="swipe"><i class="shine">✦</i><i class="shine">✦</i><i class="shine">✧</i><div class="deck">'+cards()+'</div></div>'+
   '<div class="deckctrl">'+ib('turn:-1','back','Previous sticker')+'<b role="status">'+(index+1)+' / '+names.length+'</b>'+ib('turn:1','next','Next sticker')+'</div>'+
   btn('send','Send in chat '+icon('send'),'primary')+'</section>'+
-  '<section><h2>Whity’s collection</h2><div class="gallery">'+names.map((s,i)=>'<button type="button" data-act="pick:'+i+'" aria-pressed="'+(i===index)+'">'+whity(s)+'</button>').join('')+'</div></section></div>'
+  '<section><h2>Whity’s collection</h2>'+packTabs(pack,i=>'data-act="pack:'+i+'"')+'<div class="gallery">'+names.map((s,i)=>'<button type="button" data-act="pick:'+i+'" aria-pressed="'+(i===index)+'">'+whity(s)+'</button>').join('')+'</div></section></div>'
  const deck=$('.deck',page),wall=$('#swipe'),thumbs=$$('.gallery button',page)
  function show(next,way){
   const old=$('.p0',deck)?.cloneNode(true)
@@ -33,6 +34,11 @@ export function collection({friends,groups,go}){
  handle(page,(a,n)=>{
   if(a==='turn')return turn(+n)
   if(a==='pick')return show(+n,1)
+  if(a==='pack'){
+   pack=+n;index=0;const top=page.scrollTop,left=$('.packs',page).scrollLeft
+   collection(ctx);page.scrollTop=top;$('.packs',page).scrollLeft=left
+   return $('.packs [aria-pressed=true]',page).focus({preventScroll:true})
+  }
   const sticker=names[index]
   modal('Send to',[...friends,...groups].map(p=>btn('to:'+p.id,face(p)+'<span class="grow"><strong>'+esc(p.display_name)+'</strong></span>'+icon('send'),'contact')).join('')+
    btn('to:'+me.id,'<span class="avatar notes">'+icon('draw')+'</span><span class="grow"><strong>My notes</strong></span>'+icon('send'),'contact'),
