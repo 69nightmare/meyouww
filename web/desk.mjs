@@ -10,7 +10,7 @@ import {removeRecent,recentPreviews,lacksInk} from './transfer.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
 import {spill} from './spill.mjs'
-import {planner,alarms,reminders,week,addEvent,cancelEvent} from './planner.mjs'
+import {planner,alarms,setAlarm,reminders,week,addEvent,cancelEvent} from './planner.mjs'
 import {collection} from './stickers.mjs'
 import {startCall,listen,history} from './calls.mjs'
 const tabs={home:'Home',chat:'Chats',people:'Friends',calendar:'Calendar',draw:'Create',calls:'Calls',stickers:'Stickers',alarms:'Alarms',cycle:'Cycle',inbox:'Activity',settings:'Profile'}
@@ -222,7 +222,7 @@ async function change(tab,id,share){
     '<div class="row">'+btn('chat',icon('chat')+' Open chats','primary')+(Number(unread)?btn('inbox',icon('inbox')+' '+Number(unread)+' new'):'')+'</div></div>'+
     '<button type="button" data-act="pet" aria-label="Pet Whity" class="stage"><span class="say">'+whityLines(phase)[0]+'</span>'+whity(phase==='night'?'Sleepy':'flowers')+'</button></article>'+
     '<div class="split today-grid"><div class="col"><section><div class="headrow"><h2>Today</h2><small class="grow">'+esc(new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'}))+'</small>'+btn('calendar',esc(new Date().toLocaleDateString([],{month:'long'}))+icon('down'),'pill')+'</div>'+calendar+'</section>'+
-    '<button type="button" class="tile" data-act="alarms" data-tone="blue"><span class="coin">'+icon('alarms')+'</span><span class="grow"><strong>Alarms</strong><small>Set one for yourself or wake up a friend</small></span>'+icon('next')+'</button>'+invite()+'</div>'+
+    '<div class="tile alarm-tile" data-tone="blue"><button type="button" data-act="alarms"><span class="coin">'+icon('alarms')+'</span><span class="grow"><strong>Alarms</strong><small>For yourself or to wake up a friend</small></span></button>'+btn('alarm-new',icon('plus')+' Set alarm','primary')+'</div>'+invite()+'</div>'+
     '<section><div class="headrow"><h2>Your people</h2>'+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
     (localStorage.getItem('mw-sync:'+me.id)?'':'<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div>')+'</section></div>'+
     btn('add',icon('plus')+' Add a plan','primary fab')
@@ -236,6 +236,7 @@ async function change(tab,id,share){
     if(['call','video'].includes(a))return contact(a,id)
     const refresh=()=>{remind();if(alive())go('home')}
     if(a==='add')return addEvent(friends,null,refresh)
+    if(a==='alarm-new')return setAlarm({friends,done:refresh})
     if(a==='cancel'){if(await cancelEvent(id))refresh();return}
     go(a,typeof id==='string'?id:null)
    })

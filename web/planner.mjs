@@ -124,6 +124,19 @@ export async function planner({friends,alive,remind},cycle,day){
  }
  await show()
 }
+const refused={'in past':'That time has passed. Choose a later one.',limit:'You’ve set as many alarms for them today as they allow.',unavailable:'They aren’t taking alarms right now.','not friends':'You can set alarms for friends only.'}
+/** The alarm form, for yourself or, with `to`, for that friend. */
+export async function setAlarm({friends,to,done}){
+ const zone=await rpc('web_timezone'),now=new Date(Date.now()+600000)
+ modal('Set alarm','<form><label>Who<select name="who">'+opt(me.id,'Me',!to)+friends.map(p=>opt(p.id,p.display_name+' · @'+p.username,p.id===to)).join('')+'</select></label><label>Title<input required maxlength="60" name="title" placeholder="Wake up"></label><label>Time<input type="datetime-local" name="time" required value="'+date(now)+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+'"></label><small>For friends, use their local time.</small><label>Message<input name="message" maxlength="200"></label><div class="row">'+days.map((s,i)=>'<label><input type="checkbox" name="days" value="'+(1<<i)+'"> '+s+'</label>').join('')+'</div><button class="primary">Save alarm</button></form>',null,async f=>{
+  const who=f.get('who'),friend=friends.find(p=>p.id===who),at=f.get('time')
+  const r=await run('create_alarm',{p_recipient:who,p_title:f.get('title'),p_message:f.get('message'),p_ring_local:who===me.id?zoned(new Date(at),zone):at,p_repeat_days:f.getAll('days').reduce((n,i)=>n+Number(i),0)}).catch(e=>{throw Error(refused[e.message]||e.message)})
+  sheet.close()
+  const time=clock(new Date(at))
+  note(!friend?'Alarm set for '+time+'.':r?.status==='sent'?friend.display_name+' needs to accept the alarm for '+time+'.':'Alarm set for '+friend.display_name+' at '+time+'.')
+  done?.()
+ })
+}
 export async function alarms({alive,refresh,friends,remind}){
  const [received,sent,zone]=await Promise.all([rpc('list_my_alarms'),rpc('list_sent_alarms'),rpc('web_timezone')])
  if(!alive())return
@@ -145,14 +158,7 @@ export async function alarms({alive,refresh,friends,remind}){
    const answer=await Notification.requestPermission()
    note(answer==='granted'?'Notifications are on.':'Notifications stay off. You can change this in your browser settings.');return refresh()
   }
-  if(a==='new'){
-   const now=new Date(Date.now()+600000)
-   return modal('Set alarm','<form><label>Who<select name="who">'+opt(me.id,'Me')+choices(friends)+'</select></label><label>Title<input required maxlength="60" name="title"></label><label>Time<input type="datetime-local" name="time" required value="'+date(now)+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+'"></label><small>For friends, use their local time.</small><label>Message<input name="message" maxlength="200"></label><div class="row">'+days.map((s,i)=>'<label><input type="checkbox" name="days" value="'+(1<<i)+'"> '+s+'</label>').join('')+'</div><button class="primary">Save alarm</button></form>',null,async f=>{
-    const to=f.get('who')
-    await run('create_alarm',{p_recipient:to,p_title:f.get('title'),p_message:f.get('message'),p_ring_local:to===me.id?zoned(new Date(f.get('time')),zone):f.get('time'),p_repeat_days:f.getAll('days').reduce((n,i)=>n+Number(i),0)})
-    refresh();remind()
-   })
-  }
+  if(a==='new')return setAlarm({friends,done(){refresh();remind()}})
   if(a==='cancel'){if(!confirm('Cancel this alarm?'))return;await run('cancel_alarm',{p_alarm:id})}
   else await run('respond_alarm',{p_alarm:id,p_accept:a==='accept'})
   refresh();remind()

@@ -15,7 +15,7 @@ const p=await context.newPage();p.setDefaultTimeout(8000)
 const errors=[],calls=[],uploads=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('dialog',d=>d.accept())
-let call={state:'unavailable',items:[]},avatar=null,sent=[],over=false,linked=[{device:id(9),seen:new Date(),can_end:true}]
+let alarmSays={status:'added'};let call={state:'unavailable',items:[]},avatar=null,sent=[],over=false,linked=[{device:id(9),seen:new Date(),can_end:true}]
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(){},renderButton(){}}}}'}))
 await p.route('https://*.supabase.co/**',async r=>{
  const req=r.request(),path=new URL(req.url()).pathname,name=path.split('/').pop(),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
@@ -38,6 +38,7 @@ await p.route('https://*.supabase.co/**',async r=>{
  if(name==='unread_activity_count')json=0
  if(name==='list_friend_requests')json={incoming:[],outgoing:[]}
  if(name==='set_avatar'){avatar=a.p_path;json={status:'ok'}}
+ if(name==='create_alarm')json=alarmSays
  if(name==='set_presence')json={status:'ok'}
  if(name==='peer_presence')json={status:'ok',online:false}
  if(name==='list_sent_wallpapers')json=sent
@@ -109,10 +110,36 @@ await click('#rail [data-act=settings]')
 const choose=p.waitForEvent('filechooser');await click('[data-act=photo]')
 await (await choose).setFiles({name:'me.webp',mimeType:'image/webp',buffer:picture})
 await p.waitForSelector('.framing canvas');await shot('framing')
+const pixels=()=>p.evaluate(()=>{const c=document.querySelector('.framing canvas'),d=c.getContext('2d');return [[90,90],[421,90],[421,421],[90,421]].map(([x,y])=>[...d.getImageData(x,y,1,1).data].slice(0,3))})
+const close=(a,b)=>a.flat().every((n,i)=>Math.abs(n-b.flat()[i])<9)
+const upright=await pixels();await click('#sheet [data-act=turn]');const side=await pixels();assert.ok(close(side,[upright[3],upright[0],upright[1],upright[2]])&&!close(side,upright),'a quarter turn: '+JSON.stringify([upright,side]));for(let i=0;i<3;i++)await click('#sheet [data-act=turn]')
+assert.ok(close(await pixels(),upright))
 await click('#sheet [data-act=save]');await p.waitForSelector('.identity .avatar.photo img')
 await p.waitForSelector('#rail .avatar.photo img')
 assert.match(avatar,new RegExp('^'+me.id+'/[0-9a-f-]{36}\\.jpg$'))
 assert.ok(uploads.at(-1).body.length<512*1024)
+// Your own photo, seen whole, turned and saved for everyone.
+await click('.identity .avatar');await p.waitForSelector('.dp-full img');assert.equal(await p.locator('#sheet [data-act=keep]').isVisible(),false)
+await click('#sheet [data-act=turn]');const before=avatar;await click('#sheet [data-act=keep]');await p.waitForSelector('#sheet',{state:'hidden'});assert.notEqual(avatar,before);await p.waitForSelector('.identity .avatar[data-dp="'+avatar+'"]')
+// A friend's photo: a tap shows it, Turn sets it upright here and it stays that way.
+mira.avatar=mira.id+'/'+id(4)+'.jpg';await click('#rail [data-act=chat]');await p.waitForSelector('.roomlist .avatar.photo img')
+await click('.roomlist .contact strong:text-is("Mira")');await p.waitForSelector('.thread header .avatar.photo img');const at=await p.locator('.thread header .avatar').boundingBox(),pic=await p.locator('.thread header .avatar img').boundingBox()
+assert.ok(Math.abs(at.x-pic.x)<.6&&Math.abs(at.y-pic.y)<.6&&Math.abs(at.width-pic.width)<.6&&Math.abs(at.height-pic.height)<.6,'the photo fills its circle')
+await click('.thread header .avatar');await p.waitForSelector('#sheet h2:text-is("Mira")');await click('#sheet [data-act=turn]');await shot('dp-full')
+await click('#sheet [data-act=close]');const leaning=()=>p.evaluate(()=>[...document.querySelectorAll('.avatar[data-dp^="'+document.querySelector('.thread header .avatar').dataset.dp+'"] img')].map(i=>i.style.rotate))
+assert.ok((await leaning()).length>=2&&(await leaning()).every(r=>r==='90deg'));await shot('dp-chat')
+await p.reload();await p.waitForSelector('.morning');await click('#rail [data-act=chat]');await p.waitForFunction(()=>document.querySelector('.roomlist .avatar.photo img')?.style.rotate==='90deg')
+await p.locator('.roomlist .contact .avatar.photo').first().click();await p.waitForSelector('.dp-full img');assert.equal(await p.locator('#page.opened').count(),0,'the photo opens, not the chat');await click('#sheet [data-act=close]')
+delete mira.avatar;console.log('Seeing and turning a photo passed')
+// An alarm for a friend, from their chat. The server says "added" once it is set.
+await click('.roomlist .contact strong:text-is("Mira")');await click('.composer [data-act=add]');await click('#sheet [data-act=alarm]');await p.waitForSelector('#sheet [name=time]')
+assert.equal(await p.inputValue('#sheet [name=who]'),mira.id);await p.fill('#sheet [name=title]','Wake up');const ring=await p.inputValue('#sheet [name=time]');await click('#sheet .primary')
+await p.waitForSelector('#sheet',{state:'hidden'});await p.waitForSelector('#toast:has-text("Alarm set for Mira")');assert.deepEqual([last('create_alarm').p_recipient,last('create_alarm').p_ring_local],[mira.id,ring])
+await click('#rail [data-act=home]');await p.waitForSelector('.alarm-tile');await shot('home-alarm');await click('[data-act=alarm-new]');await p.waitForSelector('#sheet [name=time]');assert.equal(await p.inputValue('#sheet [name=who]'),me.id)
+alarmSays={status:'in_past'};await p.fill('#sheet [name=title]','Tea');await click('#sheet .primary');await p.waitForSelector('text=That time has passed');assert.ok(await p.locator('#sheet[open]').count())
+alarmSays={status:'added'};await click('#sheet .primary');await p.waitForSelector('#sheet',{state:'hidden'});assert.equal(last('create_alarm').p_recipient,me.id)
+await click('[data-act=alarms]');await p.waitForSelector('#page[data-view=alarms] .heading');console.log('Setting alarms passed')
+await click('#rail [data-act=settings]');await p.waitForSelector('.identity')
 await click('[data-act=unphoto]');await p.waitForSelector('.identity .avatar.photo',{state:'detached'})
 assert.equal(avatar,null)
 console.log('Profile photo passed')

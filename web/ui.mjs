@@ -47,7 +47,7 @@ export const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',
 /** A round 3D coin with their photo or first letter, in the colour of your relationship. */
 export function avatar(p){
  const name=String(p?.display_name||p?.name||p?.username||'?').trim()||'?',photo=p?.avatar||p?.avatar_path
- return '<span class="avatar" data-tone="'+toneOf(p)+'" aria-hidden="true"'+(photo?' data-photo="'+esc(photo)+'"':'')+'>'+esc([...name][0].toUpperCase())+'</span>'
+ return '<span class="avatar" data-tone="'+toneOf(p)+'" aria-hidden="true"'+(photo?' data-photo="'+esc(photo)+'" data-who="'+esc(name)+'"':'')+'>'+esc([...name][0].toUpperCase())+'</span>'
 }
 const bonds={best_friend:'Best Friend',friend:'Friend',partner:'Partner'}
 export const bondOf=p=>p?.group||!p?.level?'':p.level==='partner'&&p.label?p.label[0].toUpperCase()+p.label.slice(1):bonds[p.level]||''

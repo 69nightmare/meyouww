@@ -43,6 +43,9 @@ _Updated 22 December 2026._
 - The loading screen is a deck of five cards that shuffles itself, each with a Whity sticker (small copies in `web/assets/load_*.webp`). It lifts away once the first page is ready. Its percentage only shows that something is happening, not real progress. Pages that are still loading show their name in rolling letters.
 - Fonts, pictures and stickers stay in the browser for a week or more; pages and code are only sent again when they changed. Files load side by side. Before, every visit downloaded about 1 MB.
 - A lost file is fetched again once, then the loading screen offers Try again. When the server can't be reached, a signed-in person sees that they are still signed in, not the sign-in page.
+- Drag a message to the right to answer it (`web/swipe.mjs`), with a mouse or a finger, as in the app. Message actions also have Copy text.
+- Tap a profile photo to see all of it. Turn sets a photo that was saved sideways upright: on this browser for a friend's, for everyone for your own.
+- Alarms can be set from Home, Alarms and a chat's + menu. `create_alarm` answers `added`, which `check()` used to treat as an error.
 - Stickers can be dragged out of the picker and dropped anywhere on a chat (`web/stick.mjs`); on touch, hold one or pull it sideways. On a wide window ink and stickers use the full width. The extra `wide` field on a mark keeps that place on other computers, and phones show the mark inside their own page.
 - The bar under the chat list is gone. Restore and Sync chats are in Profile. Drive's window opens only on a browser that has no chats yet, and syncing is silent.
 - Opening Create spills ink from the tap and clears from the middle (`web/spill.mjs`). It is skipped with Motion → Off or the device's reduced motion.

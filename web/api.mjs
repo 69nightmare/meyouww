@@ -98,7 +98,7 @@ export async function binary(path){
 }
 export const rpc=(name,body={},signal)=>api('rest/v1/rpc/'+name,body,undefined,signal)
 export function check(r){
-  if(r?.status && !['ok','scheduled','held','success','created','accepted','updated','sent','pending','already_friends','going','declined','cancelled','invited','removed','blocked','unblocked','requested','deleted','marked','shared','saved','enabled','disabled','promoted','ready','claimed'].includes(r.status)) throw Error(String(r.status).replaceAll('_',' '))
+  if(r?.status && !['ok','added','scheduled','held','success','created','accepted','updated','sent','pending','already_friends','going','declined','cancelled','invited','removed','blocked','unblocked','requested','deleted','marked','shared','saved','enabled','disabled','promoted','ready','claimed'].includes(r.status)) throw Error(String(r.status).replaceAll('_',' '))
   return r
 }
 export const run=async(name,body)=>check(await rpc(name,body))

@@ -4,6 +4,8 @@ import {seal,openBox} from './boxes.mjs'
 import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch,stickerAt} from './ink.mjs'
 import {dragStickers} from './stick.mjs'
+import {swipeToReply} from './swipe.mjs'
+import {setAlarm} from './planner.mjs'
 import {anchored} from './marks.mjs'
 import {phoneName} from './whity.mjs'
 import {wallpaperPictures} from './walls.mjs'
@@ -249,6 +251,12 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    if(alive()&&!painting){rows=merged;cache=next;stamp=r.stamp;show();opened(peer.id,rows)}
   }finally{busy=false;if(again){again=false;guard(read)}}
  }
+ const showBar=(label,words)=>{bar.hidden=false;bar.innerHTML='<div class="grow"><strong>'+esc(label)+'</strong><span>'+esc(words)+'</span></div>'+ib('clear','close','Cancel');text.focus()}
+ function answer(row){
+  clear();reply=brief(row.content);replyId=row.id
+  showBar('Replying to '+(row.by===me.id?'yourself':who(row.by)),reply)
+ }
+ swipeToReply(timeline,id=>{const row=rows.find(r=>r.id===id);if(row&&!painting&&!recording)answer(row)},calm)
  const clear=()=>{reply=null;replyId=null;edit=null;bar.hidden=true}
  async function send(content,editing){
   if(content.sticker)content={...content,sticker:phoneName(content.sticker)}
@@ -303,10 +311,10 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const own=row.by===me.id
   const actions=row.archive?'<p>Restored history. Pins and removals here apply to this browser.</p>':'<div class="row">'+['❤️','😂','👍','😮','🥹'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'light':'')).join('')+'</div>'
   modal(row.content.art||row.content.drawing?'Drawing':'Message',actions+
-   '<div class="row">'+btn('pin',row.pinned?'Unpin':'Pin for me')+btn('reply','Reply')+
+   '<div class="row">'+btn('pin',row.pinned?'Unpin':'Pin for me')+btn('reply','Reply')+(row.content.text?btn('copy','Copy text'):'')+
    (!row.content.art&&!row.content.drawing?btn('draw','Draw here'):'')+(!row.archive&&own&&row.content.text?btn('edit','Edit'):'')+
    btn('hide',row.archive?'Remove copy':'Delete for me')+(!row.archive&&own?btn('delete','Delete for everyone','plain'):'')+'</div>'+(over.length?'<h3>On this message</h3>'+layerButtons(over):''),
-   (a,param,el)=>{
+   async(a,param,el)=>{
     if(a==='actions')return options(cache.get(param))
     if(a==='react'&&row.reactions[me.id]!==param)burst(el)
     if(row.archive&&['pin','hide'].includes(a)){
@@ -314,8 +322,10 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
      const changed=a==='hide'?archive.filter(r=>r.id!==row.id):archive.map(r=>r.id===row.id?{...r,pinned:!r.pinned}:r)
      return saveRecent(me.id,peer.id,changed,a==='hide'?{hide:row.id}:{pin:{id:row.id,on:!row.pinned}}).then(()=>{archive=changed;stamp=undefined;sheet.close();return read()})
     }
-    if(['edit','reply'].includes(a)){sheet.close();clear();if(a==='reply'){reply=brief(row.content);replyId=row.id}else{edit=row.id;replyId=row.content.replyId;text.value=row.content.text;reply=row.content.reply}
-     bar.hidden=false;bar.innerHTML='<div class="grow">'+esc(edit?'Editing':reply)+'</div>'+ib('clear','close','Cancel');text.focus();return}
+    if(['edit','reply'].includes(a)){sheet.close();clear();if(a==='reply')return answer(row)
+     edit=row.id;replyId=row.content.replyId;text.value=row.content.text;reply=row.content.reply
+     showBar('Editing',reply||'');return}
+    if(a==='copy'){await navigator.clipboard.writeText(row.content.text);sheet.close();return note('Copied')}
     if(a==='draw'){sheet.close();draw(row.id);return}
     if(['hide','delete'].includes(a)&&!confirm(a==='delete'?'Delete for everyone?':'Hide this message from your account?'))return
     return refresh(a,{id:row.id,...(a==='pin'?{on:!row.pinned}:a==='react'?{emoji:row.reactions[me.id]===param?'':param}:{})})
@@ -372,8 +382,9 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    burst(el)
    if(await send({sticker:value}))sheet.close()
   })
-  if(a==='add')modal('Share','<div class="row">'+btn('photo',icon('photo')+' Photo')+btn('poll','Poll')+btn('blank',icon('draw')+' New sketch')+(overlays.length?btn('drawings',icon('eraser')+' Drawings here'):'')+(self||peer.group?'':btn('wallpaper',icon('phone')+' Wallpaper'))+'</div>'+stickerGrid()+(peer.group?'<h3>Mention</h3><div class="row">'+peer.members.map(m=>btn('at:'+m.username,'@'+esc(m.username))).join('')+'</div>':''),async (op,value)=>{
+  if(a==='add')modal('Share','<div class="row">'+btn('photo',icon('photo')+' Photo')+btn('poll','Poll')+btn('blank',icon('draw')+' New sketch')+(overlays.length?btn('drawings',icon('eraser')+' Drawings here'):'')+(self||peer.group?'':btn('wallpaper',icon('phone')+' Wallpaper'))+(peer.group?'':btn('alarm',icon('alarms')+' Set alarm'))+'</div>'+stickerGrid()+(peer.group?'<h3>Mention</h3><div class="row">'+peer.members.map(m=>btn('at:'+m.username,'@'+esc(m.username))).join('')+'</div>':''),async (op,value)=>{
    if(op==='wallpaper')return go('draw',peer.id)
+   if(op==='alarm')return setAlarm({friends,to:self?null:peer.id})
    if(op==='photo'){sheet.close();file.click()}
    if(op==='blank'){sheet.close();draw()}
    if(op==='drawings')return drawings()

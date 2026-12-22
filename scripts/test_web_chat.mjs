@@ -207,6 +207,17 @@ if(shots)await p.screenshot({path:shots+'/stick-phone.png'})
 await finger('touchend',200,300);await p.waitForSelector('.brushes .adjust:not([hidden])');await click('.brushes [data-act=send]');await p.waitForSelector('.brushes',{state:'detached'})
 assert.equal((await sent()).drawing.marks[0].wide,undefined,'a phone needs no extra note')
 console.log('Stickers can be dragged from the picker to anywhere on the chat')
+// Pull a message to the right to answer it. A small pull, or one to the left, does nothing.
+await p.setViewportSize({width:1280,height:840});await p.waitForTimeout(300);await click('.thread .latest').catch(()=>{});
+const words=p.locator('.line[data-id] .bubble.simple').last(),where=await words.boundingBox(),said=await words.locator('.words').textContent(),py=where.y+where.height/2
+const pull=async(by,up=true)=>{await p.mouse.move(where.x+20,py);await p.mouse.down();await p.mouse.move(where.x+20+by/2,py,{steps:4});await p.mouse.move(where.x+20+by,py+3,{steps:4});if(up)await p.mouse.up()}
+await pull(40);assert.equal(await p.locator('.reply').isVisible(),false);await pull(-90);assert.equal(await p.locator('.reply').isVisible(),false);await p.evaluate(()=>getSelection().removeAllRanges())
+await pull(120,false);await p.waitForSelector('.swipe-mark.armed');assert.ok((await words.boundingBox()).x-where.x>60);if(shots)await p.screenshot({path:shots+'/swipe.png'})
+await p.mouse.up();await p.waitForSelector('.reply:not([hidden])');assert.ok((await p.locator('.reply').textContent()).includes(said));assert.equal(await p.locator('.swipe-mark').count(),0)
+await p.waitForTimeout(250);assert.ok(Math.abs((await words.boundingBox()).x-where.x)<1,'it slides back');assert.equal(await p.evaluate(()=>document.activeElement.name),'msg')
+if(shots)await p.screenshot({path:shots+'/swipe-bar.png'})
+await click('.reply [data-act=clear]');assert.equal(await p.locator('.reply').isVisible(),false)
+console.log('Dragging a message to answer it passed')
 // The sketch page arrives through ink, from the tap, and only changes while covered.
 await p.setViewportSize({width:1280,height:840});await click('#rail [data-act=home]');await p.waitForSelector('.morning')
 await p.evaluate(()=>{
