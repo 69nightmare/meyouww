@@ -149,6 +149,11 @@ const labels=new Set(['Drew on the chat','Placed a sticker on the chat','Drawing
 export const thin=r=>!!r.archive&&labels.has(r.content?.text)&&!r.content.photo&&!r.content.audio
 /** The same for a drawing. The phone never shows these as messages. */
 export const inkLabel=r=>thin(r)&&/^(Dr|Pl)/.test(r.content.text)
+/** Whether this browser's copy still has labels where drawings belong. */
+export async function lacksInk(owner){
+ for(const {peer} of await recentPreviews(owner))if((await recent(owner,peer)).some(inkLabel))return true
+ return false
+}
 export function adapt(rows){
  return rows.filter(r=>/^[a-z0-9-]{1,80}$/i.test(r.id)&&Number.isFinite(r.at)).map(r=>({
   id:r.id,by:r.by,at:new Date(r.at).toISOString(),pinned:!!(r.saved||r.starred),archive:true,

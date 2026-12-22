@@ -55,7 +55,7 @@ const click=q=>p.locator(q).first().click()
 const last=name=>calls.findLast(c=>c[0]===name)?.[1]
 const shot=n=>shots?p.waitForTimeout(500).then(()=>p.screenshot({path:shots+'/'+n+'.png'})):null
 await p.goto('http://127.0.0.1:4173/')
-await p.evaluate(u=>{localStorage.setItem('mw-web-1',JSON.stringify({access_token:'x',refresh_token:'y',expires_at:9e9,user:{id:u}}));localStorage.setItem('mw-drive-offered:'+u,'1')},me.id)
+await p.evaluate(u=>{localStorage.setItem('mw-web-1',JSON.stringify({access_token:'x',refresh_token:'y',expires_at:9e9,user:{id:u}}));localStorage.setItem('mw-auto-sync:'+u,'1')},me.id)
 await p.reload();await p.waitForSelector('.morning')
 
 // Calling out, muting, and hanging up

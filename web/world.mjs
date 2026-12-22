@@ -46,7 +46,7 @@ async function enter(report){
  if(!me.id){welcome();return}
  if(!me.is_adult||!me.username){
   // A new account has nothing to bring back.
-  justIn=false;try{localStorage.setItem('mw-drive-offered:'+me.id,'1')}catch{}
+  justIn=false;try{localStorage.setItem('mw-auto-sync:'+me.id,'1')}catch{}
   const age=!me.is_adult, year=new Date().getFullYear()
   box.innerHTML='<h2>'+(age?'Confirm your age':'Make it yours')+'</h2><form>'+
    (age?'<p>Meyouww is for adults. You can’t change your birth year later.</p><label>Birth year<input name="year" type="number" min="'+(year-120)+'" max="'+(year-18)+'" required></label><label><input type="checkbox" required> I am at least 18 years old</label>':

@@ -46,7 +46,7 @@ async function join(me){
   r.fulfill({json:name==='call_command'?service(me,a):J[name]??[],headers:{'Access-Control-Allow-Origin':'*'}}).catch(()=>{})
  })
  await p.addInitScript(u=>{
-  localStorage.setItem('mw-web-1',JSON.stringify({access_token:'x',refresh_token:'y',expires_at:9e9,user:{id:u}}));localStorage.setItem('mw-drive-offered:'+u,'1')
+  localStorage.setItem('mw-web-1',JSON.stringify({access_token:'x',refresh_token:'y',expires_at:9e9,user:{id:u}}));localStorage.setItem('mw-auto-sync:'+u,'1')
   const Real=RTCPeerConnection;window.links=[];window.RTCPeerConnection=function(...a){const pc=new Real(...a);window.links.push(pc);return pc};window.RTCPeerConnection.prototype=Real.prototype
  },me)
  await p.goto('http://127.0.0.1:4173/');await p.waitForSelector('.morning')

@@ -306,6 +306,14 @@ await click('[data-act="room:'+uid+'"]');await click('[data-act="room:'+jay+'"]'
 await p.waitForSelector('.ink-note:has-text("1 older drawing is")');await p.waitForSelector('.line.inked:has-text("Look at this")')
 assert.equal(await p.locator('.bubble').count(),2)
 console.log('Older drawings are filled in from a backup instead of shown as text')
+// A browser that is already signed in with such a copy fetches the drawings once, without being asked.
+await p.evaluate(uid=>{localStorage.removeItem('mw-auto-sync:'+uid);localStorage.setItem('mw-sync:'+uid,'1700000000000')},uid)
+for(const asked of [1,0]){
+ await p.reload();await p.waitForSelector('.morning');await p.waitForTimeout(700)
+ await click('#rail [data-act=calendar]');await p.waitForTimeout(300)
+ assert.equal(await p.evaluate(()=>window.asked??0),asked)
+}
+console.log('An older copy on another computer catches up by itself')
 // A friend's messages from the shared store: a text, and a drawing made on a phone over that text.
 const fromFriend=async(id,content)=>{
  const payload=await p.evaluate(async([content,id,by,target])=>(await import('/boxes.mjs')).seal(content,id,by,[target]),[content,id,pal,{device:identity.device,pub:identity.pub}])

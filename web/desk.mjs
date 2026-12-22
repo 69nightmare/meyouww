@@ -4,7 +4,7 @@ import {identity} from './boxes.mjs'
 import {restoreDialog,syncFromDrive,stopAutoSync,backupDialog,backupNote} from './restore.mjs'
 import {watchPhotos,framePhoto,removePhoto} from './photos.mjs'
 import {heartbeat,markOnline} from './presence.mjs'
-import {removeRecent,recentPreviews} from './transfer.mjs'
+import {removeRecent,recentPreviews,lacksInk} from './transfer.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
 import {planner,alarms,reminders,week,addEvent,cancelEvent} from './planner.mjs'
@@ -125,9 +125,9 @@ function restoreChats(preferred){
 }
 // Clicks that start something of their own never open Google's window as well.
 const busyClick=/^(restore|sync|logout|apk|accept|decline|video|voice|call|join|mic|photo|backup)/
+const tried=()=>'mw-auto-sync:'+me.id
 function autoSync(){
- const done='mw-drive-offered:'+me.id
- try{localStorage.setItem(done,'1')}catch{}
+ try{localStorage.setItem(tried(),'1')}catch{}
  return syncFromDrive({free:act=>!busyClick.test(act)&&!$('dialog[open]')&&($('#call')?.hidden??true),done:async({count,chats})=>{
   if(!count)return note('Your chats are up to date.')
   note('Synced '+count+' message'+(count===1?'':'s')+' in '+chats+' chat'+(chats===1?'':'s')+'.')
@@ -153,9 +153,10 @@ export function start(report,justIn=false){
   await rpc('web_chat',{op:'enroll',arg:{device:k.device,pub:k.pub}});key=k;pollInbox();setInterval(pollInbox,15000)
  }).catch(e=>{enrollmentError=e;note('Couldn’t connect chats. Open Chats to retry.')})
  if(report)afterSync(report)
- else go('home').then(()=>{
-  // Every sign-in, and once on a browser that was already signed in but has no copy yet. QR copies from the phone instead.
-  if(justIn||!localStorage.getItem('mw-sync:'+me.id)&&!localStorage.getItem('mw-drive-offered:'+me.id))guard(autoSync)
+ else go('home').then(async()=>{
+  // Every sign-in, and once on a browser that was already signed in but has no copy yet, or one
+  // made before drawings travelled with it. QR copies from the phone instead.
+  if(justIn||!localStorage.getItem(tried())&&(!localStorage.getItem('mw-sync:'+me.id)||await lacksInk(me.id).catch(()=>false)))guard(autoSync)
  })
  watchPhotos();heartbeat();mini();listen(known);remind=reminders()
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollInbox()})

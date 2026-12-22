@@ -154,7 +154,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    const el=tail.querySelector('.bubble')
    if(el)el.animate([{opacity:0,transform:'translateY(12px) scale(.94)'},{opacity:1,transform:'none'}],{duration:310,easing:'cubic-bezier(.15,.84,.33,1.25)'})
   }
-  if(labels)timeline.insertAdjacentHTML('afterbegin','<div class="ink-note"><span>'+(labels===1?'1 older drawing is':labels+' older drawings are')+' still on your phone.</span>'+btn('restore','Bring back from Drive','plain')+'</div>')
+  if(labels)timeline.insertAdjacentHTML('afterbegin','<div class="ink-note"><span>'+(labels===1?'1 older drawing is':labels+' older drawings are')+' still on your phone.</span>'+btn('restore','Bring back from Drive','plain')+btn('sync','Sync from phone','plain')+'</div>')
   // The app has no labels in the chat for these. They are listed in a menu instead.
   overlays=[...art.map(t=>({row:t,on:'m:'+(t.content.anchor||t.id)})),...inked.map(d=>({row:d.row,on:d.marks[0].anchor}))]
   preview(peer,rows.at(-1))
