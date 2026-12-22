@@ -129,5 +129,37 @@ await until(()=>sentRows.length===2,'a stopped voice note sends too');await p.wa
 await click('[data-act=mic]');await p.waitForSelector('.recording');await click('[data-act=voice-send]');await p.waitForSelector('#toast:has-text("Talk a little longer")',{state:'attached'});assert.equal(sentRows.length,2)
 if(shots){await p.setViewportSize({width:1280,height:840});await click('[data-act=mic]');await p.waitForTimeout(3500);await p.screenshot({path:shots+'/recording-desk.png'})}
 console.log('Voice recording moves with the voice, can be heard first, thrown away and sent')
+// Buttons roll their letters, keep their size and go back to plain text.
+await p.setViewportSize({width:1280,height:840});await p.reload();await p.waitForSelector('.morning');await p.mouse.move(2,2)
+const open=p.locator('.morning [data-act=chat]');await p.waitForSelector('#splash',{state:'detached'});await p.waitForTimeout(1200)
+const was=await open.boundingBox();await open.hover();await p.waitForSelector('.morning [data-act=chat].rolled .roll')
+assert.equal(await open.getAttribute('aria-label'),'Open chats');assert.equal((await open.textContent()).trim(),'Open chats')
+await p.waitForTimeout(700);const now=await open.boundingBox();assert.ok(Math.abs(now.width-was.width)<1&&Math.abs(now.height-was.height)<1,'the button keeps its size')
+assert.notEqual(await p.evaluate(()=>getComputedStyle(document.querySelector('.rolled .roll i:last-child')).transform),'none')
+await p.mouse.move(2,2);await until(async()=>!await p.locator('.roll').count(),'the plain text comes back');assert.equal(await open.getAttribute('aria-label'),null)
+await p.keyboard.press('Tab');await p.keyboard.press('Tab');await p.waitForSelector('#rail .rolled');await p.evaluate(()=>document.activeElement.blur());await until(async()=>!await p.locator('.roll').count(),'and after the keyboard')
+let tried=0
+for(const [width,tabs] of [[1280,['home','people','calendar','draw','calls','stickers','alarms','cycle','inbox','settings','chat']],[390,['home','chat','calendar']]]){
+ await p.setViewportSize({width,height:840})
+ for(const tab of tabs){
+  await click('#rail [data-act='+tab+']');await p.waitForSelector(tab==='chat'?'.roomlist':tab==='home'?'.morning':'#page .heading');await p.waitForTimeout(500);await p.mouse.move(2,2)
+  const r=await p.evaluate(async()=>{
+   const {roll,unroll}=await import('/roll.mjs'),bad=[];let n=0
+   const all=[...document.querySelectorAll('#page button,#rail button')].filter(b=>b.offsetWidth&&!b.matches('.rolled'))
+   for(const b of all){
+    const text=b.textContent,one=b.getBoundingClientRect(),up=roll(b),two=b.getBoundingClientRect()
+    if(up){n++;if(Math.abs(one.width-two.width)>1||Math.abs(one.height-two.height)>1)bad.push([text,one.width,two.width,one.height,two.height]);if(b.matches('.contact,.tile,.stage,.account'))bad.push(['card '+text])}
+    for(const s of b.querySelectorAll('.roll')){const c=getComputedStyle(s);if(c.overflowY!=='clip'||Math.abs(s.offsetHeight-parseFloat(c.getPropertyValue('--line')))>1)bad.push(['both copies show '+text])}
+    if(b.textContent!==text)bad.push(['text '+text]);unroll(b)
+   }
+   await new Promise(ok=>setTimeout(ok,750))
+   return {n,bad,left:document.querySelectorAll('.roll').length}
+  })
+  assert.deepEqual(r.bad,[],tab+' at '+width);assert.equal(r.left,0);tried+=r.n
+ }
+}
+assert.ok(tried>60,'most text buttons roll: '+tried)
+await p.evaluate(()=>{document.documentElement.dataset.motion='off'});assert.equal(await p.evaluate(async()=>(await import('/roll.mjs')).roll(document.querySelector('#rail button'))),false)
+console.log('Rolling letters passed on '+tried+' buttons')
 assert.deepEqual(errors,[])
 }finally{await browser.close()}

@@ -22,11 +22,15 @@
 <link rel="preload" href="assets/fredoka.ttf" as="font" crossorigin>
 <link rel="preload" href="assets/nunito.ttf" as="font" crossorigin>
 <link rel="preload" href="assets/whity_hi.webp" as="image">
+<script src="early.js"></script>
+<link rel="preload" href="assets/mochiy.ttf" as="font" crossorigin>
 <link rel="stylesheet" href="world.css"><link rel="stylesheet" href="sky.css">
 <script defer src="vendor/qrcode.js"></script>
 <script type="module" src="world.mjs"></script>
 </head>
 <body>
+<div id="splash" role="status" aria-label="Opening Meyouww"><img src="assets/app_icon.webp" alt=""><span class="letters" aria-hidden="true"><i style="--i:0">m</i><i style="--i:1">e</i><i style="--i:2">y</i><i style="--i:3">o</i><i style="--i:4">u</i><i style="--i:5">w</i><i style="--i:6">w</i></span></div>
+<noscript><style>#splash{display:none}</style></noscript>
 <main id="landing">
   <header class="top"><a class="brand" href="/"><img src="assets/app_icon.webp" alt="">meyouww</a>
   <div class="row"><button class="light" id="installTop" hidden>Install app</button><button class="light" id="androidTop">Get Android app <span data-icon="download"></span></button></div></header>

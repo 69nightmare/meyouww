@@ -56,7 +56,15 @@ for(const i of manifest.icons){
 }
 {
  const {context,p,calls,errors,signIn,click}=await open()
- await p.goto(site);await p.waitForSelector('#auth [type=email]')
+ await p.goto(site,{waitUntil:'commit'})
+ // The loading screen comes first and leaves by itself.
+ await p.waitForSelector('#splash .letters');assert.equal(await p.locator('#splash .letters').textContent(),'meyouww')
+ assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#splash')).zIndex),'99')
+ if(shots){await p.waitForTimeout(420);await p.screenshot({path:shots+'/splash.png'});await p.waitForSelector('#splash.gone');await p.waitForTimeout(260);await p.screenshot({path:shots+'/splash-lift.png'})}
+ await p.waitForSelector('#splash',{state:'detached',timeout:5000})
+ await p.evaluate(()=>{localStorage['mw-motion']='off'});await p.reload();await p.waitForSelector('#auth [type=email]');assert.equal(await p.locator('#splash').count(),0,'with motion off nothing is in the way')
+ await p.evaluate(()=>{localStorage['mw-motion']='calm'});await p.reload()
+ await p.waitForSelector('#auth [type=email]')
  // The browser's own offer opens from the button.
  await p.evaluate(()=>{const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{window.offered=1};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e)})
  if(shots)await p.screenshot({path:shots+'/install-desk.png'})

@@ -1,14 +1,33 @@
 import {startSky} from './sky.mjs'
 import {auth,restore,login,logout,profile,me,run,clientId,hex,installed} from './api.mjs'
-import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note} from './ui.mjs'
+import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note,calm} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
+import {startRolling} from './roll.mjs'
 import {prepare,install,onInstall,ios,android} from './install.mjs'
-startSky();prepare()
+startSky();prepare();startRolling()
 const box=$('#auth'), landing=$('#landing')
 // On unless someone turns it off for a shared computer. Phones close browsers on their own.
 let stay=true,justIn=false
 const stayInput=()=>installed()?'':toggle('stay','Stay signed in',stay)
+/** The loading screen lifts away once there is something behind it, after its letters rolled at least once. */
+let lifted=false
+function reveal(){
+ const splash=$('#splash')
+ if(!splash||lifted)return
+ lifted=true
+ const off=()=>splash.remove()
+ if(calm())return off()
+ setTimeout(()=>{splash.classList.add('gone');splash.addEventListener('animationend',e=>{if(e.target===splash)off()});setTimeout(off,900)},Math.max(0,900-performance.now()))
+}
+/** The workspace is ready when its first page is, or after a while on a slow connection. */
+function revealPage(){
+ const page=$('#page'),ready=()=>page.childElementCount&&!$('.opening',page)
+ if(ready())return reveal()
+ const watch=new MutationObserver(()=>{if(ready()){watch.disconnect();reveal()}})
+ watch.observe(page,{childList:true});setTimeout(()=>{watch.disconnect();reveal()},4000)
+}
 function welcome(){
+ reveal()
  box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
   '<div id="google"><small>Connecting to Google…</small></div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
@@ -52,6 +71,7 @@ function verify(email){
 async function enter(report){
  if(!me.id){welcome();return}
  if(!me.is_adult||!me.username){
+  reveal()
   // A new account has nothing to bring back.
   justIn=false;try{localStorage.setItem('mw-auto-sync:'+me.id,'1')}catch{}
   const age=!me.is_adult, year=new Date().getFullYear()
@@ -69,7 +89,7 @@ async function enter(report){
  }
  const {start}=await import('./desk.mjs')
  landing.hidden=true;$('#workspace').hidden=false
- start(report,justIn)
+ start(report,justIn);revealPage()
 }
 const apkBase='https://github.com/69nightmare/meyouww/releases/download/'
 export async function download(){
@@ -109,6 +129,7 @@ restore().then(async()=>{
   const {scan}=await import('./signin.mjs')
   const keep=sessionStorage.getItem('mw-stay-next')!=='false'
   sessionStorage.removeItem('mw-stay-next')
+  reveal()
   return scan(keep,enter)
  }
  return enter()

@@ -17,7 +17,7 @@ jobs:
           node-version: "22"
       - run: |
           python3 scripts/test_web_window.py
-          for module in web/*.mjs web/sw.js; do node --check "$module"; done
+          for module in web/*.mjs web/sw.js web/early.js; do node --check "$module"; done
           MEYOUWW_TEST_RELAY=1 node --test scripts/test_web.mjs
       - name: Test the sign-in page and workspace with local fixtures
         run: |

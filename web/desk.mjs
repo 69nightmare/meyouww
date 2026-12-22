@@ -1,6 +1,6 @@
 import {me,api,rpc,run,check,profile,logout as signOut,kept,remember,installed} from './api.mjs'
 import {install,ios,android,alertState,alertWords,alertButton,alertsOn,alertsOff,keepAlerts,leaveAlerts} from './install.mjs'
-import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,bondPill,burst,choices,opt,empty,modal,sheet,page,title,when,whity} from './ui.mjs'
+import {rolling,$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,bondPill,burst,choices,opt,empty,modal,sheet,page,title,when,whity} from './ui.mjs'
 import {phaseAt,phases,phaseNames,minute,sky,setSky,motion,motions,setMotion} from './sky.mjs'
 import {identity} from './boxes.mjs'
 import {restoreDialog,syncFromDrive,stopAutoSync,backupDialog,backupNote} from './restore.mjs'
@@ -194,7 +194,7 @@ async function go(tab,id,share){
   b.classList.toggle('chosen',b.dataset.act===tab||(b.dataset.act==='menu'&&secondary.includes(tab)))
   if(b.dataset.act===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
  }
- if(!within)page.innerHTML=empty('Opening '+tabs[tab].toLowerCase()+'…')
+ if(!within)page.innerHTML=rolling(tabs[tab],'Opening '+tabs[tab].toLowerCase()+'…')
  const alive=()=>current===route
  try{
   if(!within&&['chat','home','people','calendar','alarms','cycle','draw','calls','stickers'].includes(tab)){
