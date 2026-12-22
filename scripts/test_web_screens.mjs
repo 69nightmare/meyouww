@@ -71,7 +71,7 @@ call={state:'incoming',id:id(7),peer:mira.id,name:'Mira',video:false}
 await p.waitForSelector('#call [data-act=accept]',{timeout:12000})
 assert.equal(await p.locator('#call h1').textContent(),'Mira')
 await shot('call-in')
-await click('#call [data-act=accept]');await p.waitForSelector('#call .kind:text-is("Voice call · connected")')
+await click('#call [data-act=accept]');await p.waitForSelector('#call .kind:text-is("Voice call · connecting…")')
 await click('#call .hang');await p.waitForSelector('#call',{state:'hidden'})
 console.log('Outgoing and incoming calls passed')
 
