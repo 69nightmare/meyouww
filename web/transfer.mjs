@@ -18,27 +18,80 @@ async function vault(owner,op){
 }
 const bytes=s=>new TextEncoder().encode(s)
 const params=(iv,path)=>({name:'AES-GCM',iv,additionalData:bytes(path)})
-export async function saveRecent(owner,peer,rows){
- const path=owner+'/'+peer
- return vault(owner,async(key,store)=>{
-  async function seal(value,id){
-   const iv=crypto.getRandomValues(new Uint8Array(12))
-   const box=await crypto.subtle.encrypt(params(iv,id),key,bytes(JSON.stringify(value)))
-   return {iv,box}
-  }
-  // Keep a separate, encrypted preview so the list never reads entire threads.
-  const preview=owner+'/preview/'+peer
-  const [data,last]=await Promise.all([seal(rows,path),seal(rows.at(-1)||null,preview)])
-  const tx=store(true)
-  await Promise.all([request(tx.put(data,path)),request(tx.put(last,preview))])
+async function seal(key,value,id){
+ const iv=crypto.getRandomValues(new Uint8Array(12))
+ const box=await crypto.subtle.encrypt(params(iv,id),key,bytes(JSON.stringify(value)))
+ return {iv,box}
+}
+async function unseal(key,row,path){
+ const value=await crypto.subtle.decrypt(params(row.iv,path),key,row.box)
+ return JSON.parse(new TextDecoder().decode(value))
+}
+const locked=(owner,fn)=>globalThis.navigator?.locks?navigator.locks.request('mw-history:'+owner,fn):fn()
+async function record(key,owner,peer,rows,meta){
+ const path=owner+'/'+peer,preview=owner+'/preview/'+peer
+ const [data,last,info]=await Promise.all([seal(key,rows,path),seal(key,rows.at(-1)||null,preview),
+  seal(key,meta,path+'/metadata')])
+ return [[path,{...data,info}],[preview,last]]
+}
+async function metadata(key,old,path){
+ return old?.info?unseal(key,old.info,path+'/metadata'):{asOf:0,hidden:[]}
+}
+// A failed or cancelled restore must never leave half a chat list behind.
+function commit(store,entries,signal){
+ signal?.throwIfAborted()
+ if(!entries.length)return
+ const records=store(true),tx=records.transaction
+ return new Promise((resolve,reject)=>{
+  const stop=()=>{try{tx.abort()}catch{}}
+  signal?.addEventListener('abort',stop,{once:true})
+  tx.oncomplete=()=>{signal?.removeEventListener('abort',stop);resolve()}
+  tx.onabort=()=>{signal?.removeEventListener('abort',stop);reject(tx.error||new Error('Restore cancelled'))}
+  try{for(const [path,value] of entries)records.put(value,path)}
+  catch(e){stop();reject(e)}
  })
+}
+export function saveRecent(owner,peer,rows,options={}){
+ return locked(owner,()=>vault(owner,async(key,store)=>{
+  const path=owner+'/'+peer,old=await request(store().get(path))
+  const meta=await metadata(key,old,path)
+  if(options.phone)meta.asOf=Date.now()
+  if(options.hide)meta.hidden=[...new Set([...meta.hidden,options.hide])]
+  const hidden=new Set(meta.hidden)
+  const visible=rows.filter(r=>!hidden.has(r.id))
+  await commit(store,await record(key,owner,peer,visible,meta))
+ }))
+}
+export function restoreRecent(owner,history,createdAt,signal,valid){
+ return locked(owner,()=>vault(owner,async(key,store)=>{
+  const writes=[],report={count:0,chats:0,newest:0,latest:null,skipped:0,restored:true}
+  for(const [peer,rows] of history){
+   signal.throwIfAborted()
+   const path=owner+'/'+peer,old=await request(store().get(path))
+   const meta=await metadata(key,old,path)
+   const local=old?await unseal(key,old,path):[]
+   // Never roll back a newer phone import or replace a user's pins with an older copy.
+   if(old&&(meta.asOf>=createdAt||local.some(m=>Date.parse(m.at)>createdAt))){
+    report.skipped++;continue
+   }
+   const hidden=new Set(meta.hidden)
+   const merged=combine(rows.filter(m=>!hidden.has(m.id)),local)
+   if(!merged.length)continue
+   writes.push(...await record(key,owner,peer,merged,{...meta,asOf:createdAt}))
+   report.count+=merged.length;report.chats++
+   const at=Date.parse(merged.at(-1).at)
+   if(at>report.newest){report.latest=peer;report.newest=at}
+  }
+  if(!valid())throw Error('Session changed')
+  await commit(store,writes,signal)
+  return report
+ }))
 }
 export async function recent(owner,peer){
  const path=owner+'/'+peer
  return vault(owner,async(key,store)=>{
   const row=await request(store().get(path))
-  if(!row)return []
-  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(params(row.iv,path),key,row.box)))
+  return row?unseal(key,row,path):[]
  })
 }
 export async function recentPreviews(owner){
@@ -52,10 +105,10 @@ export async function recentPreviews(owner){
   }))
  })
 }
-export async function removeRecent(owner){
- return vault(owner,async(key,store)=>{
+export function removeRecent(owner){
+ return locked(owner,()=>vault(owner,async(key,store)=>{
   await request(store(true).delete(IDBKeyRange.bound(owner+'/',owner+'/\uffff')))
- })
+ }))
 }
 export function combine(archive,live,removed=[]){
  const ids=new Set([...removed,...live].map(r=>r.id))

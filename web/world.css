@@ -436,3 +436,14 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 #auth .row small,.sync-dialog .row small{flex:1;min-width:12ch}
 #auth .row button,.sync-dialog .row button{padding:8px}
 @media(max-width:480px){.sync-dialog{padding:16px;gap:12px}.sync-dialog p{font-size:15px}.sync-dialog .qr-box{min-height:208px}.sync-dialog .qr-box canvas{width:min(208px,100%)}}
+
+/* Restore stays optional and the QR alternative remains available. */
+.history-actions{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
+.history-actions button{font-size:15px}
+.restore-dialog[open]{gap:12px}
+.restore-dialog header{flex-wrap:nowrap}
+.restore-dialog button{white-space:normal}
+.restore-dialog .restore-info{padding:16px;background:var(--lavender);color:var(--plum);border-radius:var(--curve)}
+.restore-info p{color:inherit;margin-top:4px}
+.restore-dialog .restore-status{padding:12px 16px;background:var(--butter);color:var(--ochre);border-radius:12px}
+@media(max-width:420px){.restore-dialog[open]{gap:10px}.restore-dialog .restore-info{padding:12px}}

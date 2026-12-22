@@ -28,3 +28,17 @@ export function phone(qr,expected='web1') {
   }
 }
 
+
+// Synthetic equivalent of Android BackupManifest and MediaCrypto.encrypt.
+export function driveBackup(owner,peer){
+ const key=randomBytes(32),nonce=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,nonce)
+ const chat='cc444444-4444-4444-8444-444444444444'
+ const manifest={owner,createdAt:1700000000000,conversations:[{id:chat,peerId:peer}],
+  messages:Array.from({length:125},(_,i)=>({
+   id:'drive-'+i,conversationId:chat,fromMe:false,senderId:peer,
+   kind:i===124?'hidden_art':'text',text:'From backup '+i,
+   deleted:i===123,seq:i,sentAt:1699999900000+i*100,starred:i===2,saved:i===3
+  }))}
+ const blob=Buffer.concat([nonce,cipher.update(JSON.stringify(manifest),'utf8'),cipher.final(),cipher.getAuthTag()])
+ return {key:key.toString('base64'),blob,manifest}
+}

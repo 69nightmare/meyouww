@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
-import {phone} from './web_fixture.mjs'
+import {openManifest,projectHistory,downloadManifest} from '../web/drive.mjs'
+import {phone,driveBackup} from './web_fixture.mjs'
 import {combine,adapt} from '../web/transfer.mjs'
 import { ChatWindow, pairing, connect } from '../web/link.mjs'
 
@@ -149,7 +150,7 @@ test('all web module imports resolve and required static files are present',()=>
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
   if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
  }
- for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','mascot']){
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','mascot','drive','restore','transfer','google']){
   const js=read(m+'.mjs')
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)
@@ -171,4 +172,50 @@ test('independent QR selects the same second protocol as the Android client',asy
  assert.equal((await link.open(device.encode({type:'pair',code:'157913'}))).code,'157913')
  const challenge='c'.repeat(64)
  assert.deepEqual(device.decode(await link.seal({type:'seen',challenge})),{type:'seen',challenge})
+})
+
+const backupOwner='11111111-1111-4111-8111-111111111111'
+const backupPeer='22222222-2222-4222-8222-222222222222'
+test('Android Drive manifest checks authentication and ownership before projection',async()=>{
+ const {key,blob,manifest}=driveBackup(backupOwner,backupPeer)
+ assert.deepEqual(await openManifest(blob,key,backupOwner),manifest)
+ await assert.rejects(openManifest(blob,key,backupPeer),/different Meyouww/)
+ await assert.rejects(openManifest(blob,driveBackup(backupOwner,backupPeer).key,backupOwner),/verify/)
+ blob[30]^=1
+ await assert.rejects(openManifest(blob,key,backupOwner),/verify/)
+})
+test('Only latest 100 per current chat, older pins and stars survive Drive restore',()=>{
+ const {manifest:m}=driveBackup(backupOwner,backupPeer)
+ const group='44444444-4444-4444-8444-444444444444'
+ m.conversations.push({id:group,peerId:group})
+ const extra={...m.messages[85],conversationId:group,id:'sticker',text:null,sticker:'whity:hi',kind:'sticker',attachment:'attachment-secret'}
+ m.messages.push(extra,{...extra,id:'bad"id'},{...extra,id:'blocked',senderId:backupOwner})
+ const projected=projectHistory(m,backupOwner,new Set([group,backupPeer]),new Set([backupOwner]))
+ assert.deepEqual([...projected.keys()],[backupPeer,group])
+ const rows=projected.get(backupPeer)
+ assert.equal(rows.length,102)
+ assert.deepEqual(rows.slice(0,3).map(r=>r.id),['drive-2','drive-3','drive-23'])
+ assert.equal(rows.at(-1).content.text,'From backup 122')
+ assert.equal(projected.get(group).length,1)
+ assert.equal(projected.get(group)[0].content.sticker,'hi')
+ assert.ok(!JSON.stringify(projected.get(group)).includes('attachment-secret'))
+ assert.throws(()=>projectHistory(m,backupOwner,new Set()),/no visible messages/)
+ const merged=combine(rows,[{id:'drive-122',at:rows.at(-1).at,content:{text:'live'}}],[{id:'drive-3'}])
+ assert.equal(merged.length,101)
+ assert.equal(merged.at(-1).content.text,'live')
+})
+test('Drive fetch restricts scope, never follows redirects and rejects oversized responses',async t=>{
+ const original=globalThis.fetch
+ t.after(()=>globalThis.fetch=original)
+ const signal=new AbortController().signal
+ globalThis.fetch=async (url,opts)=>{
+  assert.equal(opts.redirect,'error')
+  assert.equal(opts.credentials,'omit')
+  const request=new URL(url)
+  assert.equal(request.searchParams.get('spaces'),'appDataFolder')
+  return Response.json({files:[{name:'meyouww-chats-v1',id:'file-id',size:String(70*1024*1024)}]})
+ }
+ await assert.rejects(downloadManifest('synthetic',signal),/too large/)
+ globalThis.fetch=async()=>Response.json({files:[]})
+ await assert.rejects(downloadManifest('synthetic',signal),/No Meyouww backup/)
 })

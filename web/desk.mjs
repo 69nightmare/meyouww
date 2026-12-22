@@ -1,6 +1,7 @@
-import {me,rpc,run,logout,kept,remember} from './api.mjs'
+import {me,rpc,run,logout,kept,remember,usesGoogle} from './api.mjs'
 import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,person,choices,opt,empty,modal,sheet,page,title,when,whity} from './ui.mjs'
 import {identity} from './boxes.mjs'
+import {restoreDialog} from './restore.mjs'
 import {removeRecent} from './transfer.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
@@ -63,7 +64,7 @@ async function afterSync(report,preferred){
  const nextRoute=route+1
  await go('chat',destination)
  if(nextRoute!==route)return
- const status=partial?'Sync stopped after '+copied+'. Sync again to finish.':count?'Synced '+copied+'.':'No messages found on the phone for this account.'
+ const status=partial?'Sync stopped after '+copied+'. Sync again to finish.':count?(report.restored?'Restored ':'Synced ')+copied+'.':'No messages found on the phone for this account.'
  const header=$(destination?'.thread header':'.threads header',page)
  if(!header)return note(status)
  const banner=document.createElement('div')
@@ -84,7 +85,25 @@ async function syncChats(preferred){
  try{await scan(kept(),report=>afterSync(report,preferred),d)}
  catch(error){d.close();throw error}
 }
-export function start(report){
+function restoreChats(preferred){
+ if($('dialog[open]'))return
+ if($('textarea',page)?.value||$('.drawing',page)){
+  note('Finish your message or drawing first.')
+  return
+ }
+ restoreDialog({phone:()=>syncChats(preferred),done:report=>{
+  roomFilter.query='';roomFilter.tab='all'
+  return afterSync(report,preferred)
+ }})
+}
+function offerRestore(){
+ const offered='mw-drive-offered:'+me.id
+ if(view!=='home'||$('dialog[open]')||!$('.spread',page))return
+ if(localStorage.getItem('mw-sync:'+me.id)||localStorage.getItem(offered))return
+ restoreChats()
+ localStorage.setItem(offered,'1')
+}
+export function start(report,googleLogin=false){
  rail.innerHTML='<a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a>'+
   '<nav aria-label="Main">'+primary.map(navItem).join('')+btn('menu',icon('more')+'<span>More</span>')+
   '<div class="tools">'+secondary.slice(0,-1).map(navItem).join('')+'</div></nav>'+
@@ -98,7 +117,7 @@ export function start(report){
   await rpc('web_chat',{op:'enroll',arg:{device:k.device,pub:k.pub}});key=k;pollInbox();setInterval(pollInbox,15000)
  }).catch(e=>{enrollmentError=e;note('Couldn’t connect chats. Open Chats to retry.')})
  if(report)afterSync(report)
- else go('home')
+ else go('home').then(()=>{if(googleLogin||usesGoogle())guard(offerRestore)})
  mini();listen();remind=reminders()
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollInbox()})
  addEventListener('storage',e=>{
@@ -129,7 +148,7 @@ async function go(tab,id){
    if(!alive())return
    friends=pair[0];groups=pair[1].map(g=>({...g,group:true,id:g.group_id,display_name:g.members.filter(m=>m.user_id!==me.id).map(m=>m.name).join(', ')||'Group'}))
   }
-  const ctx={go,opened,syncChats,friends,groups,alive,refresh:()=>go(tab,id),remind,peer:[...friends,...groups].find(p=>p.id===id)||me}
+  const ctx={go,opened,syncChats,restoreChats,friends,groups,alive,refresh:()=>go(tab,id),remind,peer:[...friends,...groups].find(p=>p.id===id)||me}
   if(tab==='home'){
    const [unread,calendar]=await Promise.all([rpc('unread_activity_count').catch(()=>0),week()])
    if(!alive())return
@@ -142,10 +161,10 @@ async function go(tab,id){
     '<button type="button" data-act="apk" aria-label="Get Meyouww for Android" class="plain">'+whity('flowers')+'</button></article>'+
     '<div class="columns today-grid"><section><div class="row between"><h2>Your circle</h2>'+ib('people','plus','Add friends')+'</div>'+
     (friends.slice(0,5).map(p=>btn('chat:'+p.id,person(p)+icon('chat'),'contact')).join('')||empty('Add a friend by username to start a chat.'))+
-    btn('sync',icon('qr')+' Sync chats from Android','plain')+'</section>'+
+    '<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div></section>'+
     '<section><div class="row between"><h2>This week</h2>'+ib('calendar','calendar','Open calendar')+'</div>'+calendar+
     '<div class="shortcuts">'+['alarms','cycle'].map(t=>btn(t,icon(t)+'<span class="grow">'+tabs[t]+'</span>'+icon('next'),'contact')).join('')+'</div></section></div>'
-   handle(page,(a,id)=>a==='sync'?syncChats():a==='apk'?$('#mini').click():go(a,typeof id==='string'?id:null))
+   handle(page,(a,id)=>a==='restore'?restoreChats():a==='sync'?syncChats():a==='apk'?$('#mini').click():go(a,typeof id==='string'?id:null))
   }else if(tab==='chat'){
    await initial;if(!alive())return
    if(!key)throw Error(enrollmentError?.message||'Allow site storage, then reload to open chats.')
@@ -214,15 +233,16 @@ async function settings({alive,refresh}){
  const devices=await rpc('web_chat',{op:'devices'});if(!alive())return
  page.innerHTML=title(me.display_name,'@'+me.username,btn('logout','Sign out','primary'))+
  '<div class="columns"><section class="stack"><h2>Sign-in</h2>'+toggle('stay','Stay signed in',kept())+
- '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,me.gender===v)).join('')+'</select></label><button>Save</button></form>'+btn('apk','Get the Android app')+'<h2>Earlier messages</h2><p>Bring the latest 100 messages in each chat and older pins from your phone. New conversations sync automatically on registered devices.</p>'+btn('sync',icon('qr')+' Sync chats','light')+''+btn('forget','Clear copied history','plain')+'</section>'+
+ '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,me.gender===v)).join('')+'</select></label><button>Save</button></form>'+btn('apk','Get the Android app')+'<h2>Earlier messages</h2><p>Restore the latest 100 messages per chat and older pins from a Drive backup, or sync directly from Android.</p>'+btn('restore','Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
  '<section class="stack"><h2>Chat keys</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>Unlinking stops new messages until that browser signs in again. It does not sign the browser out.</p>'+
  devices.map(x=>'<div class="contact"><div class="grow"><b>'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'</b><small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,'Unlink'))+'</div>').join('')+'</section></div>'
  $('input[name=stay]',page).onchange=e=>remember(e.target.checked)
  form(page,async d=>{await run('set_gender',{p_gender:d.get('gender')||null});me.gender=d.get('gender');note('Saved')})
  handle(page,async(a,id)=>{if(a==='logout')return logout();if(a==='apk')return $('#mini').click()
   if(a==='sync')return syncChats()
+  if(a==='restore')return restoreChats()
   if(a==='forget'){
-   if(confirm('Remove the history copied by QR from this browser? Your messages on the phone will stay there.')){await removeRecent(me.id);localStorage.removeItem('mw-sync:'+me.id);note('Copied history cleared')}
+   if(confirm('Clear restored chats from this browser? Your phone and Drive backup won’t change.')){await removeRecent(me.id);localStorage.removeItem('mw-sync:'+me.id);note('Copied history cleared')}
    return
   }
   if(confirm('Stop sending new chats to this browser?')){await rpc('web_chat',{op:'unlink',arg:{device:id}});refresh()}})

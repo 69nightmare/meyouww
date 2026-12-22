@@ -5,7 +5,7 @@ import {recent,recentPreviews,combine,saveRecent} from './transfer.mjs'
 import {paint,renderDrawing} from './draw.mjs'
 import {startCall} from './calls.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
-export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends,groups,alive}){
+export function conversation({key,peer,id,roomFilter,go,opened,syncChats,restoreChats,friends,groups,alive}){
  const all=[{...me,display_name:'My notes'},...groups,...friends],self=peer.id===me.id
  const name=self?'My notes':peer.display_name
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
@@ -13,14 +13,14 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
  let rows=[],archive=[],stamp,reply,replyId,edit,painting,recording,stream,busy=false,again=false,cache=new Map()
  const subtitle=p=>p.id===me.id?'Only you':p.group?p.members.length+' members':p.username?'@'+p.username:''
  const face=p=>p.id===me.id?'<span class="avatar notes">'+icon('draw')+'</span>':p.group?'<span class="avatar group">'+icon('people')+'</span>':avatar(p)
- const history=recent(me.id,peer.id).then(r=>{archive=r}).catch(()=>note('Couldn’t open the history copied from your phone.'))
+ const history=recent(me.id,peer.id).then(r=>{archive=r}).catch(()=>note('Couldn’t open local chat history.'))
  page.className='chats '+(id?'opened':'')
  page.innerHTML='<section class="threads">'+title('Chats','',ib('people','plus','Find people'))+
   '<label class="room-search">'+icon('search')+'<input type="search" placeholder="Search chats" aria-label="Search chats"></label>'+
   '<div class="filters" role="group" aria-label="Filter chats">'+btn('filter:all','All')+btn('filter:unread','Unread')+btn('filter:groups','Groups')+'</div>'+
   '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong><time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':''))).join('')+'</div>'+
   '<div class="no-rooms" hidden><p role="status"></p>'+btn('reset','Show all chats','plain')+'</div>'+
-  '<div class="sync-line">'+btn('sync',icon('qr')+' Sync chats','plain')+'<small role="status">Copy earlier messages from your phone.</small></div></section>'+
+  '<div class="sync-line"><div class="history-actions">'+btn('restore',icon('download')+' Restore','plain')+btn('sync',icon('qr')+' Sync chats','plain')+'</div><small role="status">Restore from Drive or sync with Android.</small></div></section>'+
   '<section class="thread"><header class="row">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><h2>'+esc(name)+'</h2><small>'+esc(subtitle(peer))+'</small></div>'+
   (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','search','Search messages and pins')+'</header>'+
   '<button type="button" class="pin-strip" data-act="pins" hidden>'+icon('pin')+'<strong></strong><span></span>'+icon('next')+'</button>'+
@@ -59,9 +59,9 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
  if(lastSync)syncHint.textContent='Last copy · '+when(lastSync)
  rpc('web_chat',{op:'keys',peer:me.id,is_group:false}).then(keys=>{
   if(!alive())return
-  if(!keys.some(k=>k.owner===me.id&&k.android)){
-   syncHint.textContent='Open Android v0.38.0 or later, then scan to copy your chats.'
-  }else if(!lastSync)syncHint.textContent='Your phone is connected. Scan once for earlier messages.'
+  if(!lastSync&&!keys.some(k=>k.owner===me.id&&k.android)){
+   syncHint.textContent='Restore a Drive backup or sync from Android v0.38.0 or later.'
+  }else if(!lastSync)syncHint.textContent='Restore from Drive or scan to get earlier chats.'
  }).catch(()=>{})
  const people=new Map(all.map(p=>[p.id,p]))
  const seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
@@ -125,7 +125,7 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
    return (newDay?'<div class="day-label"><span>'+esc(label)+'</span></div>':'')+
     '<div class="line'+(joined?' follow':'')+'" data-id="'+r.id+'">'+(r.content.art?'':message(r,joined))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
     (layers.length?'<div class="artlinks">'+layers.map(t=>btn('actions:'+t.id,(t.pinned?'Pinned · ':'')+esc(who(t.by))+' · Drawing','plain')).join('')+'</div>':'')+'</div>'
-  }).join('')||'<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div>'+(!self&&!lastSync?btn('sync','Sync earlier messages','plain'):'')+'</div>'
+  }).join('')||'<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div>'+(!self&&!lastSync?btn('restore','Restore earlier messages','plain'):'')+'</div>'
   preview(peer,rows.at(-1))
   timeline.scrollTop=bottom?timeline.scrollHeight:top
   updateLatest()
@@ -219,7 +219,7 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
  }
  function options(row){
   const own=row.by===me.id
-  const actions=row.archive?'<p>Copied from your phone. Pins and removals here apply to this browser.</p>':'<div class="row">'+['❤️','😂','👍','😮','🥹'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'light':'')).join('')+'</div>'
+  const actions=row.archive?'<p>Restored history. Pins and removals here apply to this browser.</p>':'<div class="row">'+['❤️','😂','👍','😮','🥹'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'light':'')).join('')+'</div>'
   modal('Message',actions+
    '<div class="row">'+btn('pin',row.pinned?'Unpin':'Pin for me')+btn('reply','Reply')+
    (!row.content.art?btn('draw','Draw here'):'')+(!row.archive&&own&&row.content.text?btn('edit','Edit'):'')+
@@ -228,7 +228,7 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
     if(row.archive&&['pin','hide'].includes(a)){
      if(a==='hide'&&!confirm('Remove the copy on this browser?'))return
      const changed=a==='hide'?archive.filter(r=>r.id!==row.id):archive.map(r=>r.id===row.id?{...r,pinned:!r.pinned}:r)
-     return saveRecent(me.id,peer.id,changed).then(()=>{archive=changed;stamp=undefined;sheet.close();return read()})
+     return saveRecent(me.id,peer.id,changed,{hide:a==='hide'?row.id:null}).then(()=>{archive=changed;stamp=undefined;sheet.close();return read()})
     }
     if(['edit','reply'].includes(a)){sheet.close();clear();if(a==='reply'){reply=brief(row.content);replyId=row.id}else{edit=row.id;replyId=row.content.replyId;text.value=row.content.text;reply=row.content.reply}
      bar.hidden=false;bar.innerHTML='<div class="grow">'+esc(edit?'Editing':reply)+'</div>'+ib('clear','close','Cancel');text.focus();return}
@@ -265,6 +265,7 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,friends
    return
   }
   if(a==='latest'){timeline.scrollTop=timeline.scrollHeight;timeline.focus({preventScroll:true});return}
+  if(a==='restore')return restoreChats(id&&id!==me.id?id:null)
   if(a==='sync')return syncChats(id&&id!==me.id?id:null)
   if(a==='people')return go('people')
   if(a==='room'||a==='back')return go('chat',a==='room'?p:null)

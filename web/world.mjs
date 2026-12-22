@@ -1,8 +1,9 @@
 import {auth,restore,login,logout,profile,me,run,clientId,hex} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note} from './ui.mjs'
+import {loadGoogle} from './google.mjs'
 import {mascot} from './mascot.mjs'
 const box=$('#auth'), landing=$('#landing')
-let stay=false
+let stay=false,googleLogin=false
 const stayInput=()=>toggle('stay','Stay signed in',stay)
 function welcome(){
  box.innerHTML='<h2>Sign in or join</h2><p>New here? Create an account below.</p>'+
@@ -19,22 +20,17 @@ function welcome(){
  $('#qr-link').onclick=()=>sessionStorage.setItem('mw-stay-next',String(stay))
  googleButton()
 }
-let gis
 async function googleButton(){
  const slot=$('#google')
  try{
-  if(!gis)gis=new Promise((ok,no)=>{
-   const script=document.createElement('script')
-   script.src='https://accounts.google.com/gsi/client'
-   script.onload=ok;script.onerror=no;document.head.append(script)
-  })
-  await gis
+  await loadGoogle()
   if(!slot.isConnected)return
   const raw=hex(crypto.getRandomValues(new Uint8Array(32)))
   const nonce=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))
   google.accounts.id.initialize({client_id:clientId,nonce,auto_select:false,callback:r=>guard(async()=>{
    if(!slot.isConnected)return
    await login('id_token',{provider:'google',id_token:r.credential,nonce:raw},stay)
+   googleLogin=true
    await enter()
   })})
   slot.replaceChildren()
@@ -65,7 +61,7 @@ async function enter(report){
  }
  const {start}=await import('./desk.mjs')
  landing.hidden=true;$('#workspace').hidden=false
- start(report)
+ start(report,googleLogin)
 }
 const apkBase='https://github.com/69nightmare/meyouww/releases/download/'
 export async function download(){

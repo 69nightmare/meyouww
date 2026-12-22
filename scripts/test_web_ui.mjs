@@ -1,5 +1,5 @@
 // Runs on CI against the local build. No account or production chat data is used.
-import {phone} from './web_fixture.mjs'
+import {phone,driveBackup} from './web_fixture.mjs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
@@ -14,12 +14,37 @@ const friend={id:pal,display_name:'Mira',username:'mirabelle'}
 const friends=[friend,{id:'33333333-3333-4333-8333-333333333333',display_name:'Jay',username:'jaybird'}]
 let claims=0,challenge,identity,rows=[],periods=[],adult=false,username=null
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
-await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(opts){this.options=opts},renderButton(el){el.textContent="Continue with Google";el.onclick=()=>this.options.callback({credential:"test-id-token"})}}}}'}))
+let backup=driveBackup(pal,pal),driveMode='empty',driveRequests=0
+await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:`
+ window.google={accounts:{
+  id:{initialize(opts){this.options=opts},renderButton(el){el.textContent="Continue with Google";el.onclick=()=>this.options.callback({credential:"test-id-token"})}},
+  oauth2:{initTokenClient(opts){
+   if(opts.scope!=='https://www.googleapis.com/auth/drive.appdata'||opts.include_granted_scopes!==false)throw Error('Drive scope')
+   return {requestAccessToken(){opts.callback({scope:opts.scope,access_token:'fixture-drive-token'})}}
+  }}
+ }}
+`}))
+await p.route('https://www.googleapis.com/**',async r=>{
+ const req=r.request(),url=new URL(req.url())
+ assert.equal(req.headers().authorization,'Bearer fixture-drive-token')
+ driveRequests++
+ const headers={'Access-Control-Allow-Origin':'*'}
+ if(url.pathname.endsWith('/files')){
+  assert.equal(url.searchParams.get('spaces'),'appDataFolder')
+  assert.equal(url.searchParams.get('orderBy'),'modifiedTime desc')
+  assert.ok(url.searchParams.get('q').includes('meyouww-chats-v1'))
+  return r.fulfill({headers,json:{files:driveMode==='empty'?[]:[{name:'meyouww-chats-v1',size:String(backup.blob.length),id:'android-backup'}]}})
+ }
+ assert.equal(url.pathname,'/drive/v3/files/android-backup')
+ assert.equal(url.searchParams.get('alt'),'media')
+ await r.fulfill({headers,body:backup.blob,contentType:'application/octet-stream'})
+})
 await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v0.38.0',assets:[{name:'meyouww-v0.38.0.apk'}]}}))
 await p.route('https://*.supabase.co/**',async route=>{
  const r=route.request(),name=new URL(r.url()).pathname.split('/').pop(),args=r.postDataJSON()||{}
  let json=[]
  switch(name){
+  case 'backup_key':json={status:'ok',key:backup.key};break
   case 'list_friends':json=friends;break
   case 'list_my_groups':json=[{group_id:'44444444-4444-4444-8444-444444444444',members:[me,...friends].map(m=>({user_id:m.id,name:m.display_name}))}];break
   case 'web_inbox':json={[pal]:{id:'test',at:new Date(1600000000000).toISOString()}};break
@@ -63,7 +88,7 @@ const widths=[1366,1024,820,768,390,320]
 async function fit(label){
  for(const width of widths){
   await p.setViewportSize({width,height:800})
-  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page,.entry,#auth,.thread,.month,.week,.filters,.roomlist,.compose-field,.agenda,.day-label')].map(e=>e.scrollWidth-e.clientWidth)))
+  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page,.entry,#auth,.thread,.restore-dialog,.month,.week,.filters,.roomlist,.compose-field,.agenda,.day-label')].map(e=>e.scrollWidth-e.clientWidth)))
   assert.ok(extra<=1,label+' at '+width+' overflows '+extra+' px')
  }
  await p.setViewportSize({width:1280,height:840})
@@ -133,6 +158,35 @@ await p.waitForSelector('.spread')
 assert.equal(await p.evaluate(()=>localStorage.getItem('mw-web-1')),null)
 assert.ok(await p.evaluate(()=>!!sessionStorage.getItem('mw-web-1')))
 console.log('Sign-out and tab-only Google credential flow passed with fixtures')
+await p.waitForSelector('.restore-dialog')
+await fit('Drive restore')
+assert.equal(driveRequests,0)
+const restoreDrive=()=>click('.restore-dialog [data-act=restore]')
+await restoreDrive()
+await p.waitForSelector('.restore-status:has-text("No Meyouww backup")')
+driveMode='full'
+await restoreDrive()
+await p.waitForSelector('.restore-status:has-text("different Meyouww account")')
+assert.equal(await p.evaluate(()=>localStorage.getItem('mw-sync:11111111-1111-4111-8111-111111111111')),null)
+backup=driveBackup(uid,pal)
+await restoreDrive()
+await p.waitForSelector('#mdrive-122')
+assert.equal(await p.locator('.bubble').count(),102)
+assert.equal(await p.locator('.bubble .words').first().textContent(),'From backup 2')
+assert.equal(await p.evaluate(()=>[...Object.values(localStorage),...Object.values(sessionStorage)].join().includes('fixture-drive-token')),false)
+await click('.sync-line [data-act=restore]')
+await restoreDrive()
+await p.waitForSelector('.restore-status:has-text("already have")')
+await click('.restore-dialog [data-act=close]')
+const readsBefore=driveRequests
+await p.reload();await p.waitForSelector('.spread')
+await click('#rail [data-act=chat]')
+await p.waitForSelector('.roomlist small:text-is("From backup 122")')
+await click('[data-act="room:'+pal+'"]')
+await p.waitForSelector('#mdrive-122')
+assert.equal(await p.locator('.bubble').count(),102)
+assert.equal(readsBefore,driveRequests)
+console.log('Drive consent, missing backup, owner mismatch, latest 100 plus pins, repeated import and encrypted reload passed')
 await click('#rail [data-act=settings]');await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
 let wire,topic,phoneKey,closed=false,phoneOwner=uid,revision=0

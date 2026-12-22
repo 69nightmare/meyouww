@@ -88,7 +88,7 @@ export async function scan(stay,enter,dialog){
    const peer=queue[0].peer,rows=adapt(windowRows.rows)
    if(rows.length!==windowRows.rows.length){report.partial=true}
    else{
-    await saveRecent(owner,peer,rows)
+    await saveRecent(owner,peer,rows,{phone:true})
     if(ended)return
     if(rows.length){
      report.count+=rows.length;report.chats++
