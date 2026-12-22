@@ -15,6 +15,36 @@ import java.util.concurrent.atomic.AtomicInteger
 class MediaTest {
     @get:Rule val permissions:GrantPermissionRule = GrantPermissionRule.grant(
         Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO)
+    /** On a weak signal the first answer can vanish. Repeating the offer must still connect the call. */
+    @Test fun connectsWhenTheFirstAnswerIsLost() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withContext(Dispatchers.Main) {
+            val job=SupervisorJob()
+            val scope=CoroutineScope(job+Dispatchers.Main)
+            val frames=AtomicInteger()
+            val lost=AtomicInteger()
+            val media=CallMedia(context,Options(),{},{},{})
+            lateinit var a:PeerLink
+            lateinit var b:PeerLink
+            try {
+                media.resize(CameraTarget(Quality.Medium,30))
+                media.capture()
+                a=PeerLink(media.factory,emptyList(),true,media.audio,media.video,scope,{b.receive(it)},{},{},{},{},{})
+                b=PeerLink(media.factory,emptyList(),false,media.audio,media.video,scope,
+                    { if(it.str("kind")!="answer" || lost.getAndIncrement()>0) a.receive(it) },
+                    {},{ track->track.addSink { frame->if(frame.rotatedWidth>0)frames.incrementAndGet() } },{},{},{})
+                try {
+                    withTimeout(20000) { while(lost.get()==0) delay(50) }
+                    delay(1200)
+                    check(frames.get()==0)
+                    withTimeout(24000) {
+                        while(frames.get()<3) { a.restart();delay(1500) }
+                    }
+                    check(lost.get()>=2)
+                } finally { job.cancel();a.close();b.close() }
+            } finally { media.close() }
+        }
+    }
     @Test fun receivesCameraFramesAndReactionTwice() = runBlocking {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         repeat(2) {

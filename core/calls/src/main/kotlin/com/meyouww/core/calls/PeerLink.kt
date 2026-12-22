@@ -17,6 +17,10 @@ internal class PeerLink(
     private var remoteSet=false
     private var generation=0
     private var pendingOffer=false
+    private var repeats=0
+    private var voiceKbps=0
+    /** The generation our current local description belongs to. */
+    private var described=0
     private val queued=mutableListOf<Pair<Int,IceCandidate>>()
     private fun dispatch(block:()->Unit) {
         scope.launch(Dispatchers.Main) { if (!closed) runCatching(block).onFailure { failure() } }
@@ -26,6 +30,9 @@ internal class PeerLink(
         sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
         continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         bundlePolicy=PeerConnection.BundlePolicy.MAXBUNDLE
+        // Catch up after a stall instead of playing everything late.
+        audioJitterBufferFastAccelerate=true
+        audioJitterBufferMaxPackets=60
     }
 
     private val pc=checkNotNull(factory.createPeerConnection(config(servers),object:PeerConnection.Observer {
@@ -57,7 +64,6 @@ internal class PeerLink(
     }))
     private val sender:RtpSender
     private val voice:RtpSender
-    private var voiceTuned=false
     private val channel:DataChannel
     init {
         voice=pc.addTrack(audio,listOf("call"))
@@ -72,6 +78,8 @@ internal class PeerLink(
                 dispatch { message(text) }
             }
         })
+        // Start above WebRTC's cautious default. Never let an estimate collapse far enough to stop the picture.
+        pc.setBitrate(80_000,600_000,null)
         if(offers) offer(false)
     }
     fun send(text:String) {
@@ -86,12 +94,13 @@ internal class PeerLink(
     }
     private fun local()=observer(created={ s ->
         pc.setLocalDescription(observer(set={
+            described=generation
             emit(buildJsonObject { put("kind",s.type.canonicalForm());put("sdp",voiceSdp(s.description));put("gen",generation) })
         }),s)
     })
     private fun offer(restart:Boolean) {
-        if(pendingOffer) return
         pendingOffer=true
+        repeats=0
         generation++
         remoteSet=false
         pc.createOffer(local(),MediaConstraints().apply {
@@ -99,14 +108,24 @@ internal class PeerLink(
         })
     }
     fun restart() {
-        if(offers) offer(true) else emit(buildJsonObject { put("kind","restart") })
+        if(!offers) { emit(buildJsonObject { put("kind","restart") });return }
+        // The offer or its answer may have been lost on the way. Repeat it, with every candidate
+        // found since, before starting over. Waiting for an answer that never comes ends the call.
+        if(pendingOffer && described!=generation) return
+        if(pendingOffer && repeats++<2 && repeatLocal()) return
+        offer(true)
+    }
+    private fun repeatLocal():Boolean {
+        val s=pc.localDescription?:return false
+        emit(buildJsonObject { put("kind",s.type.canonicalForm());put("sdp",voiceSdp(s.description));put("gen",generation) })
+        return true
     }
     fun update(servers:List<PeerConnection.IceServer>) { pc.setConfiguration(config(servers)) }
     fun receive(data:JsonObject) {
         val gen=data.str("gen").toIntOrNull()?:0
         val kind=data.str("kind")
-        if(kind=="restart") { if(offers) offer(true); return }
-        if(gen<generation || gen>generation+1 || gen<1) return
+        if(kind=="restart") { if(offers) restart(); return }
+        if(gen<generation || gen<1 || gen>generation+MAX_SKIPPED) return
         val sdp=data.str("sdp")
         if(kind=="ice") {
             val candidate=IceCandidate(data.str("mid"),data.str("line").toIntOrNull()?:return,sdp)
@@ -114,12 +133,14 @@ internal class PeerLink(
             else if(queued.size<160) queued.add(gen to candidate)
             return
         }
+        // A repeated offer means our answer never arrived.
+        if(kind=="offer" && !offers && gen==generation) { if(remoteSet && described==gen) repeatLocal();return }
         if((kind=="offer" && !offers && gen>generation) || (kind=="answer" && offers && gen==generation && pendingOffer)) {
             generation=gen
             remoteSet=false
             pc.setRemoteDescription(observer(set={
                 remoteSet=true
-                voiceTuned=false
+                voiceKbps=0
                 pendingOffer=false
                 queued.filter { it.first==gen }.forEach { pc.addIceCandidate(it.second) }
                 queued.removeAll { it.first<=gen }
@@ -129,19 +150,21 @@ internal class PeerLink(
     }
     fun tune(target:CameraTarget,sharing:Boolean):Boolean {
         if(!remoteSet)return false
-        if(!voiceTuned) {
+        // On a very weak link 64 kbps of voice would leave nothing for the picture.
+        val speech=voiceBudget(target)
+        if(voiceKbps!=speech) {
             val params=voice.parameters
-            params.encodings.forEach { it.maxBitrateBps=64000;it.bitratePriority=2.0 }
-            voiceTuned=voice.setParameters(params)
+            params.encodings.forEach { it.maxBitrateBps=speech*1000;it.bitratePriority=2.0 }
+            if(voice.setParameters(params)) voiceKbps=speech
         }
         val p=sender.parameters
         p.degradationPreference=if(sharing) RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
             else RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
         p.encodings.forEach {
-            it.maxBitrateBps=target.kbps*1000
+            it.maxBitrateBps=ceiling(target)*1000
             it.maxFramerate=if(sharing)minOf(15,target.fps) else target.fps
         }
-        return sender.setParameters(p) && voiceTuned
+        return sender.setParameters(p) && voiceKbps==speech
     }
     fun sample(result:(LinkStats)->Unit) {
         pc.getStats { report ->
@@ -156,6 +179,7 @@ internal class PeerLink(
             val level=rows.filter { it.type=="inbound-rtp" }.maxOfOrNull {
                 (it.members["audioLevel"] as? Number)?.toDouble()?:0.0
             }?:0.0
+            val rtt=(pair["currentRoundTripTime"] as? Number)?.toDouble()?:0.0
             val bytes=listOf("bytesSent","bytesReceived").sumOf { (pair[it] as? Number)?.toLong()?:0L }
             fun stream(type:String,kind:String)=rows.firstOrNull { it.type==type && it.members["kind"]==kind }?.members
             val out=stream("outbound-rtp","video")
@@ -169,7 +193,7 @@ internal class PeerLink(
             val height=(out?.get("frameHeight") as? Number)?.toInt()
             val width=(out?.get("frameWidth") as? Number)?.toInt()
             val pixels=if(height!=null && width!=null) minOf(width,height) else null
-            dispatch { result(LinkStats(relay,bps,loss,level,bytes,sent,received,pixels,opus)) }
+            dispatch { result(LinkStats(relay,bps,loss,level,bytes,sent,received,pixels,opus,rtt)) }
         }
     }
     fun close() {
@@ -182,7 +206,9 @@ internal class PeerLink(
     }
 }
 internal data class LinkStats(val relay:Boolean,val bps:Double,val loss:Double,val audio:Double,val bytes:Long,
-    val sentFps:Int?,val receivedFps:Int?,val pixels:Int?,val opus:Boolean)
+    val sentFps:Int?,val receivedFps:Int?,val pixels:Int?,val opus:Boolean,val rtt:Double=0.0)
+// A peer that missed several offers may see the number jump.
+private const val MAX_SKIPPED=12
 
 // Advertise a receive ceiling, not a fixed rate. Keep the native Opus payload ID
 // and every unrelated codec parameter negotiated by this WebRTC build.

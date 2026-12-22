@@ -22,6 +22,12 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.38.1: calls on a weak signal, and web fixes (22 Dec)
+
+- Calls repair lost connection messages, lower quality before delay builds up, and connect sooner on Android and the web.
+- Web calls show their camera on Android. One sign-in serves every tab. The web uses the app's icon.
+- Older drawings copied as text are hidden and filled in by a Drive restore. QR linking carries drawings from v0.38.1.
+
 ## Web redesign and phone parity (22 Dec)
 
 - New web look from the Meyouww Web UI kit on every screen, with four colour palettes, a sticker page and a calmer motion option.

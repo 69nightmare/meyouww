@@ -1,10 +1,19 @@
-# Meyouww calls · v0.36.2 (56)
+# Meyouww calls · v0.38.1 (60)
+
+## Weak signal and delay in v0.38.1
+
+- **Repair:** a lost offer or answer is repeated twice with every candidate found since, then replaced. Earlier builds waited for the lost answer and ended the call after about 30 seconds. Both sides now try for about 55 seconds, inside the server's 65-second seat.
+- **Delay:** quality also drops on a slow round trip, 360p above 0.7 s and 240p above 1.2 s. Ceilings sit above the current tier so a recovered link can climb out. Voice uses 24 to 32 kbps on the lowest tier.
+- **Setup:** links start with STUN after at most 0.7 s and add the relay when it arrives.
+- **Web:** `web/calls.mjs` and `web/callpolicy.mjs` follow the same rules and open the same data channel (ID 42), which Android needs before it shows a camera. Relay access from the website needs the `call-gateway` function deployed with its CORS headers.
+
+`scripts/test_web_calls.mjs` runs a real call between two browsers. With `NET=1` it also drops 18% of packets and cuts the connection for nine seconds. Physical phones on mobile data still need testing.
 
 ## Installation
 
-All participants need v0.36.1 or later. Back up important chats and attachments before updating. Leave the original app installed. Download the [signed APK](https://github.com/69nightmare/meyouww/releases/download/v0.36.2/meyouww-v0.36.2.apk) and check its SHA-256 against the checksum on the release page. Android 9 or later should offer **Update** for the original package. Stop if it offers **Install** or reports a signature conflict. Open the original conversations, verify local messages and media, and test Google login on a spare test account before signing out of any primary device. Android 9–12 need particular attention with signing-key rotation.
+All participants need v0.36.1 or later. Back up important chats and attachments before updating. Leave the original app installed. Download the [signed APK](https://github.com/69nightmare/meyouww/releases/download/v0.38.1/meyouww-v0.38.1.apk) and check its SHA-256 against the checksum on the release page. Android 9 or later should offer **Update** for the original package. Stop if it offers **Install** or reports a signature conflict. Open the original conversations, verify local messages and media, and test Google login on a spare test account before signing out of any primary device. Android 9–12 need particular attention with signing-key rotation.
 
-The package remains `com.meyouww.app`. v0.34.0 was a different package. Nothing merges or deletes that installation. This release uses the existing protected signing identity and v0.35 rotation proof. A future build must use a version code above 56. Preserve the existing keystore and public lineage.
+The package remains `com.meyouww.app`. v0.34.0 was a different package. Nothing merges or deletes that installation. This release uses the existing protected signing identity and v0.35 rotation proof. A future build must use a version code above 60. Preserve the existing keystore and public lineage.
 
 ## Incoming calls and weak networks in v0.36.2
 

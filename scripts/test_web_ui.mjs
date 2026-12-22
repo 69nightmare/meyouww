@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
 try{
-const p=await browser.newPage({timezoneId:'UTC'})
+const p=await (await browser.newContext({timezoneId:'UTC'})).newPage()
 const errors=[]
 const uid='11111111-1111-4111-8111-111111111111'
 const me={id:uid,display_name:'Sample',username:'sample',is_adult:true}
@@ -197,8 +197,16 @@ await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
 await click('#google:text-is("Continue with Google")')
 await p.waitForSelector('.morning')
-assert.equal(await p.evaluate(()=>localStorage.getItem('mw-web-1')),null)
-assert.ok(await p.evaluate(()=>!!sessionStorage.getItem('mw-web-1')))
+assert.equal(await p.evaluate(()=>localStorage.getItem('mw-brief')),'1')
+// A second tab is signed in too, and signing out there would reach this one.
+const second=await p.context().newPage()
+await second.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:''}))
+await second.route('https://*.supabase.co/**',r=>{const n=new URL(r.request().url()).pathname.split('/').pop();return r.fulfill({json:n==='profiles'?[{...me,is_adult:true,username:'sample'}]:n==='web_timezone'?'UTC':[],headers:{'Access-Control-Allow-Origin':'*'}})})
+await second.goto('http://127.0.0.1:4173/');await second.waitForSelector('.morning')
+// Closing the browser drops the cookie. The next visit starts signed out.
+const jar=await p.context().cookies();assert.ok(jar.some(c=>c.name==='mw_open'&&c.expires===-1&&c.sameSite==='Strict'))
+await second.close()
+console.log('One sign-in serves every tab')
 console.log('Sign-out and tab-only Google credential flow passed with fixtures')
 await p.waitForSelector('.restore-dialog')
 await fit('Drive restore')
@@ -249,6 +257,25 @@ const rollback=await p.evaluate(async({uid,pal})=>{
 },{uid,pal})
 assert.deepEqual(rollback,[true,'drive-122','drive-122'])
 console.log('Interrupted restore retained the previous history and preview')
+// Chats copied before drawings travelled with them only say "Drew on the chat". The phone never shows that as a message.
+const jay=friends[1].id
+await p.evaluate(async({uid,jay})=>{
+ const {saveRecent}=await import('/transfer.mjs'),at=n=>new Date(Date.now()-n*60000).toISOString(),row=(id,n,text)=>({id,by:jay,at:at(n),archive:true,votes:{},reactions:{},content:{text}})
+ await saveRecent(uid,jay,[row('hello-1',9,'Look at this'),row('ink-1',8,'Drew on the chat'),row('ink-2',7,'Placed a sticker on the chat'),row('hello-2',6,'Cute!')],{phone:true})
+},{uid,jay})
+await click('#rail [data-act=chat]');await click('[data-act="room:'+jay+'"]')
+await p.waitForSelector('.ink-note:has-text("2 older drawings are")')
+assert.equal(await p.locator('.bubble').count(),2)
+const filled=await p.evaluate(async({uid,jay})=>{
+ const {restoreRecent}=await import('/transfer.mjs')
+ const old={id:'ink-1',by:jay,at:new Date(Date.now()-480000).toISOString(),archive:true,votes:{},reactions:{},content:{drawing:{marks:[{points:[{x:60,y:500},{x:300,y:500}],anchor:'m:hello-1',offset:20,rowY:500,aspect:2000,color:-4312468,width:5}]}}}
+ return (await restoreRecent(uid,new Map([[jay,[old]]]),Date.now()-86400000,new AbortController().signal,()=>true)).count
+},{uid,jay})
+assert.equal(filled,1)
+await click('[data-act="room:'+uid+'"]');await click('[data-act="room:'+jay+'"]')
+await p.waitForSelector('.ink-note:has-text("1 older drawing is")');await p.waitForSelector('.line.inked:has-text("Look at this")')
+assert.equal(await p.locator('.bubble').count(),2)
+console.log('Older drawings are filled in from a backup instead of shown as text')
 // A friend's messages from the shared store: a text, and a drawing made on a phone over that text.
 const fromFriend=async(id,content)=>{
  const payload=await p.evaluate(async([content,id,by,target])=>(await import('/boxes.mjs')).seal(content,id,by,[target]),[content,id,pal,{device:identity.device,pub:identity.pub}])

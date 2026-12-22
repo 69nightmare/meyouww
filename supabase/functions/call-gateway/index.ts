@@ -2,8 +2,23 @@ import { adminClient, json, readJson, verifiedUserId } from "../_shared/supabase
 import { sendDataMessage } from "../_shared/fcm.ts";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const deny = () => json({error:"unavailable"},403);
+// Calls on the web need the same short-lived relay access as phones.
+const site = "https://meyouww.vercel.app";
+const web = {
+  "Access-Control-Allow-Origin": site,
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Cache-Control": "no-store",
+  "Vary": "Origin",
+};
+function answerWith(body: unknown, status = 200) {
+  const r = json(body, status);
+  for (const [k, v] of Object.entries(web)) r.headers.set(k, v);
+  return r;
+}
+const deny = () => answerWith({error:"unavailable"},403);
 Deno.serve(async req => {
+  if (req.method === "OPTIONS") return new Response(null, {status: req.headers.get("origin") === site ? 204 : 403, headers: web});
   try {
     if (req.method !== "POST") return deny();
     const input = await readJson(req,1024);
@@ -18,8 +33,8 @@ Deno.serve(async req => {
           (input.event !== "invite" && input.event !== "stop")) return deny();
       const {data: devices,error} = await db.from("devices").select("id")
         .eq("user_id",input.recipient).is("revoked_at",null);
-      if (error) return json({error:"devices"},503);
-      if (!devices?.length) return json({sent:0});
+      if (error) return answerWith({error:"devices"},503);
+      if (!devices?.length) return answerWith({sent:0});
       const {data: tokens} = await db.from("push_tokens").select("device_id,token")
         .in("device_id",devices.map((d:{id:string})=>d.id));
       let sent = 0;
@@ -30,7 +45,7 @@ Deno.serve(async req => {
         else if (r.unregistered) await db.from("push_tokens").delete()
           .eq("device_id",row.device_id).eq("token",row.token);
       }
-      return json({sent});
+      return answerWith({sent});
     }
     // Use the caller JWT, never the admin client, for authorization and rate limiting.
     if (!await verifiedUserId(req)) return deny();
@@ -41,14 +56,14 @@ Deno.serve(async req => {
     });
     if (!gate.ok || (await gate.json()).state!=="ok") return deny();
     const key = Deno.env.get("TURN_KEY_ID"), secret = Deno.env.get("TURN_KEY_API_TOKEN");
-    if (!key || !secret || Deno.env.get("TURN_ENABLED") !== "true") return json({iceServers:[]});
+    if (!key || !secret || Deno.env.get("TURN_ENABLED") !== "true") return answerWith({iceServers:[]});
     const answer = await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/"+encodeURIComponent(key)+"/credentials/generate-ice-servers",{
       method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},
       body:JSON.stringify({ttl:3600}),signal:AbortSignal.timeout(4500)
     });
-    if (!answer.ok) return json({error:"relay"},503);
+    if (!answer.ok) return answerWith({error:"relay"},503);
     const {iceServers} = await answer.json();
-    if (!Array.isArray(iceServers)) return json({error:"relay"},503);
-    return Response.json({iceServers},{headers:{"Cache-Control":"no-store"}});
-  } catch { return json({error:"unavailable"},503); }
+    if (!Array.isArray(iceServers)) return answerWith({error:"relay"},503);
+    return answerWith({iceServers});
+  } catch { return answerWith({error:"unavailable"},503); }
 });

@@ -195,6 +195,10 @@ class WebLink @Inject constructor(
                                         .put("at", row.sentAt).put("saved", row.saved).put("starred", row.starred)
                                         .put("kind", row.kind).put("text", row.text.orEmpty().take(4000))
                                         .put("sticker", row.sticker.orEmpty().take(80))
+                                        .apply {
+                                            val ink = ChatDrawing.decode(row.ink)?.encode()
+                                            if (ink != null && ink.length <= MAX_INK) put("drawing", JSONObject(ink))
+                                        }
                                 }, rows.map { it.id })
                                 check(conv.id == id)
                             }
@@ -286,6 +290,10 @@ class WebLink @Inject constructor(
     }
 }
 
+/** A drawing larger than this would not fit in one relay frame. A Drive restore still brings it. */
+private const val MAX_INK = 36_000
+private const val MAX_FRAME = 40_000
+
 private fun packet(type: String) = JSONObject().put("type", type)
 
 /** Realtime v1 broadcast, with ordering and authentication above the transport. */
@@ -317,10 +325,22 @@ private class WebPipe(private val socket: WebSocket, private val pair: WebPairin
 
     // Stream only changed rows. The ordered ID list evicts anything no longer in the window.
     suspend fun batch(type: String, id: String, rows: List<JSONObject>, order: List<String>? = null) {
-        for (chunk in rows.chunked(8)) {
-            send(packet(type).put("id", id).put("rows", JSONArray(chunk)))
+        val part = mutableListOf<JSONObject>()
+        var size = 0
+        suspend fun flush() {
+            if (part.isEmpty()) return
+            send(packet(type).put("id", id).put("rows", JSONArray(part)))
+            part.clear()
+            size = 0
             if (rows.size > 80) delay(20)
         }
+        for (row in rows) {
+            val length = row.toString().length
+            if (part.size == 8 || size + length > MAX_FRAME) flush()
+            part += row
+            size += length
+        }
+        flush()
         if (order != null) for (ids in order.chunked(500)) {
             send(packet(type).put("id", id).put("order", JSONArray(ids)))
         }

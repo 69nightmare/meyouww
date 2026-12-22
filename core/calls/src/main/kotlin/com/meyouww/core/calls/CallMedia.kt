@@ -33,6 +33,7 @@ internal class CallMedia(private val app:Context, private val options:Options,
     private var captureFps=0
     private var sharing=false
     private var size=0 to 0
+    private var cooling=false
     private var closed=false
     val factory:PeerConnectionFactory
     private val mic:AudioSource
@@ -103,6 +104,8 @@ internal class CallMedia(private val app:Context, private val options:Options,
             }))
         }
         capturer=next
+        size=0 to 0
+        captureFps=0
         helper=SurfaceTextureHelper.create("CallCapture",egl.eglBaseContext)
         next.initialize(checkNotNull(helper),app,source.capturerObserver)
         size=bounds()
@@ -133,6 +136,8 @@ internal class CallMedia(private val app:Context, private val options:Options,
             override fun onCameraSwitchDone(front:Boolean) { handler.post { if(!closed && cameraId==previous) {
                 selectFormats(cameras,id)
                 facing(front)
+                size=0 to 0
+                captureFps=0
                 resize(target)
             } } }
             override fun onCameraSwitchError(s:String) { handler.post { if(!closed) lostCamera() } }
@@ -148,6 +153,8 @@ internal class CallMedia(private val app:Context, private val options:Options,
         // Keep the same camera session across weak network tiers.
         if(!sharing) {
             val native=maxOf(Quality.Medium,quality)
+            // Reopening the camera at each step down freezes the picture. Only do it to cool a hot phone.
+            if(!cooling && size.first>native.width && size.second>native.height) return size
             return native.width to native.height
         }
         val d=app.resources.displayMetrics
@@ -159,10 +166,11 @@ internal class CallMedia(private val app:Context, private val options:Options,
         if(sharing) source.adaptOutputFormat(size.first,size.second,captureFps)
         else source.adaptOutputFormat(quality.width,quality.height,minOf(captureFps,target.fps))
     }
-    fun resize(next:CameraTarget) {
+    fun resize(next:CameraTarget,hot:Boolean=false) {
         target=next
+        cooling=hot
         val dimensions=bounds()
-        val rate=fps()
+        val rate=if(sharing || cooling) fps() else maxOf(fps(),captureFps)
         if(capturer!=null && (size!=dimensions || captureFps!=rate)) {
             size=dimensions
             captureFps=rate

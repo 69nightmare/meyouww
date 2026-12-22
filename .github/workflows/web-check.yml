@@ -1,7 +1,7 @@
 name: Web app checks
 on:
   push:
-    branches: ['codex/web-studio', 'codex/one-platform', release]
+    branches: ['codex/web-studio', 'codex/one-platform', 'claude/zen-noether-xv7bcu', release]
     paths: ['web/**','scripts/test_web*','scripts/web_fixture.mjs','.github/workflows/web-check.yml']
   workflow_dispatch:
 permissions:
@@ -25,4 +25,5 @@ jobs:
           python3 -m http.server 4173 --bind 127.0.0.1 -d web >/dev/null 2>&1 &
           node scripts/test_web_ui.mjs & main=$!
           node scripts/test_web_screens.mjs
+          sudo -E env "PATH=$PATH" NET=1 node scripts/test_web_calls.mjs
           wait $main

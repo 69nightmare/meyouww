@@ -1,7 +1,7 @@
 import {me,rpc} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity,burst} from './ui.mjs'
 import {seal,openBox} from './boxes.mjs'
-import {recent,recentPreviews,combine,saveRecent} from './transfer.mjs'
+import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch} from './ink.mjs'
 import {anchored} from './marks.mjs'
 import {startCall} from './calls.mjs'
@@ -111,7 +111,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const drawn=rows.filter(r=>anchored(r.content.drawing))
   const art=rows.filter(r=>!anchored(r.content.drawing)&&r.content.art&&/^data:image\/png;base64,/.test(r.content.art))
   const flat=r=>r.content.art||r.content.drawing
-  const base=rows.filter(r=>!anchored(r.content.drawing)&&(!r.content.art||!rows.some(t=>t.id===r.content.anchor&&!flat(t))))
+  const labels=rows.filter(inkLabel).length
+  const base=rows.filter(r=>!inkLabel(r)&&!anchored(r.content.drawing)&&(!r.content.art||!rows.some(t=>t.id===r.content.anchor&&!flat(t))))
   // Ink over an earlier drawing belongs to the message under both.
   const roots=new Map(drawn.map(r=>['m:'+r.id,r.content.drawing.marks[0].anchor]))
   const root=key=>{const seen=new Set();while(roots.has(key)&&!seen.has(key)){seen.add(key);key=roots.get(key)}return seen.has(key)?'e2ee':key}
@@ -145,6 +146,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    const el=tail.querySelector('.bubble')
    if(el)el.animate([{opacity:0,transform:'translateY(12px) scale(.94)'},{opacity:1,transform:'none'}],{duration:310,easing:'cubic-bezier(.15,.84,.33,1.25)'})
   }
+  if(labels)timeline.insertAdjacentHTML('afterbegin','<div class="ink-note"><span>'+(labels===1?'1 older drawing is':labels+' older drawings are')+' still on your phone.</span>'+btn('restore','Bring back from Drive','plain')+'</div>')
   const loose=inked.filter(d=>d.marks[0].anchor==null||d.marks[0].anchor==='e2ee'||d.marks[0].anchor.startsWith('w:')).map(d=>d.row)
   if(loose.length)timeline.insertAdjacentHTML('afterbegin','<div class="artlinks loose">'+loose.map(t=>btn('actions:'+t.id,esc(who(t.by))+' · Drawing','plain')).join('')+'</div>')
   preview(peer,rows.at(-1))

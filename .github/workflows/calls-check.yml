@@ -1,7 +1,8 @@
 name: Calls validation
 on:
   push:
-    branches: [codex/calls-0362]
+    branches: ['claude/zen-noether-xv7bcu']
+    paths: ['core/calls/**','app/build.gradle.kts','.github/workflows/calls-check.yml']
 permissions:
   contents: read
 concurrency:
@@ -46,7 +47,8 @@ jobs:
       - name: Check candidate version
         run: |
           version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
-          [[ "$GITHUB_REF_NAME" == codex/calls-0362 && "$version" == 0.36.2 ]]
+          [[ "$version" =~ ^0\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -65,7 +67,7 @@ jobs:
           toolsdir=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
           badging=$("$toolsdir" dump badging "$apk")
           [[ "$badging" == *"package: name='com.meyouww.app'"* ]]
-          [[ "$badging" == *"versionName='0.36.2'"* ]]
+          [[ "$badging" == *"versionName='$VERSION'"* ]]
           [[ "$badging" == *"sdkVersion:'28'"* ]] || grep -Eq "minSdkVersion:'?28'?" <<< "$badging"
           [[ "$badging" != *application-debuggable* ]]
           # Android requires permission continuity to re-declare AndroidX's existing

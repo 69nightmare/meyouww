@@ -23,6 +23,12 @@ def ids(chat):
     assert not {'attachment', 'extra', 'receipts'}.intersection(col[0] for col in rows.description)
     return [int(row[0]) for row in rows]
 
+def ink(chat):
+    return {row[0]: row[-1] for row in db.execute(query, {'conversationId': chat}) if row[-1] is not None}
+
+assert ink('a') == {}
+db.execute("UPDATE messages SET kind='chat_art' WHERE id='246'")
+assert ink('a') == {'246': 'secret'}
 assert ids('a') == [1, 2, 3] + list(range(149, 247)) + [249, 20]
 assert ids('b') == [247] and ids('empty') == []
 db.execute("UPDATE messages SET starred=0,saved=0 WHERE id IN ('1','2','3')")

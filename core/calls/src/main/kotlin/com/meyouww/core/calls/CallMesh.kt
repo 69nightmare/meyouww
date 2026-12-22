@@ -71,13 +71,15 @@ internal class CallMesh(
     private fun recover(id:String) {
         if(id in retries)return
         waiting[id]=elapsedRealtime()
+        // The other phone may already have sent its side of the repair. Read it now.
+        wake.trySend(Unit)
         retries[id]=scope.launch {
-            for(delayMs in listOf(1800L,3600L,7200L,12500L)) {
+            for(delayMs in retryDelays) {
                 delay(delayMs)
                 links[id]?.restart()
                 wake.trySend(Unit)
             }
-            delay(4900)
+            delay(4000)
             if(members.values.none { it.live }) ended("failed")
             else change { it.copy(note="A participant could not reconnect") }
             retries.remove(id)
@@ -104,10 +106,13 @@ internal class CallMesh(
     }
     private fun adjust() {
         val stats=members.values.mapNotNull { it.stats }
-        val bps=stats.map { it.bps }.filter { it>0 }.minOrNull()?:0.0
+        // The first estimate is only WebRTC's opening guess. Judging it would start every call blurry.
+        val warm=ui().since>0 && elapsedRealtime()-ui().since>5000
+        val bps=if(warm) stats.map { it.bps }.filter { it>0 }.minOrNull()?:0.0 else 0.0
         val loss=stats.maxOfOrNull { it.loss }?:0.0
+        val rtt=stats.maxOfOrNull { it.rtt }?:0.0
         val hot=Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>=PowerManager.THERMAL_STATUS_MODERATE
-        val q=chooseQuality(ui().options.quality,links.size,bps,loss,hot)
+        val q=chooseQuality(ui().options.quality,links.size,bps,loss,hot,rtt)
         val desired=cameraTarget(q,media.fastFormats,ui().options.enabled("smooth") && ui().camera && !ui().sharing,
             links.size,bps,loss,hot,lastTarget)
         // Degrade immediately. Wait for sustained recovery before increasing load.
@@ -116,16 +121,28 @@ internal class CallMesh(
             goodSamples=0
             if(desired!=lastTarget) {
                 lastTarget=desired
-                media.resize(desired)
+                media.resize(desired,hot)
             }
         }
         // Only explicit camera/share controls change the remote video flag.
         links.values.forEach { it.tune(lastTarget,ui().sharing) }
-        change { it.copy(quality=lastTarget.quality,poor=loss>0.07||bps in 1.0..440000.0) }
+        change { it.copy(quality=lastTarget.quality,poor=loss>0.07||rtt>0.7||bps in 1.0..440000.0) }
     }
     suspend fun run(initial:JsonObject) {
-        servers=repo.servers(room)
+        // Try a direct connection straight away. The relay lookup can take seconds on a slow network.
+        val lookup=scope.async { repo.servers(room) }
+        servers=withTimeoutOrNull(700) { lookup.await() }?:repo.direct
         change { it.copy(relayReady=servers.size>1) }
+        if(servers.size<=1) scope.launch {
+            val full=lookup.await()
+            if(full.size<=1)return@launch
+            servers=full
+            change { it.copy(relayReady=true) }
+            links.toMap().forEach { (id,link)->
+                link.update(full)
+                if(members[id]?.live!=true) link.restart()
+            }
+        }
         network.registerDefaultNetworkCallback(callback)
         scope.launch {
             while(isActive) {
@@ -163,10 +180,11 @@ internal class CallMesh(
                 }
             }
             publish()
-            val interval=when { links.isEmpty()||members.values.any { !it.live }->650L
+            val interval=when { links.isEmpty()||members.values.any { !it.live }->350L
                 ui().group && elapsedRealtime()-ui().since<48000->1800L
-                ui().group->6000L
-                else->14000L }
+                ui().group->5000L
+                // Close enough together to answer a repair offer before the picture is gone for long.
+                else->2500L }
             withTimeoutOrNull(interval) { wake.receive() }
             var pause=600L
             while(true) {
@@ -175,7 +193,7 @@ internal class CallMesh(
                 if(next!=null) { reply=next;lastSync=elapsedRealtime();break }
                 currentCoroutineContext().ensureActive()
                 change { it.copy(status="Reconnecting…") }
-                if(elapsedRealtime()-lastSync>35000) { ended("failed");return }
+                if(elapsedRealtime()-lastSync>OFFLINE_LIMIT) { ended("failed");return }
                 delay(pause)
                 pause=minOf(5000,pause*2)
             }

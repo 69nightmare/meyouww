@@ -130,7 +130,7 @@ function offerRestore(){
  localStorage.setItem(offered,'1')
 }
 export function start(report,googleLogin=false){
- rail.innerHTML='<a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a>'+
+ rail.innerHTML='<a href="/" class="brand"><img src="assets/app_icon.webp" alt="">meyouww</a>'+
   '<nav aria-label="Main">'+Object.keys(tabs).filter(t=>t!=='settings').map(navItem).join('')+btn('menu',icon('more')+'<span>More</span>')+'</nav>'+
   '<button type="button" data-act="settings" class="account" aria-label="Profile" title="Profile">'+person(me)+icon('next')+'</button>'
  handle(rail,a=>{

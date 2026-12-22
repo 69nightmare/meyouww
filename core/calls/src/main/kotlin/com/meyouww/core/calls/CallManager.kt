@@ -49,6 +49,8 @@ class CallManager @Inject internal constructor(
     private var resumeCamera=false
     private var answered=false
     private var busy=false
+    private var cameraFaults=0
+    private var cameraFaultAt=0L
     private fun change(block:(CallUi)->CallUi) { ui.update(block) }
     internal fun note(message:String)=change { it.copy(note=message) }
     private fun session(block:suspend CoroutineScope.()->Unit) {
@@ -89,7 +91,7 @@ class CallManager @Inject internal constructor(
                     mesh?.flags()
                 }
             }).also { it.start(now.options.enabled("speaker",now.video)) }
-            media=CallMedia(app,now.options,{ camera(false);note("Camera unavailable. Close other camera apps and retry.") },
+            media=CallMedia(app,now.options,::cameraLost,
                 ::stopShare,{ front->change { it.copy(front=front) } })
             change { it.copy(preview=media?.preview) }
             media?.mute(now.muted||now.interrupted)
@@ -98,14 +100,19 @@ class CallManager @Inject internal constructor(
             var reply=if(answered) repo.rpc("accept",id)
                 else repo.rpc("start",id,now.peer,buildJsonObject { put("video",now.video);put("group",now.group) })
             var nextTone=0L
+            var lastReply=elapsedRealtime()
             while(reply.state=="calling"||reply.state=="ringing") {
                 change { it.copy(status=if(reply.state=="ringing") "Ringing…" else "Calling…") }
                 if(reply.state=="ringing" && elapsedRealtime()>=nextTone) {
                     runCatching { audio?.ringback() }
                     nextTone=elapsedRealtime()+4200
                 }
-                delay(1000)
-                reply=repo.rpc("poll",id)
+                delay(600)
+                // One slow answer on a weak signal must not cancel a ringing call.
+                val next=runCatching { repo.rpc("poll",id) }.getOrNull()
+                currentCoroutineContext().ensureActive()
+                if(next!=null) { reply=next;lastReply=elapsedRealtime() }
+                else if(elapsedRealtime()-lastReply>OFFLINE_LIMIT) error("offline")
             }
             audio?.quiet()
             if(reply.state!="accepted") { finish(reply.state);return@session }
@@ -244,6 +251,19 @@ class CallManager @Inject internal constructor(
         }
         mesh?.flags()
         refresh()
+    }
+    /** A stalled encoder or another app can interrupt the camera for a moment. Reopen it before giving up. */
+    private fun cameraLost() {
+        val id=now.id
+        if(!now.active || !now.camera || now.sharing)return
+        if(elapsedRealtime()-cameraFaultAt>30000) cameraFaults=0
+        cameraFaultAt=elapsedRealtime()
+        val giveUp={ camera(false);note("Camera unavailable. Close other camera apps and retry.") }
+        if(++cameraFaults>3) { giveUp();return }
+        scope.launch {
+            delay(500L*cameraFaults)
+            if(now.id==id && now.active && now.camera && !now.sharing) runCatching { media?.capture() }.onFailure { giveUp() }
+        }
     }
     internal fun share(result:Intent) {
         if(now.since==0L||!now.video||now.sharing)return

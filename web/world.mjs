@@ -5,7 +5,7 @@ const box=$('#auth'), landing=$('#landing')
 let stay=false,googleLogin=false
 const stayInput=()=>toggle('stay','Stay signed in',stay)
 function welcome(){
- box.innerHTML='<div class="hello"><img src="logo.svg" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
+ box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
   '<div id="google"><small>Connecting to Google…</small></div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
   stayInput()+'<button class="primary">Email me a code '+icon('next')+'</button></form>'+

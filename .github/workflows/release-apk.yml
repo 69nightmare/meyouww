@@ -197,7 +197,24 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.38.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.38.1 ]]; then
+          cat > notes.md <<'NOTES'
+          ### Video calls on a weak signal
+
+          - Calls repair themselves when the signal drops. The app repeats lost connection messages and keeps trying for about a minute. The last picture stays on screen meanwhile.
+          - Video lowers its quality sooner on a slow connection, so sound and picture arrive with less delay, then climbs back when the signal improves.
+          - Calls connect without waiting for the relay lookup. A camera that stalls is reopened before the call gives up on it.
+          - See the camera of someone calling from [Meyouww on the web](https://meyouww.vercel.app/).
+          - Linking a browser by QR now copies drawings, not just a label.
+
+          Update both phones for the best result. A very weak signal can still freeze video.
+
+          Back up your chats and install **meyouww-v0.38.1.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Calling guide](https://github.com/69nightmare/meyouww/blob/v0.38.1/docs/CALLS.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.38.1/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.38.0 ]]; then
           cat > notes.md <<'NOTES'
           ### One Meyouww account on Android and web
 

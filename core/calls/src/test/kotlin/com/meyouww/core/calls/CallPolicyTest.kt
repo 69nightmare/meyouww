@@ -29,6 +29,24 @@ class CallPolicyTest {
             assertTrue(t.fps in 1..10)
         }
     }
+    @Test fun lateReplyLowersThePictureBeforeItFreezes() {
+        assertEquals(Quality.Low,chooseQuality("Auto",1,5000000.0,0.0,false,0.8))
+        assertEquals(Quality.Saver,chooseQuality("Auto",1,5000000.0,0.0,false,1.5))
+        assertEquals(Quality.HD,chooseQuality("Auto",1,5000000.0,0.0,false,0.3))
+    }
+    @Test fun aWeakTierCanClimbOut() {
+        // WebRTC probes to about twice the ceiling. Each step must reach the next one's threshold.
+        val steps=listOf(CameraTarget(Quality.Saver,8) to 190000,CameraTarget(Quality.Saver,15) to 440000,
+            CameraTarget(Quality.Low,15) to 710000,CameraTarget(Quality.Medium,30) to 1450000)
+        for((tier,needed) in steps) assertTrue("$tier",ceiling(tier)*1000*2>needed)
+        assertEquals(24,voiceBudget(CameraTarget(Quality.Saver,8)))
+        assertEquals(64,voiceBudget(CameraTarget(Quality.Medium,30)))
+    }
+    @Test fun keepsTryingWithinTheServersPatience() {
+        assertTrue(retryDelays.sum() in 40000..60000)
+        assertTrue(retryDelays.first()<1500)
+        assertTrue(OFFLINE_LIMIT<65000)
+    }
     @Test fun noHourWrap() { assertEquals("26:05:06",duration(93906)) }
     @Test fun prefersRealSixtyWithNetworkHeadroom() {
         val both=setOf(Quality.HD,Quality.Balanced)

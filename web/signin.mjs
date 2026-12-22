@@ -2,6 +2,7 @@ import {connect,ChatWindow} from './link.mjs'
 import {claimPhone,hex,me} from './api.mjs'
 import {$,btn,ib,handle,esc,toggle} from './ui.mjs'
 import {adapt,saveRecent} from './transfer.mjs'
+import {anchored} from './marks.mjs'
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 export async function scan(stay,enter,dialog){
  const slot=dialog||$('#auth'),sync=!!me.id
@@ -85,7 +86,7 @@ export async function scan(stay,enter,dialog){
    if(e.end){total=queue.length;await next()}
   }
   if(e.type==='messages'&&approved&&queue[0]?.id===e.id&&windowRows.accept(e)){
-   const peer=queue[0].peer,rows=adapt(windowRows.rows)
+   const peer=queue[0].peer,rows=adapt(windowRows.rows.map(r=>anchored(r.drawing)?r:{...r,drawing:undefined}))
    if(rows.length!==windowRows.rows.length){report.partial=true}
    else{
     await saveRecent(owner,peer,rows,{phone:true})

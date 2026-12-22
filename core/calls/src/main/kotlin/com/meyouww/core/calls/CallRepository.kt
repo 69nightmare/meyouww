@@ -46,8 +46,8 @@ internal class CallRepository @Inject constructor(private val backend: SupabaseP
         error("Signal unavailable")
     }
 
+    val direct by lazy { listOf(PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()) }
     suspend fun servers(id:String):List<PeerConnection.IceServer> {
-        val stun = PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
         val relay = runCatching {
             withTimeout(6000) {
                 val response = backend.client().functions.invoke("call-gateway",body=buildJsonObject { put("id",id) })
@@ -61,7 +61,7 @@ internal class CallRepository @Inject constructor(private val backend: SupabaseP
                 }
             }
         }.getOrDefault(emptyList())
-        return listOf(stun)+relay
+        return direct+relay
     }
 }
 
@@ -79,11 +79,11 @@ internal data class Options(val prefs:Preferences=emptyPreferences()) {
 internal fun Context.options()=callStore.data.map { Options(it) }
 internal fun duration(seconds:Long) = "%02d:%02d:%02d".format(seconds/3600,seconds/60%60,seconds%60)
 
-internal fun chooseQuality(setting:String, peers:Int, bps:Double, loss:Double, hot:Boolean):Quality {
+internal fun chooseQuality(setting:String, peers:Int, bps:Double, loss:Double, hot:Boolean, rtt:Double=0.0):Quality {
     val limit=Quality.entries.find { it.label==setting }?:Quality.HD
     val adaptive=when {
-        hot || loss>0.12 || peers>=5 || bps in 1.0..440000.0 -> Quality.Saver
-        loss>0.07 || peers>=3 || bps in 1.0..710000.0 -> Quality.Low
+        hot || loss>0.12 || rtt>1.2 || peers>=5 || bps in 1.0..440000.0 -> Quality.Saver
+        loss>0.07 || rtt>0.7 || peers>=3 || bps in 1.0..710000.0 -> Quality.Low
         loss>0.04 || peers>=2 || bps in 1.0..1450000.0 -> Quality.Medium
         bps>3500000 && loss<0.01 -> Quality.HD
         else -> Quality.Balanced
@@ -101,6 +101,13 @@ internal data class CameraTarget(val quality:Quality,val fps:Int) {
         else -> 3200
     }
 }
+// WebRTC only looks for spare capacity up to about twice what it may send. A ceiling at the current
+// tier would keep a recovered link looking weak, so leave the lowest tiers room to climb out.
+internal fun ceiling(t:CameraTarget)=if(t.quality<=Quality.Low) t.kbps*2 else t.kbps*5/4
+internal fun voiceBudget(t:CameraTarget)=if(t.quality==Quality.Saver && t.fps<=10) 24 else if(t.quality==Quality.Saver) 32 else 64
+// Seconds of patience match the 65-second seat the server keeps for a silent phone.
+internal val retryDelays=listOf(1200L,2500L,4000L,6000L,8000L,8000L,8000L,8000L)
+internal const val OFFLINE_LIMIT=55000L
 internal fun cameraTarget(q:Quality, fast:Set<Quality>, smooth:Boolean, peers:Int, bps:Double,
                           loss:Double, hot:Boolean, previous:CameraTarget):CameraTarget {
     if(q==Quality.Saver && (loss>0.28 || bps in 1.0..190000.0)) return CameraTarget(q,8)

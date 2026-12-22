@@ -78,8 +78,18 @@ export function restoreRecent(owner,history,createdAt,signal,valid){
    const meta=await metadata(key,old,path)
    const local=old?await unseal(key,old,path):[]
    // Never roll back a newer phone import or replace a user's pins with an older copy.
-   if(old&&(meta.asOf>=createdAt||local.some(m=>Date.parse(m.at)>createdAt))){
-    report.skipped++;continue
+   const stale=old&&(meta.asOf>=createdAt||local.some(m=>Date.parse(m.at)>createdAt))
+   if(stale){
+    // Even then, a backup can fill in drawings and photos that were only labels here.
+    const full=new Map(rows.filter(m=>!thin(m)).map(m=>[m.id,m]))
+    const better=local.map(m=>thin(m)&&full.has(m.id)?{...full.get(m.id),pinned:m.pinned}:m)
+    const filled=better.filter((m,i)=>m!==local[i]).length
+    if(!filled){report.skipped++;continue}
+    writes.push(...await record(key,owner,peer,better,meta))
+    report.count+=filled;report.chats++
+    const at=Date.parse(better.at(-1).at)
+    if(at>report.newest){report.latest=peer;report.newest=at}
+    continue
    }
    const hidden=new Set(meta.hidden)
    const localPins=new Map(meta.localPins)
@@ -126,6 +136,11 @@ export function combine(archive,live,removed=[]){
  const union=archive.filter(r=>!ids.has(r.id)).concat(live).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))
  return union.filter((m,i)=>i>=union.length-100||m.pinned)
 }
+const labels=new Set(['Drew on the chat','Placed a sticker on the chat','Drawing on your phone','Attachment on your phone','Message on your phone'])
+/** A copied message that only says something is on the phone. */
+export const thin=r=>!!r.archive&&labels.has(r.content?.text)&&!r.content.photo&&!r.content.audio
+/** The same for a drawing. The phone never shows these as messages. */
+export const inkLabel=r=>thin(r)&&/^(Dr|Pl)/.test(r.content.text)
 export function adapt(rows){
  return rows.filter(r=>/^[a-z0-9-]{1,80}$/i.test(r.id)&&Number.isFinite(r.at)).map(r=>({
   id:r.id,by:r.by,at:new Date(r.at).toISOString(),pinned:!!(r.saved||r.starred),archive:true,

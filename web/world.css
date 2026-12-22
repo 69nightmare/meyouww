@@ -640,6 +640,8 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .chats .line.inked .bubble{max-width:min(312px,82%)}
 .chats .artlinks{justify-self:start}
 .chats .artlinks.mine{justify-self:end}
+.ink-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;width:fit-content;margin:0 auto 14px;padding:4px 16px;border-radius:20px;background:var(--lavender);color:var(--plum);font-size:14px}
+.ink-note button{padding:4px 6px;min-height:36px}
 .artlinks.loose{justify-content:center}
 .artlinks button{min-height:32px;padding:4px 8px}
 .bubble.wall{align-items:center!important;color:var(--plum);background:var(--lavender);border-color:#e2d5ef}
@@ -695,7 +697,8 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .streams:empty{display:none}
 .streams video{max-width:min(720px,96%);max-height:56svh;border-radius:20px;background:#231a3f}
 .streams .selfie{width:clamp(110px,18vw,220px);transform:scaleX(-1)}
-.isvideo.live .orbit{display:none}
+.isvideo.live.pictured .orbit{display:none}
+.streams video.dark{display:none}
 .isvideo.live .selfie{position:absolute;top:4%;right:4%;border:2px solid #ffffff80;z-index:1}
 
 /* Sign in */

@@ -218,7 +218,7 @@ interface CryptoDao {
 @Entity(tableName = "drawing_removals", primaryKeys = ["conversationId", "messageId"])
 data class DrawingRemoval(val conversationId: String, val messageId: String)
 
-/** A narrow projection. Files, private paths, keys, reply bodies and art stay on the phone. */
+/** A narrow projection. Files, private paths, keys, votes and reply bodies stay on the phone. */
 data class WebMessage(
     val id: String,
     val fromMe: Boolean,
@@ -231,6 +231,8 @@ data class WebMessage(
     val senderId: String,
     val editedAt: Long?,
     val sticker: String?,
+    /** The strokes of a drawing on the chat. Only a browser signed in to this account gets them. */
+    val ink: String?,
 )
 
 @Dao
@@ -239,7 +241,8 @@ interface MessageDao {
     // adds older pins exactly once. Pinning a conversation never exports its full history.
     @Query(
         """
-        SELECT id, fromMe, kind, text, status, sentAt, saved, starred, senderId, editedAt, sticker
+        SELECT id, fromMe, kind, text, status, sentAt, saved, starred, senderId, editedAt, sticker,
+            CASE WHEN kind = 'chat_art' THEN extra END AS ink
         FROM messages
         WHERE conversationId = :conversationId AND deleted = 0 AND kind != 'hidden_art'
         AND (saved = 1 OR starred = 1 OR id IN (
