@@ -470,7 +470,7 @@ private fun BoxScope.Binding(accent: Color, enabled: Boolean, onBack: () -> Unit
     @Composable
     fun Arrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) = Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(width = 56.dp, height = Strip).clickable(MutableInteractionSource(), null, enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        modifier = Modifier.size(width = 56.dp, height = Strip).clickable(remember { MutableInteractionSource() }, null, enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
     ) { Box(Modifier.size(width = 36.dp, height = 22.dp).background(Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp)) } }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1225,7 +1225,7 @@ private fun OpenDay(
                     val on = p == paper
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(width = 32.dp, height = 44.dp).clickable(MutableInteractionSource(), null, !busy, role = Role.RadioButton) { paper = p }.semantics { contentDescription = label; this.selected = on },
+                        modifier = Modifier.size(width = 32.dp, height = 44.dp).clickable(remember { MutableInteractionSource() }, null, !busy, role = Role.RadioButton) { paper = p }.semantics { contentDescription = label; this.selected = on },
                     ) { Box(Modifier.size(if (on) 28.dp else 24.dp).border(if (on) 2.dp else 0.dp, if (on) ink else Color.Transparent, CircleShape).padding(if (on) 4.dp else 0.dp).background(Brush.linearGradient(listOf(p.light, p.deep)), CircleShape).border(1.dp, Color.Black.copy(alpha = 0.15f), CircleShape)) }
                 }
                 if (!writing && note != null) ToolIcon(SkyIcons.Trash, stringResource(R.string.pad_remove), ink, !busy) { work({ onRemove(date, note) }) { index = 0 } }
