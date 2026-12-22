@@ -1,6 +1,7 @@
 // Runs on CI against the local build. No account or production chat data is used.
 import {phone,driveBackup} from './web_fixture.mjs'
 import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
@@ -14,13 +15,22 @@ const friend={id:pal,display_name:'Mira',username:'mirabelle'}
 const friends=[friend,{id:'33333333-3333-4333-8333-333333333333',display_name:'Jay',username:'jaybird'}]
 let claims=0,challenge,identity,rows=[],periods=[],adult=false,username=null
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
+const policy=JSON.parse(readFileSync(new URL('../web/vercel.json',import.meta.url),'utf8')).headers[0].headers.find(h=>h.key==='Content-Security-Policy')
+await p.route('http://127.0.0.1:4173/',async route=>{
+ const source=await route.fetch()
+ await route.fulfill({response:source,headers:{...source.headers(),'content-security-policy':policy.value}})
+})
 let backup=driveBackup(pal,pal),driveMode='empty',driveRequests=0
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:`
  window.google={accounts:{
   id:{initialize(opts){this.options=opts},renderButton(el){el.textContent="Continue with Google";el.onclick=()=>this.options.callback({credential:"test-id-token"})}},
   oauth2:{initTokenClient(opts){
    if(opts.scope!=='https://www.googleapis.com/auth/drive.appdata'||opts.include_granted_scopes!==false)throw Error('Drive scope')
-   return {requestAccessToken(){opts.callback({scope:opts.scope,access_token:'fixture-drive-token'})}}
+   return {requestAccessToken(){
+    const grant=()=>opts.callback({scope:opts.scope,access_token:'fixture-drive-token'})
+    if(window.holdConsent)window.finishConsent=grant
+    else grant()
+   }}
   }}
  }}
 `}))
@@ -162,6 +172,14 @@ await p.waitForSelector('.restore-dialog')
 await fit('Drive restore')
 assert.equal(driveRequests,0)
 const restoreDrive=()=>click('.restore-dialog [data-act=restore]')
+await p.evaluate(()=>window.holdConsent=true)
+await restoreDrive()
+await p.waitForFunction(()=>!!window.finishConsent)
+await click('.restore-dialog [data-act=close]')
+await p.evaluate(()=>{window.holdConsent=false;window.finishConsent()})
+await p.waitForSelector('.restore-dialog',{state:'detached'})
+assert.equal(driveRequests,0)
+await click('.history-actions [data-act=restore]')
 await restoreDrive()
 await p.waitForSelector('.restore-status:has-text("No Meyouww backup")')
 driveMode='full'
@@ -186,7 +204,19 @@ await click('[data-act="room:'+pal+'"]')
 await p.waitForSelector('#mdrive-122')
 assert.equal(await p.locator('.bubble').count(),102)
 assert.equal(readsBefore,driveRequests)
-console.log('Drive consent, missing backup, owner mismatch, latest 100 plus pins, repeated import and encrypted reload passed')
+console.log('Drive with production CSP, cancelled consent, no backup, wrong owner, repeat restore and reload passed')
+// Cancellation just before the transaction must preserve both the old chat and its preview.
+const rollback=await p.evaluate(async({uid,pal})=>{
+ const {restoreRecent,recent,recentPreviews}=await import('/transfer.mjs')
+ const old=await recent(uid,pal),ctrl=new AbortController()
+ const next={...old.at(-1),id:'never-commit',at:new Date().toISOString()}
+ let stopped=false
+ try{await restoreRecent(uid,new Map([[pal,[next]]]),Date.now(),ctrl.signal,()=>{ctrl.abort();return true})}
+ catch(e){stopped=e.name==='AbortError'}
+ return [stopped,(await recent(uid,pal)).at(-1).id,(await recentPreviews(uid)).find(x=>x.peer===pal).row.id]
+},{uid,pal})
+assert.deepEqual(rollback,[true,'drive-122','drive-122'])
+console.log('Interrupted restore retained the previous history and preview')
 await click('#rail [data-act=settings]');await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
 let wire,topic,phoneKey,closed=false,phoneOwner=uid,revision=0

@@ -2,6 +2,12 @@
 
 Open [Meyouww](https://meyouww.vercel.app/) on a trusted computer. Sign in or create your account using email or Google. Use the same account on Android. Open the updated Android app once to register for shared messages.
 
+## Restore chats after Google sign-in
+
+On a new browser, choose **Restore from Google Drive** when prompted. You can also open **Chats → Restore** later. Choose the same Google account that holds your Android backup and approve access to Meyouww’s private app folder. The browser opens the newest available backup locally and saves the latest 100 visible messages per current chat plus older pinned and starred messages. Newer web messages still appear. You can close the phone and reopen these chats without granting Drive access again on this browser.
+
+The backup only covers the time through its last successful save. To refresh it, back up again in Android settings and restore again on the web. For a missing backup or a history file over 64 MiB, use **Chats → Sync chats** with your phone. Separate media files stay on Android. **Account → Clear copied history** clears local imports only.
+
 ## Sign in with a phone
 
 1. Select **Sign in by QR code** on the website. Turn on **Stay signed in** only on a computer you control.

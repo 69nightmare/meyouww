@@ -56,7 +56,14 @@ export function saveRecent(owner,peer,rows,options={}){
   const path=owner+'/'+peer,old=await request(store().get(path))
   const meta=await metadata(key,old,path)
   if(options.phone)meta.asOf=Date.now()
-  if(options.hide)meta.hidden=[...new Set([...meta.hidden,options.hide])]
+  if(options.hide||options.removed?.length){
+   meta.hidden=[...new Set([...meta.hidden,...(options.removed||[]),options.hide].filter(Boolean))]
+  }
+  if(options.pin){
+   const localPins=new Map(meta.localPins)
+   localPins.set(options.pin.id,options.pin.on)
+   meta.localPins=[...localPins]
+  }
   const hidden=new Set(meta.hidden)
   const visible=rows.filter(r=>!hidden.has(r.id))
   await commit(store,await record(key,owner,peer,visible,meta))
@@ -75,7 +82,11 @@ export function restoreRecent(owner,history,createdAt,signal,valid){
     report.skipped++;continue
    }
    const hidden=new Set(meta.hidden)
-   const merged=combine(rows.filter(m=>!hidden.has(m.id)),local)
+   const localPins=new Map(meta.localPins)
+   const updated=rows.filter(m=>!hidden.has(m.id)).map(m=>
+    localPins.has(m.id)?{...m,pinned:localPins.get(m.id)}:m)
+   // Newer snapshots carry edits. A browser-local pin or removal stays local.
+   const merged=combine(local,updated)
    if(!merged.length)continue
    writes.push(...await record(key,owner,peer,merged,{...meta,asOf:createdAt}))
    report.count+=merged.length;report.chats++

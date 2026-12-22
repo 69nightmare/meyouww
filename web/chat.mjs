@@ -155,8 +155,9 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,restore
    const merged=combine(archive,r.rows,r.removed)
    const kept=merged.filter(row=>row.archive)
    if(archive.length!==kept.length){
+    const removed=(r.removed||[]).map(m=>m.id).filter(id=>archive.some(m=>m.id===id))
     archive=kept
-    await saveRecent(me.id,peer.id,archive).catch(()=>note('Couldn’t refresh copied history.'))
+    await saveRecent(me.id,peer.id,archive,{removed}).catch(()=>note('Couldn’t refresh copied history.'))
    }
    for(const row of merged){
     if(row.archive){next.set(row.id,row);continue}
@@ -228,7 +229,7 @@ export function conversation({key,peer,id,roomFilter,go,opened,syncChats,restore
     if(row.archive&&['pin','hide'].includes(a)){
      if(a==='hide'&&!confirm('Remove the copy on this browser?'))return
      const changed=a==='hide'?archive.filter(r=>r.id!==row.id):archive.map(r=>r.id===row.id?{...r,pinned:!r.pinned}:r)
-     return saveRecent(me.id,peer.id,changed,{hide:a==='hide'?row.id:null}).then(()=>{archive=changed;stamp=undefined;sheet.close();return read()})
+     return saveRecent(me.id,peer.id,changed,a==='hide'?{hide:row.id}:{pin:{id:row.id,on:!row.pinned}}).then(()=>{archive=changed;stamp=undefined;sheet.close();return read()})
     }
     if(['edit','reply'].includes(a)){sheet.close();clear();if(a==='reply'){reply=brief(row.content);replyId=row.id}else{edit=row.id;replyId=row.content.replyId;text.value=row.content.text;reply=row.content.reply}
      bar.hidden=false;bar.innerHTML='<div class="grow">'+esc(edit?'Editing':reply)+'</div>'+ib('clear','close','Cancel');text.focus();return}
