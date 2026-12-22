@@ -5,6 +5,8 @@ import {loadGoogle} from './google.mjs'
 import {startRolling} from './roll.mjs'
 import {prepare,install,onInstall,ios,android} from './install.mjs'
 startSky();prepare();startRolling()
+// Only where there is a mouse, and after everything that matters.
+if(matchMedia('(any-pointer: fine)').matches)addEventListener('load',()=>import('./trail.mjs').catch(()=>{}))
 const box=$('#auth'), landing=$('#landing')
 // On unless someone turns it off for a shared computer. Phones close browsers on their own.
 let stay=true,justIn=false

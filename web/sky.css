@@ -422,3 +422,8 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .placing .timeline{box-shadow:inset 0 0 0 2px var(--accent);border-radius:22px}
 .drag-hint{display:block;margin:0 0 4px;color:var(--card-soft);text-align:center}
 .threads .offline{margin:auto 0 12px;padding:8px 14px;border-radius:18px;background:var(--glass);color:var(--card-soft);font-size:14px;text-align:center}
+
+/* The ribbon behind the mouse (trail.mjs) */
+.trail{position:fixed;inset:0;z-index:98;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:hidden;pointer-events:none}
+.trail svg{display:block;width:100%;height:100%;overflow:hidden}
+.trail path{stroke-width:1}

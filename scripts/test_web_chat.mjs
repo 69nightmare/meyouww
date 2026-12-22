@@ -230,6 +230,21 @@ await p.waitForSelector('.spill',{state:'detached',timeout:9000});assert.ok(awai
 await click('#rail [data-act=home]');await p.waitForSelector('.morning');await p.evaluate(()=>{document.documentElement.dataset.motion='off'})
 await click('#rail [data-act=draw]');await p.waitForTimeout(120);assert.equal(await p.locator('.spill').count(),0,'no motion, no ink');await p.waitForSelector('.drawpad')
 console.log('Ink into the sketch page passed')
+// A ribbon follows the mouse, then leaves nothing running.
+await click('#rail [data-act=home]');await p.waitForSelector('.morning')
+const wave=async(x=500,y=300)=>{await p.mouse.move(x,y);for(let i=1;i<=14;i++)await p.mouse.move(x+i*26,y+Math.sin(i/2)*60)}
+const ribbon=()=>p.evaluate(()=>[...document.querySelectorAll('.trail path')].filter(l=>l.getAttribute('d')).length)
+await wave();assert.equal(await ribbon(),0,'no motion, no ribbon')
+await p.evaluate(()=>{delete document.documentElement.dataset.motion});await wave();assert.equal(await ribbon(),5,'five colours')
+if(shots){await wave(420,330);await p.screenshot({path:shots+'/trail.png'})}
+assert.equal(await p.evaluate(()=>document.elementFromPoint(700,300).closest('.trail')),null,'clicks go through')
+await until(async()=>await p.locator('.trail :is(circle,rect,polygon)').count()===0&&await ribbon()===0,'it clears itself')
+await click('.morning ~ * [data-act=add], [data-act=add]');await p.waitForSelector('#sheet[open]');await wave();assert.equal(await ribbon(),5)
+assert.ok(await p.evaluate(()=>document.querySelector('.trail').matches(':popover-open')),'above a dialog too');await p.keyboard.press('Escape');await p.waitForSelector('#sheet[open]',{state:'detached'}).catch(()=>{})
+await p.waitForTimeout(600);await p.evaluate(()=>dispatchEvent(new PointerEvent('pointermove',{pointerType:'touch',clientX:9,clientY:9})));assert.equal(await ribbon(),0,'nothing for fingers')
+await click('#rail [data-act=draw]');await p.waitForSelector('.spill',{state:'detached'});await p.waitForSelector('.drawpad canvas');await p.waitForTimeout(1500)
+const paper=await box('.drawpad canvas');await p.mouse.move(paper.x+40,paper.y+60);await p.waitForTimeout(700);for(let i=0;i<9;i++)await p.mouse.move(paper.x+50+i*9,paper.y+80+i*20);assert.equal(await ribbon(),0,'never over a drawing')
+console.log('The ribbon behind the mouse passed')
 await p.evaluate(()=>{document.documentElement.dataset.motion='off'});assert.equal(await p.evaluate(async()=>(await import('/roll.mjs')).roll(document.querySelector('#rail button'))),false)
 console.log('Rolling letters passed on '+tried+' buttons')
 assert.deepEqual(errors,[])

@@ -46,6 +46,7 @@ _Updated 22 December 2026._
 - Stickers can be dragged out of the picker and dropped anywhere on a chat (`web/stick.mjs`); on touch, hold one or pull it sideways. On a wide window ink and stickers use the full width. The extra `wide` field on a mark keeps that place on other computers, and phones show the mark inside their own page.
 - The bar under the chat list is gone. Restore and Sync chats are in Profile. Drive's window opens only on a browser that has no chats yet, and syncing is silent.
 - Opening Create spills ink from the tap and clears from the middle (`web/spill.mjs`). It is skipped with Motion → Off or the device's reduced motion.
+- A ribbon of colours follows the mouse and throws off small shapes (`web/trail.mjs`). It stays away from drawing, placing stickers and calls, does nothing on touch, and is skipped with Motion → Calm or Off.
 - Text buttons roll their letters up on hover, keyboard focus and tap (`web/roll.mjs`). Motion → Off turns it off.
 - Voice notes record in one pill that opens from the microphone: throw away, a turning stop square, bars that follow the voice, the time, and send. Stopping first lets you listen before sending.
 

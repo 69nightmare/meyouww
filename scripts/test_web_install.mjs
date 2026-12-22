@@ -56,6 +56,8 @@ for(const i of manifest.icons){
 }
 {
  const {context,p,calls,errors,signIn,click}=await open()
+ // The page itself waits until the deck has been looked at, however slow this computer is.
+ let looked;const held=new Promise(ok=>looked=ok);await context.route('**/world.mjs',async r=>{await held;r.continue().catch(()=>{})})
  await p.goto(site,{waitUntil:'commit'})
  // The loading screen comes first and leaves by itself.
  await p.waitForSelector('#splash .card')
@@ -75,6 +77,7 @@ for(const i of manifest.icons){
  assert.deepEqual(deck.map(d=>d[0]),['Snuggling','Looking cool','Ribbiting','Sniffing','Hi, human!']);assert.ok(deck.every(d=>/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(d[1])&&d[2]),JSON.stringify(deck))
  assert.ok(deck.every((d,i)=>!i||+d[3]>+deck[i-1][3]),'the bar fills')
  assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#splash')).zIndex),'99')
+ looked();
  if(shots){await p.screenshot({path:shots+'/splash.png'});await p.waitForSelector('#splash.gone');await p.waitForTimeout(260);await p.screenshot({path:shots+'/splash-lift.png'})}
  await p.waitForSelector('#splash',{state:'detached',timeout:5000})
  await p.evaluate(()=>{localStorage['mw-motion']='off'});await p.reload();await p.waitForSelector('#auth [type=email]');assert.equal(await p.locator('#splash').count(),0,'with motion off nothing is in the way')
