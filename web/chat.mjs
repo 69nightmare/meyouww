@@ -352,6 +352,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   if(a==='blank')return draw()
   if(a==='mic')return record()
   if(a==='voice-cancel')return recording?.cancel()
+  if(a==='voice-stop')return recording?.toggle()
   if(a==='voice-send')return recording?.send()
   if(a==='actions')return options(cache.get(p))
   if(a==='wall')return modal('Wallpaper','<img class="wallbig" alt="Wallpaper" src="'+pictures.get(p)+'">')

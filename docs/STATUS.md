@@ -40,7 +40,7 @@ _Updated 22 December 2026._
 - Stay signed in is on by default. It was off, and phones and computers end such a sign-in whenever the browser closes. Only the server saying a sign-in is over signs a browser out.
 - Reading back stays in place when messages, edits or pictures arrive. Only changed messages are drawn again.
 - Chats open in place on a computer and slide on a phone. A chat opened before shows at once.
-- Voice notes record in the app's bar, with a live wave, and send without a second dialog.
+- Voice notes record in one pill that opens from the microphone: throw away, a turning stop square, bars that follow the voice, the time, and send. Stopping first lets you listen before sending.
 
 ## Web: Living Sky and wallpaper pictures (22 Dec)
 

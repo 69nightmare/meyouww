@@ -365,16 +365,23 @@ button.item:hover,button.contact:hover{background:var(--hover)}
  .chats.leaving .thread.ghost{display:flex;position:absolute;inset:0;animation:to-right .32s cubic-bezier(.25,.8,.3,1) both;pointer-events:none}
 }
 /* Recording a voice note */
-.recording{display:flex;align-items:center;gap:8px;margin:6px 14px 14px;padding:9px 10px 11px;background:var(--glass);border-radius:36px;box-shadow:0 4px 0 var(--card-edge),var(--sunx) 18px 30px -6px var(--shade);animation:rec-in .22s cubic-bezier(.2,.7,.2,1)}
-@keyframes rec-in{from{opacity:0;transform:translateY(8px)}}
-#page .recording>.icon,#page .recording>.icon:hover{flex:none;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:#e2574c;color:#fff;box-shadow:0 5px 0 #b13a31}
+.recording{display:flex;align-items:center;gap:10px;margin:6px 14px 14px;padding:9px 10px 11px;background:var(--glass);border-radius:36px;box-shadow:0 4px 0 var(--card-edge),var(--sunx) 18px 30px -6px var(--shade);animation:rec-open .4s cubic-bezier(.3,.75,.25,1)}
+/* The microphone button itself opens into the pill. */
+@keyframes rec-open{from{clip-path:inset(-8px 0 -44px calc(100% - 62px) round 36px)}to{clip-path:inset(-8px -30px -44px -30px round 36px)}}
+.recording>.icon:first-child,.voicebar{animation:rec-show .3s .12s both}
+@keyframes rec-show{from{opacity:0}}
+#page .recording>.icon,#page .recording>.icon:hover{flex:none;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;color:#e2574c;background:var(--face);box-shadow:0 4px 0 var(--quiet)}
 #page .recording>.primary,#page .recording>.primary:hover{background:var(--accent);color:var(--on-accent);box-shadow:0 5px 0 var(--accent-deep)}
-.voicebar{flex:1;min-width:0;height:50px;display:flex;align-items:center;gap:12px;padding:0 18px;border-radius:26px;background:var(--card);border:2px solid var(--accent);color:var(--ink)}
-.voicebar i{flex:none;width:11px;height:11px;border-radius:50%;background:#e23d2d;transition:scale .08s linear}
-.voicebar time{flex:none;min-width:3.2ch;font-weight:750;font-variant-numeric:tabular-nums}
-.voicebar canvas{flex:1;min-width:0;width:0;height:28px;color:var(--accent)}
+.voicebar{flex:1;min-width:0;height:48px;display:flex;align-items:center;justify-content:center;gap:12px;color:var(--ink)}
+#page .voicebar .icon,#page .voicebar .icon:hover{flex:none;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:none;box-shadow:none;color:var(--accent)}
+.voicebar .icon i{width:17px;height:17px;border-radius:4px;background:var(--accent);animation:rec-turn 2s ease-in-out infinite}
+@keyframes rec-turn{50%{rotate:180deg}100%{rotate:360deg}}
+.voicebar .icon svg{width:24px;height:24px}
+.voicebar canvas{flex:0 1 218px;min-width:0;width:0;height:30px;color:var(--accent)}
+.voicebar time{flex:none;width:5ch;text-align:center;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;color:var(--card-soft)}
 .recording.sending{opacity:.6;pointer-events:none}
-@media(max-width:800px){.recording{margin:4px 10px max(10px,env(safe-area-inset-bottom));padding:7px 8px 10px;gap:6px}}
+:root[data-motion=calm] .voicebar .icon i{animation:none}
+@media(max-width:800px){.recording{margin:4px 10px max(10px,env(safe-area-inset-bottom));padding:7px 8px 10px;gap:6px}#page .recording>.icon,#page .recording>.icon:hover{width:44px;height:44px}.voicebar{gap:8px}}
 
 /* Installed on a phone: the sky runs up behind the clock, and nothing else does. */
 #landing,#workspace{padding-top:env(safe-area-inset-top)!important}

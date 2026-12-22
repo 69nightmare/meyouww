@@ -97,17 +97,37 @@ assert.equal(await p.evaluate(()=>document.querySelector('.chats').classList.con
 if(shots)await p.screenshot({path:shots+'/chat-opening.png'})
 await p.waitForTimeout(500);assert.ok(await p.locator('.composer').isVisible());assert.ok(!await p.locator('.roomlist').isVisible())
 console.log('Chats open in place on a computer and slide on a phone')
-// The recording bar: throw away, then send.
+// Low voices move the bars on the left, high ones on the right.
+const maths=await p.evaluate(async()=>{
+ const {pitches,outline,clock}=await import('/voice.mjs')
+ const tone=hz=>{const d=new Uint8Array(1024);d[Math.round(hz/(48000/2048))]=255;return pitches(d,48000,24).indexOf(1)}
+ return {tones:[200,1000,3500].map(tone),still:Math.max(...pitches(new Uint8Array(1024),48000,12)),kept:[outline([.1,.9,.2,.3],2),outline([.5],3),outline([],2)],times:[0,5400,65000].map(clock)}
+})
+assert.ok(maths.tones[0]>=0&&maths.tones[0]<maths.tones[1]&&maths.tones[1]<maths.tones[2]);assert.equal(maths.still,0)
+assert.deepEqual(maths.kept,[[.9,.3],[.5,.5,.5],[0,0]]);assert.deepEqual(maths.times,['00:00','00:05','01:05'])
+// The recording pill: throw away, then send.
 await click('[data-act=mic]');await p.waitForSelector('.recording');assert.ok(!await p.locator('.composer').isVisible())
-await p.waitForTimeout(1700)
-const bars=await p.evaluate(()=>{const c=document.querySelector('.voicebar canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let tall=0;for(let x=0;x<c.width;x++){let n=0;for(let y=0;y<c.height;y++)if(d[(y*c.width+x)*4+3]>90)n++;tall=Math.max(tall,n/c.height)}return tall})
-assert.ok(bars>.25,'the wave shows the voice: '+bars);assert.equal(await p.locator('.voicebar time').textContent(),'0:01')
+const box=q=>p.locator(q).boundingBox()
+await p.waitForTimeout(1300)
+// The test microphone beeps now and then, so look for a while.
+const loudest=()=>p.evaluate(()=>{const c=document.querySelector('.voicebar canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let tall=0;for(let x=0;x<c.width;x++){let n=0;for(let y=0;y<c.height;y++)if(d[(y*c.width+x)*4+3]>90)n++;tall=Math.max(tall,n/c.height)}return tall})
+assert.equal(await p.locator('.voicebar time').textContent(),'00:01')
+await until(async()=>await loudest()>.35,'the bars move with the voice')
 if(shots)await p.screenshot({path:shots+'/recording-phone.png'})
+for(const width of [320,390]){await p.setViewportSize({width,height:844});await p.waitForTimeout(80);const t=await box('.voicebar time'),s=await box('.recording [data-act=voice-send]');assert.ok(t.x+t.width<=s.x&&s.x+s.width<=width,'the pill fits at '+width)}
+// Stop, listen, then decide.
+await click('[data-act=voice-stop]');await p.waitForSelector('[data-act=voice-stop][aria-label=Listen]');await p.waitForTimeout(200)
+const held=await p.locator('.voicebar time').textContent();await p.waitForTimeout(1200);assert.equal(await p.locator('.voicebar time').textContent(),held,'the time stands still once stopped')
+assert.ok(await loudest()>.3,'what was said stays drawn')
+await click('[data-act=voice-stop]');await p.waitForSelector('[data-act=voice-stop][aria-label=Pause]');if(shots)await p.screenshot({path:shots+'/recording-listen.png'})
+await p.waitForSelector('[data-act=voice-stop][aria-label=Listen]');assert.equal(sentRows.length,0)
 await click('[data-act=voice-cancel]');await p.waitForSelector('.composer');assert.equal(await p.locator('.recording').count(),0);assert.equal(sentRows.length,0)
 await click('[data-act=mic]');await p.waitForSelector('.recording');await p.waitForTimeout(1100);await click('[data-act=voice-send]')
 await until(()=>sentRows.length===1,'the voice note was sent');await p.waitForSelector('.composer')
-await click('[data-act=mic]');await p.waitForSelector('.recording');await click('[data-act=voice-send]');await p.waitForSelector('#toast:has-text("Talk a little longer")',{state:'attached'});assert.equal(sentRows.length,1)
+await click('[data-act=mic]');await p.waitForSelector('.recording');await p.waitForTimeout(1000);await click('[data-act=voice-stop]');await p.waitForSelector('[aria-label=Listen]');await click('[data-act=voice-send]')
+await until(()=>sentRows.length===2,'a stopped voice note sends too');await p.waitForSelector('.composer')
+await click('[data-act=mic]');await p.waitForSelector('.recording');await click('[data-act=voice-send]');await p.waitForSelector('#toast:has-text("Talk a little longer")',{state:'attached'});assert.equal(sentRows.length,2)
 if(shots){await p.setViewportSize({width:1280,height:840});await click('[data-act=mic]');await p.waitForTimeout(3500);await p.screenshot({path:shots+'/recording-desk.png'})}
-console.log('Voice recording shows the voice, can be thrown away and sends')
+console.log('Voice recording moves with the voice, can be heard first, thrown away and sent')
 assert.deepEqual(errors,[])
 }finally{await browser.close()}
