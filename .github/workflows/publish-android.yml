@@ -1,0 +1,41 @@
+name: Publish Android release
+# Press "Run workflow" on the release branch when a version is ready.
+# It tags the current commit and starts Release APK, which builds, signs, tests the upgrade and publishes.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: publish-android
+  cancel-in-progress: false
+jobs:
+  start:
+    if: github.repository == '69nightmare/meyouww' && github.ref == 'refs/heads/release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag this version and start the signed build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "$tag" == "$last" || "$(printf '%s\n' "$last" "$tag" | sort -V | tail -1)" != "$tag" ]]; then
+            echo "::error::$tag is not newer than the published $last"
+            exit 1
+          fi
+          grep -Fq "== $tag ]]" .github/workflows/release-apk.yml || { echo "::error::Add release notes for $tag first"; exit 1; }
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
+          if [[ -z "$current" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          elif [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "::error::$tag already points to another commit"
+            exit 1
+          fi
+          gh workflow run release-apk.yml --ref "$tag" --repo "$GITHUB_REPOSITORY"
+          echo "Started $tag. Follow it under Release APK." >> "$GITHUB_STEP_SUMMARY"

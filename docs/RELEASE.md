@@ -11,6 +11,10 @@ The v0.34.0 sibling package com.meyouww.app.production cannot merge with the ori
 5. Deploy the updated push-dispatch function before enabling the scheduled cleanup migration. Confirm pg_cron and pg_net are enabled, verify a completed HTTP 200 sweep in function logs without sending any messages, and monitor the age of eligible storage objects. The scheduler processes up to 25 objects per bucket every ten minutes. Investigate repeated HTTP failures or a growing backlog.
 6. Run CI on the intended commit. Tag the matching version only when migration and sign-off are complete. The release workflow rejects the historical test signer, verifies the final APK certificate and writes a checksum. Existing tags and release assets are not replaced.
 
+## Publishing a version
+
+Bump versionName and versionCode, add release notes for the tag in the Release APK workflow and push to the release branch. When its checks pass, open **Actions → Publish Android release → Run workflow** with the release branch selected. It creates the tag and starts Release APK.
+
 ## Handling privacy requests
 
 The operator reviews open rows in the private privacy_requests table using an administrator account. Monitor the queue each business day. Locate the verified contact through the internal account ID. Keep private requests out of public issue trackers. The public client can create a ticket for its own verified account and cannot read the table.
