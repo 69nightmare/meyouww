@@ -2,6 +2,7 @@
 // Uses fixtures and Chrome's own push delivery. No account or push service is involved.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {createServer} from 'node:http'
 import {chromium} from 'playwright'
 const site='http://127.0.0.1:4173',shots=process.env.SHOTS
 const browser=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome'})
@@ -92,10 +93,25 @@ for(const i of manifest.icons){
  // Signing out here also ends the alerts.
  await p.goto(site);await p.waitForSelector('.morning');await p.evaluate(()=>{window.sub={endpoint:'https://fcm.googleapis.com/fcm/send/test',unsubscribe:async()=>{}}})
  await click('#rail [data-act=settings]');await click('[data-act=logout]');await until(()=>calls.some(c=>c[0]==='web_push'&&c[1].op==='drop'),'signing out stops alerts')
- // Without a connection there is a page, not a browser error.
- await p.waitForSelector('#auth [type=email]');await context.setOffline(true);await p.goto(site).catch(()=>{});await p.waitForSelector('h1:has-text("offline")');await context.setOffline(false)
+ await p.waitForSelector('#auth [type=email]')
  assert.deepEqual(errors,[]);await context.close()
- console.log('Signing out ends alerts, and the offline page works')
+ console.log('Signing out ends alerts')
+}
+{
+ // Without a connection there is a page, not a browser error. This server really goes away.
+ const types={html:'text/html',mjs:'text/javascript',js:'text/javascript',css:'text/css',png:'image/png',webp:'image/webp',webmanifest:'application/manifest+json'}
+ const server=createServer((q,r)=>{
+  const path=new URL(q.url,'http://x').pathname
+  try{const body=readFileSync(new URL('../web'+(path==='/'?'/index.html':path),import.meta.url));r.writeHead(200,{'Content-Type':types[path.split('.').pop()]||'text/html','Connection':'close'}).end(body)}
+  catch{r.writeHead(404,{'Connection':'close'}).end()}
+ })
+ await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+ const own='http://127.0.0.1:'+server.address().port,context=await browser.newContext(),p=await context.newPage()
+ await p.goto(own);await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>navigator.serviceWorker.controller||new Promise(ok=>{navigator.serviceWorker.oncontrollerchange=ok})).then(()=>1))
+ await new Promise(ok=>{server.close(ok);server.closeAllConnections()})
+ await p.goto(own).catch(()=>{});await p.waitForSelector('h1:has-text("offline")',{timeout:8000})
+ assert.ok(await until(()=>p.evaluate(()=>document.querySelector('img').naturalWidth),'the offline page has its picture'))
+ await context.close();console.log('The offline page works')
 }
 {
  // An iPhone: its own steps, no Android button, and alerts only once installed.
