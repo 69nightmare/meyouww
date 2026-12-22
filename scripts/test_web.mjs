@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {randomBytes,createDecipheriv} from 'node:crypto'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import {openManifest,projectHistory,downloadManifest} from '../web/drive.mjs'
@@ -150,7 +151,7 @@ test('all web module imports resolve and required static files are present',()=>
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
   if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
  }
- for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','mascot','drive','restore','transfer','google']){
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google']){
   const js=read(m+'.mjs')
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)
@@ -218,4 +219,96 @@ test('Drive fetch restricts scope, never follows redirects and rejects oversized
  await assert.rejects(downloadManifest('synthetic',signal),/too large/)
  globalThis.fetch=async()=>Response.json({files:[]})
  await assert.rejects(downloadManifest('synthetic',signal),/No Meyouww backup/)
+})
+
+// Same cases as core/model CycleMathTest, so the phone and the web can't disagree about a date.
+import {outlook,periods} from '../web/cycle.mjs'
+const run=(start,n)=>Array.from({length:n},(_,i)=>new Date(Date.parse(start+'T00:00:00Z')+i*864e5).toISOString().slice(0,10))
+test('cycle dates follow the Android calculations',()=>{
+ assert.equal(outlook([],28,5,'2026-12-08'),null)
+ let o=outlook(run('2026-11-30',5),28,5,'2026-12-08')
+ assert.deepEqual([o.learned,o.cycleDays,o.day,o.nextStart,o.nextEnd,o.daysUntil,o.lateBy,o.ovulation,o.fertileFrom,o.phase],
+  [false,28,9,'2026-12-28','2027-01-01',20,0,'2026-12-14','2026-12-09','follicular'])
+ o=outlook([...run('2026-08-05',5),...run('2026-09-02',5),...run('2026-10-02',6),...run('2026-10-31',5)],35,3,'2026-11-10')
+ assert.deepEqual([o.learned,o.recentCycles,o.cycleDays,o.periodDays,o.nextStart],[true,[28,30,29],29,5,'2026-11-29'])
+ o=outlook([...run('2026-09-02',5),...run('2026-10-02',5),...run('2026-10-31',5)],27,4,'2026-11-05')
+ assert.deepEqual([o.learned,o.cycleDays],[false,27])
+ o=outlook(run('2026-11-01',5),28,5,'2026-12-02')
+ assert.deepEqual([o.nextStart,o.lateBy,o.phase],['2026-11-29',3,'late'])
+ o=outlook(run('2026-12-07',2),28,5,'2026-12-08')
+ assert.deepEqual([o.phase,o.day],['period',2])
+ assert.deepEqual(periods(['2026-12-01','2026-12-02','2026-12-04','2026-12-20'])[0],{start:'2026-12-01',end:'2026-12-04'})
+ assert.deepEqual(outlook([...run('2026-01-01',5),...run('2026-03-12',5),...run('2026-04-09',5)],28,5,'2026-04-20').recentCycles,[28])
+ o=outlook(run('2026-11-30',5),29,5,'2026-12-01')
+ assert.deepEqual(['2026-11-29','2026-12-04','2026-12-06','2026-12-12','2026-12-20','2026-12-30'].map(o.phaseOn),[null,'period','follicular','fertile','luteal','late'])
+ assert.deepEqual(['2026-12-29','2027-01-02','2027-01-03','2027-01-27'].map(o.expectedOn),[true,true,false,true])
+})
+
+import {place,hang,segments,packets,validMark,anchored} from '../web/marks.mjs'
+test('a drawing keeps its place over a message at any window size',()=>{
+ const phone={left:0,width:400,height:800},rows=[{key:'m:a',top:100,height:60},{key:'m:b',top:220,height:40}]
+ const drawn=hang({points:[{x:250,y:290},{x:300,y:310}],width:4,color:-4312468},rows,phone)
+ // ChatArt.anchored(): y 232 px sits 12 px into the row that starts at 220.
+ assert.deepEqual([drawn.anchor,drawn.offset,drawn.rowY,drawn.aspect],['m:b',15,300,2000])
+ assert.ok(validMark(drawn))
+ assert.deepEqual(place(drawn,drawn.points[0],rows[1],phone),[100,232])
+ assert.deepEqual(place(drawn,drawn.points[1],rows[1],phone),[120,248])
+ // The same message further down a wide desktop window, on the right-hand side.
+ const desk={left:700,width:400,height:600},moved={key:'m:b',top:500,height:40}
+ assert.deepEqual(place(drawn,drawn.points[0],moved,desk),[800,512])
+ assert.deepEqual(place(drawn,drawn.points[1],moved,desk),[820,528])
+ // Marks from v0.30 have only an offset in viewport height.
+ const {rowY,aspect,...legacy}=drawn
+ assert.deepEqual(place(legacy,legacy.points[0],rows[1],phone),[100,232])
+ assert.equal(anchored({marks:[drawn]}),true)
+ assert.equal(anchored({marks:[{...drawn,anchor:'22222222-2222-4222-8222-222222222222'}]}),false)
+})
+test('long and busy drawings stay inside the limits a phone accepts',()=>{
+ const long={points:Array.from({length:500},(_,i)=>({x:i,y:i})),width:3}
+ const parts=segments(long)
+ assert.deepEqual(parts.map(p=>p.points.length),[192,192,118])
+ assert.deepEqual(parts[0].points.at(-1),parts[1].points[0])
+ const sent=packets(Array.from({length:30},()=>long))
+ assert.deepEqual(sent.map(p=>p.length),[24,6])
+ assert.ok(sent.flat().every(validMark))
+})
+
+import {mergeBackup,sealBackup} from '../web/backup.mjs'
+test('a web backup adds to the phone’s backup and restores with the Android format',async()=>{
+ const owner='11111111-1111-4111-8111-111111111111',mira='22222222-2222-4222-8222-222222222222',chat='33333333-3333-4333-8333-333333333333'
+ const phoneRow={id:'44444444-4444-4444-8444-444444444444',conversationId:chat,fromMe:true,senderId:owner,kind:'text',text:'From the phone',status:'read',seq:4,sentAt:1000,deleted:false,reactions:'{}',saved:true,somethingNew:7}
+ const old={v:1,owner,createdAt:5,conversations:[{id:chat,peerId:mira,peerName:'Mira',lastText:'From the phone',lastKind:'text',lastFromMe:true,lastAt:1000,unread:0,muted:true,nickname:'Mimi'}],messages:[phoneRow,{...phoneRow,id:'gone',senderId:mira,fromMe:false,text:'Take this back'}],members:[{groupId:'g',userId:'u'}]}
+ const frozen=JSON.stringify(old),at=new Date(9000).toISOString()
+ const marks=[hang({points:[{x:10,y:10}],width:3,color:-4312468},[],{left:0,width:400,height:800})]
+ const rows=[
+  {id:phoneRow.id,by:owner,at,content:{text:'Changed on web?'},native:true},
+  {id:'55555555-5555-4555-8555-555555555555',by:mira,at,seq:5,edited:null,pinned:true,reactions:{[owner]:'❤️'},votes:{},content:{text:'From the web'}},
+  {id:'66666666-6666-4666-8666-666666666666',by:owner,at,seq:6,reactions:{},votes:{},content:{photo:'data:image/jpeg;base64,'+Buffer.from('a picture').toString('base64')}},
+  {id:'77777777-7777-4777-8777-777777777777',by:owner,at,seq:7,native:true,reactions:{},votes:{},content:{photo:'data:image/jpeg;base64,QUJD',text:'IMG · preview'}},
+  {id:'88888888-8888-4888-8888-888888888888',by:mira,at:new Date(9500).toISOString(),seq:8,reactions:{},votes:{},content:{drawing:{marks}}},
+  {id:'99999999-9999-4999-8999-999999999999',by:mira,at,seq:9,reactions:{},votes:{[mira]:1},content:{poll:'Where?',options:['Park','Lake']}}]
+ const {manifest,files,added}=mergeBackup(old,owner,[{chat,peer:mira,name:'Mira',rows,removed:[{id:'gone',by:mira}]}],10000)
+ assert.equal(JSON.stringify(old),frozen,'the phone’s copy is never changed in place')
+ assert.equal(added,4)
+ assert.deepEqual(manifest.messages[0],phoneRow)
+ assert.deepEqual([manifest.messages[1].deleted,manifest.messages[1].text],[true,undefined])
+ assert.deepEqual([manifest.conversations.length,manifest.conversations[0].nickname,manifest.conversations[0].muted,manifest.conversations[0].lastKind],[1,'Mimi',true,'chat_art'])
+ assert.deepEqual(manifest.members,old.members)
+ assert.deepEqual(files.map(f=>[f.name,Buffer.from(f.bytes).toString()]),[['shared-66666666-6666-4666-8666-666666666666.jpeg','a picture']])
+ const file=JSON.parse(manifest.messages.find(m=>m.kind==='file').attachment)
+ assert.deepEqual([file.local,file.meta.path,file.meta.size],[files[0].name,owner+'/'+chat+'/66666666-6666-4666-8666-666666666666',9])
+ // Every field MessageRow has no default for must be there.
+ for(const m of manifest.messages)for(const k of ['id','conversationId','fromMe','senderId','kind','status','sentAt','deleted','reactions'])assert.notEqual(m[k],undefined,k)
+ // Sealed like MediaCrypto.encrypt: Node opens it with the plain GCM layout, and the web can restore it.
+ const key=randomBytes(32),blob=await sealBackup(manifest,key.toString('base64'))
+ const open=createDecipheriv('aes-256-gcm',key,blob.subarray(0,12));open.setAuthTag(blob.subarray(-16))
+ assert.deepEqual(JSON.parse(Buffer.concat([open.update(blob.subarray(12,-16)),open.final()])),JSON.parse(JSON.stringify(manifest)))
+ const back=projectHistory(await openManifest(blob,key.toString('base64'),owner),owner,new Set([mira])).get(mira)
+ assert.ok(back.some(m=>m.content.drawing?.marks[0].anchor==='e2ee'))
+ assert.deepEqual(back.find(m=>m.content.options).votes,{[mira]:1})
+ assert.equal(back.find(m=>m.file).file.local,files[0].name)
+ assert.equal(mergeBackup(manifest,owner,[{chat,peer:mira,name:'Mira',rows,removed:[]}]).added,0)
+ assert.throws(()=>mergeBackup({...old,owner:mira},owner,[]),/different/)
+ const fresh=mergeBackup(null,owner,[{chat,peer:mira,name:'Mira',rows:rows.slice(1,2),removed:[]}]).manifest
+ assert.deepEqual(fresh.conversations[0],{id:chat,peerId:mira,peerName:'Mira',lastText:'From the web',lastKind:'text',lastFromMe:false,lastAt:9000,unread:0,muted:false,isGroup:false})
 })

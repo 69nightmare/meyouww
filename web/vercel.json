@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com; connect-src 'self' https://zjjhihhttsqpmucgnneh.supabase.co wss://zjjhihhttsqpmucgnneh.supabase.co https://accounts.google.com https://api.github.com https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com; connect-src 'self' https://zjjhihhttsqpmucgnneh.supabase.co wss://zjjhihhttsqpmucgnneh.supabase.co https://accounts.google.com https://api.github.com https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/ https://www.googleapis.com/upload/drive/v3/files; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'"
         },
         {
           "key": "Referrer-Policy",

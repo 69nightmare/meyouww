@@ -1,10 +1,10 @@
 import {me,rpc} from './api.mjs'
-import {$,btn,icon,esc,note,page,title,handle,when,empty,whity} from './ui.mjs'
+import {$,icon,esc,note,page,title,handle,when,empty,stars,orbit,contactLine} from './ui.mjs'
 import {chime} from './planner.mjs'
 const panel=$('#call')
 const command=(op,room_id=null,arg={},peer=null)=>rpc('call_command',{op,room_id,peer,arg})
 const live=['incoming','ringing','calling','accepted']
-let active,starting,busy
+let active,starting,busy,known=()=>null
 async function media(video){
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Calls need microphone access.')
  return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60,max:60}}:false})
@@ -13,25 +13,44 @@ const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
 function close(c){
  if(active!==c)return
  active=null
+ clearInterval(c.timer)
  c.links.forEach(l=>l.pc.close());stop(c.local)
  panel.hidden=true;panel.replaceChildren()
 }
 async function end(c){
  close(c);await command('end',c.id)
 }
-function mount(r,local){
+const spell=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
+const wave=()=>'<div class="wave" aria-hidden="true">'+Array.from({length:32},(_,i)=>'<i style="--w:'+(12+Math.round(Math.abs(Math.sin(i*.35)*Math.cos(i*1.5))*84))+'%;--i:'+i+'"></i>').join('')+'</div>'
+const round=(name,i,label,cls='',on)=>'<button type="button" class="'+cls+'" data-act="'+name+'" title="'+label+'" aria-label="'+label+'"'+(on==null?'':' aria-pressed="'+on+'"')+'>'+icon(i)+'</button>'
+function mount(r,local,peer=known(r.peer)){
  const c=active={id:r.id,local,links:new Map(),cursor:0,state:r.state,video:r.video}
+ const who=peer||{display_name:r.name||'Meyouww',group:r.group}
  panel.hidden=false
- panel.innerHTML='<div class="stack"><h2>'+esc(r.group?'Group call':r.name||'Meyouww')+'</h2><p></p><div class="streams"></div><div class="row"></div></div>'
+ panel.innerHTML='<div class="oncall cosmos'+(c.video?' isvideo':'')+'">'+stars()+'<small class="kind" role="status"></small>'+orbit(who)+
+  '<h1>'+esc(r.group?'Group call':who.display_name)+'</h1><div class="seconds" hidden>00:00</div>'+wave()+'<div class="streams"></div><div class="callbtns"></div></div>'
+ const stage=$('.oncall',panel),timer=$('.seconds',panel)
+ c.label=()=>{const s=(c.video?'Video':'Voice')+' call · '+(c.state==='accepted'?'connected':c.state);if($('.kind',panel).textContent!==s)$('.kind',panel).textContent=s}
+ c.live=()=>{
+  if(c.began||active!==c)return
+  c.began=Date.now();timer.hidden=false;stage.classList.add('live')
+  c.timer=setInterval(()=>timer.textContent=spell(Math.floor((Date.now()-c.began)/1000)),1000)
+ }
+ function buttons(){
+  const mic=c.local?.getAudioTracks()[0]?.enabled,cam=c.local?.getVideoTracks()[0]?.enabled
+  $('.callbtns',panel).innerHTML=c.local?
+   round('speaker',c.deaf?'soundOff':'sound',c.deaf?'Turn sound on':'Turn sound off','',!!c.deaf)+
+   round('mic',mic?'mic':'mute',mic?'Mute microphone':'Unmute microphone','',!mic)+round('end','end','Hang up','hang')+
+   (c.video?round('video',cam?'video':'camoff',cam?'Turn camera off':'Turn camera on','',!cam):''):
+   round('end','end','Decline','hang')+round('accept',c.video?'video':'calls','Answer','answer')
+ }
  function render(){
-  const row=$('.row',panel)
-  row.innerHTML=(c.local?btn('mic','Mute')+(c.video?btn('video','Camera off'):''):btn('accept','Answer','primary'))+btn('end',c.local?'Hang up':'Decline','light')
-  $('p',panel).textContent=(r.video?'Video':'Voice')+' · '+c.state
-  $('.streams',panel).innerHTML=c.local&&c.video?'<video muted playsinline autoplay></video>':whity('hoodie')
-  if(c.local&&c.video)$('video',panel).srcObject=c.local
+  buttons();c.label()
+  $('.streams',panel).innerHTML=c.local&&c.video?'<video class="selfie" muted playsinline autoplay></video>':''
+  if(c.local&&c.video){const v=$('.selfie',panel);v.muted=true;v.srcObject=c.local}
  }
  render()
- handle(panel,async (a,b)=>{
+ handle(panel,async a=>{
   if(a==='end')return end(c)
   if(a==='accept'){
    const stream=await media(c.video)
@@ -44,9 +63,14 @@ function mount(r,local){
    }catch(e){close(c);throw e}
    return
   }
-  const track=(a==='mic'?c.local.getAudioTracks():c.local.getVideoTracks())[0]
-  track.enabled=!track.enabled
-  b.textContent=a==='mic'?(track.enabled?'Mute':'Unmute'):(track.enabled?'Camera off':'Camera on')
+  if(a==='speaker'){
+   c.deaf=!c.deaf
+   for(const l of c.links.values())l.video.muted=c.deaf
+  }else{
+   const track=(a==='mic'?c.local.getAudioTracks():c.local.getVideoTracks())[0]
+   track.enabled=!track.enabled
+  }
+  buttons();$('[data-act='+a+']',panel).focus()
  })
 }
 export async function startCall(peer,video){
@@ -64,7 +88,7 @@ async function link(c,peer){
  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
  const offer=me.id<peer.id
  const video=document.createElement('video')
- video.autoplay=true;video.playsInline=true;video.title=peer.name;video.hidden=!c.video
+ video.autoplay=true;video.playsInline=true;video.title=peer.name;video.hidden=!c.video;video.muted=!!c.deaf
  $('.streams',panel).append(video)
  for(const t of c.local.getTracks())pc.addTrack(t,c.local)
  const emit=async body=>{
@@ -81,7 +105,7 @@ async function link(c,peer){
  pc.ontrack=e=>{video.srcObject=e.streams[0]||new MediaStream([e.track]);video.play().catch(()=>{video.hidden=false;video.controls=true})}
  pc.onicecandidate=e=>{const a=e.candidate;if(a)emit({kind:'ice',gen,mid:a.sdpMid,line:a.sdpMLineIndex,sdp:a.candidate}).catch(()=>{})}
  pc.onconnectionstatechange=()=>{
-  if(pc.connectionState==='connected')command('connected',c.id).catch(()=>{})
+  if(pc.connectionState==='connected'){c.live();command('connected',c.id).catch(()=>{})}
   if(pc.connectionState==='failed'&&active===c){
    if(++retries>2){note('Couldn’t connect. Check your network.');return}
    ;(offer?describe('offer'):emit({kind:'restart',gen})).catch(()=>{})
@@ -119,7 +143,7 @@ async function tick(){
   const r=await command('poll',c.id,{cursor:c.cursor})
   if(c!==active)return
   if(!live.includes(r.state)||(!c.local&&r.state!=='incoming')){close(c);note('Call ended');return}
-  c.state=r.state;$('p',panel).textContent=(c.video?'Video':'Voice')+' · '+r.state
+  c.state=r.state;c.label()
   if(r.state!=='accepted'||!c.local)return
   const peers=r.peers||[]
   for(const [id,l] of c.links)if(!peers.some(p=>p.id===id)){l.pc.close();l.video.remove();c.links.delete(id)}
@@ -130,17 +154,21 @@ async function tick(){
   }
  }catch{if(c&&active===c)note('Call connection interrupted. Retrying…')}finally{busy=false}
 }
-export function listen(){
+export function listen(find){
+ known=find
  const loop=async()=>{await tick();setTimeout(loop,active?950:5500)}
  loop()
  addEventListener('pagehide',()=>{if(active)end(active).catch(()=>{})})
 }
-export async function history({alive,friends,groups}){
+const outcome=i=>i.seconds>0?spell(i.seconds):{missed:'Missed',declined:'Declined',busy:'Busy',cancelled:'Cancelled',failed:'Failed'}[i.state]||'Ended'
+export async function history({alive,friends,groups,contact}){
  const list=[...friends,...groups],r=await command('history')
  if(!alive())return
- page.innerHTML=title('Calls','Calls ring while this tab is open.')+
- '<div class="columns"><section class="stack"><h2>Start a call</h2>'+
- (list.map((p,i)=>'<div class="contact"><strong class="grow">'+esc(p.display_name)+'</strong>'+btn('audio:'+i,icon('calls')+' Voice')+btn('video:'+i,icon('video')+' Video')+'</div>').join('')||empty('Add a friend to make a call.'))+'</section><section class="stack"><h2>History</h2>'+
- (r.items?.map(i=>'<div class="contact">'+icon(i.video?'video':'calls')+'<span>'+(i.outgoing?'Outgoing':'Incoming')+' · '+esc(i.state)+' · '+i.seconds+'s<small>'+when(i.created)+'</small></span></div>').join('')||empty('No recent calls.'))+'</section></div>'
- handle(page,(a,id)=>startCall(list[id],a==='video'))
+ const first=list[0]
+ page.innerHTML=title('Voice & video','Calls ring while this tab is open.')+
+ '<div class="split"><section><h2>Start a call</h2>'+(list.map(contactLine).join('')||empty('Add a friend to make a call.'))+'</section>'+
+ (first?'<section class="callpost cosmos">'+stars()+orbit(first)+'<h2>'+esc(first.display_name)+'</h2><div class="callbtns">'+round('call:'+first.id,'calls','Voice call')+round('video:'+first.id,'video','Video call')+'</div></section>':'')+
+ '<section class="wide"><h2>History</h2>'+
+ (r.items?.map(i=>'<div class="item">'+icon(i.video?'video':'calls')+'<span class="grow">'+(i.outgoing?'Outgoing':'Incoming')+(i.video?' video':' voice')+' call<small>'+when(i.created)+'</small></span><strong>'+esc(outcome(i))+'</strong></div>').join('')||empty('No recent calls.'))+'</section></div>'
+ handle(page,contact)
 }

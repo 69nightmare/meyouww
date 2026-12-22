@@ -1,5 +1,6 @@
 import {me,rpc,run} from './api.mjs'
-import {$,btn,ib,choices,esc,empty,form,guard,handle,modal,note,opt,page,sheet,title,toggle,when} from './ui.mjs'
+import {outlook} from './cycle.mjs'
+import {$,btn,ib,icon,choices,esc,empty,form,guard,handle,modal,note,opt,page,sheet,title,toggle,when,whity} from './ui.mjs'
 const pad=n=>String(n).padStart(2,'0')
 const date=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
 const local=s=>new Date(s+'T12:00:00')
@@ -11,6 +12,27 @@ function zoned(d,timeZone){
  return v.year+'-'+v.month+'-'+v.day+'T'+v.hour+':'+v.minute
 }
 function eventDate(e){return e.all_day?e.local_date:date(new Date(e.starts_at))}
+const order=(a,b)=>Number(b.all_day)-Number(a.all_day)||Date.parse(a.starts_at)-Date.parse(b.starts_at)
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+function plan(e,detail){
+ const sub=detail?[e.mine?'':e.owner.display_name,e.note].filter(Boolean).join(' · '):''
+ return '<div class="item plan">'+icon('clock')+'<div class="grow">'+esc(e.title)+(sub?'<small>'+esc(sub)+'</small>':'')+'</div><strong>'+esc(e.all_day?'All day':clock(e.starts_at))+'</strong>'+
+  (e.mine?ib('cancel:'+e.id,'trash','Cancel '+e.title):'')+
+  (detail&&!e.mine&&e.my_status==='invited'?'<div class="row answer">'+btn('accept:'+e.id,'Going','light')+btn('decline:'+e.id,'Decline')+'</div>':'')+'</div>'
+}
+export async function cancelEvent(id){
+ if(!confirm('Cancel this event for everyone?'))return false
+ await run('cancel_event',{p_event:id})
+ return true
+}
+export async function addEvent(friends,day,done){
+ const zone=await rpc('web_timezone')
+ modal('Add a plan','<form><label>Title<input name="title" required maxlength="60"></label><label>Local date and time<input type="datetime-local" name="start" required value="'+(day||date(new Date()))+'T12:00"></label>'+toggle('day','All day')+'<label>Note<textarea name="note" maxlength="240"></textarea></label><label>Remind me<select name="mins"><option value="">Off</option><option value="0">At the start</option><option value="15">15 minutes before</option><option value="60">An hour before</option></select></label>'+
+  (friends.length?'<label>Invite friends<select name="who" multiple>'+choices(friends)+'</select></label>':'')+'<button class="primary">Add plan</button></form>',null,async f=>{
+   await run('create_event',{p_title:f.get('title'),p_start_local:f.get('day')?f.get('start'):zoned(new Date(f.get('start')),zone),p_all_day:!!f.get('day'),p_note:f.get('note'),p_invitees:f.getAll('who'),p_remind_minutes:f.get('mins')===''?null:+f.get('mins')})
+   await done()
+  })
+}
 // Use the same local-day rules here and in the full calendar.
 export async function week(){
  const today=date(new Date()),monday=shift(today,-((local(today).getDay()+6)%7))
@@ -22,68 +44,80 @@ export async function week(){
   const accessible=day.toLocaleDateString([],{dateStyle:'full'})+(has?', with events':'')
   return '<button data-act="calendar:'+key+'" aria-label="'+esc(accessible)+'" '+(current?'aria-current="date" ':'')+'class="'+(has?'planned':'')+'">'+label+'<b>'+day.getDate()+'</b></button>'
  }).join('')
- const agenda=events(today).sort((a,b)=>Number(b.all_day)-Number(a.all_day)||Date.parse(a.starts_at)-Date.parse(b.starts_at))
- const plans=agenda.slice(0,3).map(e=>{
-  const time=e.all_day?'All day':new Date(e.starts_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
-  return btn('calendar:'+today,'<time>'+esc(time)+'</time><strong>'+esc(e.title)+'</strong>','plan')
- }).join('')
- return '<div class="week">'+strip+'</div><div class="agenda">'+
-  (plans||'<p>'+(items?'No plans for today.':'Couldn’t load your plans.')+'</p>')+
-  btn('calendar:'+today,agenda.length>3?'See all '+agenda.length+' events':'Open calendar','plain')+'</div>'
+ const agenda=events(today).sort(order)
+ return '<div class="week">'+strip+'</div>'+
+  (agenda.slice(0,3).map(e=>plan(e)).join('')||'<p class="empty">'+(items?'No plans for today.':'Couldn’t load your plans.')+'</p>')+
+  (agenda.length>3?btn('calendar:'+today,'See all '+agenda.length+' plans','plain'):'')
+}
+const phases={period:'Period',follicular:'Follicular phase',fertile:'Fertile window',luteal:'Luteal phase',late:'Late'}
+const short=s=>local(s).toLocaleDateString([],{day:'numeric',month:'short'})
+function ring(info,today){
+ const o=info.set_up===false?null:outlook(info.days.map(x=>x.day),info.cycle_days,info.period_days,today)
+ if(!o)return {html:'<div class="cycleRing" style="--pct:0deg"><div><small>Cycle day</small><b>–</b><small>'+(info.mine?'Save your settings and mark a day':'Nothing marked yet')+'</small></div></div>',text:''}
+ const part=n=>Math.min(1,Math.max(0,n)/o.cycleDays)*360+'deg'
+ const from=local(o.fertileFrom)-local(o.lastStart),to=local(o.fertileTo)-local(o.lastStart)
+ const until=o.lateBy?o.lateBy+(o.lateBy===1?' day late':' days late'):o.daysUntil===0?'Expected today':'In '+o.daysUntil+(o.daysUntil===1?' day':' days')
+ return {o,html:'<div class="cycleRing" style="--pct:'+part(o.day)+';--f1:'+part(Math.round(from/86400000))+';--f2:'+part(Math.round(to/86400000)+1)+'"><div><small>Cycle day</small><b>'+o.day+'</b><small>of '+o.cycleDays+'</small></div></div>',
+  text:'<strong class="phase">'+phases[o.phase]+'</strong><p>Next period <strong>'+short(o.nextStart)+' – '+short(o.nextEnd)+'</strong><br>'+until+'</p>'+
+   '<p>Fertile window '+short(o.fertileFrom)+' – '+short(o.fertileTo)+'</p><small>'+(o.learned?'Learned from your last '+o.recentCycles.length+' cycles. ':'Based on your settings until 3 cycles are marked. ')+'Estimates can vary.</small>'}
 }
 export async function planner({friends,alive,remind},cycle,day){
  const today=date(new Date())
- let picked=(!cycle&&/^\d{4}-\d{2}-\d{2}$/.test(day))?day:today,owner=null,seq=0
- const zone=cycle?null:await rpc('web_timezone')
+ let picked=(!cycle&&/^\d{4}-\d{2}-\d{2}$/.test(day))?day:today,owner=null,seq=0,picked_owner=false
  async function show(){
   const request=++seq
   const d=local(picked),start=picked.slice(0,7)+'-01',end=date(new Date(d.getFullYear(),d.getMonth()+1,0))
   const [info,shared]=cycle?await Promise.all([rpc('cycle_get',{p_owner:owner}),rpc('cycle_shared_with_me')]):[await rpc('list_events',{p_from:start,p_to:end}),[]]
   if(!alive()||seq!==request)return
   if(info.status==='not_shared'){owner=null;return show()}
+  // As in the app: someone who doesn't track their own cycle lands on the one shared with them.
+  if(cycle&&!picked_owner){picked_owner=true;if(me.gender!=='female'&&!info.days.length&&shared.length){owner=shared[0].owner.id;return show()}}
   const marked=new Set(cycle?info.days.map(x=>x.day):info.map(eventDate))
-  let next
-  if(cycle&&info.days.length){
-   let last=info.days.at(-1).day
-   while(marked.has(shift(last,-1)))last=shift(last,-1)
-   next=shift(last,info.cycle_days)
-  }
   const can=!cycle||info.mine||info.partner_edits
   const head=d.toLocaleDateString([],{month:'long',year:'numeric'})
-  const grid=days.map(s=>'<b>'+s+'</b>').join('')+'<span></span>'.repeat((local(start).getDay()+6)%7)+
+  const now=cycle?ring(info,today):null,soon=s=>now?.o&&s>today&&(now.o.expectedOn(s)?'expected ':now.o.phaseOn(s)==='fertile'?'fertile ':'')||''
+  const grid=days.map(s=>'<b><span aria-hidden="true">'+s[0]+'</span></b>').join('')+'<span></span>'.repeat((local(start).getDay()+6)%7)+
    Array.from({length:local(end).getDate()},(_,i)=>{
     const s=shift(start,i),on=marked.has(s)
-    return '<button type="button" data-act="day:'+s+'" aria-label="'+s+(on?(cycle?' logged':' with events'):'')+'" class="'+
-     (s===today?'today ':'')+(on?(cycle?'period ':'has-event '):'')+(s===picked&&!cycle?'chosen':'')+'" '+(cycle&&(!can||s>today||s<shift(today,-730))?'disabled':'')+'>'+(i+1)+'</button>'
+    return '<button type="button" data-act="day:'+s+'" aria-label="'+local(s).toLocaleDateString([],{dateStyle:'full'})+(on?(cycle?', logged':', with events'):'')+'" '+(cycle?'aria-pressed="'+on+'" ':s===picked?'aria-current="date" ':'')+'class="'+
+     (s===today?'today ':'')+soon(s)+(on?(cycle?'period ':'has-event '):'')+(s===picked&&!cycle?'chosen':'')+'" '+(cycle&&(!can||s>today||s<shift(today,-730))?'disabled':'')+'>'+(i+1)+'</button>'
    }).join('')
-  const chosen=cycle?[]:info.filter(e=>eventDate(e)===picked)
-  const details=cycle?
-   '<h2>'+esc(info.mine?'My cycle':info.owner.display_name)+'</h2><p>'+esc(info.mine?(info.shared_with?'Shared with '+info.shared_with.display_name+(info.partner_edits?' · Can edit':' · View only'):'Only you can see this'):(can?'Shared with editing':'View only'))+'</p>'+
-   '<div class="paper"><h3>'+info.cycle_days+' day cycle</h3><p>'+info.period_days+' period days</p>'+(next?'<p>Next start estimate<br><strong>'+local(next).toLocaleDateString([],{dateStyle:'long'})+'</strong></p><small>Based on your last start and cycle length. Estimates can vary.</small>':'')+'</div>'+
-   (info.mine?btn('setup','Cycle settings')+btn('share','Sharing')+btn('erase','Delete cycle data','plain'):''):
-   '<h2>'+local(picked).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+'</h2>'+
-   (chosen.map(e=>'<article class="paper"><h3>'+esc(e.title)+'</h3><p>'+esc(e.all_day?'All day':when(e.starts_at))+' · '+esc(e.owner.display_name)+'</p><p>'+esc(e.note)+'</p>'+
-   (e.mine?btn('cancel:'+e.id,'Cancel event','plain'):e.my_status==='invited'?btn('accept:'+e.id,'Going')+btn('decline:'+e.id,'Decline'):'')+'</article>').join('')||empty('Nothing planned for this day.'))+btn('add','Add an event','primary')
-  page.innerHTML=title(cycle?'Period tracker':'Calendar',cycle?(can?'Select a day to log or remove it. Pink marks logged days.':'Shared cycle history'):'Select a date to see your plans.',btn('today','Today'))+
-   (cycle&&shared.length?'<select aria-label="Choose cycle" id="owner">'+opt('','My cycle',!owner)+shared.map(i=>opt(i.owner.id,i.owner.display_name,owner===i.owner.id)).join('')+'</select>':'')+
-   '<div class="columns planner"><div class="paper"><header class="row between">'+ib('prev','back','Previous month')+'<h2>'+esc(head)+'</h2>'+ib('next','next','Next month')+'</header><div class="month">'+grid+'</div></div><div class="stack">'+details+'</div></div>'
+  const month='<div class="headrow">'+ib('prev','back','Previous month')+'<h2>'+esc(head)+'</h2>'+ib('next','next','Next month')+'</div><div class="month">'+grid+'</div>'
+  if(cycle){
+   page.innerHTML=title('Cycle tracker','',btn('today','Today'))+
+    (shared.length?'<select aria-label="Choose cycle" id="owner">'+opt('','My cycle',!owner)+shared.map(i=>opt(i.owner.id,i.owner.display_name,owner===i.owner.id)).join('')+'</select>':'')+
+    '<div class="split"><section class="petals">'+now.html+'<h2>'+esc(info.mine?'My cycle':info.owner.display_name)+'</h2>'+
+    now.text+(can?'<div class="row quick">'+btn('begin','Started today')+btn('finish','Ended today')+'</div>':'')+'</section>'+
+    '<section>'+month+'<small class="tip">'+(can?'Select a day to log or remove it. Dashed days are expected.':'Shared with you to view.')+'</small></section>'+
+    (info.mine?'<section><h2>Cycle settings</h2><form><label>Cycle length in days<input name="cycle" type="number" required min="18" max="60" value="'+info.cycle_days+'"></label><label>Period length in days<input name="period" type="number" min="1" max="14" required value="'+info.period_days+'"></label><button class="primary">Save</button></form></section>'+
+     '<section class="stack"><h2>Sharing</h2><p>'+esc(info.shared_with?'Shared with '+info.shared_with.display_name+(info.partner_edits?' · Can edit':' · View only'):'Only you can see this.')+'</p>'+btn('share',icon('people')+' Change sharing')+btn('erase',icon('trash')+' Delete cycle data','plain')+'</section>':'')+'</div>'
+  }else{
+   const chosen=info.filter(e=>eventDate(e)===picked).sort(order)
+   page.innerHTML=title('Calendar','',btn('today','Today')+btn('add',icon('plus')+' Add plan','primary'))+
+    '<div class="split cal"><section>'+month+'</section><section class="agendaView"><h2>'+esc(local(picked).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}))+'</h2>'+
+    (chosen.map(e=>plan(e,true)).join('')||empty('No plans for this day.'))+whity('burrito')+'</section></div>'
+  }
   if($('#owner'))$('#owner').onchange=e=>{owner=e.target.value||null;guard(show)}
   async function apply(n,args){await run(n,args);if(!alive())return;sheet.close();if(!cycle)remind();await show()}
+  if(cycle)form(page,async f=>{await apply('cycle_setup',{p_cycle_days:+f.get('cycle'),p_period_days:+f.get('period')});note('Saved')})
   handle(page,async(a,id)=>{
    if(a==='today')picked=today
    else if(a==='prev'||a==='next')picked=date(new Date(d.getFullYear(),d.getMonth()+(a==='prev'?-1:1),1))
    else if(a==='day'){
     picked=id
     if(cycle)return apply('cycle_mark',{p_owner:owner,p_days:[id],p_on:!marked.has(id)})
-   }else if(a==='setup'){
-    return modal('Cycle settings','<form><label>Cycle length in days<input name="cycle" type="number" required min="18" max="60" value="'+info.cycle_days+'"></label><label>Period length in days<input name="period" type="number" min="1" max="14" required value="'+info.period_days+'"></label><button class="primary">Save</button></form>',null,f=>apply('cycle_setup',{p_cycle_days:+f.get('cycle'),p_period_days:+f.get('period')}))
+   }else if(a==='begin'||a==='finish'){
+    if(info.set_up===false&&info.mine)throw Error('Save your cycle settings first.')
+    // "Ended today" fills any gap back to the day this period started.
+    let list=[today]
+    if(a==='finish'&&now.o){list=[];for(let d=today;d>=now.o.lastStart&&list.length<14;d=shift(d,-1))list.push(d)}
+    if(a==='finish'&&(!now.o||list.length===14&&list.at(-1)>now.o.lastStart))throw Error('Mark the day this period started first.')
+    return apply('cycle_mark',{p_owner:owner,p_days:list,p_on:true})
    }else if(a==='share'){
     return modal('Cycle sharing','<form><p>A partner you choose can see your cycle history. You can stop sharing here.</p><label>Who can see it<select name="partner">'+opt('','Only me')+friends.filter(p=>p.level==='partner').map(p=>opt(p.id,p.display_name,info.shared_with?.id===p.id)).join('')+'</select></label>'+toggle('edit','Allow this partner to edit',info.partner_edits)+'<button class="primary">Save sharing</button></form>',null,f=>apply('cycle_share_access',{p_partner:f.get('partner')||null,p_allow_edit:!!f.get('edit')}))
    }else if(a==='erase'){if(confirm('Permanently delete all your cycle history and settings on every device?'))return apply('cycle_forget',{});return}
-   else if(a==='add'){
-    return modal('New event','<form><label>Title<input name="title" required maxlength="60"></label><label>Local date and time<input type="datetime-local" name="start" required value="'+picked+'T12:00"></label>'+toggle('day','All day')+'<label>Note<textarea name="note" maxlength="240"></textarea></label><label>Remind me<select name="mins"><option value="">Off</option><option value="0">At the start</option><option value="15">15 minutes before</option><option value="60">An hour before</option></select></label>'+
-     (friends.length?'<label>Invite friends<select name="who" multiple>'+choices(friends)+'</select></label>':'')+'<button class="primary">Add event</button></form>',null,f=>apply('create_event',{p_title:f.get('title'),p_start_local:f.get('day')?f.get('start'):zoned(new Date(f.get('start')),zone),p_all_day:!!f.get('day'),p_note:f.get('note'),p_invitees:f.getAll('who'),p_remind_minutes:f.get('mins')===''?null:+f.get('mins')}))
-   }else if(a==='cancel'){if(confirm('Cancel this event for everyone?'))return apply('cancel_event',{p_event:id});return}
+   else if(a==='add')return addEvent(friends,picked,async()=>{if(!alive())return;sheet.close();remind();await show()})
+   else if(a==='cancel'){if(!await cancelEvent(id)||!alive())return;remind()}
    else return apply('respond_event',{p_event:id,p_going:a==='accept'})
    await show()
   })
@@ -94,14 +128,22 @@ export async function alarms({alive,refresh,friends,remind}){
  const [received,sent,zone]=await Promise.all([rpc('list_my_alarms'),rpc('list_sent_alarms'),rpc('web_timezone')])
  if(!alive())return
  const items=[...received,...sent.filter(a=>!a.to_me)]
- page.innerHTML=title('Alarms','Keep this tab open for web alarms and reminders.',btn('new','Set alarm','primary'))+
- '<div class="row">'+btn('notify','Enable browser notifications')+'</div>'+
- (items.map(a=>'<div class="contact"><div class="grow"><strong>'+esc(a.title)+'</strong><p>'+when(a.ring_at)+' · '+esc(a.status)+'</p><small>'+esc(a.to_me?'From '+a.sender.display_name:'For '+a.recipient.display_name)+' '+days.filter((_,i)=>a.repeat_days&(1<<i)).join(' ')+'</small></div>'+
- (a.to_me&&a.status==='pending'?btn('accept:'+a.id,'Accept')+btn('decline:'+a.id,'Decline'):btn('cancel:'+a.id,'Cancel'))+'</div>').join('')||empty('No alarms set.'))
+ const open=a=>['pending','accepted'].includes(a.status)
+ const row=a=>{
+  const repeat=days.filter((_,i)=>a.repeat_days&(1<<i)).join(' ')
+  const status={pending:a.to_me?'Needs your answer':'Waiting for an answer',accepted:'On'}[a.status]||a.status
+  return '<div class="item'+(open(a)?'':' off')+'"><div class="grow"><h2>'+esc(clock(a.ring_at))+'</h2><strong>'+esc(a.title)+'</strong><small>'+
+   esc([repeat||new Date(a.ring_at).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}),!a.to_me?'For '+a.recipient.display_name:a.sender.id===me.id?'':'From '+a.sender.display_name,status].filter(Boolean).join(' · '))+'</small></div>'+
+   (a.to_me&&a.status==='pending'?btn('accept:'+a.id,'Accept','pill')+btn('decline:'+a.id,'Decline','pill'):open(a)?ib('cancel:'+a.id,'trash','Cancel alarm '+a.title):'')+'</div>'
+ }
+ const asks=window.Notification?.permission==='default'
+ page.innerHTML=title('Alarms','',btn('new',icon('plus')+' Set alarm','primary'))+
+ '<div class="split"><section>'+(items.map(row).join('')||empty('No alarms set.'))+'<small class="tip">Keep this tab open for web alarms and reminders.</small>'+(asks?btn('notify',icon('inbox')+' Enable browser notifications'):'')+'</section>'+
+ '<section class="nap">'+whity('burrito')+'<h2>Sweet dreams</h2></section></div>'
  handle(page,async(a,id)=>{
   if(a==='notify'){
-   if(!window.Notification)throw Error('Notifications aren’t available in this browser.')
-   note('Notifications '+await Notification.requestPermission());return
+   const answer=await Notification.requestPermission()
+   note(answer==='granted'?'Notifications are on.':'Notifications stay off. You can change this in your browser settings.');return refresh()
   }
   if(a==='new'){
    const now=new Date(Date.now()+600000)

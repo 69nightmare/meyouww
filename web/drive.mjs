@@ -1,5 +1,6 @@
-// Android stores one authenticated manifest, plus separate media files. Read only the manifest.
+// Android stores one authenticated manifest, plus one file per photo, video or document.
 import {adapt} from './transfer.mjs'
+import {anchored} from './marks.mjs'
 
 const appData='https://www.googleapis.com/auth/drive.appdata'
 const endpoint='https://www.googleapis.com/drive/v3/files'
@@ -39,15 +40,75 @@ export function authorizeDrive(clientId,hint,signal){
  })
 }
 
-export async function downloadManifest(token,signal){
- const read=async url=>{
-  signal.throwIfAborted()
-  const response=await fetch(url,{headers:{Authorization:'Bearer '+token},signal,
-   cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
-  if([401,403].includes(response.status))fail('Google couldn’t open the backup. Check Drive access and try again.')
-  if(!response.ok)fail('Couldn’t download the backup. Try again or use your phone.')
-  return response
+export const encodeBytes=base64=>Uint8Array.from(atob(base64),c=>c.charCodeAt(0))
+export function decodeUrl(url){
+ const m=/^data:([a-z]+\/[a-z0-9.+-]+)[^,]*;base64,([A-Za-z0-9+/=]+)$/.exec(url||'')
+ return m&&{mime:m[1],bytes:encodeBytes(m[2])}
+}
+function base64(bytes){
+ let text=''
+ for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192))
+ return btoa(text)
+}
+const fileId=/^[a-zA-Z0-9_-]{1,256}$/
+const reader=(token,signal)=>async(url,options={})=>{
+ signal.throwIfAborted()
+ const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+token,...options.headers},signal,
+  cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
+ if([401,403].includes(response.status))fail('Google couldn’t open the backup. Check Drive access and try again.')
+ if(!response.ok&&!(options.method==='DELETE'&&response.status===404))fail(options.method?'Couldn’t save to Google Drive. Try again in a moment.':'Couldn’t download the backup. Try again or use your phone.')
+ return response
+}
+/** Every Meyouww file in the app folder: {id,name,size,modifiedTime}. */
+export async function listDrive(token,signal){
+ const read=reader(token,signal),files=[]
+ let next=''
+ do{
+  const query=new URLSearchParams({spaces:'appDataFolder',fields:'nextPageToken,files(id,name,size,modifiedTime)',orderBy:'modifiedTime desc',pageSize:'1000'})
+  if(next)query.set('pageToken',next)
+  const page=await (await read(endpoint+'?'+query)).json()
+  files.push(...(page.files||[]).filter(f=>fileId.test(f.id)));next=page.nextPageToken
+ }while(next)
+ return files
+}
+const uploads='https://www.googleapis.com/upload/drive/v3/files'
+export async function uploadDrive(token,name,bytes,signal){
+ const save=reader(token,signal),meta=JSON.stringify({name,parents:['appDataFolder']}),type='application/octet-stream'
+ if(bytes.length<=4.5e6){
+  const edge='mw-'+crypto.randomUUID()
+  const body=new Blob(['--'+edge+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+'\r\n--'+edge+'\r\nContent-Type: '+type+'\r\n\r\n',bytes,'\r\n--'+edge+'--'])
+  return (await save(uploads+'?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+edge},body})).json()
  }
+ const start=await save(uploads+'?uploadType=resumable&fields=id',{method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':type,'X-Upload-Content-Length':String(bytes.length)},body:meta})
+ const session=start.headers.get('Location')
+ if(!session?.startsWith(uploads+'?'))fail('Couldn’t save to Google Drive. Try again in a moment.')
+ return (await save(session,{method:'PUT',headers:{'Content-Type':type},body:bytes})).json()
+}
+export const deleteDrive=(token,id,signal)=>reader(token,signal)(endpoint+'/'+id,{method:'DELETE'})
+export const isManifest=f=>f.name===manifestName
+export {manifestName}
+/** The latest pictures behind restored messages, opened here and kept in the encrypted local copy. */
+export async function fetchPhotos(token,base64Key,history,signal,progress){
+ const wanted=[...history.values()].flat().filter(r=>r.file).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,120)
+ if(!wanted.length)return 0
+ const files=new Map((await listDrive(token,signal)).map(f=>[f.name,f])),read=reader(token,signal)
+ const raw=encodeBytes(base64Key),key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
+ raw.fill(0)
+ let done=0,budget=48*1024*1024
+ for(const row of wanted){
+  const f=files.get('m-'+row.file.local),size=Number(f?.size)
+  if(!f||!(size>28&&size<3145728)||size>budget)continue
+  try{
+   const blob=new Uint8Array(await (await read(endpoint+'/'+f.id+'?alt=media')).arrayBuffer())
+   const plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:blob.subarray(0,12),tagLength:128},key,blob.subarray(12)))
+   row.content={[row.file.mime.startsWith('image/')?'photo':'audio']:'data:'+row.file.mime+';base64,'+base64(plain)}
+   budget-=size;progress(++done,wanted.length)
+  }catch(e){signal.throwIfAborted()}
+ }
+ return done
+}
+export async function downloadManifest(token,signal){
+ const read=reader(token,signal)
  let next='',file
  // Empty pages can still contain a continuation token.
  do{
@@ -59,17 +120,17 @@ export async function downloadManifest(token,signal){
   next=page.nextPageToken
  }while(!file&&next)
  if(!file)fail(missing)
- if(!/^[a-zA-Z0-9_-]{1,256}$/.test(file.id))fail(damaged)
+ if(!fileId.test(file.id))fail(damaged)
  const size=Number(file.size)
  if(size>maxBytes)fail(large)
  if(!Number.isSafeInteger(size)||size<29)fail(damaged)
  const response=await read(endpoint+'/'+file.id+'?alt=media')
- const blob=new Uint8Array(size),reader=response.body.getReader()
+ const blob=new Uint8Array(size),stream=response.body.getReader()
  let offset=0
  while(true){
-  const {done,value}=await reader.read()
+  const {done,value}=await stream.read()
   if(done)break
-  if(offset+value.length>size){await reader.cancel();fail(damaged)}
+  if(offset+value.length>size){await stream.cancel();fail(damaged)}
   blob.set(value,offset);offset+=value.length
  }
  if(offset!==size)fail(damaged)
@@ -95,6 +156,24 @@ export async function openManifest(blob,base64Key,owner){
  return manifest
 }
 
+const stored=s=>{try{return typeof s==='string'?JSON.parse(s):null}catch{return null}}
+// Drawings and polls travel inside the message. For a file, only its name in this backup is kept.
+function details(m){
+ const extra=stored(m.extra)
+ if(m.kind==='chat_art'||m.kind==='canvas'){
+  const drawing=Array.isArray(extra?.marks)?extra:Array.isArray(extra?.points)?{marks:[extra]}:null
+  return anchored(drawing)?{drawing}:{}
+ }
+ if(m.kind==='poll'&&Array.isArray(extra?.options)){
+  const options=extra.options.slice(0,8).map(o=>String(o).slice(0,80))
+  return {options,votes:Object.fromEntries(Object.entries(extra.votes||{}).filter(([u,v])=>uuid.test(u)&&Array.isArray(v)&&v[0]>=0&&v[0]<options.length).map(([u,v])=>[u,v[0]]))}
+ }
+ if(m.kind==='file'){
+  const a=stored(m.attachment),mime=a?.meta?.mime
+  return typeof a?.local==='string'&&/^[A-Za-z0-9._-]{1,160}$/.test(a.local)&&/^(image\/(jpeg|png|webp)|audio\/(mp4|ogg|webm))$/.test(mime||'')?{file:{local:a.local,mime}}:{}
+ }
+ return {}
+}
 // A backup is not a membership list. Never create a friend or group from it.
 // Retain the Android web window and drop attachment secrets, paths and other private metadata.
 export function projectHistory(manifest,owner,allowed,blocked=new Set()){
@@ -124,6 +203,7 @@ export function projectHistory(manifest,owner,allowed,blocked=new Set()){
    kind:m.kind==='canvas'?'chat_art':m.kind,
    saved:m.saved===true,starred:m.starred===true,
    text:typeof m.text==='string'?m.text.slice(0,4000):'',
+   ...details(m),
    sticker:typeof m.sticker==='string'?m.sticker.slice(0,80):''
   })))
   if(visible.length)history.set(peer,visible)

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="446" height="390" viewBox="0 0 446 390">
+ <defs>
+  <g id="star"><path d="M0-11 Q1-2 9 0 Q2 1 0 11 Q-1 2-9 0 Q-2-1 0-11Z" fill="#ffd36a" stroke="#da9850"/></g>
+  <g id="heart"><path d="M1 10 C-20-3-5-14 0-5 C8-16 17-2 1 10Z" fill="#ffb8bd" stroke="#e48b90"/></g>
+  <g id="bloom"><path d="M-3-4 C-14-16 2-22 3-7 C12-19 21-5 7-2 C22 5 12 17 3 5 C4 21-13 15-5 4 C-19 10-19-9-3-4Z" stroke="#df88a1" fill="#ffc7d0"/><circle fill="#ffd565" stroke="#d99940" r="3.8"/></g>
+  <g id="leaf" stroke="#85b69a"><path fill="#a6dbb2" d="M0 9Q-18 0-9-10Q2-7 0 9Q1-8 12-7Q16 4 0 9Z"/><path d="M0 14L0 9"/></g>
+ </defs>
+ <g fill="none" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" opacity=".32">
+  <use href="#bloom" transform="translate(39 76) rotate(-22) scale(.82)"/>
+  <use href="#star" transform="translate(142 25) scale(.78)"/>
+  <use href="#star" transform="translate(155 37) scale(.37)"/>
+  <use href="#leaf" transform="translate(251 84) rotate(32) scale(.8)"/>
+  <use href="#heart" transform="translate(371 41) rotate(20) scale(.82)"/>
+  <path stroke="#a489c9" d="m129 126q-1-6 5-9q9-4 7 4q-3 8-9 6q-9-3 2-10q8-6 15-6"/>
+  <path stroke="#d9a469" d="m322 161l-3-7m10 5 2-10m5 13 6-6"/>
+  <use href="#star" transform="translate(412 121) rotate(7) scale(.62)"/>
+  <use href="#heart" transform="translate(59 223) rotate(-22) scale(.92)"/>
+  <use href="#star" transform="translate(181 205) rotate(11) scale(.94)"/>
+  <use href="#leaf" transform="translate(121 306) rotate(-32) scale(.72)"/>
+  <use href="#bloom" transform="translate(290 267) rotate(15) scale(.71)"/>
+  <path stroke="#aa90c3" d="M380 239q15-9 5-14q-10-2-4 7q6 9 19-3"/>
+  <use href="#star" transform="translate(387 327) rotate(-9) scale(.9)"/>
+  <use href="#star" transform="translate(372 318) scale(.41)"/>
+  <path d="m214 353l26-9-11 20-4-9-11-2 25-9-14 11-4 6 1-7" stroke="#83a4c7" fill="#c2e6fd"/>
+  <path d="M173 359q21 15 41 0" stroke="#96a9c5" stroke-dasharray="3 5"/>
+  <path d="m31 338 4-4 3 5 5-7 4 3" stroke="#df8b86"/>
+  <g fill="#e2af75"><circle cx="197" cy="73" r="2.3"/><circle cx="71" cy="154" r="2.2"/><circle cx="162" cy="277" r="1.9"/><circle cx="356" cy="236" r="1.85"/><circle cx="418" cy="369" r="1.7"/><circle cx="85" cy="36" r="1.6"/><circle cx="433" cy="266" r="2.4"/></g>
+  <g fill="#b7a3ce"><circle cx="93" cy="367" r="2.3"/><circle cx="18" cy="278" r="1.8"/><circle cx="265" cy="170" r="2.3"/><circle cx="310" cy="63" r="1.7"/><circle cx="303" cy="363" r="1.9"/><circle cx="118" cy="182" r="1.5"/></g>
+ </g>
+</svg>

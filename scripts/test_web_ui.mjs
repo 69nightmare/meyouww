@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
 try{
 const p=await browser.newPage({timezoneId:'UTC'})
 const errors=[]
@@ -13,7 +13,8 @@ const me={id:uid,display_name:'Sample',username:'sample',is_adult:true}
 const pal='22222222-2222-4222-8222-222222222222'
 const friend={id:pal,display_name:'Mira',username:'mirabelle'}
 const friends=[friend,{id:'33333333-3333-4333-8333-333333333333',display_name:'Jay',username:'jaybird'}]
-let claims=0,challenge,identity,rows=[],periods=[],adult=false,username=null
+let claims=0,challenge,identity,rows=[],shared=[],periods=[],adult=false,username=null,renamed
+const face=uid+'/99999999-9999-4999-8999-999999999999.webp'
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
 const policy=JSON.parse(readFileSync(new URL('../web/vercel.json',import.meta.url),'utf8')).headers[0].headers.find(h=>h.key==='Content-Security-Policy')
 await p.route('http://127.0.0.1:4173/',async route=>{
@@ -34,11 +35,24 @@ await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'applic
   }}
  }}
 `}))
+const saved=[],removed=[]
+let photos=[]
 await p.route('https://www.googleapis.com/**',async r=>{
  const req=r.request(),url=new URL(req.url())
+ if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}})
  assert.equal(req.headers().authorization,'Bearer fixture-drive-token')
  driveRequests++
  const headers={'Access-Control-Allow-Origin':'*'}
+ if(url.pathname.startsWith('/upload/')){
+  saved.push(req.postDataBuffer())
+  return r.fulfill({headers,json:{id:'web-backup-'+saved.length}})
+ }
+ if(req.method()==='DELETE'){removed.push(url.pathname.split('/').pop());return r.fulfill({status:204,headers})}
+ if(url.pathname.endsWith('/files')&&!url.searchParams.get('q')){
+  assert.equal(url.searchParams.get('spaces'),'appDataFolder')
+  const manifests=[...saved.map((_,i)=>'web-backup-'+(i+1)).reverse(),...(driveMode==='empty'?[]:['android-backup'])].filter(id=>!removed.includes(id))
+  return r.fulfill({headers,json:{files:[...manifests.map(id=>({name:'meyouww-chats-v1',size:'900',id})),...photos]}})
+ }
  if(url.pathname.endsWith('/files')){
   assert.equal(url.searchParams.get('spaces'),'appDataFolder')
   assert.equal(url.searchParams.get('orderBy'),'modifiedTime desc')
@@ -51,7 +65,9 @@ await p.route('https://www.googleapis.com/**',async r=>{
 })
 await p.route('https://api.github.com/**',r=>r.fulfill({json:{tag_name:'v0.38.0',assets:[{name:'meyouww-v0.38.0.apk'}]}}))
 await p.route('https://*.supabase.co/**',async route=>{
- const r=route.request(),name=new URL(r.url()).pathname.split('/').pop(),args=r.postDataJSON()||{}
+ const r=route.request(),name=new URL(r.url()).pathname.split('/').pop()
+ if(name===face.split('/')[1])return route.fulfill({body:readFileSync(new URL('../web/assets/whity_hi.webp',import.meta.url)),contentType:'image/webp',headers:{'Access-Control-Allow-Origin':'*'}})
+ const args=r.postDataJSON()||{}
  let json=[]
  switch(name){
   case 'backup_key':json={status:'ok',key:backup.key};break
@@ -71,9 +87,11 @@ await p.route('https://*.supabase.co/**',async route=>{
    json={user:me,access_token:'test-session',refresh_token:'fixture',expires_in:3600}
    break
   case 'verify':json={user:me,access_token:'fixture',refresh_token:'test',expires_in:3600};break
-  case 'profiles':json=[{...me,is_adult:adult,username}];break
+  case 'profiles':json=[{...me,is_adult:adult,username,nickname:'secret nick',avatar_path:face}];break
   case 'complete_age_gate':adult=true;json={status:'ok'};break
-  case 'claim_username':username=args.p_username;json={status:'ok'};break
+  case 'claim_username':renamed=args;username=args.p_username;me.display_name=args.p_display_name;json={status:'ok'};break
+  case 'open_conversation':json={status:'ok',conversation_id:'cc444444-4444-4444-8444-444444444444'};break
+  case 'peer_presence':json={status:'ok',online:args.p_user===pal,last_seen:new Date()};break
   case 'web_chat':
     if(args.op==='enroll')identity={...args.arg,owner:uid}
     if(args.op==='keys')json=[identity]
@@ -82,7 +100,7 @@ await p.route('https://*.supabase.co/**',async route=>{
      rows.push({id,...payload,key:payload.keys[identity.device],by:uid,at:new Date(),votes:{},reactions:{}})
     }
     if(args.op==='pin')rows.find(r=>r.id===args.arg.id).pinned=true
-    if(args.op==='read')json={rows:args.peer===uid?rows:[],stamp:'rows'+rows.length}
+    if(args.op==='read')json={rows:args.peer===uid?rows:args.peer===pal?shared:[],stamp:'rows'+rows.length+shared.length}
     break
   case 'cycle_get':json={mine:true,cycle_days:28,period_days:5,days:periods};break
   case 'cycle_mark':periods=[{day:args.p_days[0]}];json={status:'ok'};break
@@ -98,7 +116,7 @@ const widths=[1366,1024,820,768,390,320]
 async function fit(label){
  for(const width of widths){
   await p.setViewportSize({width,height:800})
-  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page,.entry,#auth,.thread,.restore-dialog,.month,.week,.filters,.roomlist,.compose-field,.agenda,.day-label')].map(e=>e.scrollWidth-e.clientWidth)))
+  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page,.entry,#auth,.thread,.restore-dialog,.month,.week,.filters,.roomlist,.compose-field,.split,.friendsGrid,.drawpad,.gallery,.day-label')].map(e=>e.scrollWidth-e.clientWidth)))
   assert.ok(extra<=1,label+' at '+width+' overflows '+extra+' px')
  }
  await p.setViewportSize({width:1280,height:840})
@@ -109,14 +127,13 @@ await p.goto('http://127.0.0.1:4173/')
 await p.waitForSelector('[type=email]')
 await p.evaluate(()=>document.fonts.ready)
 await fit('Login')
-await p.waitForFunction(()=>document.querySelector('#backup').hidden)
-console.log('3D mascot rendered')
+await p.waitForFunction(()=>document.querySelector('#pet img').naturalWidth>0)
 await click('#pet');await p.waitForSelector('#getapp canvas');await click('#getapp button')
 await p.fill('[type=email]','sample@example.invalid');await click('#auth .switch');await click('#auth .primary')
 await p.fill('[name=code]','123456');await click('#auth .primary')
 await p.fill('[name=year]','1990');await click('#auth input[type=checkbox]');await click('#auth .primary')
 await p.fill('[name=display]','Sample');await p.fill('[name=user]','sample');await click('#auth .primary')
-await p.waitForSelector('.spread');await p.reload();await p.waitForSelector('.spread')
+await p.waitForSelector('.morning');await p.reload();await p.waitForSelector('.morning')
 await fit('Today')
 await p.waitForSelector('.plan:has-text("Picnic in the park")')
 assert.equal(await p.locator('.week button').count(),7)
@@ -131,11 +148,13 @@ await click('.more-tools [data-act=alarms]')
 await p.waitForSelector('#page[data-view=alarms] .heading')
 await p.setViewportSize({width:1280,height:840})
 console.log('Week selection and compact navigation passed')
-for(const name of ['people','calendar','alarms','calls','settings','inbox','cycle','draw','chat']){
+for(const name of ['people','calendar','alarms','calls','stickers','settings','inbox','cycle','draw','chat']){
  await click('#rail [data-act='+name+']')
  await p.waitForSelector('#page .heading')
  assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
  if(name==='cycle'){await click('.month .today');await p.waitForSelector('.period')}
+ if(name==='people')assert.equal(await p.locator('.friendsGrid section').count(),3)
+ if(name==='stickers'){await click('[data-act="turn:1"]');await p.waitForSelector('.deckctrl b:text-is("2 / 177")')}
  if(name==='chat'){
   await click('[data-act="filter:groups"]')
   assert.equal(await p.locator('.roomlist .contact:visible').count(),1)
@@ -154,9 +173,22 @@ for(const name of ['people','calendar','alarms','calls','settings','inbox','cycl
   await click('#sheet .results button')
   console.log('Search, inbox tabs and pin shortcut passed')
   await click('[data-act=ink]')
-  const b=await p.locator('.drawing canvas').boundingBox()
-  await p.mouse.move(b.x+40,b.y+40);await p.mouse.down();await p.mouse.move(b.x+88,b.y+66,{steps:10});await p.mouse.up()
-  await click('.brushes [data-act=send]');await p.waitForSelector('.layer')
+  const b=await p.locator('.bubble').first().boundingBox()
+  const right=b.x+b.width
+  await p.mouse.move(right-70,b.y+8);await p.mouse.down();await p.mouse.move(right-20,b.y+8,{steps:12});await p.mouse.up()
+  await click('.brushes [data-act=send]');await p.waitForSelector('.artlinks.mine button');await p.waitForSelector('.brushes',{state:'detached'})
+  // Ink must sit over the same words after the window changes, as it does between a phone and a computer.
+  const inkOver=()=>p.evaluate(()=>{
+   const c=document.querySelector('canvas.ink'),o=c.getBoundingClientRect(),b=document.querySelector('.bubble').getBoundingClientRect(),k=c.width/o.width
+   const seen=(x,y)=>[...c.getContext('2d').getImageData(Math.round((b.right-x-o.left)*k)-3,Math.round((b.top+y-o.top)*k)-3,7,7).data].some((v,i)=>i%4===3&&v>120)
+   return [seen(45,8),seen(45,8+22),seen(120,8)]
+  })
+  for(const width of [1280,1024,820,390]){
+   await p.setViewportSize({width,height:840});await p.waitForTimeout(120)
+   assert.deepEqual(await inkOver(),[true,false,false],'drawing moved at '+width)
+  }
+  await p.setViewportSize({width:1280,height:840})
+  console.log('Drawing stays on its message at every width')
  }
  await fit(name)
 }
@@ -164,7 +196,7 @@ await click('#rail [data-act=settings]')
 await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
 await click('#google:text-is("Continue with Google")')
-await p.waitForSelector('.spread')
+await p.waitForSelector('.morning')
 assert.equal(await p.evaluate(()=>localStorage.getItem('mw-web-1')),null)
 assert.ok(await p.evaluate(()=>!!sessionStorage.getItem('mw-web-1')))
 console.log('Sign-out and tab-only Google credential flow passed with fixtures')
@@ -197,7 +229,7 @@ await restoreDrive()
 await p.waitForSelector('.restore-status:has-text("already have")')
 await click('.restore-dialog [data-act=close]')
 const readsBefore=driveRequests
-await p.reload();await p.waitForSelector('.spread')
+await p.reload();await p.waitForSelector('.morning')
 await click('#rail [data-act=chat]')
 await p.waitForSelector('.roomlist small:text-is("From backup 122")')
 await click('[data-act="room:'+pal+'"]')
@@ -217,6 +249,45 @@ const rollback=await p.evaluate(async({uid,pal})=>{
 },{uid,pal})
 assert.deepEqual(rollback,[true,'drive-122','drive-122'])
 console.log('Interrupted restore retained the previous history and preview')
+// A friend's messages from the shared store: a text, and a drawing made on a phone over that text.
+const fromFriend=async(id,content)=>{
+ const payload=await p.evaluate(async([content,id,by,target])=>(await import('/boxes.mjs')).seal(content,id,by,[target]),[content,id,pal,{device:identity.device,pub:identity.pub}])
+ shared.push({id,iv:payload.iv,box:payload.box,key:payload.keys[identity.device],by:pal,seq:shared.length+900,at:new Date(),votes:{},reactions:{}})
+}
+const over='55555555-5555-4555-8555-555555555555'
+await fromFriend(over,{text:'Draw over me'})
+await fromFriend('66666666-6666-4666-8666-666666666666',{anchor:'m:'+over,drawing:{marks:[{points:[{x:60,y:500},{x:300,y:500}],anchor:'m:'+over,offset:20,rowY:500,aspect:2000,color:-4312468,width:5}]}})
+await click('#rail [data-act=chat]');await click('[data-act="room:'+pal+'"]')
+await p.waitForSelector('#m'+over);await p.waitForSelector('.line.inked .artlinks button')
+await p.waitForSelector('.thread header.is-online small:text-is("Online")')
+const phoneInk=()=>p.evaluate(over=>{
+ const c=document.querySelector('canvas.ink'),o=c.getBoundingClientRect(),b=document.querySelector('#m'+over).getBoundingClientRect(),k=c.width/o.width
+ // Phone row: 12 px of space, then the bubble. 500 thousandths down, starting 60 thousandths across a phone-wide page.
+ const y=b.top-12+(b.height+12)/2,x=b.left-14+400*.2
+ return c.getContext('2d').getImageData(Math.round((x-o.left)*k),Math.round((y-o.top)*k),1,1).data[3]>200
+},over)
+for(const width of [1366,900,414]){await p.setViewportSize({width,height:840});await p.waitForTimeout(150);assert.ok(await phoneInk(),'phone drawing misplaced at '+width)}
+await p.setViewportSize({width:1280,height:840})
+console.log('A drawing made on a phone sits on the same message here')
+await click('#rail [data-act=settings]')
+await click('[data-act=backup]')
+await p.waitForSelector('.restore-dialog')
+await fit('Drive backup')
+await click('.restore-dialog [data-act=save]')
+await p.waitForSelector('.restore-dialog',{state:'detached'})
+assert.equal(saved.length,1)
+assert.deepEqual(removed,['android-backup'])
+console.log('Backup to Drive kept the phone’s file until the new one was saved')
+// A name change must not wipe the private nickname, and a colour choice stays on this browser.
+await click('[data-act=rename]');await p.fill('#sheet [name=display]','Sam Ple');await click('#sheet .primary')
+await p.waitForSelector('.identity h2:text-is("Sam Ple")')
+assert.equal(renamed.p_nickname,'secret nick')
+await click('[data-act=palette]');await click('[data-act="choose:mint"]')
+await p.reload();await p.waitForSelector('.morning')
+assert.equal(await p.evaluate(()=>document.documentElement.dataset.palette),'mint')
+await p.waitForSelector('#rail .avatar.photo img')
+console.log('Name, palette and profile photo passed')
+shared=[]
 await click('#rail [data-act=settings]');await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
 let wire,topic,phoneKey,closed=false,phoneOwner=uid,revision=0
@@ -266,7 +337,7 @@ await p.waitForSelector('#mold-1.jumped')
 await click('.thread .latest')
 await p.waitForFunction(()=>document.querySelector('.thread .latest').hidden)
 console.log('QR login opened the newest imported chat immediately and returned to it after viewing old pins')
-await p.reload();await p.waitForSelector('.spread')
+await p.reload();await p.waitForSelector('.morning')
 await click('#rail [data-act=chat]')
 await p.waitForSelector('.roomlist small:text-is("Note 119")')
 await click('[data-act="room:'+pal+'"]')
@@ -291,7 +362,7 @@ await p.waitForSelector('#mold-119 .words:text-is("Synced 119")')
 assert.equal(claims,1)
 assert.ok(closed)
 assert.equal(await p.locator('.bubble').count(),101)
-await p.reload();await p.waitForSelector('.spread')
+await p.reload();await p.waitForSelector('.morning')
 await click('#rail [data-act=chat]')
 await p.waitForSelector('.roomlist small:text-is("Synced 119")')
 await click('[data-act="room:'+pal+'"]')

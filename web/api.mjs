@@ -63,6 +63,14 @@ export async function api(path,body,method){
   if(session.expires_at*1000<Date.now()+60000)await refresh()
   return request(path,body,session.access_token,method)
 }
+// Private pictures. Kept apart from request(), which always reads JSON.
+export async function binary(path){
+  if(!session)throw Error('Sign in to continue.')
+  if(session.expires_at*1000<Date.now()+60000)await refresh()
+  const response=await fetch(base+'/'+path,{headers:{apikey,Authorization:'Bearer '+session.access_token},cache:'no-store'})
+  if(!response.ok)throw Error('Request failed ('+response.status+')')
+  return response.blob()
+}
 export const rpc=(name,body={})=>api('rest/v1/rpc/'+name,body)
 export function check(r){
   if(r?.status && !['ok','scheduled','held','success','created','accepted','updated','sent','pending','already_friends','going','declined','cancelled','invited','removed','blocked','unblocked','requested','deleted','marked','shared','saved','enabled','disabled','promoted','ready','claimed'].includes(r.status)) throw Error(String(r.status).replaceAll('_',' '))
@@ -70,7 +78,7 @@ export function check(r){
 }
 export const run=async(name,body)=>check(await rpc(name,body))
 export async function profile(){
-  const rows=await api('rest/v1/profiles?select=id,display_name,username,is_adult,gender&id=eq.'+session.user.id)
+  const rows=await api('rest/v1/profiles?select=id,display_name,username,is_adult,gender,avatar_path&id=eq.'+session.user.id)
   if(!rows?.[0])throw Error('Could not read your profile. Try again in a moment.')
   return Object.assign(me,rows[0])
 }

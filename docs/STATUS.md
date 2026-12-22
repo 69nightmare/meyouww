@@ -1,6 +1,6 @@
 # Status
 
-_Updated 13 December 2026._
+_Updated 22 December 2026._
 
 | Phase | Scope | State |
 |---|---|---|
@@ -21,6 +21,14 @@ _Updated 13 December 2026._
 - Your own second phone doesn't receive copies of chat messages you send.
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
+
+## Web redesign and phone parity (22 Dec)
+
+- New web look from the Meyouww Web UI kit on every screen, with four colour palettes, a sticker page and a calmer motion option.
+- Drawings made on the web now appear on Android, and phone drawings sit on the same message on the web. Before this, web drawings used a message key Android ignores.
+- Profile photos, online and typing status, friend permissions, wallpaper delivery status and photo wallpapers work on the web.
+- Cycle predictions use the same calculation as Android.
+- The web can add its messages and photos to the Google Drive backup. See [the web guide](WEB.md) for what is still Android only.
 
 ## v0.36.1 · Voice and video calls
 

@@ -6,7 +6,23 @@ Open [Meyouww](https://meyouww.vercel.app/) on a trusted computer. Sign in or cr
 
 On a new browser, choose **Restore from Google Drive** when prompted. You can also open **Chats → Restore** later. Choose the same Google account that holds your Android backup and approve access to Meyouww’s private app folder. The browser opens the newest available backup locally and saves the latest 100 visible messages per current chat plus older pinned and starred messages. Newer web messages still appear. You can close the phone and reopen these chats without granting Drive access again on this browser.
 
-The backup only covers the time through its last successful save. To refresh it, back up again in Android settings and restore again on the web. For a missing backup or a history file over 64 MiB, use **Chats → Sync chats** with your phone. Separate media files stay on Android. **Account → Clear copied history** clears local imports only.
+The backup only covers the time through its last successful save. To refresh it, back up again in Android settings and restore again on the web. For a missing backup or a history file over 64 MiB, use **Chats → Sync chats** with your phone. Your latest photos and voice notes come back too. Videos and documents stay on Android. **Profile → Clear copied history** clears local imports only.
+
+## Back up from the web
+
+Choose **Profile → Back up now** and pick the Google account you use for Android backups. The browser adds web messages, photos, voice notes and drawings to the same encrypted backup. Your phone’s messages in it are kept. My notes aren’t included. The web needs a tap each time. Nightly backups run on Android.
+
+## The same account in two places
+
+| Feature | Phone and web |
+|---|---|
+| Drawings on chat | Hang from the same message, at phone size, in both. Everyone needs Android v0.38.0 or later. |
+| Wallpapers | Send a sketch or photo from **Sketch**. The Android app applies it on your friend’s phone, following their permissions. |
+| Profile photo, name, friends and permissions | One account. Change them in either place. |
+| Cycle, calendar and alarms | One database and the same cycle calculation. |
+| Online and typing | Shared both ways. |
+
+Still Android only: videos and documents, read receipts, poll timers, reminders for everyone, nicknames, applying wallpapers, full-screen alarms and the home-screen widget.
 
 ## Sign in with a phone
 
@@ -15,9 +31,9 @@ The backup only covers the time through its last successful save. To refresh it,
 3. Check that all six digits match. Approving signs the browser into the full account, including private plans and period tracking.
 4. Keep the app open while recent chats copy. Once the site opens you can close the app. You still need internet on the computer.
 
-The website shows the latest 100 visible messages plus older saved or starred messages per chat. QR import includes text and supported stickers. Older media may appear as labels. You can repeat the transfer from **Account → Copy from phone by QR**. Current friends and groups appear in one chat list. New shared messages are addressed to registered devices. A friend who has never used the website can receive them after opening the updated app.
+The website shows the latest 100 visible messages plus older saved or starred messages per chat. QR import includes text and supported stickers. Older media may appear as labels. You can repeat the transfer from **Profile → Sync chats**. Current friends and groups appear in one chat list. New shared messages are addressed to registered devices. A friend who has never used the website can receive them after opening the updated app.
 
-Sign out from **Account**. Use **Clear copied history** to remove the local import. The phone’s chat history is unaffected. Review [browser storage and privacy](https://meyouww.vercel.app/privacy.html) before using a shared computer.
+Sign out from **Profile**. Use **Clear copied history** to remove the local import. The phone’s chat history is unaffected. Review [browser storage and privacy](https://meyouww.vercel.app/privacy.html) before using a shared computer.
 
 Android v0.37.0 supports only the [temporary mirror](https://meyouww.vercel.app/mirror.html), which needs the phone online and closes after an hour.
 

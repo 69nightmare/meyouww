@@ -1,12 +1,11 @@
 import {auth,restore,login,logout,profile,me,run,clientId,hex} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
-import {mascot} from './mascot.mjs'
 const box=$('#auth'), landing=$('#landing')
 let stay=false,googleLogin=false
 const stayInput=()=>toggle('stay','Stay signed in',stay)
 function welcome(){
- box.innerHTML='<h2>Sign in or join</h2><p>New here? Create an account below.</p>'+
+ box.innerHTML='<div class="hello"><img src="logo.svg" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
   '<div id="google"><small>Connecting to Google…</small></div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
   stayInput()+'<button class="primary">Email me a code '+icon('next')+'</button></form>'+
@@ -99,4 +98,3 @@ restore().then(async()=>{
  }
  return enter()
 }).catch(e=>{welcome();note(e.message)})
-try{mascot($('#puppy'),$('#backup'))}catch{$('#puppy').hidden=true}

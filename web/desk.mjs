@@ -1,16 +1,20 @@
-import {me,rpc,run,logout,kept,remember,usesGoogle} from './api.mjs'
-import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,person,choices,opt,empty,modal,sheet,page,title,when,whity} from './ui.mjs'
+import {me,api,rpc,run,check,profile,logout,kept,remember,usesGoogle} from './api.mjs'
+import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,choices,opt,empty,modal,sheet,page,title,when,whity,palettes,palette,setPalette,still,setStill} from './ui.mjs'
 import {identity} from './boxes.mjs'
-import {restoreDialog} from './restore.mjs'
-import {removeRecent} from './transfer.mjs'
+import {restoreDialog,backupDialog,backupNote} from './restore.mjs'
+import {watchPhotos,framePhoto,removePhoto} from './photos.mjs'
+import {heartbeat,markOnline} from './presence.mjs'
+import {removeRecent,recentPreviews} from './transfer.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
-import {planner,alarms,reminders,week} from './planner.mjs'
+import {planner,alarms,reminders,week,addEvent,cancelEvent} from './planner.mjs'
+import {collection} from './stickers.mjs'
 import {startCall,listen,history} from './calls.mjs'
-const tabs={home:'Today',chat:'Chats',people:'Friends',calendar:'Calendar',cycle:'Periods',alarms:'Alarms',draw:'Sketchbook',calls:'Calls',inbox:'Activity',settings:'Account'}
-const primary=['home','chat','people','calendar']
-const secondary=['draw','alarms','cycle','calls','inbox','settings']
-const navItem=id=>btn(id,icon(id)+'<span>'+tabs[id]+'</span>')
+const tabs={home:'Today',chat:'Chats',people:'Friends',calendar:'Calendar',draw:'Sketch',calls:'Calls',stickers:'Stickers',alarms:'Alarms',cycle:'Cycle',inbox:'Activity',settings:'Profile'}
+const primary=['home','chat','calendar','draw']
+const secondary=Object.keys(tabs).filter(t=>!primary.includes(t))
+const glyphs={stickers:'sticker'}
+const navItem=id=>btn(id,icon(glyphs[id]||id)+'<span>'+tabs[id]+'</span>',primary.includes(id)?'':'extra')
 const rail=$('#rail')
 let friends=[],groups=[],key,view,route=0,cleanup,initial,remind,enrollmentError
 const hint=$('#hint')
@@ -34,6 +38,28 @@ function badges(){
  tab.classList.toggle('unread',any)
  tab.setAttribute('aria-label',any?'Chats, unread messages':'Chats')
 }
+function activity(count){
+ const n=Number(count)||0,tab=$('[data-act=inbox]',rail)
+ tab.classList.toggle('unread',n>0)
+ tab.setAttribute('aria-label',n?'Activity, '+n+' new':'Activity')
+}
+const known=id=>[...friends,...groups].find(p=>p.id===id)
+function contact(a,id){
+ if(a==='chat')return go('chat',id)
+ const p=known(id)
+ if(p)return startCall(p,a==='video')
+}
+// Newest conversations first, from copies on this browser and the server inbox.
+let copied=new Map()
+function recents(){
+ const list=$('.recent-list',page)
+ if(!list)return
+ const at=p=>Math.max(copied.get(p.id)||0,Date.parse(inbox[p.id]?.at)||0)
+ const top=[...friends,...groups].sort((a,b)=>at(b)-at(a)).slice(0,4),order=top.map(p=>p.id).join()
+ if(list.dataset.order===order)return
+ list.dataset.order=order
+ list.innerHTML=top.map(contactLine).join('')||empty('Add a friend by username to start a chat.')
+}
 function opened(peer,rows){
  if(document.hidden)return
  const last=rows.findLast(row=>row.by!==me.id)
@@ -47,7 +73,7 @@ async function pollInbox(){
   const next=await rpc('web_inbox',{p_device:key.device})
   const fresh=Object.keys(next).some(id=>next[id].id!==inbox[id]?.id&&Date.parse(next[id].at)>Number(localStorage.getItem(lastRead(id))||0))
   if(fresh&&Object.keys(inbox).length)note('New message')
-  inbox=next;badges();if(fresh)cleanup?.previews?.()
+  inbox=next;badges();recents();if(fresh)cleanup?.previews?.()
  }catch{}finally{reading=false}
 }
 function mini(){
@@ -98,16 +124,15 @@ function restoreChats(preferred){
 }
 function offerRestore(){
  const offered='mw-drive-offered:'+me.id
- if(view!=='home'||$('dialog[open]')||!$('.spread',page))return
+ if(view!=='home'||$('dialog[open]')||!$('.morning',page))return
  if(localStorage.getItem('mw-sync:'+me.id)||localStorage.getItem(offered))return
  restoreChats()
  localStorage.setItem(offered,'1')
 }
 export function start(report,googleLogin=false){
  rail.innerHTML='<a href="/" class="brand"><img src="logo.svg" alt="">meyouww</a>'+
-  '<nav aria-label="Main">'+primary.map(navItem).join('')+btn('menu',icon('more')+'<span>More</span>')+
-  '<div class="tools">'+secondary.slice(0,-1).map(navItem).join('')+'</div></nav>'+
-  '<button type="button" data-act="settings" class="account" aria-label="Account" title="Account">'+person(me)+icon('next')+'</button>'
+  '<nav aria-label="Main">'+Object.keys(tabs).filter(t=>t!=='settings').map(navItem).join('')+btn('menu',icon('more')+'<span>More</span>')+'</nav>'+
+  '<button type="button" data-act="settings" class="account" aria-label="Profile" title="Profile">'+person(me)+icon('next')+'</button>'
  handle(rail,a=>{
   if(a!=='menu')return go(a)
   modal('More','<div class="more-tools">'+secondary.map(navItem).join('')+'</div>',tab=>go(tab))
@@ -118,7 +143,7 @@ export function start(report,googleLogin=false){
  }).catch(e=>{enrollmentError=e;note('Couldn’t connect chats. Open Chats to retry.')})
  if(report)afterSync(report)
  else go('home').then(()=>{if(googleLogin||usesGoogle())guard(offerRestore)})
- mini();listen();remind=reminders()
+ watchPhotos();heartbeat();mini();listen(known);remind=reminders()
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollInbox()})
  addEventListener('storage',e=>{
   if(e.key!=='mw-sync:'+me.id||view!=='chat')return
@@ -129,7 +154,11 @@ export function start(report,googleLogin=false){
   go('chat',$('.roomlist .chosen',page)?.dataset.act.split(':')[1])
  })
 }
-async function go(tab,id){
+async function circle(){
+ const [list,rooms]=await Promise.all([rpc('list_friends'),rpc('list_my_groups')])
+ return [list,rooms.map(g=>({...g,group:true,id:g.group_id,display_name:g.members.filter(m=>m.user_id!==me.id).map(m=>m.name).join(', ')||'Group'}))]
+}
+async function go(tab,id,share){
  const current=++route
  cleanup?.();cleanup=null
  if(sheet.open)sheet.close()
@@ -143,28 +172,35 @@ async function go(tab,id){
  page.innerHTML=empty('Opening '+tabs[tab].toLowerCase()+'…')
  const alive=()=>current===route
  try{
-  if(['chat','home','people','calendar','alarms','cycle','draw','calls'].includes(tab)){
-   const pair=await Promise.all([rpc('list_friends'),rpc('list_my_groups')])
+  if(['chat','home','people','calendar','alarms','cycle','draw','calls','stickers'].includes(tab)){
+   const pair=await circle()
    if(!alive())return
-   friends=pair[0];groups=pair[1].map(g=>({...g,group:true,id:g.group_id,display_name:g.members.filter(m=>m.user_id!==me.id).map(m=>m.name).join(', ')||'Group'}))
+   ;[friends,groups]=pair
   }
-  const ctx={go,opened,syncChats,restoreChats,friends,groups,alive,refresh:()=>go(tab,id),remind,peer:[...friends,...groups].find(p=>p.id===id)||me}
+  const ctx={go,contact,share,recipient:tab==='draw'?id:null,opened,syncChats,restoreChats,friends,groups,alive,refresh:()=>go(tab,id),remind,peer:[...friends,...groups].find(p=>p.id===id)||me}
   if(tab==='home'){
-   const [unread,calendar]=await Promise.all([rpc('unread_activity_count').catch(()=>0),week()])
+   const [unread,calendar,previews]=await Promise.all([rpc('unread_activity_count').catch(()=>0),week(),recentPreviews(me.id).catch(()=>[])])
    if(!alive())return
-   const today=new Date(),hour=today.getHours()
-   const greeting=hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
-   const dateLabel=today.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})
-   page.innerHTML=title('Today','',btn('inbox',icon('inbox')+' Activity'+(Number(unread)?' · '+Number(unread):''),'plain'))+
-    '<article class="spread"><div><p>'+esc(dateLabel)+'</p><h2>'+greeting+', '+esc(me.display_name)+'!</h2>'+
-    '<div class="row">'+btn('chat',icon('chat')+' Open chats','primary')+btn('draw',icon('draw')+' Draw')+'</div></div>'+
-    '<button type="button" data-act="apk" aria-label="Get Meyouww for Android" class="plain">'+whity('flowers')+'</button></article>'+
-    '<div class="columns today-grid"><section><div class="row between"><h2>Your circle</h2>'+ib('people','plus','Add friends')+'</div>'+
-    (friends.slice(0,5).map(p=>btn('chat:'+p.id,person(p)+icon('chat'),'contact')).join('')||empty('Add a friend by username to start a chat.'))+
-    '<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div></section>'+
-    '<section><div class="row between"><h2>This week</h2>'+ib('calendar','calendar','Open calendar')+'</div>'+calendar+
-    '<div class="shortcuts">'+['alarms','cycle'].map(t=>btn(t,icon(t)+'<span class="grow">'+tabs[t]+'</span>'+icon('next'),'contact')).join('')+'</div></section></div>'
-   handle(page,(a,id)=>a==='restore'?restoreChats():a==='sync'?syncChats():a==='apk'?$('#mini').click():go(a,typeof id==='string'?id:null))
+   copied=new Map(previews.filter(p=>p.row).map(p=>[p.peer,Date.parse(p.row.at)]))
+   activity(unread)
+   const dateLabel=new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})
+   page.innerHTML='<article class="morning"><div><em>'+esc(dateLabel)+'</em><h1>Hey, '+esc(me.display_name)+'!</h1>'+
+    '<div class="row">'+btn('chat',icon('chat')+' Open chats','primary')+(Number(unread)?btn('inbox',icon('inbox')+' '+Number(unread)+' new'):'')+'</div></div>'+
+    '<button type="button" data-act="apk" aria-label="Get Meyouww for Android" class="portrait">'+whity('flowers')+'</button></article>'+
+    '<div class="split today-grid"><section><div class="headrow"><h2>Today’s plans</h2>'+ib('add','plus','Add a plan')+'</div>'+calendar+'</section>'+
+    '<section><div class="headrow"><h2>Recent chats</h2>'+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
+    '<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div></section></div>'
+   recents()
+   handle(page,async(a,id)=>{
+    if(a==='restore')return restoreChats()
+    if(a==='sync')return syncChats()
+    if(a==='apk')return $('#mini').click()
+    if(['call','video'].includes(a))return contact(a,id)
+    const refresh=()=>{remind();if(alive())go('home')}
+    if(a==='add')return addEvent(friends,null,refresh)
+    if(a==='cancel'){if(await cancelEvent(id))refresh();return}
+    go(a,typeof id==='string'?id:null)
+   })
   }else if(tab==='chat'){
    await initial;if(!alive())return
    if(!key)throw Error(enrollmentError?.message||'Allow site storage, then reload to open chats.')
@@ -172,12 +208,18 @@ async function go(tab,id){
   }else if(tab==='people')await people(ctx)
   else if(tab==='calendar'||tab==='cycle')await planner(ctx,tab==='cycle',id)
   else if(tab==='alarms')await alarms(ctx)
-  else if(tab==='draw')studio(ctx)
+  else if(tab==='draw')await studio(ctx)
+  else if(tab==='stickers')collection(ctx)
   else if(tab==='calls')await history(ctx)
   else if(tab==='inbox'){
    const list=await rpc('list_activity',{p_limit:50});if(!alive())return
-   page.innerHTML=title('Activity','',btn('read','Mark all read'))+
-    (list.map(i=>btn(/alarm/.test(i.kind)?'alarms':/event/.test(i.kind)?'calendar':/call/.test(i.kind)?'calls':'people','<div><strong>'+esc(i.actor?.display_name||'Meyouww')+'</strong> · '+esc(i.kind.replaceAll('_',' '))+'<small>'+when(i.created_at)+'</small></div>','contact '+(i.read?'':'light'))).join('')||empty('You’re all caught up.'))
+   const fresh=list.filter(i=>!i.read).length
+   activity(fresh)
+   page.innerHTML=title('Activity','',btn('read',icon('check')+(fresh?' Mark all read':' All read'),'pill'))+'<section class="alerts">'+
+    (list.map(i=>{const [tab,glyph,words]=story(i.kind)
+     return btn(tab,icon(glyph)+'<span class="grow">'+esc(i.actor?.display_name||'Meyouww')+' '+esc(words)+'</span><small>'+when(i.created_at)+'</small>','item '+(i.read?'':'fresh'))
+    }).join('')||empty('You’re all caught up.'))+'</section>'
+   $('[data-act=read]',page).disabled=!fresh
    handle(page,async a=>{if(a==='read'){await rpc('mark_activity_read');return go(tab)}go(a)})
   }else await settings(ctx)
  }catch(e){
@@ -186,19 +228,30 @@ async function go(tab,id){
   handle(page,a=>a==='retry'?(tab==='chat'&&!key?location.reload():go(tab,id)):logout())
  }
 }
+const stories={friend_request:'sent you a friend request',friend_accepted:'accepted your friend request',relationship_invite:'invited you to be closer',relationship_accepted:'accepted your invitation',
+ girlfriend_added:'has a new girlfriend',event_invite:'invited you to a plan',event_added:'added you to a plan',event_accepted:'is coming to your plan',event_declined:'can’t make your plan',event_cancelled:'cancelled a plan',
+ alarm_request:'wants to set an alarm for you',alarm_added:'set an alarm for you',alarm_accepted:'accepted your alarm',alarm_declined:'declined your alarm',
+ wallpaper_request:'sent you a wallpaper',wallpaper_received:'received your wallpaper',wallpaper_applied:'is using your wallpaper',wallpaper_declined:'passed on your wallpaper'}
+function story(kind){
+ const [tab,glyph]=/alarm/.test(kind)?['alarms','alarms']:/event/.test(kind)?['calendar','calendar']:/call/.test(kind)?['calls','calls']:/wallpaper/.test(kind)?['people','photo']:/relationship|girlfriend/.test(kind)?['people','hearts']:['people','people']
+ return [tab,glyph,stories[kind]||'· '+kind.replaceAll('_',' ')]
+}
 async function people({alive,refresh}){
  const [r,blocked]=await Promise.all([rpc('list_friend_requests'),rpc('list_blocked')]);if(!alive())return
- const request=(x,incoming)=>'<div class="contact">'+person(x.user)+(incoming?btn('accept:'+x.id,'Accept','light')+btn('decline:'+x.id,'Decline'):btn('cancel:'+x.id,'Cancel'))+'</div>'
- page.innerHTML=title('Friends','Your username is @'+me.username,btn('group','New group'))+
- '<form class="row"><input class="grow" name="name" placeholder="Friend’s @username" aria-label="Friend’s username" required maxlength="21"><button class="primary">Add friend</button></form>'+
- '<section class="stack">'+r.incoming.map(x=>request(x,true)).join('')+r.outgoing.map(x=>request(x,false)).join('')+
- (friends.map(p=>'<div class="contact">'+person(p)+(p.invite?.direction==='in'?'<small>Invitation</small>':'')+ib('chat:'+p.id,'chat','Chat')+ib('open:'+p.id,'more','Friend options')+'</div>').join('')||empty('Add friends to chat, call and make plans.'))+
- groups.map(g=>btn('manage:'+g.id,icon('people')+'<span class="grow">'+esc(g.display_name)+'</span>'+icon('more'),'contact')).join('')+
- (Array.isArray(blocked)?blocked.map(x=>'<div class="contact">'+person(x.user||x)+btn('unblock:'+(x.user||x).id,'Unblock')+'</div>').join(''):'')+'</section>'
+ const request=(x,incoming)=>'<div class="item">'+person(x.user)+(incoming?btn('accept:'+x.id,'Accept','pill')+btn('decline:'+x.id,'Decline','pill'):btn('cancel:'+x.id,'Cancel','pill'))+'</div>'
+ const requests=r.incoming.map(x=>request(x,true)).join('')+r.outgoing.map(x=>request(x,false)).join('')
+ const bond=p=>p.invite?.direction==='in'?'Invitation waiting':(s=>s&&s[0].toUpperCase()+s.slice(1))(p.label||(p.level&&p.level!=='friend'?p.level.replace('_',' '):''))
+ page.innerHTML=title('Friends','',btn('group',icon('people')+' New group','pill')+btn('add',icon('personAdd')+' Add friend','pill'))+
+ (requests?'<section><h2>Requests</h2>'+requests+'</section>':'')+
+ '<div class="friendsGrid">'+friends.map(p=>'<section data-person="'+p.id+'">'+avatar(p)+'<h2>'+esc(p.display_name)+'</h2><p>@'+esc(p.username)+'</p>'+(bond(p)?'<small class="bond">'+icon('hearts')+esc(bond(p))+'</small>':'')+'<div class="row">'+reach(p)+ib('open:'+p.id,'more','More about '+p.display_name)+'</div></section>').join('')+
+ groups.map(g=>'<section>'+face(g)+'<h2>'+esc(g.display_name)+'</h2><p>'+g.members.length+' members</p><div class="row">'+reach(g)+ib('manage:'+g.id,'more','Group members')+'</div></section>').join('')+'</div>'+
+ (friends.length||groups.length?'':'<section class="nap">'+whity('hi')+'<h2>Bring your people</h2><p>Add friends to chat, call and make plans.</p>'+btn('add',icon('personAdd')+' Add friend','primary')+'</section>')+
+ (Array.isArray(blocked)&&blocked.length?'<section><h2>Blocked</h2>'+blocked.map(x=>'<div class="item">'+person(x.user||x)+btn('unblock:'+(x.user||x).id,'Unblock','pill')+'</div>').join('')+'</section>':'')
  const apply=async(name,args)=>{await run(name,args);refresh()}
- form(page,d=>apply('send_friend_request',{p_username:d.get('name').trim().replace(/^@/,'')}))
+ markOnline($('.friendsGrid',page),friends)
  handle(page,(a,id)=>{
-  if(a==='chat')return go('chat',id)
+  if(['chat','call','video'].includes(a))return contact(a,id)
+  if(a==='add')return modal('Add a friend','<form><label>Friend’s username<input name="name" placeholder="@username" autocapitalize="none" autocomplete="off" required maxlength="21"></label><small>Yours is @'+esc(me.username)+'. Share it so friends can find you.</small><button class="primary">Send request</button></form>',null,d=>apply('send_friend_request',{p_username:d.get('name').trim().replace(/^@/,'')}))
   if(a==='unblock')return apply('unblock_user',{p_user:id})
   if(a==='cancel')return apply('cancel_friend_request',{p_request_id:id})
   if(['accept','decline'].includes(a))return apply('respond_friend_request',{p_request_id:id,p_accept:a==='accept'})
@@ -218,9 +271,14 @@ async function people({alive,refresh}){
    (inv?'<p>'+esc(inv.label||inv.level)+' invite</p><div class="row">'+(inv.direction==='in'?btn('accept','Accept')+btn('decline','Decline'):btn('cancel','Cancel invite'))+'</div>':
    '<form><label>Relationship<select name="relation"><option value="best_friend">Best friend</option><option value="girlfriend">Girlfriend</option><option value="boyfriend">Boyfriend</option></select></label><button>Send invitation</button></form>')+
    (p.level==='partner'?'<div class="row">Ringer '+['ring','vibrate','mute'].map(m=>btn('ring:'+m,m)).join('')+'</div>':'')+
+   btn('allow',icon('lock')+' What '+esc(p.display_name)+' may do on my phone')+btn('wallpaper',icon('photo')+' Send a wallpaper')+
+   (p.level!=='friend'?btn('friend','Go back to just friends','plain'):'')+
    '<div class="row">'+btn('remove','Remove friend')+btn('block','Block','plain')+'</div>',
    (op,param)=>{
     if(['voice','video'].includes(op)){sheet.close();return startCall(p,op==='video')}
+    if(op==='allow')return permissions(p)
+    if(op==='wallpaper')return go('draw',id)
+    if(op==='friend'){if(confirm('Go back to just friends with '+p.display_name+'? Automatic permissions turn off.'))return apply('set_relationship_level',{p_user:id,p_level:'friend',p_label:null});return}
     if(op==='ring')return apply('set_ringer',{p_recipient:id,p_mode:param})
     if(['remove','block'].includes(op)){if(confirm((op==='block'?'Block ':'Remove ')+p.display_name+'?'))return apply(op==='block'?'block_user':'remove_friend',{p_user:id});return}
     if(op==='cancel')return apply('cancel_relationship_invite',{p_request_id:inv.id})
@@ -228,22 +286,75 @@ async function people({alive,refresh}){
    },d=>{const value=d.get('relation'),best=value==='best_friend';return apply('send_relationship_invite',{p_user:id,p_level:best?value:'partner',p_label:best?null:value})})
  })
 }
+// The same switches as Android's "What they may do on my phone".
+const allowed=[['wallpaper_lock','Change my lock screen'],['wallpaper_home','Change my home screen'],['doodle_wallpapers','Send doodle wallpapers'],['receipts','See when a wallpaper is applied'],['alarm_requests','Ask to set alarms'],['alarm_auto','Set alarms by themselves'],['reminder_suggestions','Suggest reminders'],['ringer_allowed','Switch my phone to ring, vibrate or mute'],['share_screen_specs','See my screen size for previews']]
+async function permissions(p){
+ const r=await rpc('get_contact_permissions',{p_contact:p.id}),v=r.permissions
+ if(!v)throw Error('Couldn’t load these permissions.')
+ const near={alarm_auto:p.level!=='friend',ringer_allowed:p.level==='partner'},rows=allowed.filter(([k])=>near[k]!==false)
+ const modes=[['ask','Ask me every time'],...(p.level==='partner'?[['auto','Put it on automatically']]:[]),...(v.wallpaper_mode==='paused'?[['paused','Paused']]:[]),['never','Never allow']]
+ modal('What '+p.display_name+' may do','<form><p>These apply on your phone with the Android app.</p><label>When they send a wallpaper<select name="wallpaper_mode">'+modes.map(([k,l])=>opt(k,l,v.wallpaper_mode===k)).join('')+'</select></label>'+
+  rows.map(([k,label])=>toggle(k,label,v[k])).join('')+'<label>Wallpapers a day, at most<input type="number" name="wallpaper_daily_limit" min="1" max="20" required value="'+v.wallpaper_daily_limit+'"></label><button class="primary">Save</button></form>',null,async f=>{
+   const changes={}
+   if(f.get('wallpaper_mode')!==v.wallpaper_mode)changes.wallpaper_mode=f.get('wallpaper_mode')
+   if(+f.get('wallpaper_daily_limit')!==v.wallpaper_daily_limit)changes.wallpaper_daily_limit=+f.get('wallpaper_daily_limit')
+   for(const [k] of rows)if(!!f.get(k)!==!!v[k])changes[k]=!!f.get(k)
+   if(Object.keys(changes).length){
+    const saved=await rpc('update_contact_permissions',{p_contact:p.id,p_changes:changes,p_expected_version:v.version})
+    if(saved.status==='needs_notifications')throw Error('Turn on Meyouww notifications on your phone first.')
+    if(saved.status==='conflict')throw Error('These changed on your phone. Open them again.')
+    check(saved)
+   }
+   sheet.close();note('Saved')
+  })
+}
+function changePhoto(refresh){
+ const pick=document.createElement('input')
+ pick.type='file';pick.accept='image/jpeg,image/png,image/webp'
+ pick.onchange=()=>{if(pick.files[0])guard(()=>framePhoto(pick.files[0],refresh))}
+ pick.click()
+}
+async function rename(form){
+ const name=form.get('display').trim()
+ // The server saves name and private nickname together, so keep the nickname as it is.
+ const [own]=await api('rest/v1/profiles?select=nickname&id=eq.'+me.id)
+ if(!own)throw Error('Could not read your profile. Try again in a moment.')
+ const r=await rpc('claim_username',{p_username:me.username,p_display_name:name,p_nickname:own.nickname??null})
+ if(r?.status==='too_soon')throw Error('You can change your name again on '+new Date(r.next_at).toLocaleDateString([],{dateStyle:'long'})+'.')
+ check(r);await profile()
+ sheet.close();note('Name updated')
+}
 async function settings({alive,refresh}){
  await initial
+ const refreshMe=()=>{$('.account',rail).innerHTML=person(me)+icon('next');refresh()}
  const devices=await rpc('web_chat',{op:'devices'});if(!alive())return
- page.innerHTML=title(me.display_name,'@'+me.username,btn('logout','Sign out','primary'))+
- '<div class="columns"><section class="stack"><h2>Sign-in</h2>'+toggle('stay','Stay signed in',kept())+
- '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,me.gender===v)).join('')+'</select></label><button>Save</button></form>'+btn('apk','Get the Android app')+'<h2>Earlier messages</h2><p>Restore the latest 100 messages per chat and older pins from a Drive backup, or sync directly from Android.</p>'+btn('restore','Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
- '<section class="stack"><h2>Chat keys</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>Unlinking stops new messages until that browser signs in again. It does not sign the browser out.</p>'+
- devices.map(x=>'<div class="contact"><div class="grow"><b>'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'</b><small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,'Unlink'))+'</div>').join('')+'</section></div>'
+ page.innerHTML=title('Profile')+
+ '<div class="split"><section class="identity">'+avatar(me)+'<h2>'+esc(me.display_name)+'</h2><p>@'+esc(me.username)+'</p><div class="row">'+btn('photo',icon('photo')+(me.avatar_path?' Change photo':' Add photo'))+btn('rename','Edit name')+(me.avatar_path?btn('unphoto','Remove photo','plain'):'')+btn('logout',icon('lock')+' Sign out')+'</div></section>'+
+ '<section class="prefs"><h2>Personalise</h2>'+btn('palette',icon('theme')+' Colour palette')+btn('motion',icon('motion')+(still()?' Turn motion on':' Reduce motion'))+btn('collection',icon('sticker')+' Whity stickers')+btn('apk',icon('phone')+' Get the Android app')+'</section>'+
+ '<section class="stack"><h2>Your Google Drive backup</h2><p>One encrypted backup in your own Drive, shared by your phone and the web. Restoring brings the latest 100 messages per chat and older pins to this browser.</p><small>'+esc(backupNote())+'</small>'+btn('backup',icon('send')+' Back up now','primary')+btn('restore',icon('download')+' Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
+ '<section class="stack"><h2>Account</h2>'+toggle('stay','Stay signed in',kept())+
+ '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,(me.gender||'')===v)).join('')+'</select></label><button>Save</button></form></section>'+
+ '<section class="stack wide"><h2>Chat keys</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>Unlinking stops new messages until that browser signs in again. It does not sign the browser out.</p><div>'+
+ devices.map(x=>'<div class="item">'+icon('lock')+'<div class="grow">'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'<small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,'Unlink','pill'))+'</div>').join('')+'</div></section></div>'
  $('input[name=stay]',page).onchange=e=>remember(e.target.checked)
  form(page,async d=>{await run('set_gender',{p_gender:d.get('gender')||null});me.gender=d.get('gender');note('Saved')})
  handle(page,async(a,id)=>{if(a==='logout')return logout();if(a==='apk')return $('#mini').click()
+  if(a==='collection')return go('stickers')
+  if(a==='photo')return changePhoto(refreshMe)
+  if(a==='unphoto'){if(confirm('Remove your photo?')){await removePhoto();refreshMe()}return}
+  if(a==='backup'){
+   if(!key)throw Error('Open Chats once, then try again.')
+   const [friends,groups]=await circle()
+   return backupDialog({key,friends,groups,done:s=>{note(s);refresh()}})
+  }
+  if(a==='rename')return modal('Edit name','<form><label>Name<input name="display" required maxlength="40" autocomplete="name" value="'+esc(me.display_name)+'"></label><small>You can change your name once every 15 days.</small><button class="primary">Save</button></form>',null,async d=>{await rename(d);refreshMe()})
+  if(a==='motion'){setStill(!still());return refresh()}
+  if(a==='palette')return modal('Colour palette','<div class="swatches">'+palettes.map(([v,name])=>'<button type="button" data-act="choose:'+v+'" aria-pressed="'+(palette()===v)+'"><i data-swatch="'+v+'"></i>'+name+(palette()===v?icon('check'):'')+'</button>').join('')+'</div>',(_,v)=>{setPalette(v);sheet.close()})
   if(a==='sync')return syncChats()
   if(a==='restore')return restoreChats()
   if(a==='forget'){
    if(confirm('Clear restored chats from this browser? Your phone and Drive backup won’t change.')){await removeRecent(me.id);localStorage.removeItem('mw-sync:'+me.id);note('Copied history cleared')}
    return
   }
-  if(confirm('Stop sending new chats to this browser?')){await rpc('web_chat',{op:'unlink',arg:{device:id}});refresh()}})
+  if(a==='unlink'&&confirm('Stop sending new chats to this browser?')){await rpc('web_chat',{op:'unlink',arg:{device:id}});refresh()}})
 }

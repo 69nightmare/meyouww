@@ -1,25 +1,9 @@
+import {beam,glyph} from './chat-art.mjs'
 export const $=(q,root=document)=>root.querySelector(q)
 export const $$=(q,root=document)=>[...root.querySelectorAll(q)]
 export const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export const page=$('#page'), sheet=$('#sheet')
-export const icons={
- search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
- pin:'M8 3h8m-7 0v6l-4 5v1h14v-1l-4-5V3m-3 12v6',
- home:'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',
- qr:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h4m-7 1v3m5 0h2m0-7v.2 M6.5 6.5v.1m11-.1v.1m-11 11v.1',
- chat:'M4 17a9 8 0 1 1 4 2L3 21z M8 10h8M8 14h5',
- people:'M16 21v-2a6 5 0 0 0-13 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4a4 4 0 0 1 0 7M18 14q4 1 4 7',
- calendar:'M3 6q0-1 2-1h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2z M3 10h18 M8 3v4m8-4v4M8 15h2m4 0h2',
- cycle:'M12 3C7 10 5 12 5 15a7 7 0 0 0 14 0c0-3-2-5-7-12zM9 15q0 2 2 3',
- alarms:'M20 13a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 9v5l3 1 M3 6l4-4m10 0 4 4M6 19l-2 2m14-2 2 2',
- draw:'m15 5 4 4M4 16l-1 5 5-1L21 7q2-2-1-4t-3 0z M13 21h8',
- calls:'M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4q-1 3-7 0Q4 16 3 6z',
- video:'M3 6h12v13H3zM15 10l6-3v11l-6-3',
- inbox:'M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3z M10 21h4',
- settings:'M12 3a9 9 0 1 0 .01 0M16 10a4 4 0 1 0-8 0 4 4 0 1 0 8 0M5 18q7-7 14 0',
- download:'M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5',send:'M3 3l18 9-18 9 3-9zM6 12h15',close:'M5 5l14 14M5 19 19 5',plus:'M12 4v16M4 12h16',back:'m14 5-7 7 7 7',next:'m10 5 7 7-7 7',more:'M5 12h.1m6.9 0h.1m6.9 0h.1',mic:'M8 6a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0z M5 12a7 7 0 0 0 14 0M12 19v3'
-}
-export const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="'+(n==='more'?4:2)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[n]+'"/></svg>'
+export const icon=n=>glyph(n)
 export const btn=(name,label,cls='')=>'<button type="button" class="'+cls+'" data-act="'+esc(name)+'">'+label+'</button>'
 export const ib=(name,i,label)=>'<button type="button" class="icon" data-act="'+esc(name)+'" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+icon(i)+'</button>'
 export function handle(root,fn){
@@ -57,15 +41,53 @@ export const empty=t=>'<p class="empty">'+esc(t)+'</p>'
 export const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
 export function avatar(p){
  const name=p?.display_name||p?.name||'?'
- const tint=['honey','sky','lilac','rose'][name.codePointAt(0)%4]
- return '<span class="avatar '+tint+'">'+esc(Array.from(name)[0].toUpperCase())+'</span>'
+ const photo=p?.avatar||p?.avatar_path
+ return '<span class="avatar beam" aria-hidden="true"'+(photo?' data-photo="'+esc(photo)+'"':'')+'>'+beam(p?.username||name)+'</span>'
 }
+export const face=p=>p.group?'<span class="avatar group">'+icon('people')+'</span>':avatar(p)
+// A person or group with the three ways to reach them.
+export const reach=p=>ib('chat:'+p.id,'chat','Message '+p.display_name)+ib('call:'+p.id,'calls','Call '+p.display_name)+ib('video:'+p.id,'video','Video call '+p.display_name)
+export const contactLine=p=>'<div class="item">'+face(p)+'<span class="grow">'+esc(p.display_name)+'</span>'+reach(p)+'</div>'
 export const person=p=>avatar(p)+'<span class="grow"><strong>'+esc(p.display_name||p.name)+'</strong><small>@'+esc(p.username)+'</small></span>'
 export const opt=(v,t,on=false)=>'<option value="'+esc(v)+'" '+(on?'selected':'')+'>'+esc(t)+'</option>'
 export const choices=list=>list.map(p=>opt(p.id,p.display_name+' · @'+p.username)).join('')
 export const toggle=(name,label,on=false)=>'<label class="switch"><input type="checkbox" name="'+name+'" '+(on?'checked':'')+'><span></span>'+esc(label)+'</label>'
+// Looks are a choice for this browser. Nothing here is sent to the account.
+export const palettes=[['berry','Wild berry'],['mint','Pistachio'],['purple','Lavender'],['blue','Blueberry']]
+const root=document.documentElement
+const saved=k=>{try{return localStorage.getItem(k)}catch{return null}}
+const store=(k,v)=>{try{localStorage.setItem(k,v)}catch{}}
+export const palette=()=>root.dataset.palette
+export function setPalette(v){
+ root.dataset.palette=palettes.some(([id])=>id===v)?v:'berry'
+ store('mw-palette',root.dataset.palette)
+}
+export const still=()=>root.dataset.motion==='off'
+export const calm=()=>still()||matchMedia('(prefers-reduced-motion: reduce)').matches
+export function setStill(on){
+ root.dataset.motion=on?'off':'on'
+ store('mw-motion',root.dataset.motion)
+}
+setPalette(saved('mw-palette'));setStill(saved('mw-motion')==='off')
+export function burst(el){
+ if(calm()||!el?.isConnected)return
+ const box=el.getBoundingClientRect(),colors=['#ec5579','#996bea','#ffbe46','#4eb29b','#e9865a']
+ const layer=document.createElement('div')
+ layer.className='effects';layer.setAttribute('aria-hidden','true')
+ // A modal dialog covers the page, so the sparks belong inside it.
+ ;(el.closest('dialog')||document.body).append(layer)
+ for(let i=0;i<15;i++){
+  const s=document.createElement('i'),r=Math.random()*66+42,a=i/15*6.283
+  s.style.cssText='left:'+(box.x+box.width/2)+'px;top:'+(box.y+box.height/2)+'px;color:'+colors[i%5]
+  s.textContent=['✦','♥','●','✧'][i%4];layer.append(s)
+  s.animate([{transform:'translate(-50%,-50%) scale(.25)'},{opacity:1,offset:.32},{transform:'translate('+Math.cos(a)*r+'px,'+(Math.sin(a)*r-22)+'px) rotate('+Math.round(Math.random()*220)+'deg) scale(.5)',opacity:0}],{duration:550+Math.random()*350,easing:'cubic-bezier(.05,.7,.3,1)',fill:'forwards'})
+ }
+ setTimeout(()=>layer.remove(),950)
+}
+export const stars=()=>'<div class="nebula" aria-hidden="true">'+Array.from({length:27},(_,i)=>'<i style="left:'+(i*41+7)%97+'%;top:'+(i*73+4)%92+'%;--i:'+i+'">'+(i%4?'·':'✦')+'</i>').join('')+'</div>'
+export const orbit=p=>'<div class="orbit"><i></i><i></i><i></i>'+face(p)+'</div>'
 export const stickers=['hi','love','cool','burrito','frog','hoodie','cheeks','bear','flowers']
-const numbered=Array.from({length:168},(_,i)=>'p'+String(6+Math.floor(i/10)).padStart(2,'0')+'_'+String(i%10+1).padStart(2,'0'))
+export const numbered=Array.from({length:168},(_,i)=>'p'+String(6+Math.floor(i/10)).padStart(2,'0')+'_'+String(i%10+1).padStart(2,'0'))
 export const whity=(s='hi')=>{
  const extended=numbered.includes(s)
  const src=extended?'/stickers/'+s+'.webp':'assets/whity_'+(stickers.includes(s)?s:'hi')+'.webp'

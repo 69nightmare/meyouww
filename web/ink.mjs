@@ -1,0 +1,190 @@
+// The drawing sheet over a chat. Where marks go is decided in marks.mjs.
+import {$,btn,icon,modal,handle,note,sheet,stickerGrid,whity} from './ui.mjs'
+import {PHONE,EDGE,clamp,place,hang,segments,packets} from './marks.mjs'
+const pictures=new Map()
+function picture(name,done){
+ let p=pictures.get(name)
+ if(!p){
+  const box=document.createElement('div');box.innerHTML=whity(name)
+  p={img:$('img',box),wait:new Set()};p.img.loading='eager'
+  pictures.set(name,p)
+  p.img.decode().then(()=>{p.ready=true},()=>pictures.delete(name)).finally(()=>{for(const f of p.wait)f();p.wait.clear()})
+ }
+ if(!p.ready)p.wait.add(done)
+ return p.ready?p.img:null
+}
+const inkColor=c=>'#'+((c??0xffbe326c)&0xffffff).toString(16).padStart(6,'0')
+
+/** One see-through sheet over the timeline. It redraws as the chat scrolls, like the phone's. */
+export function inkSheet(timeline){
+ const canvas=document.createElement('canvas');canvas.className='ink';canvas.setAttribute('aria-hidden','true')
+ timeline.after(canvas)
+ const g=canvas.getContext('2d')
+ let drawings=[],draft=null,queued=0
+ const narrow=()=>timeline.clientWidth<=PHONE+60
+ // On a wide window a drawing keeps its phone width and stays on its message's side.
+ function pageFor(side){
+  const height=timeline.clientHeight,line=$('.line',timeline)
+  if(narrow())return {left:0,width:timeline.clientWidth,height}
+  const box=timeline.getBoundingClientRect(),style=getComputedStyle(timeline)
+  const at=line?.getBoundingClientRect(),left=at?at.left-box.left:parseFloat(style.paddingLeft),right=at?at.right-box.left:timeline.clientWidth-parseFloat(style.paddingRight)
+  return {left:side==='right'?right+EDGE-PHONE:left-EDGE,width:PHONE,height}
+ }
+ function rowOf(line,box){
+  const bubble=$('.bubble',line)||line,r=bubble.getBoundingClientRect(),gap=line.classList.contains('follow')?4:12
+  return {key:line.dataset.key,mine:bubble.classList.contains('mine'),top:r.top-box.top-gap,height:r.height+gap}
+ }
+ function rows(){
+  const box=timeline.getBoundingClientRect()
+  return new Map([...timeline.querySelectorAll('.line[data-key]')].map(l=>[l.dataset.key,rowOf(l,box)]))
+ }
+ function start(){
+  const first=timeline.firstElementChild,box=timeline.getBoundingClientRect()
+  return {key:'e2ee',top:(first?first.getBoundingClientRect().top-box.top:0)-46,height:40}
+ }
+ const find=(all,key)=>key==null||key==='e2ee'?start():all.get(key)
+ function sideOf(d,all){
+  if(d.side)return d.side
+  let mine=0
+  for(const m of d.marks)mine+=find(all,m.anchor)?.mine?1:-1
+  return mine>0?'right':'left'
+ }
+ function paint(){
+  queued=0
+  if(!canvas.isConnected)return
+  const w=timeline.clientWidth,h=timeline.clientHeight,scale=Math.min(devicePixelRatio||1,3)
+  canvas.style.cssText='left:'+timeline.offsetLeft+'px;top:'+timeline.offsetTop+'px;width:'+w+'px;height:'+h+'px'
+  if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)}
+  g.setTransform(scale,0,0,scale,0,0);g.clearRect(0,0,w,h)
+  const list=draft?[...drawings,draft]:drawings
+  if(!list.length)return
+  const all=rows(),stamps=[]
+  g.lineCap=g.lineJoin='round'
+  for(const d of list){
+   const page=pageFor(sideOf(d,all))
+   for(const m of d.marks){
+    const row=m.free?{top:0,height:page.height}:find(all,m.anchor)
+    if(!row)continue
+    const spot=p=>m.free?[page.left+p.x*page.width/1000,p.y*page.height/1000]:place(m,p,row,page)
+    if(m.sticker){stamps.push([m,spot(m.points[0]),page]);continue}
+    g.globalCompositeOperation=m.eraser?'destination-out':'source-over'
+    g.lineWidth=(m.width??3)*(m.eraser?3:1);g.strokeStyle=inkColor(m.color)
+    g.beginPath()
+    m.points.forEach((p,i)=>{const [x,y]=spot(p);if(!i){g.moveTo(x,y);g.lineTo(x+.01,y)}else g.lineTo(x,y)})
+    g.stroke()
+   }
+  }
+  g.globalCompositeOperation='source-over'
+  for(const [m,[x,y]] of stamps){
+   const img=picture(m.sticker.slice(6),redraw),size=m.stickerSize??60
+   if(!img)continue
+   const fit=Math.min(size/img.naturalWidth,size/img.naturalHeight),iw=img.naturalWidth*fit,ih=img.naturalHeight*fit
+   g.save();g.translate(x,y);g.rotate((m.rotation||0)*Math.PI/180);g.drawImage(img,-iw/2,-ih/2,iw,ih);g.restore()
+  }
+ }
+ function redraw(){if(!queued)queued=requestAnimationFrame(paint)}
+ const watch=new ResizeObserver(redraw)
+ watch.observe(timeline)
+ timeline.addEventListener('scroll',redraw,{passive:true})
+ timeline.addEventListener('load',redraw,true)
+ document.fonts?.ready.then(redraw)
+ return {canvas,redraw,rows,pageFor,start,
+  show(list){drawings=list;for(const l of timeline.children)watch.observe(l);redraw()},
+  draft(d){draft=d;redraw()},
+  dispose(){watch.disconnect();cancelAnimationFrame(queued);canvas.remove()}}
+}
+
+/** Draw over the chat. send(marks, side) gets one phone-sized packet at a time. */
+export function sketch(ink,timeline,tools,side,send,exit){
+ const {canvas}=ink,frame=document.createElement('div')
+ frame.className='ink-frame';canvas.after(frame)
+ canvas.classList.add('drawing')
+ let marks=[],undo=[],current=null,mode='pen',held=-1,grip
+ const page=()=>ink.pageFor(side)
+ function show(){
+  const p=page()
+  frame.style.cssText='left:'+(timeline.offsetLeft+p.left)+'px;top:'+timeline.offsetTop+'px;width:'+p.width+'px;height:'+p.height+'px'
+  ink.draft({side,marks:current?[...marks,current]:marks})
+  const chosen=marks[held]
+  adjust.hidden=!chosen
+  if(chosen){size.value=chosen.stickerSize;angle.value=chosen.rotation>180?chosen.rotation-360:chosen.rotation}
+ }
+ const keep=()=>{undo.push(marks.slice());if(undo.length>30)undo.shift()}
+ tools.className='brushes row'
+ tools.innerHTML='<input aria-label="Ink color" type="color" value="#be326c"><input type="range" min="1" max="12" value="4" aria-label="Brush width">'+
+  btn('pen',icon('draw')+' Pen','chosen')+btn('erase',icon('eraser')+' Eraser')+btn('scroll','Scroll')+btn('undo','Undo')+btn('reset','Reset')+btn('stick',icon('sticker')+' Whity')+
+  '<div class="adjust row" hidden><input aria-label="Sticker size" type="range" min="24" max="240"><input aria-label="Rotate sticker" type="range" min="-180" max="180"></div>'+
+  btn('exit','Cancel')+btn('send','Send drawing','primary')
+ const color=$('[type=color]',tools),width=$('[type=range]',tools),adjust=$('.adjust',tools),[size,angle]=adjust.querySelectorAll('input')
+ size.oninput=angle.oninput=()=>{if(marks[held]){marks[held]={...marks[held],stickerSize:+size.value,rotation:(+angle.value+360)%360};ink.draft({side,marks})}}
+ const local=e=>{const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+ const point=(x,y)=>{const p=page();return {x:clamp((x-p.left)*1000/p.width,0,1000),y:clamp(y*1000/p.height,0,1000)}}
+ const spot=m=>{const p=page(),all=ink.rows(),row=m.anchor==='e2ee'?ink.start():all.get(m.anchor);return row?place(m,m.points[0],row,p):null}
+ const hung=m=>hang(m,[...ink.rows().values()],page())
+ function put(x,y){
+  const m=marks[held]
+  marks[held]=hung({points:[point(x,y)],sticker:m.sticker,stickerSize:m.stickerSize,rotation:m.rotation})
+ }
+ canvas.onpointerdown=e=>{
+  if(!e.isPrimary||e.button)return
+  const [x,y]=local(e),p=page()
+  const hit=marks.findLastIndex(m=>{const at=m.sticker&&spot(m),half=(m.stickerSize||60)/2;return at&&Math.abs(at[0]-x)<=half&&Math.abs(at[1]-y)<=half})
+  if(hit>=0){keep();held=hit;const at=spot(marks[hit]);grip=[at[0]-x,at[1]-y];canvas.setPointerCapture(e.pointerId);show();return}
+  held=-1
+  if(x<p.left||x>p.left+p.width){show();return}
+  canvas.setPointerCapture(e.pointerId)
+  current={points:[point(x,y)],width:+width.value,color:parseInt(color.value.slice(1),16)|0xff000000,eraser:mode==='erase',free:true}
+  show()
+ }
+ canvas.onpointermove=e=>{
+  if(!e.isPrimary)return
+  if(grip){const [x,y]=local(e);put(x+grip[0],y+grip[1]);show();return}
+  if(!current)return
+  for(const s of e.getCoalescedEvents?.()||[e]){
+   const next=point(...local(s)),last=current.points.at(-1)
+   if(next.x!==last.x||next.y!==last.y)current.points.push(next)
+  }
+  show()
+ }
+ canvas.onpointerup=()=>{
+  grip=null
+  if(!current)return show()
+  keep()
+  const {free,...stroke}=current;current=null
+  marks=[...marks,...segments(stroke).map(hung)];show()
+ }
+ canvas.onpointercancel=()=>{grip=null;current=null;show()}
+ // The wheel still moves the chat underneath, so a drawing can span more than one screen.
+ canvas.onwheel=e=>{e.preventDefault();timeline.scrollTop+=e.deltaMode?e.deltaY*24:e.deltaY}
+ const resized=new ResizeObserver(show);resized.observe(timeline)
+ function end(){
+  resized.disconnect();ink.draft(null);frame.remove();canvas.classList.remove('drawing')
+  canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onwheel=null
+  exit()
+ }
+ handle(tools,async a=>{
+  if(['pen','erase','scroll'].includes(a)){
+   mode=a
+   for(const n of ['pen','erase','scroll']){const b=$('[data-act='+n+']',tools);b.classList.toggle('chosen',n===a);b.setAttribute('aria-pressed',String(n===a))}
+   canvas.classList.toggle('drawing',a!=='scroll');return
+  }
+  if(a==='undo'&&undo.length){marks=undo.pop();held=-1;return show()}
+  if(a==='reset'&&marks.length){keep();marks=[];held=-1;return show()}
+  if(a==='stick')return modal('Place Whity',stickerGrid(),(_,s)=>{
+   const p=page()
+   keep();marks=[...marks,hung({points:[point(p.left+p.width/2,p.height/2)],sticker:'whity:'+s,stickerSize:90,rotation:0})]
+   held=marks.length-1;sheet.close();show();note('Drag Whity into place. Use the sliders to resize or turn.')
+  })
+  if(a==='exit')return end()
+  if(a==='send'){
+   if(!marks.some(m=>!m.eraser))throw Error('Make a mark or place Whity first.')
+   const list=packets(marks)
+   for(let i=0;i<list.length;i++){
+    if(!await send(list[i],side)){marks=list.slice(i).flat();return show()}
+   }
+   end()
+  }
+ })
+ show()
+ return {end}
+}

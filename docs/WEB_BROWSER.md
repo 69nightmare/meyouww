@@ -17,3 +17,13 @@ The original Meyouww artwork, Fredoka, Nunito and Gaegu are reused. Font license
 Keep the browser OAuth client and Android OAuth client in the same Google project with the Drive API enabled. The existing Google login still uses the ID token and nonce. A separate user action requests only `drive.appdata` with the GIS token client. No Drive credential is stored in the user session. The browser reads the newest `meyouww-chats-v1` file, authenticates the Android AES-GCM manifest with the existing signed-in `backup_key` RPC and validates the owner. It only stores a filtered subset of messages and previews in the local encrypted vault. The 64 MiB manifest cap excludes separate media files.
 
 To verify against a real account, create an Android backup containing text, a sticker and an older starred message. Sign in to a fresh web browser with the same account, grant Drive access, and verify the restored conversation with the phone offline. Check refresh, a repeated restore and clearing the browser copy. The automated tests use synthetic backups and mocked Google authorization.
+
+## Drive backup
+
+`web/backup.mjs` merges shared messages into the manifest that `ChatBackup.kt` writes, using the same rows as `PlatformSync.parse()`. It only adds messages, applies newer edits and marks messages deleted for everyone. An unreadable backup is never replaced. The old file is deleted after the new one is listed, and a phone backup that finishes meanwhile wins. A later phone backup is written from the phone’s own database.
+
+## Drawings
+
+`web/marks.mjs` follows `ChatArt.anchored()` and `position()` in `ChatArtLayer.kt`. Anchors are row keys: `m:<message id>`, `w:<wallpaper id>` or `e2ee`. Wide windows keep a 400 px page on the side of the anchored message. Change both files together. `web/cycle.mjs` mirrors `CycleMath` and shares its test cases.
+
+Run `scripts/test_web_ui.mjs` and `scripts/test_web_screens.mjs` against a local server on port 4173. Set `TEST_BROWSER=chromium` to use Playwright’s own browser.
