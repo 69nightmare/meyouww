@@ -107,7 +107,7 @@ assert.ok(maths.tones[0]>=0&&maths.tones[0]<maths.tones[1]&&maths.tones[1]<maths
 assert.deepEqual(maths.kept,[[.9,.3],[.5,.5,.5],[0,0]]);assert.deepEqual(maths.times,['00:00','00:05','01:05'])
 // The recording pill: throw away, then send.
 await click('[data-act=mic]');await p.waitForSelector('.recording');assert.ok(!await p.locator('.composer').isVisible())
-const box=q=>p.locator(q).boundingBox()
+const box=q=>p.locator(q).first().boundingBox()
 await p.waitForTimeout(1300)
 // The test microphone beeps now and then, so look for a while.
 const loudest=()=>p.evaluate(()=>{const c=document.querySelector('.voicebar canvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let tall=0;for(let x=0;x<c.width;x++){let n=0;for(let y=0;y<c.height;y++)if(d[(y*c.width+x)*4+3]>90)n++;tall=Math.max(tall,n/c.height)}return tall})
@@ -159,6 +159,77 @@ for(const [width,tabs] of [[1280,['home','people','calendar','draw','calls','sti
  }
 }
 assert.ok(tried>60,'most text buttons roll: '+tried)
+// Stickers go anywhere: drag one out of the picker, drop it on the far side of a wide chat, move it, send it.
+await p.setViewportSize({width:1280,height:840});await click('#rail [data-act=chat]');await click('.roomlist [data-act="room:'+mira.id+'"]');await p.waitForSelector('.composer');await p.waitForTimeout(500)
+const chatBox=await box('.timeline'),sent=()=>p.evaluate(()=>window.boxed.at(-1))
+await p.evaluate(()=>{const seal=crypto.subtle.encrypt.bind(crypto.subtle);window.boxed=[];crypto.subtle.encrypt=(a,k,d)=>{try{const t=JSON.parse(new TextDecoder().decode(d));if(t.drawing)window.boxed.push(t)}catch{}return seal(a,k,d)}})
+const dragOut=async(x,y)=>{
+ await click('.composer [data-act=stickers]');await p.waitForSelector('#sheet .stickers.pack:not([hidden]) img');await p.waitForTimeout(350)
+ const from=await box('#sheet .stickers.pack:not([hidden]) button');await p.mouse.move(from.x+from.width/2,from.y+from.height/2);await p.mouse.down()
+ await p.mouse.move(from.x+from.width/2+14,from.y+from.height/2,{steps:3});await p.waitForSelector('.sticker-drag img');assert.equal(await p.locator('#sheet[open]').count(),0,'the picker steps aside')
+ await p.mouse.move(x,y,{steps:8})
+}
+// A chat with nothing in it yet still opens.
+const full=rows[mira.id];rows[mira.id]=[];await click('#rail [data-act=home]');await p.waitForSelector('.morning');await click('#rail [data-act=chat]');await click('.roomlist [data-act="room:'+mira.id+'"]');await p.waitForSelector('.first-page [data-act=restore]')
+rows[mira.id]=full;await poll();await p.waitForFunction(()=>document.querySelectorAll('.bubble').length>5);await p.waitForTimeout(400)
+const stickerCount=await p.locator('.bubble').count()
+await dragOut(20,300);assert.equal(await p.locator('.sticker-drag.over').count(),0);await p.mouse.up();await p.waitForSelector('.sticker-drag',{state:'detached'});assert.equal(await p.locator('.brushes').count(),0,'dropped outside: nothing happens')
+for(const [where,part] of [['l',.12],['l',.55],['r',.95]]){
+ const x=chatBox.x+chatBox.width*part,y=chatBox.y+chatBox.height*.4
+ await dragOut(x,y);await p.waitForSelector('.sticker-drag.over img')
+ if(shots&&part===.55)await p.screenshot({path:shots+'/stick-a.png'})
+ await p.mouse.up();await p.waitForSelector('.brushes .adjust:not([hidden])')
+ const drawnAt=()=>p.evaluate(()=>{const c=document.querySelector('.ink'),b=c.getBoundingClientRect(),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=1e9,r=-1,t=1e9,o=-1;for(let j=0;j<c.height;j+=2)for(let i=0;i<c.width;i+=2)if(d[(j*c.width+i)*4+3]>40){l=Math.min(l,i);r=Math.max(r,i);t=Math.min(t,j);o=Math.max(o,j)}const s=b.width/c.width;return r<0?null:[b.x+(l+r)/2*s,b.y+(t+o)/2*s,(r-l)*s]})
+ const others=await p.locator('.line.inked').count()
+ let at;await until(async()=>(at=await drawnAt()),'the sticker shows')
+ if(!others)assert.ok(Math.abs(at[0]-x)<12&&at[2]<110,'it lands where it was dropped: '+at+' for '+x)
+ if(shots&&part===.55)await p.screenshot({path:shots+'/stick-b.png'})
+ const n=await p.evaluate(()=>window.boxed.length);await click('.brushes [data-act=send]');await p.waitForSelector('.brushes',{state:'detached'});await until(()=>p.evaluate(n=>window.boxed.length>n,n),'sent')
+ const mark=(await sent()).drawing.marks[0]
+ assert.ok(mark.sticker&&mark.wide&&Number.isInteger(mark.points[0].x)&&mark.points[0].x>=80&&mark.points[0].x<=920,'whole on a phone too: '+JSON.stringify(mark))
+ await add(mira.id,await sent(),me.id);await poll();await until(async()=>await p.locator('.line.inked').count()>0,'the other side has it');await p.waitForTimeout(300)
+ if(!others){const after=await drawnAt();assert.ok(Math.abs(after[0]-x)<14,'and stays there once sent: '+after[0]+' for '+x)}
+}
+if(shots)await p.screenshot({path:shots+'/stick-c.png'})
+assert.equal(await p.locator('.bubble').count(),stickerCount,'none of them became a message')
+// The pen reaches the whole width too.
+await click('.composer [data-act=ink]');await p.waitForSelector('.brushes');const inkFrame=await box('.ink-frame'),lineBox=await p.evaluate(()=>{const r=[...document.querySelectorAll('.timeline .line')].at(-1).getBoundingClientRect();return [r.left,r.right]})
+assert.ok(inkFrame.x<=lineBox[0]&&inkFrame.x+inkFrame.width>=lineBox[1],'the sheet covers every message')
+await click('.brushes [data-act=exit]')
+// Fingers: hold to pick up, a flick still scrolls the picker.
+const finger=(type,x,y)=>p.evaluate(([type,x,y])=>{const el=window.touched||=document.querySelector('#sheet .stickers.pack:not([hidden]) button'),t=new Touch({identifier:1,target:el,clientX:x,clientY:y});const e=new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==='touchend'?[]:[t],changedTouches:[t]});el.dispatchEvent(e);if(type==='touchend')window.touched=null;return e.defaultPrevented},[type,x,y])
+await p.setViewportSize({width:390,height:844});await p.waitForTimeout(200)
+await click('.composer [data-act=stickers]');await p.waitForSelector('#sheet .stickers.pack:not([hidden]) img');await p.waitForTimeout(350)
+const cell=await box('#sheet .stickers.pack:not([hidden]) button'),cx=cell.x+cell.width/2,cy=cell.y+cell.height/2
+await finger('touchstart',cx,cy);assert.equal(await finger('touchmove',cx,cy-30),false,'a flick scrolls');await finger('touchend',cx,cy-30);await p.waitForTimeout(300);assert.equal(await p.locator('.sticker-drag').count(),0)
+await finger('touchstart',cx,cy);await p.waitForSelector('.sticker-drag img');assert.equal(await finger('touchmove',200,300),true);await p.waitForSelector('.sticker-drag.over img')
+if(shots)await p.screenshot({path:shots+'/stick-phone.png'})
+await finger('touchend',200,300);await p.waitForSelector('.brushes .adjust:not([hidden])');await click('.brushes [data-act=send]');await p.waitForSelector('.brushes',{state:'detached'})
+assert.equal((await sent()).drawing.marks[0].wide,undefined,'a phone needs no extra note')
+console.log('Stickers can be dragged from the picker to anywhere on the chat')
+// The sketch page arrives through ink, from the tap, and only changes while covered.
+await p.setViewportSize({width:1280,height:840});await click('#rail [data-act=home]');await p.waitForSelector('.morning')
+await p.evaluate(()=>{
+ window.ink=[];const page=document.querySelector('#page')
+ const look=()=>{const c=document.querySelector('.spill');if(c){const g=c.getContext('2d'),at=(x,y)=>g.getImageData(Math.min(c.width-1,Math.round(x*c.width)),Math.min(c.height-1,Math.round(y*c.height)),1,1).data[3]>200
+  window.ink.push({view:page.dataset.view,corners:[at(0,0),at(1,0),at(0,1),at(1,1)],middle:at(.5,.5),tap:at(.08,window.tapY/innerHeight),top:document.elementFromPoint(600,400)===c})}
+  requestAnimationFrame(look)}
+ look()
+})
+const pen=await p.locator('#rail [data-act=draw]').boundingBox();await p.evaluate(y=>{window.tapY=y},pen.y+pen.height/2)
+await p.mouse.click(1280*.08,pen.y+pen.height/2);await p.waitForSelector('.spill')
+if(shots){await p.waitForTimeout(430);await p.screenshot({path:shots+'/spill-a.png'});await p.waitForSelector('.drawpad',{state:'attached'});await p.waitForTimeout(420);await p.screenshot({path:shots+'/spill-b.png'})}
+await p.waitForSelector('.spill',{state:'detached',timeout:9000});assert.ok(await p.locator('.drawpad').isVisible())
+const ink=await p.evaluate(()=>window.ink),flood=ink.filter(f=>f.view!=='draw'),first=ink.find(f=>f.view==='draw')
+assert.ok(flood.some(f=>f.tap&&!f.corners[1]&&!f.corners[3]),'it starts at the tap');assert.ok(first.corners.every(Boolean),'the page changes under full cover')
+assert.ok(ink.every(f=>f.top),'nothing can be tapped through it');assert.ok(ink.some(f=>f.view==='draw'&&!f.middle&&f.corners.some(Boolean)),'it clears from the middle')
+await click('#rail [data-act=draw]');await p.waitForTimeout(150);assert.equal(await p.locator('.spill').count(),0,'already there: no ink')
+await click('#rail [data-act=chat]');await click('.roomlist [data-act="room:'+mira.id+'"]')
+await click('.composer [data-act=add]');await click('#sheet [data-act=wallpaper]');await p.waitForSelector('.spill');assert.equal(await p.locator('#sheet[open]').count(),0,'a dialog never covers the ink')
+await p.waitForSelector('.spill',{state:'detached',timeout:9000});assert.ok(await p.locator('.drawpad').isVisible())
+await click('#rail [data-act=home]');await p.waitForSelector('.morning');await p.evaluate(()=>{document.documentElement.dataset.motion='off'})
+await click('#rail [data-act=draw]');await p.waitForTimeout(120);assert.equal(await p.locator('.spill').count(),0,'no motion, no ink');await p.waitForSelector('.drawpad')
+console.log('Ink into the sketch page passed')
 await p.evaluate(()=>{document.documentElement.dataset.motion='off'});assert.equal(await p.evaluate(async()=>(await import('/roll.mjs')).roll(document.querySelector('#rail button'))),false)
 console.log('Rolling letters passed on '+tried+' buttons')
 assert.deepEqual(errors,[])

@@ -3,12 +3,13 @@ import {install,ios,android,alertState,alertWords,alertButton,alertsOn,alertsOff
 import {rolling,$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,bondPill,burst,choices,opt,empty,modal,sheet,page,title,when,whity} from './ui.mjs'
 import {phaseAt,phases,phaseNames,minute,sky,setSky,motion,motions,setMotion} from './sky.mjs'
 import {identity} from './boxes.mjs'
-import {restoreDialog,syncFromDrive,stopAutoSync,backupDialog,backupNote} from './restore.mjs'
+import {restoreDialog,syncFromDrive,stopAutoSync,backupDialog,backupNote,copyNote} from './restore.mjs'
 import {watchPhotos,framePhoto,removePhoto} from './photos.mjs'
 import {heartbeat,markOnline} from './presence.mjs'
 import {removeRecent,recentPreviews,lacksInk} from './transfer.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
+import {spill} from './spill.mjs'
 import {planner,alarms,reminders,week,addEvent,cancelEvent} from './planner.mjs'
 import {collection} from './stickers.mjs'
 import {startCall,listen,history} from './calls.mjs'
@@ -100,7 +101,9 @@ async function afterSync(report,preferred){
  const nextRoute=route+1
  await go('chat',destination)
  if(nextRoute!==route)return
- const status=partial?'Sync stopped after '+copied+'. Sync again to finish.':count?(report.restored?'Restored ':'Synced ')+copied+'.':'No messages found on the phone for this account.'
+ // The chats are there, so there is nothing to announce unless something is missing.
+ if(count&&!partial)return
+ const status=partial?'Sync stopped after '+copied+'. Sync again to finish.':'No messages found on the phone for this account.'
  const header=$(destination?'.thread header':'.threads header',page)
  if(!header)return note(status)
  const banner=document.createElement('div')
@@ -138,16 +141,12 @@ const busyClick=/^(restore|sync|logout|apk|accept|decline|video|voice|call|join|
 const tried=()=>'mw-auto-sync:'+me.id
 function autoSync(){
  try{localStorage.setItem(tried(),'1')}catch{}
- return syncFromDrive({free:act=>!busyClick.test(act)&&!$('dialog[open]')&&($('#call')?.hidden??true),done:async({count,chats})=>{
-  if(!count)return note('Your chats are up to date.')
-  note('Synced '+count+' message'+(count===1?'':'s')+' in '+chats+' chat'+(chats===1?'':'s')+'.')
-  historyChanged()
- }})
+ return syncFromDrive({free:act=>!busyClick.test(act)&&!$('dialog[open]')&&($('#call')?.hidden??true),done:({count})=>count?historyChanged():undefined})
 }
 /** Shows newly copied history without losing what is being written. */
 function historyChanged(){
  if(view!=='chat')return
- if($('textarea',page)?.value||$('.drawing',page)||sheet.open)return note('Your chats are synced. Reopen this chat to see them.')
+ if($('textarea',page)?.value||$('.drawing',page)||sheet.open)return
  return go('chat',$('.roomlist .chosen',page)?.dataset.act.split(':')[1])
 }
 export function start(report,justIn=false){
@@ -164,9 +163,10 @@ export function start(report,justIn=false){
  }).catch(e=>{enrollmentError=e;note('Couldn’t connect chats. Open Chats to retry.')})
  if(report)afterSync(report)
  else go('home').then(async()=>{
-  // Every sign-in, and once on a browser that was already signed in but has no copy yet, or one
-  // made before drawings travelled with it. QR copies from the phone instead.
-  if(justIn||!localStorage.getItem(tried())&&(!localStorage.getItem('mw-sync:'+me.id)||await lacksInk(me.id).catch(()=>false)))guard(autoSync)
+  // Google's Drive window opens only where chats are missing: a browser without a copy, or once for a
+  // copy made before drawings travelled with it. Signing in again where they are never opens it.
+  const copied=localStorage.getItem('mw-sync:'+me.id)
+  if(copied?!localStorage.getItem(tried())&&await lacksInk(me.id).catch(()=>false):justIn||!localStorage.getItem(tried()))guard(autoSync)
  })
  watchPhotos();heartbeat();mini();listen(known);keepAlerts();remind=reminders()
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollInbox()})
@@ -180,7 +180,15 @@ async function circle(){
  const [list,rooms]=await Promise.all([rpc('list_friends'),rpc('list_my_groups')])
  return [list,rooms.map(g=>({...g,group:true,id:g.group_id,display_name:g.members.filter(m=>m.user_id!==me.id).map(m=>m.name).join(', ')||'Group'}))]
 }
+/** Opens a page. The sketch page arrives through ink. */
 async function go(tab,id,share){
+ if(tab!=='draw'||view==='draw')return change(tab,id,share)
+ const start=route
+ // A dialog would sit on top of the ink. If something else opened meanwhile, that wins.
+ if(sheet.open)sheet.close()
+ return spill(()=>start===route?change(tab,id,share):undefined)
+}
+async function change(tab,id,share){
  const current=++route
  cleanup?.();cleanup=null
  if(sheet.open)sheet.close()
@@ -216,7 +224,7 @@ async function go(tab,id,share){
     '<div class="split today-grid"><div class="col"><section><div class="headrow"><h2>Today</h2><small class="grow">'+esc(new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'}))+'</small>'+btn('calendar',esc(new Date().toLocaleDateString([],{month:'long'}))+icon('down'),'pill')+'</div>'+calendar+'</section>'+
     '<button type="button" class="tile" data-act="alarms" data-tone="blue"><span class="coin">'+icon('alarms')+'</span><span class="grow"><strong>Alarms</strong><small>Set one for yourself or wake up a friend</small></span>'+icon('next')+'</button>'+invite()+'</div>'+
     '<section><div class="headrow"><h2>Your people</h2>'+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
-    '<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div></section></div>'+
+    (localStorage.getItem('mw-sync:'+me.id)?'':'<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div>')+'</section></div>'+
     btn('add',icon('plus')+' Add a plan','primary fab')
    recents()
    handle(page,async(a,id)=>{
@@ -371,7 +379,7 @@ async function settings({alive,refresh}){
  '<section class="stack look"><h2>Look</h2><h3>Living Sky</h3><div class="segments" role="group" aria-label="Sky">'+[['auto','Follow my day'],...phases.map(p=>[p,phaseNames[p]])].map(([v,l])=>'<button type="button" data-act="sky:'+v+'" aria-pressed="'+(sky()===v)+'">'+l+'</button>').join('')+'</div>'+
  '<h3>Motion</h3><div class="segments" role="group" aria-label="Motion">'+motions.map(([v,l])=>'<button type="button" data-act="motion:'+v+'" aria-pressed="'+(motion()===v)+'">'+l+'</button>').join('')+'</div>'+
  '<div class="row">'+btn('collection',icon('sticker')+' Whity stickers')+btn('apk',icon('phone')+' Get the Android app')+'</div></section>'+
- '<section class="stack"><h2>Your Google Drive backup</h2><p>One encrypted backup in your own Drive, shared by your phone and the web. Restoring brings the latest 100 messages per chat and older pins to this browser.</p><small>'+esc(backupNote())+'</small>'+btn('backup',icon('send')+' Back up now','primary')+btn('restore',icon('download')+' Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
+ '<section class="stack"><h2>Your Google Drive backup</h2><p>One encrypted backup in your own Drive, shared by your phone and the web. Restoring brings the latest 100 messages per chat and older pins to this browser.</p><small>'+esc(copyNote())+'</small><small>'+esc(backupNote())+'</small>'+btn('backup',icon('send')+' Back up now','primary')+btn('restore',icon('download')+' Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
  '<section class="stack"><h2>App and calls</h2><p>'+esc(alertWords[alertState()])+'</p>'+alertButton()+(installed()||alertState()==='install'?'':btn('install',icon('download')+' Install app'))+'</section>'+
  '<section class="stack"><h2>Account</h2>'+(installed()?'':toggle('stay','Stay signed in',kept()))+
  '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,(me.gender||'')===v)).join('')+'</select></label><button>Save</button></form></section>'+

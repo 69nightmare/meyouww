@@ -405,3 +405,20 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 @keyframes letters{0%,12%{transform:none}38%,100%{transform:translateY(calc(-1*var(--line)))}}
 .opening{display:grid;place-items:center;min-height:60vh;font:400 clamp(26px,4vw,38px) Mochiy,Fredoka,system-ui;color:var(--on-sky);animation:rec-show .3s .12s both}
 :root[data-motion=off] .letters i{animation:none}
+
+/* The ink that opens the sketch page (spill.mjs). An incoming call still comes out on top. */
+.spill{position:fixed;inset:0;width:100%;height:100%;z-index:11}
+
+/* While drawing, the whole chat is the page: a soft edge says so, and nothing is covered. */
+.ink-frame{border-radius:22px;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
+/* A sticker on its way from the picker to the chat (stick.mjs) */
+.stickers.pack button{touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.stickers.pack img{-webkit-user-drag:none;pointer-events:none}
+.sticker-drag{position:fixed;left:0;top:0;z-index:98;width:0;height:0;pointer-events:none}
+.sticker-drag img{position:absolute;width:90px;height:90px;max-width:none;object-fit:contain;translate:-50% -50%;filter:drop-shadow(0 12px 10px #0005);opacity:.72;scale:1.06;transition:opacity .12s;animation:pick-up .18s ease-out}
+.sticker-drag.over img{opacity:1}
+@keyframes pick-up{from{scale:var(--grab,1)}}
+.placing,.placing *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.placing .timeline{box-shadow:inset 0 0 0 2px var(--accent);border-radius:22px}
+.drag-hint{display:block;margin:0 0 4px;color:var(--card-soft);text-align:center}
+.threads .offline{margin:auto 0 12px;padding:8px 14px;border-radius:18px;background:var(--glass);color:var(--card-soft);font-size:14px;text-align:center}

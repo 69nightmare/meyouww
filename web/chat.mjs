@@ -2,7 +2,8 @@ import {me,rpc} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity,burst,bondPill,calm} from './ui.mjs'
 import {seal,openBox} from './boxes.mjs'
 import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
-import {inkSheet,sketch} from './ink.mjs'
+import {inkSheet,sketch,stickerAt} from './ink.mjs'
+import {dragStickers} from './stick.mjs'
 import {anchored} from './marks.mjs'
 import {phoneName} from './whity.mjs'
 import {wallpaperPictures} from './walls.mjs'
@@ -29,7 +30,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   '<div class="filters" role="group" aria-label="Filter chats">'+btn('filter:all','All')+btn('filter:unread','Unread')+btn('filter:groups','Groups')+'</div>'+
   '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong>'+bondPill(p)+'<time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':'')).replace('<button ','<button data-person="'+p.id+'" ')).join('')+'</div>'+
   '<div class="no-rooms" hidden><p role="status"></p>'+btn('reset','Show all chats','plain')+'</div>'+
-  '<div class="sync-line"><div class="history-actions">'+btn('restore',icon('download')+' Restore','plain')+btn('sync',icon('qr')+' Sync chats','plain')+'</div><small role="status">Restore from Drive or sync with Android.</small></div></section>'
+  '<p class="offline" role="status" hidden>Couldn’t refresh messages. Reconnecting…</p></section>'
  const threaded=()=>'<section class="thread"><header class="row" data-person="'+peer.id+'">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><div class="named"><h2>'+esc(name)+'</h2>'+(self?'':bondPill(peer))+'</div><small>'+esc(subtitle(peer))+'</small></div>'+
   (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','search','Search messages and pins')+'</header>'+
   '<button type="button" class="pin-strip" data-act="pins" hidden>'+icon('pin')+'<strong></strong><span></span>'+icon('next')+'</button>'+
@@ -89,15 +90,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   if(!count)$('p',none).textContent=needle?'No chats match your search.':tab==='unread'?'You’re all caught up.':'No group chats yet.'
  }
  const list=$('.roomlist',page)
- const syncHint=$('.sync-line small',page)
+ const offline=$('.offline',page)
  const lastSync=Number(localStorage.getItem('mw-sync:'+me.id))
- if(lastSync)syncHint.textContent='Last copy · '+when(lastSync)
- rpc('web_chat',{op:'keys',peer:me.id,is_group:false}).then(keys=>{
-  if(!alive())return
-  if(!lastSync&&!keys.some(k=>k.owner===me.id&&k.android)){
-   syncHint.textContent='Restore a Drive backup or sync from Android v0.38.0 or later.'
-  }else if(!lastSync)syncHint.textContent='Restore from Drive or scan to get earlier chats.'
- }).catch(()=>{})
  const people=new Map(all.map(p=>[p.id,p]))
  const seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
  filterRooms()
@@ -231,10 +225,10 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
     if(!stamp&&archive.length&&!error.status){
      rows=archive;cache=new Map(archive.map(m=>[m.id,m]));show()
     }
-    syncHint.textContent='Couldn’t refresh messages. Reconnecting…'
+    offline.hidden=false
     throw error
    }
-   if(syncHint.textContent.includes('Reconnecting'))syncHint.textContent=lastSync?'Last copy · '+when(lastSync):'Copy earlier messages from your phone.'
+   offline.hidden=true
    if(!alive())return
    if(r.same){opened(peer.id,rows);return}
    const next=new Map()
@@ -293,8 +287,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   $('.first-page',timeline)?.setAttribute('hidden','')
   line?.scrollIntoView({block:'nearest'})
   const tools=document.createElement('div');compose.after(tools);compose.hidden=true
-  const side=!line||$('.bubble.mine',line)?'right':'left'
-  painting=sketch(ink,timeline,tools,side,
+  painting=sketch(ink,timeline,tools,
    (marks,side)=>send({drawing:{marks},anchor:marks[0].anchor,side}),
    ()=>{painting=null;tools.remove();compose.hidden=false;$('.first-page',timeline)?.removeAttribute('hidden');guard(read)})
  }
@@ -374,7 +367,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    $('[type=checkbox]',sheet).checked=a==='pins'
    filter()
   }
-  if(a==='stickers')return modal('Whity stickers',stickerGrid(),async (op,value,el)=>{
+  if(a==='stickers')return modal('Whity stickers','<small class="drag-hint">Tap to send, or drag one onto the chat</small>'+stickerGrid(),async (op,value,el)=>{
    if(op!=='sticker')return
    burst(el)
    if(await send({sticker:value}))sheet.close()
@@ -433,7 +426,14 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const timer=setInterval(update,4500)
  document.addEventListener('visibilitychange',update)
  addEventListener('online',update)
- const dispose=()=>{sized.disconnect();clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
+ const undrag=dragStickers(sheet,{
+  over(x,y){const b=timeline.getBoundingClientRect();return x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom},
+  close(){sheet.close()},missed(){note('Drop Whity on the chat.')},
+  drop(name,x,y){
+   // Found before the tools open: they make the chat shorter, which moves the messages.
+   const mark=stickerAt(ink,name,x,y);draw();painting?.stick(mark)
+  }})
+ const dispose=()=>{undrag();sized.disconnect();clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
  dispose.filter=filterRooms
  dispose.previews=()=>previews().catch(()=>{})
  return dispose

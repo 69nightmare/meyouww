@@ -23,9 +23,9 @@ function words(el){
  return found.length?found:null
 }
 export function roll(el){
+ if(calm()){rest(el);return false}
  const old=rolling.get(el)
  if(old){clearTimeout(old.timer);if(old.parts.every(p=>p.box.isConnected)){el.classList.add('rolled');return true}rest(el)}
- if(calm())return false
  const found=words(el)
  if(!found)return false
  const count=el.textContent.trim().length,wait=Math.min(stagger,longest/count)

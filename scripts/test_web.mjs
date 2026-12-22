@@ -199,7 +199,7 @@ test('all web module imports resolve and required static files are present',()=>
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
   if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
  }
- for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden','voice','install','roll']){
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden','voice','install','roll','spill','stick']){
   const js=read(m+'.mjs')
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)
@@ -310,6 +310,26 @@ test('a drawing keeps its place over a message at any window size',()=>{
  assert.deepEqual(place(legacy,legacy.points[0],rows[1],phone),[100,232])
  assert.equal(anchored({marks:[drawn]}),true)
  assert.equal(anchored({marks:[{...drawn,anchor:'22222222-2222-4222-8222-222222222222'}]}),false)
+})
+test('marks from a wide chat fit a phone and come back where they were',async()=>{
+ const {forPhone,across,validMark,validWide,PHONE,NEAR}=await import('../web/marks.mjs')
+ const W=1100,at=(x,mine=false,y=100,size=90)=>[{points:[{x:x*1000/W,y:100}],anchor:'m:a',offset:0,rowY:500,aspect:500,sticker:'whity:Hi',stickerSize:size,rotation:0},{xs:[x],top:y,bottom:y,mine}]
+ const run=(list,w=W)=>forPhone(list.map(l=>l[0]),list.map(l=>l[1]),w,600)
+ for(const mine of [false,true])for(const x of [0,40,150,299,420,550,700,900,1060,1100]){
+  const [m]=run([at(x,mine)]);assert.ok(validMark(m)&&validWide(m.wide),x+' '+mine)
+  assert.ok(Math.abs(across(m.wide,m.points[0].x,W)-x)<=1.5,'back at '+x)
+  const fromSide=mine?W-x:x,phone=m.points[0].x*PHONE/1000,onPhone=mine?PHONE-phone:phone
+  if(fromSide>=45&&fromSide<=NEAR)assert.ok(Math.abs(onPhone-fromSide)<1,'the same distance from the message at '+x)
+  assert.ok(phone>=44&&phone<=356,'never cut off on a phone: '+phone)
+ }
+ // Order across the chat survives, so two stickers never swap.
+ const xs=[320,480,640,800,1000].map((x,i)=>run([at(x,false,i*300)])[0].points[0].x);assert.deepEqual([...xs].sort((a,b)=>a-b),xs)
+ // Another window width: near a message the distance stays, far out it follows the width.
+ const near=run([at(120)])[0],far=run([at(1060)])[0];assert.ok(Math.abs(across(near.wide,near.points[0].x,700)-120)<1.5);assert.ok(across(far.wide,far.points[0].x,700)>640)
+ // Strokes that touch move as one.
+ const line=(a,b,y)=>[{points:[{x:a,y:100},{x:b,y:100}],anchor:'m:a',offset:0,rowY:500,aspect:500},{xs:[a,b],top:y,bottom:y,mine:false}]
+ const [p,q]=run([line(600,700,100),line(690,790,105)]);assert.ok(Math.abs((q.points[0].x-p.points[0].x)*PHONE/1000-90)<1.5,'still 90 px apart')
+ const [long]=run([line(20,1080,100)]);assert.ok(validMark(long)&&long.points[1].x-long.points[0].x>900);assert.ok(Math.abs(across(long.wide,long.points[1].x,W)-1080)<3)
 })
 test('long and busy drawings stay inside the limits a phone accepts',()=>{
  const long={points:Array.from({length:500},(_,i)=>({x:i,y:i})),width:3}

@@ -43,6 +43,9 @@ _Updated 22 December 2026._
 - A loading screen in the sky of the hour shows Whity and rolling letters, then lifts away once the first page is ready. Pages that are still loading show their name the same way.
 - Fonts, pictures and stickers stay in the browser for a week or more; pages and code are only sent again when they changed. Files load side by side. Before, every visit downloaded about 1 MB.
 - A lost file is fetched again once, then the loading screen offers Try again. When the server can't be reached, a signed-in person sees that they are still signed in, not the sign-in page.
+- Stickers can be dragged out of the picker and dropped anywhere on a chat (`web/stick.mjs`); on touch, hold one or pull it sideways. On a wide window ink and stickers use the full width. The extra `wide` field on a mark keeps that place on other computers, and phones show the mark inside their own page.
+- The bar under the chat list is gone. Restore and Sync chats are in Profile. Drive's window opens only on a browser that has no chats yet, and syncing is silent.
+- Opening Create spills ink from the tap and clears from the middle (`web/spill.mjs`). It is skipped with Motion → Off or the device's reduced motion.
 - Text buttons roll their letters up on hover, keyboard focus and tap (`web/roll.mjs`). Motion → Off turns it off.
 - Voice notes record in one pill that opens from the microphone: throw away, a turning stop square, bars that follow the voice, the time, and send. Stopping first lets you listen before sending.
 

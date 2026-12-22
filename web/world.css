@@ -626,7 +626,7 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 /* Drawings hang over the chat at phone size, on every screen. */
 .ink{position:absolute;z-index:2;pointer-events:none}
 .ink.drawing{pointer-events:auto;touch-action:none;cursor:crosshair}
-.ink-frame{position:absolute;z-index:1;pointer-events:none;border-inline:2px dashed color-mix(in srgb,var(--brand) 55%,transparent);background:#ffffff40}
+.ink-frame{position:absolute;z-index:1;pointer-events:none}
 .chats .line.inked .bubble{max-width:min(312px,82%)}
 .ink-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 6px;width:fit-content;margin:0 auto 14px;padding:4px 16px;border-radius:20px;background:var(--lavender);color:var(--plum);font-size:14px}
 .ink-note button{padding:4px 6px;min-height:36px}

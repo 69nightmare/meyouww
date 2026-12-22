@@ -1,5 +1,5 @@
 import {me,rpc,clientId,signedInAs,driveHint} from './api.mjs'
-import {$,btn,ib,esc,icon,handle,when,note} from './ui.mjs'
+import {$,btn,ib,esc,icon,handle,when} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
 import {authorizeDrive,downloadManifest,openManifest,projectHistory,fetchPhotos,fetchWallpapers,listDrive,uploadDrive,deleteDrive,isManifest,manifestName,RestoreError} from './drive.mjs'
 import {restoreRecent,keptWallpaper} from './transfer.mjs'
@@ -32,12 +32,18 @@ async function pull({owner,signal,valid,status}){
  if(!valid())return
  status('Saving chats from '+when(manifest.createdAt)+'…')
  const report=await restoreRecent(owner,history,manifest.createdAt,signal,valid)
+ trouble=''
  if(!valid())return
  if(report.count)try{localStorage.setItem('mw-sync:'+owner,String(Date.now()))}catch{}
  return report
 }
 
-let auto
+let auto,trouble=''
+/** What Profile says about the chats on this browser. The automatic sync itself says nothing. */
+export function copyNote(){
+ const at=Number(localStorage.getItem('mw-sync:'+me.id))
+ return trouble||(at?'Chats on this browser · copied '+when(at):'No earlier chats on this browser yet.')
+}
 /**
  * After signing in, chats come back without a question. Browsers only let Google open its window
  * from a click, so it starts now if the sign-in click still counts, or else on the next click.
@@ -58,7 +64,7 @@ export async function syncFromDrive({free,done}){
  async function run(){
   const timeout=setTimeout(()=>controller.abort(),180000)
   try{
-   note('Syncing your chats from Google Drive…')
+   trouble=''
    const report=await pull({owner,signal,valid,status(){}})
    if(report)await done(report)
    finish()
@@ -66,7 +72,8 @@ export async function syncFromDrive({free,done}){
    if(!valid())return finish()
    if(error.blocked&&!blocked++)return wait()
    finish()
-   note((error instanceof RestoreError?error.message:'Couldn’t sync your chats.')+' You can also use Chats, then Restore.')
+   // Told in Profile, next to the buttons that help.
+   trouble=error instanceof RestoreError?error.message:'Couldn’t sync your chats. Try Restore.'
   }finally{clearTimeout(timeout)}
  }
  try{await loadGoogle()}catch{return finish()}

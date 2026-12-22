@@ -1,6 +1,6 @@
 // The drawing sheet over a chat. Where marks go is decided in marks.mjs.
 import {$,btn,icon,modal,handle,note,sheet,stickerGrid,whity} from './ui.mjs'
-import {PHONE,EDGE,clamp,place,hang,segments,packets} from './marks.mjs'
+import {PHONE,EDGE,clamp,place,hang,segments,packets,across,validWide,forPhone} from './marks.mjs'
 import {pictureOf,phoneName} from './whity.mjs'
 const pictures=new Map()
 function picture(name,done){
@@ -32,6 +32,11 @@ export function inkSheet(timeline){
   const at=line?.getBoundingClientRect(),left=at?at.left-box.left:parseFloat(style.paddingLeft),right=at?at.right-box.left:timeline.clientWidth-parseFloat(style.paddingRight)
   return {left:side==='right'?right+EDGE-PHONE:left-EDGE,width:PHONE,height}
  }
+ /** Everything there is to draw on: a phone's page, or on a wide window the whole width of the messages. */
+ function full(){
+  if(narrow())return pageFor('left')
+  const left=pageFor('left').left,right=pageFor('right');return {left,width:right.left+PHONE-left,height:right.height}
+ }
  function rowOf(line,box){
   const bubble=$('.bubble',line)||line,r=bubble.getBoundingClientRect(),gap=line.classList.contains('follow')?4:12
   return {key:line.dataset.key,mine:bubble.classList.contains('mine'),top:r.top-box.top-gap,height:r.height+gap}
@@ -60,14 +65,18 @@ export function inkSheet(timeline){
   g.setTransform(scale,0,0,scale,0,0);g.clearRect(0,0,w,h)
   const list=draft?[...drawings,draft]:drawings
   if(!list.length)return
-  const all=rows(),stamps=[]
+  const all=rows(),stamps=[],slim=narrow(),whole=full()
   g.lineCap=g.lineJoin='round'
   for(const d of list){
-   const page=pageFor(sideOf(d,all))
+   const page=d.whole?whole:pageFor(sideOf(d,all))
    for(const m of d.marks){
     const row=m.free?{top:0,height:page.height}:find(all,m.anchor)
     if(!row)continue
-    const spot=p=>m.free?[page.left+p.x*page.width/1000,p.y*page.height/1000]:place(m,p,row,page)
+    const roomy=!d.whole&&!slim&&validWide(m.wide)
+    const spot=p=>{
+     if(m.free)return [page.left+p.x*page.width/1000,p.y*page.height/1000]
+     const at=place(m,p,row,page);return roomy?[whole.left+across(m.wide,p.x,whole.width),at[1]]:at
+    }
     if(m.sticker){stamps.push([m,spot(m.points[0]),page]);continue}
     g.globalCompositeOperation=m.eraser?'destination-out':'source-over'
     g.lineWidth=(m.width??3)*(m.eraser?3:1);g.strokeStyle=inkColor(m.color)
@@ -92,23 +101,28 @@ export function inkSheet(timeline){
  timeline.addEventListener('scroll',redraw,{passive:true})
  timeline.addEventListener('load',redraw,true)
  document.fonts?.ready.then(redraw)
- return {canvas,redraw,rows,pageFor,start,
+ return {canvas,redraw,rows,full,narrow,start,
   show(list){drawings=list;for(const l of timeline.children)watch.observe(l);redraw()},
   draft(d){draft=d;redraw()},
   dispose(){watch.disconnect();cancelAnimationFrame(queued);canvas.remove()}}
 }
 
-/** Draw over the chat. send(marks, side) gets one phone-sized packet at a time. */
-export function sketch(ink,timeline,tools,side,send,exit){
+/** A sticker dropped at a point of the window, hung from the message there. */
+export function stickerAt(ink,name,clientX,clientY,size=90){
+ const box=ink.canvas.getBoundingClientRect(),p=ink.full(),x=clientX-box.left,y=clientY-box.top
+ return hang({points:[{x:Math.min(1000,Math.max(0,(x-p.left)*1000/p.width)),y:clamp(y*1000/p.height,0,1000)}],sticker:name,stickerSize:size,rotation:0},[...ink.rows().values()],p)
+}
+/** Draw over the chat. send(marks, side) gets one packet at a time, in a form a phone can show. */
+export function sketch(ink,timeline,tools,send,exit){
  const {canvas}=ink,frame=document.createElement('div')
  frame.className='ink-frame';canvas.after(frame)
  canvas.classList.add('drawing')
  let marks=[],undo=[],current=null,mode='pen',held=-1,grip
- const page=()=>ink.pageFor(side)
+ const page=()=>ink.full()
  function show(){
   const p=page()
   frame.style.cssText='left:'+(timeline.offsetLeft+p.left)+'px;top:'+timeline.offsetTop+'px;width:'+p.width+'px;height:'+p.height+'px'
-  ink.draft({side,marks:current?[...marks,current]:marks})
+  ink.draft({whole:true,marks:current?[...marks,current]:marks})
   const chosen=marks[held]
   adjust.hidden=!chosen
   if(chosen){size.value=chosen.stickerSize;angle.value=chosen.rotation>180?chosen.rotation-360:chosen.rotation}
@@ -120,9 +134,9 @@ export function sketch(ink,timeline,tools,side,send,exit){
   '<div class="adjust row" hidden><input aria-label="Sticker size" type="range" min="24" max="240"><input aria-label="Rotate sticker" type="range" min="-180" max="180"></div>'+
   btn('exit','Cancel')+btn('send','Send drawing','primary')
  const color=$('[type=color]',tools),width=$('[type=range]',tools),adjust=$('.adjust',tools),[size,angle]=adjust.querySelectorAll('input')
- size.oninput=angle.oninput=()=>{if(marks[held]){marks[held]={...marks[held],stickerSize:+size.value,rotation:(+angle.value+360)%360};ink.draft({side,marks})}}
+ size.oninput=angle.oninput=()=>{if(marks[held]){marks[held]={...marks[held],stickerSize:+size.value,rotation:(+angle.value+360)%360};ink.draft({whole:true,marks})}}
  const local=e=>{const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
- const point=(x,y)=>{const p=page();return {x:clamp((x-p.left)*1000/p.width,0,1000),y:clamp(y*1000/p.height,0,1000)}}
+ const point=(x,y)=>{const p=page();return {x:Math.min(1000,Math.max(0,(x-p.left)*1000/p.width)),y:clamp(y*1000/p.height,0,1000)}}
  const spot=m=>{const p=page(),all=ink.rows(),row=m.anchor==='e2ee'?ink.start():all.get(m.anchor);return row?place(m,m.points[0],row,p):null}
  const hung=m=>hang(m,[...ink.rows().values()],page())
  function put(x,y){
@@ -131,11 +145,10 @@ export function sketch(ink,timeline,tools,side,send,exit){
  }
  canvas.onpointerdown=e=>{
   if(!e.isPrimary||e.button)return
-  const [x,y]=local(e),p=page()
+  const [x,y]=local(e)
   const hit=marks.findLastIndex(m=>{const at=m.sticker&&spot(m),half=(m.stickerSize||60)/2;return at&&Math.abs(at[0]-x)<=half&&Math.abs(at[1]-y)<=half})
   if(hit>=0){keep();held=hit;const at=spot(marks[hit]);grip=[at[0]-x,at[1]-y];canvas.setPointerCapture(e.pointerId);show();return}
   held=-1
-  if(x<p.left||x>p.left+p.width){show();return}
   canvas.setPointerCapture(e.pointerId)
   current={points:[point(x,y)],width:+width.value,color:parseInt(color.value.slice(1),16)|0xff000000,eraser:mode==='erase',free:true}
   show()
@@ -182,13 +195,19 @@ export function sketch(ink,timeline,tools,side,send,exit){
   if(a==='exit')return end()
   if(a==='send'){
    if(!marks.some(m=>!m.eraser))throw Error('Make a mark or place Whity first.')
-   const list=packets(marks)
-   for(let i=0;i<list.length;i++){
-    if(!await send(list[i],side)){marks=list.slice(i).flat();return show()}
+   const list=packets(marks),flat=list.flat(),p=page(),all=ink.rows()
+   const row=m=>m.anchor==='e2ee'?ink.start():all.get(m.anchor)
+   const places=flat.map(m=>{const r=row(m)||{top:0,height:40},at=m.points.map(q=>place(m,q,r,p));return {xs:at.map(a=>a[0]-p.left),top:Math.min(...at.map(a=>a[1])),bottom:Math.max(...at.map(a=>a[1])),mine:!!r.mine}})
+   const side=places.filter(x=>x.mine).length*2>=places.length?'right':'left'
+   const ready=ink.narrow()?flat.map(m=>({...m,points:m.points.map(q=>({x:Math.round(q.x),y:q.y}))})):forPhone(flat,places,p.width,p.height)
+   for(let i=0,at=0;i<list.length;at+=list[i++].length){
+    if(!await send(ready.slice(at,at+list[i].length),side)){marks=list.slice(i).flat();return show()}
    }
    end()
   }
  })
  show()
- return {end}
+ return {end,
+  /** Puts a sticker down where it was dropped, ready to be moved, resized or turned. */
+  stick(mark){keep();marks=[...marks,mark];held=marks.length-1;show()}}
 }
