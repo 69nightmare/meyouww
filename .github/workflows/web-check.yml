@@ -25,5 +25,6 @@ jobs:
           python3 -m http.server 4173 --bind 127.0.0.1 -d web >/dev/null 2>&1 &
           node scripts/test_web_ui.mjs & main=$!
           node scripts/test_web_screens.mjs
+          node scripts/test_web_chat.mjs
           sudo -E env "PATH=$PATH" NET=1 node scripts/test_web_calls.mjs
           wait $main

@@ -27,6 +27,14 @@ _Updated 22 December 2026._
 - The Drive backup includes the wallpapers in chats, so the web can show older ones and a new phone gets them back. A phone never deletes a wallpaper from Drive just because it has no copy itself. Drive keeps the newest 200. Ones removed from the chat leave the backup.
 - Settings can sign out all browsers, and a new browser is announced.
 - Stickers sent from older web versions show the right picture.
+- After a failed sign-in refresh the phone loads its saved session again, instead of asking the server without a sign-in until the next refresh.
+
+## Web: chats and sign-in (22 Dec)
+
+- Stay signed in is on by default. It was off, and phones and computers end such a sign-in whenever the browser closes. Only the server saying a sign-in is over signs a browser out.
+- Reading back stays in place when messages, edits or pictures arrive. Only changed messages are drawn again.
+- Chats open in place on a computer and slide on a phone. A chat opened before shows at once.
+- Voice notes record in the app's bar, with a live wave, and send without a second dialog.
 
 ## Web: Living Sky and wallpaper pictures (22 Dec)
 

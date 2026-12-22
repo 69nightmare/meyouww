@@ -347,3 +347,31 @@ button.item:hover,button.contact:hover{background:var(--hover)}
  .primary{padding-inline:20px}
 }
 @media(max-width:360px){.chats .thread header .avatar{display:none}.chats .thread header{gap:4px}}
+
+/* Opening a chat. Only the chat itself moves in; on a phone the list slides past it, like the app. */
+#page.chats{position:relative;overflow:hidden}
+.chats .thread header,.chats .thread .composer{animation:none}
+.chats .thread{animation:chat-in .24s cubic-bezier(.2,.7,.2,1) both}
+@keyframes chat-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes from-right{from{transform:translateX(100%)}}
+@keyframes from-left{from{transform:translateX(-100%)}}
+@keyframes to-right{to{transform:translateX(100%)}}
+@keyframes to-left{to{transform:translateX(-100%)}}
+@media(max-width:800px){
+ .chats .thread{animation:none}
+ .chats.entering .thread{animation:from-right .32s cubic-bezier(.25,.8,.3,1) both}
+ #page.chats.entering .threads{display:flex;position:absolute;inset:0;animation:to-left .32s cubic-bezier(.25,.8,.3,1) both;pointer-events:none}
+ .chats.leaving .threads{animation:from-left .32s cubic-bezier(.25,.8,.3,1) both}
+ .chats.leaving .thread.ghost{display:flex;position:absolute;inset:0;animation:to-right .32s cubic-bezier(.25,.8,.3,1) both;pointer-events:none}
+}
+/* Recording a voice note */
+.recording{display:flex;align-items:center;gap:8px;margin:6px 14px 14px;padding:9px 10px 11px;background:var(--glass);border-radius:36px;box-shadow:0 4px 0 var(--card-edge),var(--sunx) 18px 30px -6px var(--shade);animation:rec-in .22s cubic-bezier(.2,.7,.2,1)}
+@keyframes rec-in{from{opacity:0;transform:translateY(8px)}}
+#page .recording>.icon,#page .recording>.icon:hover{flex:none;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;background:#e2574c;color:#fff;box-shadow:0 5px 0 #b13a31}
+#page .recording>.primary,#page .recording>.primary:hover{background:var(--accent);color:var(--on-accent);box-shadow:0 5px 0 var(--accent-deep)}
+.voicebar{flex:1;min-width:0;height:50px;display:flex;align-items:center;gap:12px;padding:0 18px;border-radius:26px;background:var(--card);border:2px solid var(--accent);color:var(--ink)}
+.voicebar i{flex:none;width:11px;height:11px;border-radius:50%;background:#e23d2d;transition:scale .08s linear}
+.voicebar time{flex:none;min-width:3.2ch;font-weight:750;font-variant-numeric:tabular-nums}
+.voicebar canvas{flex:1;min-width:0;width:0;height:28px;color:var(--accent)}
+.recording.sending{opacity:.6;pointer-events:none}
+@media(max-width:800px){.recording{margin:4px 10px max(10px,env(safe-area-inset-bottom));padding:7px 8px 10px;gap:6px}}

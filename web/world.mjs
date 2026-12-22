@@ -1,11 +1,12 @@
 import {startSky} from './sky.mjs'
-import {auth,restore,login,logout,profile,me,run,clientId,hex} from './api.mjs'
+import {auth,restore,login,logout,profile,me,run,clientId,hex,installed} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
 startSky()
 const box=$('#auth'), landing=$('#landing')
-let stay=false,justIn=false
-const stayInput=()=>toggle('stay','Stay signed in',stay)
+// On unless someone turns it off for a shared computer. Phones close browsers on their own.
+let stay=true,justIn=false
+const stayInput=()=>installed()?'':toggle('stay','Stay signed in',stay)
 function welcome(){
  box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
   '<div id="google"><small>Connecting to Google…</small></div><div class="or">or use your email</div>'+
@@ -96,7 +97,7 @@ $('[data-icon]').innerHTML=icon('download')
 restore().then(async()=>{
  if(location.pathname.endsWith('/phone.html')){
   const {scan}=await import('./signin.mjs')
-  const keep=sessionStorage.getItem('mw-stay-next')==='true'
+  const keep=sessionStorage.getItem('mw-stay-next')!=='false'
   sessionStorage.removeItem('mw-stay-next')
   return scan(keep,enter)
  }

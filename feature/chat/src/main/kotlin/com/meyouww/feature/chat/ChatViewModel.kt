@@ -13,6 +13,7 @@ import com.meyouww.core.chat.ChatMessage
 import com.meyouww.core.chat.ChatRepository
 import com.meyouww.core.chat.ChatScheduler
 import com.meyouww.core.chat.ChatVisibility
+import com.meyouww.core.data.auth.AuthRepository
 import com.meyouww.core.data.common.AppError
 import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.friends.FriendsRepository
@@ -94,6 +95,7 @@ data class ChatUiState(
 @HiltViewModel
 class ChatViewModel @Inject constructor(
     private val chat: ChatRepository,
+    private val auth: AuthRepository,
     private val friends: FriendsRepository,
     private val wallpapers: WallpaperRepository,
     private val gallery: WallpaperGallery,
@@ -210,6 +212,7 @@ class ChatViewModel @Inject constructor(
     }
 
     private suspend fun loadWallpapers(peerId: String) {
+        if (!auth.ensureFreshSession()) return
         wallpapers.refreshFeedback()
         val sent = (wallpapers.sent() as? Outcome.Success)?.value.orEmpty()
             .filter { it.recipient.id == peerId }

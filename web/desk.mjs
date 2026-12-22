@@ -172,6 +172,7 @@ export function start(report,justIn=false){
   historyChanged()
  })
 }
+let circled=0
 async function circle(){
  const [list,rooms]=await Promise.all([rpc('list_friends'),rpc('list_my_groups')])
  return [list,rooms.map(g=>({...g,group:true,id:g.group_id,display_name:g.members.filter(m=>m.user_id!==me.id).map(m=>m.name).join(', ')||'Group'}))]
@@ -181,19 +182,22 @@ async function go(tab,id,share){
  cleanup?.();cleanup=null
  if(sheet.open)sheet.close()
  hint.hidden=true
- view=tab;page.dataset.view=tab;page.className='';page.scrollTop=0;page.onclick=page.onsubmit=null
+ // From one chat to another, the list and what it knows can stay.
+ const within=tab==='chat'&&view==='chat'&&!!key&&page.classList.contains('chats')&&Date.now()-circled<120000
+ view=tab;page.dataset.view=tab;page.onclick=page.onsubmit=null
+ if(!within){page.className='';page.scrollTop=0}
  document.title=tabs[tab]+' · Meyouww'
  for(const b of rail.querySelectorAll('button')){
   b.classList.toggle('chosen',b.dataset.act===tab||(b.dataset.act==='menu'&&secondary.includes(tab)))
   if(b.dataset.act===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
  }
- page.innerHTML=empty('Opening '+tabs[tab].toLowerCase()+'…')
+ if(!within)page.innerHTML=empty('Opening '+tabs[tab].toLowerCase()+'…')
  const alive=()=>current===route
  try{
-  if(['chat','home','people','calendar','alarms','cycle','draw','calls','stickers'].includes(tab)){
+  if(!within&&['chat','home','people','calendar','alarms','cycle','draw','calls','stickers'].includes(tab)){
    const pair=await circle()
    if(!alive())return
-   ;[friends,groups]=pair
+   ;[friends,groups]=pair;circled=Date.now()
   }
   const ctx={go,contact,share,recipient:tab==='draw'?id:null,opened,syncChats,restoreChats,friends,groups,alive,refresh:()=>go(tab,id),remind,peer:[...friends,...groups].find(p=>p.id===id)||me}
   if(tab==='home'){

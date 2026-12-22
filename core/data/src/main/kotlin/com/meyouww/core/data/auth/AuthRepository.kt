@@ -113,6 +113,11 @@ class AuthRepository @Inject constructor(
         val client = supabase.clientOrNull() ?: return false
         return try {
             client.auth.awaitInitialization()
+            if (client.auth.sessionStatus.value is SessionStatus.RefreshFailure) {
+                // The last refresh failed, so requests would go out without a sign-in. The saved
+                // session is still good: load it again, which refreshes it.
+                client.auth.loadFromStorage()
+            }
             val session = client.auth.currentSessionOrNull() ?: return false
             val nowSeconds = System.currentTimeMillis() / 1000
             if (session.expiresAt.epochSeconds < nowSeconds + 60) {

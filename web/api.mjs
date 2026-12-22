@@ -10,6 +10,8 @@ const mark=()=>{document.cookie=open+'; path=/; SameSite=Strict'+(location.proto
 const still=()=>document.cookie.split('; ').includes(open)||sessionStorage.getItem(brief)==='1'
 function forget(){localStorage.removeItem(key);localStorage.removeItem(brief);sessionStorage.removeItem(key);sessionStorage.removeItem(brief)}
 export const me={}
+/** Installed as an app: its own window, without the browser around it. */
+export const installed=()=>navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen),(display-mode:minimal-ui)').matches
 export const kept=()=>localStorage.getItem(brief)!=='1'
 export const signedInAs=uid=>session?.user?.id===uid&&me.id===uid&&!!uid
 export const driveHint=()=>session?.user?.email||''
@@ -23,13 +25,14 @@ async function request(path,body,token,method,signal){
   const result=await response.json().catch(()=>null)
   if(!response.ok){
     const error=new Error(result?.msg||result?.message||result?.error_description||'Request failed ('+response.status+')')
-    error.status=response.status
+    error.status=response.status;error.code=result?.error_code||result?.code
     throw error
   }
   return result
 }
 export const auth=(path,data)=>request('auth/v1/'+path,data)
 function save(data,persistent){
+  persistent||=installed()
   if(!data.access_token||!data.user?.id) throw Error('Sign in again to continue.')
   if(persistent)localStorage.removeItem(brief)
   else{mark();localStorage.setItem(brief,'1')}
@@ -46,10 +49,13 @@ export async function restore(){
   // Earlier versions kept a brief sign-in inside one tab.
   const tab=sessionStorage.getItem(key)
   if(tab){sessionStorage.removeItem(key);if(!localStorage.getItem(key)){mark();localStorage.setItem(brief,'1');localStorage.setItem(key,tab)}}
-  if(localStorage.getItem(brief)==='1'){if(still())mark();else forget()}
+  if(localStorage.getItem(brief)==='1'&&!installed()){if(still())mark();else forget()}
   session=JSON.parse(localStorage.getItem(key)||'null')
+  // An app on the home screen has no "browser closed": it stays signed in.
+  if(session&&installed())localStorage.removeItem(brief)
   if(session) return profile()
 }
+const over=new Set(['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found','user_banned'])
 function refresh(){
   if(!refreshing){
     const go=async()=>{
@@ -59,7 +65,13 @@ function refresh(){
       try{
         const next=await auth('token?grant_type=refresh_token',{refresh_token:session.refresh_token})
         if(localStorage.getItem(key))save(next,kept())
-      }catch(e){if([400,401].includes(e.status)){forget();location.reload()}throw e}
+      }catch(e){
+        // Only the server saying this sign-in is over ends it. A bad connection or a busy server doesn't.
+        const now=JSON.parse(localStorage.getItem(key)||'null')
+        if(now&&now.refresh_token!==session.refresh_token&&now.user.id===session.user.id){session=now;return}
+        if(over.has(e.code)||(e.status===400&&!e.code&&/refresh token/i.test(e.message))){forget();location.reload()}
+        throw e
+      }
     }
     refreshing=(navigator.locks?navigator.locks.request('meyouww-refresh',go):go()).finally(()=>refreshing=null)
   }

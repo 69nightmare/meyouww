@@ -207,6 +207,9 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
 await click('#rail [data-act=settings]')
 await click('[data-act=logout]')
 await p.waitForSelector('#auth [type=email]')
+// Kept unless someone turns it off, as on a shared computer.
+assert.equal(await p.locator('#auth [name=stay]').isChecked(),true)
+await click('#auth .switch')
 await click('#google:text-is("Continue with Google")')
 await p.waitForSelector('.morning')
 assert.equal(await p.evaluate(()=>localStorage.getItem('mw-brief')),'1')

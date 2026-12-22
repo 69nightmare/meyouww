@@ -31,7 +31,7 @@ Still Android only: videos and documents, read receipts, poll timers, reminders 
 
 ## Sign in with a phone
 
-1. Select **Sign in by QR code** on the website. Turn on **Stay signed in** only on a computer you control.
+1. Select **Sign in by QR code** on the website. Turn off **Stay signed in** on a shared computer.
 2. In Android v0.38.0 or later, open **Settings → Linked devices → Link a device**. Scan the QR code on the official website.
 3. Check that all six digits match. Approving signs the browser into the full account, including private plans and period tracking.
 4. Keep the app open while recent chats copy. Once the site opens you can close the app. You still need internet on the computer.

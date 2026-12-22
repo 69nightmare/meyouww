@@ -205,6 +205,7 @@ jobs:
           - Sign out every browser from **Settings → Linked devices → Sign out all browsers**. This phone stays signed in.
           - Get an alert when a new browser signs in to your account.
           - Stickers sent from the older website show the right picture.
+          - The app recovers its sign-in by itself after a failed connection, so chats keep updating.
           - A file the server refuses for good, for example after you stop being friends, now shows as not sent instead of retrying forever.
 
           Afterwards, open **Settings → Chat backup** and back up once with photos and wallpapers included. Then press **Restore** on the web.

@@ -1,5 +1,5 @@
 import {me,rpc} from './api.mjs'
-import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity,burst,bondPill} from './ui.mjs'
+import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity,burst,bondPill,calm} from './ui.mjs'
 import {seal,openBox} from './boxes.mjs'
 import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch} from './ink.mjs'
@@ -7,27 +7,30 @@ import {anchored} from './marks.mjs'
 import {phoneName} from './whity.mjs'
 import {wallpaperPictures} from './walls.mjs'
 import {startCall} from './calls.mjs'
+import {recorder} from './voice.mjs'
 import {looking,typing,presence,lastSeen,markOnline} from './presence.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
+// Chats opened since the page loaded, so opening one again shows it at once.
+const recalled=new Map()
 export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,restoreChats,friends,groups,alive}){
  const all=[{...me,display_name:'My notes'},...groups,...friends],self=peer.id===me.id
  const name=self?'My notes':peer.display_name
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
  const action=(op,arg={})=>rpc('web_chat',{op,peer:peer.id,is_group:!!peer.group,arg})
- const pictures=new Map()
- let overlays=[],rows=[],walls=[],archive=[],stamp,reply,replyId,edit,painting,recording,stream,busy=false,again=false,cache=new Map()
+ const past=recalled.get(peer.id),pictures=past?.pictures||new Map()
+ let overlays=[],rows=past?.rows||[],walls=past?.walls||[],archive=[],stamp,reply,replyId,edit,painting,recording,busy=false,again=false,cache=past?.cache||new Map()
  const subtitle=p=>p.id===me.id?'Only you':p.group?p.members.length+' members':p.username?'@'+p.username:''
  const face=p=>p.id===me.id?'<span class="avatar notes" data-tone="butter">'+icon('draw')+'</span>':p.group?'<span class="avatar group" data-tone="butter">'+icon('people')+'</span>':avatar(p)
  const history=recent(me.id,peer.id).then(r=>{archive=r}).catch(()=>note('Couldn’t open local chat history.'))
- page.className='chats '+(id?'opened':'')
- page.innerHTML='<section class="threads">'+title('Your people','',ib('people','personAdd','Friends and requests'))+
+ const everyone=all.map(p=>p.id).join(' ')
+ const listed=()=>'<section class="threads" data-people="'+everyone+'">'+title('Your people','',ib('people','personAdd','Friends and requests'))+
   '<label class="room-search">'+icon('search')+'<input type="search" placeholder="Search your people" aria-label="Search chats"></label>'+
   '<div class="coins" aria-label="Online now">'+friends.map((p,i)=>'<button type="button" data-act="room:'+p.id+'" data-person="'+p.id+'" style="--i:'+i%5+'">'+avatar(p)+'<span>'+esc(p.display_name)+'</span></button>').join('')+'</div>'+
   '<div class="filters" role="group" aria-label="Filter chats">'+btn('filter:all','All')+btn('filter:unread','Unread')+btn('filter:groups','Groups')+'</div>'+
   '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong>'+bondPill(p)+'<time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':'')).replace('<button ','<button data-person="'+p.id+'" ')).join('')+'</div>'+
   '<div class="no-rooms" hidden><p role="status"></p>'+btn('reset','Show all chats','plain')+'</div>'+
-  '<div class="sync-line"><div class="history-actions">'+btn('restore',icon('download')+' Restore','plain')+btn('sync',icon('qr')+' Sync chats','plain')+'</div><small role="status">Restore from Drive or sync with Android.</small></div></section>'+
-  '<section class="thread"><header class="row" data-person="'+peer.id+'">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><div class="named"><h2>'+esc(name)+'</h2>'+(self?'':bondPill(peer))+'</div><small>'+esc(subtitle(peer))+'</small></div>'+
+  '<div class="sync-line"><div class="history-actions">'+btn('restore',icon('download')+' Restore','plain')+btn('sync',icon('qr')+' Sync chats','plain')+'</div><small role="status">Restore from Drive or sync with Android.</small></div></section>'
+ const threaded=()=>'<section class="thread"><header class="row" data-person="'+peer.id+'">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><div class="named"><h2>'+esc(name)+'</h2>'+(self?'':bondPill(peer))+'</div><small>'+esc(subtitle(peer))+'</small></div>'+
   (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','search','Search messages and pins')+'</header>'+
   '<button type="button" class="pin-strip" data-act="pins" hidden>'+icon('pin')+'<strong></strong><span></span>'+icon('next')+'</button>'+
   '<div class="timeline" tabindex="0" aria-label="Chat history"></div>'+
@@ -36,12 +39,34 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   '<textarea rows="1" maxlength="4000" name="msg" placeholder="Message" aria-label="Your message"></textarea>'+
   ib('stickers','smile','Send a Whity sticker')+'</div>'+ib('ink','draw','Draw over a message')+ib('mic','mic','Record a voice note')+'<button class="primary icon" aria-label="Send">'+icon('send')+'</button></form>'+
   '<input type="file" accept="image/jpeg,image/png,image/webp" hidden></section>'
+ // Opening another chat keeps the list as it is: nothing blinks, and it stays where it was scrolled.
+ const old=page.classList.contains('chats')&&$('.threads',page)?.dataset.people===everyone?$('.thread:not(.ghost)',page):null
+ const was=page.classList.contains('opened')
+ page.className='chats '+(id?'opened':'')
+ if(old){
+  for(const b of $$('.roomlist .contact',page))b.classList.toggle('chosen',b.dataset.person===peer.id)
+  $('.ghost',page)?.remove()
+  old.insertAdjacentHTML('beforebegin',threaded())
+  if(!calm()&&was!==!!id&&matchMedia('(max-width:800px)').matches){
+   // On a phone the list and the chat slide past each other, as in the app.
+   const way=id?'entering':'leaving'
+   page.classList.add(way)
+   if(id)old.remove();else{old.classList.add('ghost');old.inert=true}
+   setTimeout(()=>{page.classList.remove(way);old.remove()},340)
+  }else old.remove()
+ }else page.innerHTML=listed()+threaded()
  const timeline=$('.timeline',page),ink=inkSheet($('.timeline',page)),text=$('textarea',page),bar=$('.reply',page),file=$('[type=file]',page)
  const latest=$('.latest',page)
- function updateLatest(){
-  latest.hidden=timeline.scrollHeight-timeline.scrollTop-timeline.clientHeight<160
- }
- timeline.addEventListener('scroll',updateLatest,{passive:true})
+ // At the newest message the chat follows along. Once someone scrolls up it stays where they are.
+ let stuck=true
+ const gap=()=>timeline.scrollHeight-timeline.scrollTop-timeline.clientHeight
+ const down=()=>{stuck=true;timeline.scrollTop=timeline.scrollHeight}
+ const follow=()=>{if(stuck)down();updateLatest()}
+ function updateLatest(){latest.hidden=gap()<160}
+ timeline.addEventListener('scroll',()=>{stuck=gap()<24;updateLatest()},{passive:true})
+ // Pictures arrive after the text, and the keyboard changes the height.
+ timeline.addEventListener('load',follow,true)
+ const sized=new ResizeObserver(follow);sized.observe(timeline)
  const search=$('.room-search input',page)
  search.value=roomFilter.query
  search.oninput=()=>{roomFilter.query=search.value;filterRooms()}
@@ -110,8 +135,29 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    (o.reply?'<blockquote>'+esc(o.reply)+'</blockquote>':'')+(o.text?'<div class="words">'+esc(o.text)+'</div>':'')+
    (o.sticker?whity(o.sticker):'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+ib('actions:'+row.id,'more','Message actions')+'</div></article>'
  }
+ /** Replaces only the rows that changed, and keeps the row being read in place. */
+ function paint(parts){
+  const want=new Map(parts),kids=()=>[...timeline.children].filter(n=>n.dataset.part)
+  const edge=timeline.getBoundingClientRect().top,hold=stuck?null:kids().find(n=>n.getBoundingClientRect().bottom>edge)
+  const key=hold?.dataset.part,was=hold?.getBoundingClientRect().top
+  for(const n of kids())if(want.get(n.dataset.part)!==n.source&&n.dataset.part!==key)n.remove()
+  const here=new Map(kids().map(n=>[n.dataset.part,n]))
+  let at=kids()[0]||null
+  const next=n=>{do n=n.nextElementSibling;while(n&&!n.dataset.part);return n}
+  for(const [part,html] of parts){
+   let n=here.get(part)
+   if(n?.source!==html){
+    const t=document.createElement('template');t.innerHTML=html
+    const fresh=t.content.firstElementChild;fresh.dataset.part=part;fresh.source=html
+    if(n){if(at===n)at=fresh;n.replaceWith(fresh);n=fresh}else{timeline.insertBefore(fresh,at);continue}
+   }
+   if(at===n)at=next(n);else timeline.insertBefore(n,at)
+  }
+  for(const n of kids())if(!want.has(n.dataset.part))n.remove()
+  if(key){const n=kids().find(n=>n.dataset.part===key);if(n)timeline.scrollTop+=n.getBoundingClientRect().top-was}
+ }
  function show(){
-  const bottom=timeline.scrollHeight-timeline.scrollTop-timeline.clientHeight<90,top=timeline.scrollTop
+  const bottom=stuck
   const drawn=rows.filter(r=>anchored(r.content.drawing))
   const art=rows.filter(r=>!anchored(r.content.drawing)&&r.content.art&&/^data:image\/png;base64,/.test(r.content.art))
   const flat=r=>r.content.art||r.content.drawing
@@ -128,7 +174,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   }
   const today=new Date(),yesterday=new Date()
   yesterday.setDate(today.getDate()-1)
-  const prevId=timeline.lastElementChild?.dataset.id
+  const prevId=[...timeline.children].findLast(n=>n.dataset.part)?.dataset.id
   // Wallpapers sit between the messages, as they do on the phone.
   const oldest=rows.length>=100?Date.parse(rows[0].at):0
   base.push(...walls.filter(w=>Date.parse(w.at)>=oldest));base.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))
@@ -140,19 +186,23 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    return near?(near.wallpaper?'w:':'m:')+near.id:'e2ee'
   }
   const inked=drawn.map(r=>({row:r,side:['left','right'].includes(r.content.side)?r.content.side:null,marks:r.content.drawing.marks.map(m=>({...m,anchor:settle(root(m.anchor),r.at)}))}))
-  timeline.innerHTML=base.map((r,i)=>{
+  const parts=[]
+  if(labels)parts.push(['ink-note','<div class="ink-note"><span>'+(labels===1?'1 older drawing is':labels+' older drawings are')+' still on your phone.</span>'+btn('restore','Bring back from Drive','plain')+btn('sync','Sync from phone','plain')+'</div>'])
+  base.forEach((r,i)=>{
    const d=new Date(r.at),day=d.toDateString(),previous=base[i-1]
    const newDay=!previous||day!==new Date(previous.at).toDateString()
    const label=day===today.toDateString()?'Today':day===yesterday.toDateString()?'Yesterday':dayLabel.format(d)
    const joined=!newDay&&previous.by===r.by&&!previous.content.art&&d-Date.parse(previous.at)<300000
-   if(r.wallpaper)return (newDay?'<div class="day-label"><span>'+esc(label)+'</span></div>':'')+'<div class="line'+(inked.some(d=>d.marks.some(m=>m.anchor==='w:'+r.id))?' inked':'')+'" data-key="w:'+r.id+'"><article class="bubble wall '+(r.by===me.id?'mine':'')+'">'+(pictures.has(r.id)?'<button type="button" class="wallpic" data-act="wall:'+r.id+'" aria-label="View wallpaper"><img alt="Wallpaper" src="'+pictures.get(r.id)+'"></button>':'<div class="wallpic" title="This picture is only on your phone">🎨</div>')+'<div class="stamp"><small>'+esc(r.wallpaper)+' · '+clock.format(new Date(r.at))+'</small></div></article></div>'
+   if(newDay)parts.push(['day '+day,'<div class="day-label"><span>'+esc(label)+'</span></div>'])
+   if(r.wallpaper)return parts.push(['w:'+r.id,'<div class="line'+(inked.some(d=>d.marks.some(m=>m.anchor==='w:'+r.id))?' inked':'')+'" data-key="w:'+r.id+'"><article class="bubble wall '+(r.by===me.id?'mine':'')+'">'+(pictures.has(r.id)?'<button type="button" class="wallpic" data-act="wall:'+r.id+'" aria-label="View wallpaper"><img alt="Wallpaper" src="'+pictures.get(r.id)+'"></button>':'<div class="wallpic" title="This picture is only on your phone">🎨</div>')+'<div class="stamp"><small>'+esc(r.wallpaper)+' · '+clock.format(new Date(r.at))+'</small></div></article></div>'])
    const layers=art.filter(t=>t.id===r.id||t.content.anchor===r.id)
-   return (newDay?'<div class="day-label"><span>'+esc(label)+'</span></div>':'')+
-    '<div class="line'+(joined?' follow':'')+(inked.some(d=>d.marks.some(m=>m.anchor==='m:'+r.id))?' inked':'')+'" data-id="'+r.id+'" data-key="m:'+r.id+'">'+(r.content.art?'':message(r,joined))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
-    '</div>'
-  }).join('')||'<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div>'+(!self&&!lastSync?btn('restore','Restore earlier messages','plain'):'')+'</div>'
+   parts.push(['m:'+r.id,'<div class="line'+(joined?' follow':'')+(inked.some(d=>d.marks.some(m=>m.anchor==='m:'+r.id))?' inked':'')+'" data-id="'+r.id+'" data-key="m:'+r.id+'">'+(r.content.art?'':message(r,joined))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
+    '</div>'])
+  })
+  if(!base.length)parts.push(['first','<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div>'+(!self&&!lastSync?btn('restore','Restore earlier messages','plain'):'')+'</div>'])
+  paint(parts)
   ink.show(inked)
-  const tail=timeline.lastElementChild
+  const tail=[...timeline.children].findLast(n=>n.dataset.part)
   if(bottom&&tail?.dataset.id&&tail.dataset.id!==prevId&&(!prevId?base.length===1:base.some(m=>m.id===prevId))&&matchMedia('(prefers-reduced-motion:no-preference)').matches){
    const el=tail.querySelector('.bubble')
    if(el)el.animate([{opacity:0,transform:'translateY(12px) scale(.94)'},{opacity:1,transform:'none'}],{duration:310,easing:'cubic-bezier(.15,.84,.33,1.25)'})
@@ -161,9 +211,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   // The app has no labels in the chat for these. They are listed in a menu instead.
   overlays=[...art.map(t=>({row:t,on:'m:'+(t.content.anchor||t.id)})),...inked.map(d=>({row:d.row,on:d.marks[0].anchor}))]
   preview(peer,rows.at(-1))
-  timeline.scrollTop=bottom?timeline.scrollHeight:top
-  updateLatest()
-  if(bottom)for(const im of $$('img',timeline))im.onload=()=>{if(timeline.scrollTop>=top)timeline.scrollTop=timeline.scrollHeight}
+  follow()
+  recalled.set(peer.id,{rows,cache,walls,pictures})
  }
  async function read(){
   if(!alive()||painting)return
@@ -213,7 +262,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const payload=await seal(content,id,me.id,targets)
   if(!alive())return false
   await action(editing?'edit':'send',{id,payload})
-  timeline.scrollTop=timeline.scrollHeight;await read().catch(()=>note('Sent. Refreshing the chat…'));return true
+  down();await read().catch(()=>note('Sent. Refreshing the chat…'));return true
  }
  const refresh=async(op,arg)=>{await action(op,arg);sheet.close();await read()}
  const compose=$('.composer',page)
@@ -276,24 +325,10 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    })
  }
  async function record(){
-  if(recording?.state==='recording'){recording.stop();return}
-  const mic=$('[data-act=mic]',page)
-  stream=await navigator.mediaDevices.getUserMedia({audio:true})
-  const stop=()=>stream.getTracks().forEach(t=>t.stop())
-  if(!alive()){stop();return}
-  try{recording=new MediaRecorder(stream)}catch(e){stop();throw e}
-  const chunks=[],rec=recording
-  mic.textContent='Stop';mic.classList.add('light')
-  rec.ondataavailable=e=>chunks.push(e.data)
-  const timer=setTimeout(()=>{if(rec.state==='recording')rec.stop()},45000)
-  rec.onstop=()=>{
-   stop();clearTimeout(timer);mic.innerHTML=icon('mic');mic.classList.remove('light')
-   if(!alive())return
-   const reader=new FileReader()
-   reader.onload=()=>modal('Voice note','<audio controls src="'+esc(reader.result)+'"></audio>'+btn('send','Send voice note','primary'),async()=>{if(await send({audio:reader.result}))sheet.close()})
-   reader.readAsDataURL(new Blob(chunks,{type:rec.mimeType}))
-  }
-  rec.start()
+  if(recording)return
+  recording={cancel(){}}
+  try{recording=await recorder({alive,after:compose,done:()=>{recording=null;compose.hidden=false},
+   send:audio=>send({audio})})}catch(e){recording=null;throw e.name==='NotAllowedError'?Error('Allow the microphone for this site to record a voice note.'):e}
  }
  handle(page,(a,p,q)=>{
   if(a==='filter'||a==='reset'){
@@ -302,7 +337,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    filterRooms()
    return
   }
-  if(a==='latest'){timeline.scrollTop=timeline.scrollHeight;timeline.focus({preventScroll:true});return}
+  if(a==='latest'){down();timeline.focus({preventScroll:true});return}
   if(a==='restore')return restoreChats(id&&id!==me.id?id:null)
   if(a==='sync')return syncChats(id&&id!==me.id?id:null)
   if(a==='people')return go('people')
@@ -312,6 +347,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   if(a==='wave')return send({sticker:'hi'})
   if(a==='blank')return draw()
   if(a==='mic')return record()
+  if(a==='voice-cancel')return recording?.cancel()
+  if(a==='voice-send')return recording?.send()
   if(a==='actions')return options(cache.get(p))
   if(a==='wall')return modal('Wallpaper','<img class="wallbig" alt="Wallpaper" src="'+pictures.get(p)+'">')
   if(a==='vote')return refresh('vote',{id:p,choice:+q})
@@ -351,6 +388,12 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    })
   })
  })
+ if(past)show()
+ else history.then(()=>{
+  // What this browser already has is on screen while the newest messages load.
+  if(!alive()||stamp||rows.length||!archive.length||painting)return
+  rows=archive;cache=new Map(archive.map(m=>[m.id,m]));show()
+ })
  guard(read)
  if(share)guard(()=>send(share))
  recentPreviews(me.id).then(items=>{
@@ -375,7 +418,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
     id:w.id,by:w.by,at:w.created_at,content:{},
     wallpaper:'Wallpaper · '+(words[w.status]||'on its way')+[mood?.[w.id]?.mine,mood?.[w.id]?.theirs].filter(Boolean).map(e=>' '+e).join('')}))
    if(walls.length&&!painting)show()
-   wallpaperPictures(me.id,walls.map(w=>w.id),(id,url)=>{if(!alive())return URL.revokeObjectURL(url);pictures.set(id,url);if(!painting)show()}).catch(()=>{})
+   wallpaperPictures(me.id,walls.map(w=>w.id),(id,url)=>{pictures.set(id,url);if(!alive())return;if(!painting)show()}).catch(()=>{})
   }).catch(()=>{})
  }else looking(null)
  const online=()=>{if(!document.hidden&&alive())markOnline($('.threads',page),friends)}
@@ -385,7 +428,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const timer=setInterval(update,4500)
  document.addEventListener('visibilitychange',update)
  addEventListener('online',update)
- const dispose=()=>{for(const url of pictures.values())URL.revokeObjectURL(url);clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);if(recording?.state==='recording')recording.stop();stream?.getTracks().forEach(t=>t.stop())}
+ const dispose=()=>{sized.disconnect();clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
  dispose.filter=filterRooms
  dispose.previews=()=>previews().catch(()=>{})
  return dispose
