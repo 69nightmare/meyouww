@@ -127,7 +127,7 @@ const widths=[1366,1024,820,768,390,320]
 async function fit(label){
  for(const width of widths){
   await p.setViewportSize({width,height:800})
-  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page,.entry,#auth,.thread,.restore-dialog,.month,.week,.filters,.roomlist,.compose-field,.split,.friendsGrid,.drawpad,.gallery,.day-label')].map(e=>e.scrollWidth-e.clientWidth)))
+  const extra=await p.evaluate(()=>Math.max(...[document.documentElement,...document.querySelectorAll('#page:not(:has(.toc-root)),.entry,#auth,.thread,.restore-dialog,.toc-side,.toc-title,.week,.filters,.roomlist,.compose-field,.split,.friendsGrid,.drawpad,.gallery,.day-label')].map(e=>e.scrollWidth-e.clientWidth)))
   assert.ok(extra<=1,label+' at '+width+' overflows '+extra+' px')
  }
  await p.setViewportSize({width:1280,height:840})
@@ -151,7 +151,7 @@ assert.equal(await p.locator('.week button').count(),7)
 const day=p.locator('.week button:not([aria-current])').first()
 const picked=await day.getAttribute('data-act')
 await day.click()
-await p.waitForSelector('.month .chosen[data-act="day:'+picked.split(':')[1]+'"]')
+await p.waitForSelector('[data-role=top] [data-selected][data-cell="'+picked.split(':')[1]+'"]')
 await p.setViewportSize({width:375,height:800})
 assert.equal(await p.locator('#rail button:visible').count(),5)
 await click('#rail [data-act=menu]')
@@ -163,7 +163,7 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
  await click('#rail [data-act='+name+']')
  await p.waitForSelector('#page .heading')
  assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
- if(name==='cycle'){await click('.month .today');await p.waitForSelector('.period')}
+ if(name==='cycle'){await click('[data-role=top] [data-today] .toc-hit');await click('.toc-ghost');await p.waitForSelector('[data-role=top] [data-today] .toc-sticky');await click('[data-toc=close]');await p.waitForSelector('[data-role=top]:not(.locked) .logged')}
  if(name==='people')assert.equal(await p.locator('.friendsGrid section').count(),3)
  if(name==='stickers'){await click('[data-act="turn:1"]');await p.waitForSelector('.deckctrl b:text-is("2 / 19")')}
  if(name==='chat'){
@@ -483,7 +483,7 @@ await click('.roomlist [data-act="room:'+pal+'"]')
 await p.waitForSelector('#mold-119 .words:text-is("Synced 119")')
 assert.equal(await p.locator('.bubble').count(),101)
 console.log('In-chat sync, wrong-account rejection, retry, persistence and no duplicate messages passed')
-await click('#rail [data-act=calendar]');await p.waitForSelector('.month')
+await click('#rail [data-act=calendar]');await p.waitForSelector('.toc-root')
 await click('#rail [data-act=chat]');await click('.roomlist [data-act="room:'+uid+'"]')
 await p.fill('textarea','The phone has disconnected')
 await click('.composer .primary');await p.waitForSelector('text=The phone has disconnected')

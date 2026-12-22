@@ -199,7 +199,7 @@ test('all web module imports resolve and required static files are present',()=>
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
   if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
  }
- for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden','voice','install','roll','spill','stick']){
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden','voice','install','roll','spill','stick','swipe','trail','pad']){
   const js=read(m+'.mjs')
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)

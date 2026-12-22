@@ -7,7 +7,7 @@
  root.dataset.sky=sky
  if(motion==='calm'||motion==='off')root.dataset.motion=motion
  // Without this each file is only discovered after the one that asks for it. scripts/test_web.mjs keeps the list right.
- if(signedIn)'backup boxes callpolicy calls chat cycle desk draw drive ink marks photos planner presence restore signin link spill stick stickers swipe transfer voice walls'.split(' ').forEach(function(n){
+ if(signedIn)'backup boxes callpolicy calls chat cycle desk draw drive ink marks pad photos planner presence restore signin link spill stick stickers swipe transfer voice walls'.split(' ').forEach(function(n){
   var l=document.createElement('link');l.rel='modulepreload';l.href=n+'.mjs';document.head.appendChild(l)
  })
  function say(words,again){

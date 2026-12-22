@@ -446,3 +446,10 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .reply span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alarm-tile{flex-wrap:wrap}
 .alarm-tile>button:first-child{display:flex;flex:1 1 210px;align-items:center;gap:14px;padding:0;border:0;background:none;box-shadow:none;color:inherit;text-align:left;white-space:normal;font:inherit}
+
+/* What the marks on the cycle calendar mean */
+.toc-key{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 6px}
+.toc-key i{width:14px;height:14px;margin-left:8px;border-radius:4px;background:#ff9dc3}
+.toc-key .expected{border-radius:50%;background:none;border:1.5px dashed var(--accent)}
+.toc-key .fertile{border-radius:50%;background:var(--lilac)}
+#page section.agendaView{max-width:880px;margin-inline:auto}
