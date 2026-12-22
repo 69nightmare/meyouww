@@ -58,9 +58,24 @@ for(const i of manifest.icons){
  const {context,p,calls,errors,signIn,click}=await open()
  await p.goto(site,{waitUntil:'commit'})
  // The loading screen comes first and leaves by itself.
- await p.waitForSelector('#splash .letters');assert.equal(await p.locator('#splash .letters').textContent(),'meyouww')
+ await p.waitForSelector('#splash .card')
+ assert.deepEqual(await p.locator('#splash .who span').allTextContents(),['Snuggling','Looking cool','Ribbiting','Sniffing','Hi, human!'])
+ // Slowed to a stop at chosen moments: a new card is on top each time, all five in turn, and each shows Whity.
+ const deck=await p.evaluate(async()=>{
+  const splash=document.querySelector('#splash');await Promise.all([...splash.querySelectorAll('img')].map(i=>i.decode()))
+  const all=splash.getAnimations({subtree:true}).filter(a=>/^deck-/.test(a.animationName)),was=all.map(a=>a.currentTime),seen=[]
+  for(const a of all)a.pause()
+  for(let k=0;k<5;k++){
+   for(const a of all)a.currentTime=k*1100+250
+   const box=splash.querySelector('.pile').getBoundingClientRect(),top=document.elementFromPoint(box.x+box.width/2,box.y+box.height-30).closest('.card')
+   seen.push([top.querySelector('.who span').textContent,getComputedStyle(top).transform,top.querySelector('img').naturalWidth>100,getComputedStyle(splash).getPropertyValue('--p')])
+  }
+  all.forEach((a,i)=>{a.currentTime=was[i];a.play()});return seen
+ })
+ assert.deepEqual(deck.map(d=>d[0]),['Snuggling','Looking cool','Ribbiting','Sniffing','Hi, human!']);assert.ok(deck.every(d=>/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(d[1])&&d[2]),JSON.stringify(deck))
+ assert.ok(deck.every((d,i)=>!i||+d[3]>+deck[i-1][3]),'the bar fills')
  assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#splash')).zIndex),'99')
- if(shots){await p.waitForTimeout(420);await p.screenshot({path:shots+'/splash.png'});await p.waitForSelector('#splash.gone');await p.waitForTimeout(260);await p.screenshot({path:shots+'/splash-lift.png'})}
+ if(shots){await p.screenshot({path:shots+'/splash.png'});await p.waitForSelector('#splash.gone');await p.waitForTimeout(260);await p.screenshot({path:shots+'/splash-lift.png'})}
  await p.waitForSelector('#splash',{state:'detached',timeout:5000})
  await p.evaluate(()=>{localStorage['mw-motion']='off'});await p.reload();await p.waitForSelector('#auth [type=email]');assert.equal(await p.locator('#splash').count(),0,'with motion off nothing is in the way')
  await p.evaluate(()=>{localStorage['mw-motion']='calm'});await p.reload()

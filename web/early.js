@@ -1,5 +1,5 @@
-// Runs before anything is drawn: the loading screen gets the sky of the hour, a signed-in person's files start
-// loading at once, and a file that doesn't arrive never leaves someone looking at letters forever.
+// Runs before anything is drawn: the page gets the sky of the hour, a signed-in person's files start
+// loading at once, and a file that doesn't arrive never leaves someone looking at cards forever.
 (function(){
  var root=document.documentElement,d=new Date(),m=d.getHours()*60+d.getMinutes(),sky,motion,signedIn
  try{sky=localStorage.getItem('mw-sky');motion=localStorage.getItem('mw-motion');signedIn=!!localStorage.getItem('mw-web-1')}catch(e){}
@@ -13,7 +13,7 @@
  function say(words,again){
   var s=document.getElementById('splash')
   if(!s||root.dataset.ready)return
-  var p=s.querySelector('p')||s.appendChild(document.createElement('p'));p.textContent=words
+  s.querySelector('.busy span').textContent=words
   if(again&&!s.querySelector('button')){var b=s.appendChild(document.createElement('button'));b.type='button';b.textContent='Try again';b.onclick=function(){location.reload()}}
  }
  addEventListener('error',function(e){

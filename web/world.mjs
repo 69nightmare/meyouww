@@ -9,7 +9,7 @@ const box=$('#auth'), landing=$('#landing')
 // On unless someone turns it off for a shared computer. Phones close browsers on their own.
 let stay=true,justIn=false
 const stayInput=()=>installed()?'':toggle('stay','Stay signed in',stay)
-/** The loading screen lifts away once there is something behind it, after its letters rolled at least once. */
+/** The loading screen lifts away once there is something behind it, after one card of its deck was thrown. */
 let lifted=false
 function reveal(){
  const splash=$('#splash')
@@ -18,7 +18,7 @@ function reveal(){
  try{sessionStorage.removeItem('mw-retry')}catch{}
  const off=()=>splash.remove()
  if(calm())return off()
- setTimeout(()=>{splash.classList.add('gone');splash.addEventListener('animationend',e=>{if(e.target===splash)off()});setTimeout(off,900)},Math.max(0,900-performance.now()))
+ setTimeout(()=>{splash.classList.add('gone');splash.addEventListener('animationend',e=>{if(e.target===splash)off()});setTimeout(off,900)},Math.max(0,1150-performance.now()))
 }
 /** The workspace is ready when its first page is, or after a while on a slow connection. */
 function revealPage(){
