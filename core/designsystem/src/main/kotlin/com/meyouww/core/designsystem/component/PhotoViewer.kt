@@ -16,13 +16,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -57,10 +61,16 @@ private suspend fun decodeScaled(file: File, maxPx: Int): ImageBitmap? = withCon
 @Composable
 fun FullPhotoDialog(photo: String?, caption: String, onDismiss: () -> Unit) {
     val loader = LocalAvatarLoader.current
-    val image by produceState<ImageBitmap?>(null, photo, loader) {
+    val context = LocalContext.current
+    var turned by remember(photo) { mutableStateOf(false) }
+    val image by produceState<ImageBitmap?>(null, photo, loader, PhotoTurns.version) {
         value = if (photo != null && loader != null) loader.load(photo) else null
     }
-    FullImageDialog(image, caption, onDismiss)
+    FullImageDialog(
+        image, caption, onDismiss,
+        onTurn = photo?.let { path -> { PhotoTurns.turn(context, path); turned = true } },
+        note = if (turned) stringResource(R.string.photo_turned) else null,
+    )
 }
 
 /**
@@ -68,7 +78,15 @@ fun FullPhotoDialog(photo: String?, caption: String, onDismiss: () -> Unit) {
  * With [onSave], a Save to phone button sits under the caption.
  */
 @Composable
-fun FullImageDialog(image: ImageBitmap?, caption: String, onDismiss: () -> Unit, onSave: (() -> Unit)? = null) {
+fun FullImageDialog(
+    image: ImageBitmap?,
+    caption: String,
+    onDismiss: () -> Unit,
+    onSave: (() -> Unit)? = null,
+    /** For a photo that lies on its side. */
+    onTurn: (() -> Unit)? = null,
+    note: String? = null,
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             contentAlignment = Alignment.Center,
@@ -90,6 +108,10 @@ fun FullImageDialog(image: ImageBitmap?, caption: String, onDismiss: () -> Unit,
                     WhityLoading(caption, Modifier.padding(32.dp))
                 }
                 Text(caption, color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                if (note != null) Text(note, color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+                if (onTurn != null && image != null) {
+                    CrayonButton(stringResource(R.string.photo_turn), onClick = onTurn, kind = ButtonKind.Secondary)
+                }
                 if (onSave != null && image != null) {
                     CrayonButton(stringResource(R.string.ds_save_to_phone), onClick = onSave, kind = ButtonKind.Secondary)
                 }

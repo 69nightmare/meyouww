@@ -159,4 +159,10 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="cycle_allow_edit">Allow my partner to mark or unmark dates</string>
+    <string name="cycle_pad_log">Log period</string>
+    <string name="cycle_pad_log_on">Log period on the %1$d</string>
+    <plurals name="cycle_pad_logged">
+        <item quantity="one">%1$d day logged</item>
+        <item quantity="other">%1$d days logged</item>
+    </plurals>
 </resources>

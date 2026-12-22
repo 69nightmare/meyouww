@@ -111,4 +111,12 @@
     <string name="event_failed">Couldn\'t save it. Check your connection and try again.</string>
     <string name="event_ok">OK</string>
     <string name="event_cancel">Cancel</string>
+    <string name="home_pad_pin">Pin a note</string>
+    <string name="home_pad_pin_on">Pin a note on the %1$d</string>
+    <string name="home_pad_edit_on">Edit the note on the %1$d</string>
+    <plurals name="home_pad_pinned">
+        <item quantity="one">%1$d pinned</item>
+        <item quantity="other">%1$d pinned</item>
+    </plurals>
+    <string name="home_crop_turn">Turn</string>
 </resources>

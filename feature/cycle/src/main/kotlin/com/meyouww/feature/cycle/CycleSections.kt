@@ -86,6 +86,8 @@ import java.time.temporal.ChronoUnit
 
 /** The phase colours (the boards'): the same in every look, so the ring reads the same everywhere. */
 internal object CycleColors {
+    /** The binding, panel and pins of the tear-off pad. */
+    val pad = Color(0xFFC7386B)
     val period = Color(0xFFF27BA0)
     val periodDeep = Color(0xFFD8456F)
     val periodSoft = Color(0xFFF4AFC4)
@@ -145,10 +147,9 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
             } else {
                 TodayCard(outlook)
                 NextPeriodCard(outlook, title = stringResource(R.string.cycle_next), learnedPill = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, modifier = Modifier.weight(1f))
-                    CycleButton(stringResource(R.string.cycle_calendar), onClick = { marking = true }, kind = CycleButtonKind.Quiet, icon = SkyIcons.Calendar)
-                }
+                CyclePad(info, outlook, ownerId = null, canEdit = true, actions = viewModel)
+                // Several days at once, or "started" and "ended today".
+                CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
                 RhythmCard(outlook, info)
                 PhaseCard(outlook)
             }
@@ -260,6 +261,7 @@ internal fun ColumnScope.HerCycle(
     }
     if (outlook != null) {
         NextPeriodCard(outlook, title = stringResource(R.string.cycle_her_next), learnedPill = false)
+        CyclePad(info, outlook, ownerId = friend.id, canEdit = info.partnerEdits, actions = viewModel)
         CareCard(outlook, today, onDoodle = { onDoodleFor(friend.id) }, onPlan = onPlan)
     }
     if (info.partnerEdits) CycleButton(

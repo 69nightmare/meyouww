@@ -265,14 +265,7 @@ fun SkyButton(
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-                Text(
-                    text,
-                    style = if (small) SkyType.buttonSmall else SkyType.button,
-                    color = ink,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                RollingText(text, interaction, style = if (small) SkyType.buttonSmall else SkyType.button, color = ink)
             }
         }
     }

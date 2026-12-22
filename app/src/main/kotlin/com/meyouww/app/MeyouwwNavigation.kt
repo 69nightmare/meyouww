@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,9 +52,12 @@ import com.meyouww.app.widget.DESTINATION_CREATE
 import com.meyouww.app.widget.DESTINATION_PEOPLE
 import com.meyouww.core.alarm.AlarmScheduler
 import com.meyouww.core.designsystem.component.FloatingTabBar
+import com.meyouww.core.designsystem.component.InkSpillBox
 import com.meyouww.core.designsystem.component.PastelIcons
 import com.meyouww.core.designsystem.component.TabBarItem
+import com.meyouww.core.designsystem.component.WhityDeckCurtain
 import com.meyouww.core.designsystem.component.kasukabeBackdrop
+import com.meyouww.core.designsystem.component.rememberInkSpill
 import com.meyouww.core.designsystem.pet.LocalWhityCorner
 import com.meyouww.core.designsystem.pet.WhityEarn
 import com.meyouww.core.designsystem.pet.WhityPetStore
@@ -139,6 +143,8 @@ fun MeyouwwApp(
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
+        val waiting by pendingDestination.collectAsStateWithLifecycle()
+        val sharing by pendingShare.collectAsStateWithLifecycle()
         when (phase) {
             AppPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 com.meyouww.core.designsystem.component.WhityLoading(stringResource(R.string.loading_account))
@@ -153,6 +159,9 @@ fun MeyouwwApp(
             // Signed in: holding Whity anywhere opens her corner.
             AppPhase.Ready -> CompositionLocalProvider(LocalWhityCorner provides true) { MainNav(pendingDestination, pendingShare) }
         }
+        // A notification or a share is somewhere to be: no waiting for the cards then.
+        val hurry = remember { waiting != null || sharing != null }
+        WhityDeckCurtain(loading = phase == AppPhase.Loading, hurry = hurry)
     }
 }
 
@@ -257,6 +266,11 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
     val presence: PresenceViewModel = hiltViewModel()
     // Sending a doodle or setting a reminder or alarm earns Whity a treat (one of each a day).
     val whityContext = LocalContext.current
+    // The sketch pad opens through ink, from wherever it was tapped.
+    val ink = rememberInkSpill()
+    fun sketch(route: StudioRoute) {
+        scope.launch { ink.run { nav.navigate(route) { launchSingleTop = true } } }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -267,7 +281,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    InkSpillBox(ink) { Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             // Screens slide in from the right and back out as you swipe back (the predictive
             // back gesture plays the same slide along with your finger). Screens are see-through
@@ -282,14 +296,14 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                 startDestination = TabsRoute,
                 enterTransition = {
                     when {
-                        reducedMotion -> EnterTransition.None
+                        reducedMotion || targetState.destination.hasRoute<StudioRoute>() -> EnterTransition.None
                         sheet(targetState) -> slideInVertically(sheetRise()) { it / 2 } + fadeIn(tween(180))
                         else -> slideInHorizontally(screenSlide()) { it }
                     }
                 },
                 exitTransition = {
                     when {
-                        reducedMotion -> ExitTransition.None
+                        reducedMotion || targetState.destination.hasRoute<StudioRoute>() -> ExitTransition.None
                         sheet(targetState) -> fadeOut(tween(220))
                         else -> slideOutHorizontally(screenSlide()) { -it }
                     }
@@ -340,9 +354,9 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                             )
                             else -> SpaceTab(
                                 doodles = { switcher, subtitle ->
-                                    DraftsScreen(onNew = { nav.navigate(StudioRoute()) }, onOpen = { nav.navigate(StudioRoute(it)) }, switcher = switcher, subtitle = subtitle)
+                                    DraftsScreen(onNew = { sketch(StudioRoute()) }, onOpen = { sketch(StudioRoute(it)) }, switcher = switcher, subtitle = subtitle)
                                 },
-                                onDoodleFor = { nav.navigate(StudioRoute(friendId = it)) },
+                                onDoodleFor = { sketch(StudioRoute(friendId = it)) },
                                 onPlan = { nav.navigate(AddEventRoute(it.toString())) },
                             )
                         }
@@ -391,8 +405,8 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                         peerId = route.peerId,
                         onBack = { back() },
                         onOpenSafety = { nav.navigate(SafetyRoute(it)) },
-                        onDraw = { nav.navigate(StudioRoute(friendId = it)) },
-                        onSendPhoto = { nav.navigate(StudioRoute(friendId = it, photo = true)) },
+                        onDraw = { sketch(StudioRoute(friendId = it)) },
+                        onSendPhoto = { sketch(StudioRoute(friendId = it, photo = true)) },
                         onAlarm = { nav.navigate(SendAlarmRoute(it)) },
                         onReminder = { nav.navigate(AddEventRoute(LocalDate.now().toString())) },
                         onOpenFriend = { nav.navigate(FriendDetailRoute(it)) },
@@ -435,8 +449,8 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                         friendId = entry.toRoute<FriendDetailRoute>().id,
                         onBack = { back() },
                         onOpenPermissions = { nav.navigate(PermissionsRoute(it)) },
-                        onDraw = { nav.navigate(StudioRoute(friendId = it)) },
-                        onSendPhoto = { nav.navigate(StudioRoute(friendId = it, photo = true)) },
+                        onDraw = { sketch(StudioRoute(friendId = it)) },
+                        onSendPhoto = { sketch(StudioRoute(friendId = it, photo = true)) },
                         onChat = { nav.navigate(ChatRoute(peerId = it)) },
                         onAlarm = { nav.navigate(SendAlarmRoute(it)) },
                     )
@@ -502,7 +516,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                 ),
             )
         }
-    }
+    } }
 }
 
 private const val TAB_HOME = 0

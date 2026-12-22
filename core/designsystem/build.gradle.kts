@@ -31,6 +31,7 @@ dependencies {
     api(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
     // India's holidays, for Whity's festival wishes and outfits.
     implementation(project(":core:model"))
 

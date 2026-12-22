@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -44,6 +45,12 @@ interface CycleActions {
     fun refresh()
     fun save(ownerId: String?, add: Collection<LocalDate>, remove: Collection<LocalDate>)
     fun share(partnerId: String?, allowEdit: Boolean = false)
+
+    /** One day on or off, on mine ([ownerId] null) or hers; answers whether it was saved. */
+    suspend fun mark(ownerId: String?, day: LocalDate, on: Boolean): Boolean {
+        if (on) save(ownerId, listOf(day), emptyList()) else save(ownerId, emptyList(), listOf(day))
+        return true
+    }
 }
 
 data class CycleUiState(
@@ -157,6 +164,9 @@ class CycleViewModel @Inject constructor(
         val r = if (remove.isEmpty()) true else cycles.mark(ownerId, remove.sorted(), false).isOk()
         a && r
     }
+
+    override suspend fun mark(ownerId: String?, day: LocalDate, on: Boolean): Boolean =
+        viewModelScope.async { cycles.mark(ownerId, listOf(day), on).isOk() }.await()
 
     override fun share(partnerId: String?, allowEdit: Boolean) = act { cycles.share(partnerId, allowEdit).isOk() }
 

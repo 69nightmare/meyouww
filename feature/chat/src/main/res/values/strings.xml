@@ -411,7 +411,7 @@
     <string name="chat_draw_hint">Draw on the chat. Lift to send, or hold and drag a sticker.</string>
     <string name="chat_place_hint">Drag to place. Pinch to resize. Lift to send.</string>
     <string name="chat_art_done">Done</string>
-    <string name="chat_sticker_gesture">Tap to send · Hold to place on chat</string>
+    <string name="chat_sticker_gesture">Tap to send · Hold and drag onto the chat</string>
     <string name="chat_place_sticker">Place on chat</string>
     <string name="chat_mentioned_you">Mentioned you</string>
     <string name="ink_rose">Rose</string>
@@ -446,4 +446,6 @@
     <string name="canvas_sticker">Sticker · %1$s</string>
     <string name="canvas_drawing">Drawing · %1$s</string>
     <string name="girlfriend_requires_female">This partnership is unavailable with the current profile settings.</string>
+    <string name="chat_voice_stop">Stop recording</string>
+    <string name="chat_voice_listen">Listen before sending</string>
 </resources>

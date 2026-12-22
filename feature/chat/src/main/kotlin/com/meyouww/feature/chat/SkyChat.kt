@@ -2,7 +2,6 @@ package com.meyouww.feature.chat
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -430,14 +429,20 @@ internal fun SkyChatTray(
     onSticker: (WhitySticker) -> Unit,
     onPlace: (WhitySticker) -> Unit,
     onDismiss: () -> Unit,
+    drag: StickerDrag? = null,
+    onDropped: () -> Unit = {},
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     val crayon = MeyouwwTheme.crayon
+    // While a sticker is carried to the chat the tray is see-through. It stays: the finger's drag belongs to it.
+    val carrying = drag?.sticker != null
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = crayon.card,
+        containerColor = if (carrying) Color.Transparent else crayon.card,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        scrimColor = if (carrying) Color.Transparent else androidx.compose.material3.BottomSheetDefaults.ScrimColor,
+        modifier = Modifier.graphicsLayer { alpha = if (carrying) 0f else 1f },
         shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
         dragHandle = {
             Box(Modifier.padding(top = 12.dp, bottom = 10.dp).size(width = 46.dp, height = 5.dp).background(crayon.line, RoundedCornerShape(3.dp)))
@@ -495,7 +500,7 @@ internal fun SkyChatTray(
                                 size = 72.dp,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
-                                    .combinedClickable(onClickLabel = stringResource(sticker.label), onLongClickLabel = stringResource(R.string.chat_place_sticker), onLongClick = { onPlace(sticker) }, onClick = { onSticker(sticker) }),
+                                    .pickSticker(sticker, drag, stringResource(sticker.label), stringResource(R.string.chat_place_sticker), onPlace = { onPlace(sticker) }, onDropped = onDropped, onPick = { onSticker(sticker) }),
                             )
                         }
                     }

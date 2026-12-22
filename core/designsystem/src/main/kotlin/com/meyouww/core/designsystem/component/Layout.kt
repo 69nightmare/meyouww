@@ -319,7 +319,7 @@ fun PersonAvatar(
     val fills = listOf(crayon.yellow, crayon.blue, crayon.green, crayon.peach, crayon.bubblegum, crayon.lilac, crayon.tangerine)
     val fill = tint ?: fills[Math.floorMod(seed, fills.size)]
     val loader = LocalAvatarLoader.current
-    val image by produceState<ImageBitmap?>(null, photo, loader) {
+    val image by produceState<ImageBitmap?>(null, photo, loader, PhotoTurns.version) {
         value = if (photo != null && loader != null) loader.load(photo) else null
     }
     val picture = image

@@ -36,6 +36,7 @@ private val fonts = listOf(
     FontLicense("Nunito", "Body text", DesignR.raw.ofl_nunito),
     FontLicense("Quicksand", "Labels", DesignR.raw.ofl_quicksand),
     FontLicense("Gaegu", "Handwritten notes", DesignR.raw.ofl_gaegu),
+    FontLicense("Caveat", "Notes on the calendar", DesignR.raw.ofl_caveat),
     FontLicense("Zen Maru Gothic", "Body text", DesignR.raw.ofl_zen_maru_gothic),
     FontLicense("Gochi Hand", "Handwriting", DesignR.raw.ofl_gochi_hand),
     FontLicense("Mochiy Pop One", "Headings and buttons", DesignR.raw.ofl_mochiy),

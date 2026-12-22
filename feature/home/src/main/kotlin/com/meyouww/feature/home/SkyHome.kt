@@ -74,6 +74,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.meyouww.core.designsystem.component.CardLevel
 import com.meyouww.core.designsystem.component.MAX_CONTENT_WIDTH
+import com.meyouww.core.designsystem.component.PadDay
+import com.meyouww.core.designsystem.component.PadNote
+import com.meyouww.core.designsystem.component.PadPaper
+import com.meyouww.core.designsystem.component.TearOffPad
 import com.meyouww.core.designsystem.component.PersonAvatar
 import com.meyouww.core.designsystem.component.SkyCard
 import com.meyouww.core.designsystem.component.SkyChip
@@ -125,6 +129,9 @@ internal class SkyHomeActions(
     val onRespond: (EventInfo, Boolean) -> Unit,
     val onCancel: (EventInfo) -> Unit,
     val onRetry: () -> Unit,
+    /** Pins a note to a day (replacing the one with this id), and takes one off. Both answer whether it worked. */
+    val onPinNote: suspend (LocalDate, String, String, String?) -> Boolean = { _, _, _, _ -> false },
+    val onRemoveNote: suspend (String) -> Boolean = { false },
 )
 
 /**
@@ -304,9 +311,15 @@ private fun TodayCard(state: HomeUiState, actions: SkyHomeActions) {
     var month by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
     val selected = state.selected
-    val monthOpen = stringResource(R.string.home_sky_month_open)
     val weekOnly = stringResource(R.string.home_sky_week_only)
     val today = LocalDate.now()
+    var showPlans by rememberSaveable { mutableStateOf(true) }
+    var showAlarms by rememberSaveable { mutableStateOf(true) }
+    var showHolidays by rememberSaveable { mutableStateOf(true) }
+    if (month) {
+        MonthPad(state, actions, showPlans, showAlarms, showHolidays, onWeek = { month = false })
+        Spacer(Modifier.height(14.dp))
+    }
     SkyCard(modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
             Text(
@@ -319,18 +332,22 @@ private fun TodayCard(state: HomeUiState, actions: SkyHomeActions) {
                 color = MeyouwwTheme.crayon.textSoft,
                 modifier = Modifier.weight(1f),
             )
-            SkyChip(
-                text = (if (month) state.month.month else selected.month).getDisplayName(TextStyle.FULL_STANDALONE, locale),
-                trailingIcon = if (month) SkyIcons.Up else SkyIcons.Down,
-                height = 36.dp,
-                onClick = { month = !month },
-                modifier = Modifier.semantics {
-                    stateDescription = if (month) monthOpen else weekOnly
-                },
-            )
+            if (!month) {
+                SkyChip(
+                    text = selected.month.getDisplayName(TextStyle.FULL_STANDALONE, locale),
+                    trailingIcon = SkyIcons.Down,
+                    height = 36.dp,
+                    onClick = { actions.onMonth(YearMonth.from(selected)); month = true },
+                    modifier = Modifier.semantics { stateDescription = weekOnly },
+                )
+            }
         }
         if (month) {
-            MonthGrid(state, actions)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                SkyChip(stringResource(R.string.home_sky_filter_plans), selected = showPlans, onClick = { showPlans = !showPlans })
+                SkyChip(stringResource(R.string.home_sky_filter_alarms), selected = showAlarms, onClick = { showAlarms = !showAlarms })
+                SkyChip(stringResource(R.string.home_sky_filter_holidays), selected = showHolidays, onClick = { showHolidays = !showHolidays })
+            }
         } else {
             WeekStrip(selected, actions)
         }
@@ -400,106 +417,56 @@ private fun WeekStrip(selected: LocalDate, actions: SkyHomeActions) {
     }
 }
 
-/** The whole month: day numbers in circles (the chosen one is the accent), little dots for plans and alarms, filter chips. */
-@Composable
-private fun MonthGrid(state: HomeUiState, actions: SkyHomeActions) {
-    val crayon = MeyouwwTheme.crayon
-    val locale = LocalConfiguration.current.locales[0]
-    val firstDay = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
-    val zone = remember { ZoneId.systemDefault() }
-    val byDate = remember(state.events) { CalendarGrid.byDate(state.events, zone) }
-    val cells = remember(state.month, firstDay) { CalendarGrid.cells(state.month, firstDay) }
-    val today = LocalDate.now()
-    var showPlans by rememberSaveable { mutableStateOf(true) }
-    var showAlarms by rememberSaveable { mutableStateOf(true) }
-    var showHolidays by rememberSaveable { mutableStateOf(true) }
-    val prev = stringResource(R.string.home_previous_month)
-    val next = stringResource(R.string.home_next_month)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .swipe(onLeft = { actions.onMonth(state.month.plusMonths(1)) }, onRight = { actions.onMonth(state.month.minusMonths(1)) })
-            .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(prev) { actions.onMonth(state.month.minusMonths(1)); true },
-                    CustomAccessibilityAction(next) { actions.onMonth(state.month.plusMonths(1)); true },
-                )
-            },
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Text(
-            state.month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale) + " " + state.month.year,
-            style = SkyType.cap,
-            color = crayon.textSoft,
-            modifier = Modifier.padding(bottom = 2.dp),
-        )
-        Row(Modifier.fillMaxWidth()) {
-            CalendarGrid.weekdays(firstDay).forEach { d ->
-                Text(
-                    d.getDisplayName(TextStyle.NARROW, locale),
-                    style = SkyType.pill.copy(fontSize = 11.sp, lineHeight = 18.sp),
-                    color = crayon.textSoft,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clearAndSetSemantics { },
-                )
-            }
-        }
-        cells.chunked(7).filter { week -> week.any { it != null } }.forEach { week ->
-            Row(Modifier.fillMaxWidth()) {
-                week.forEach { date ->
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (date != null) {
-                            val on = date == state.selected
-                            val plan = showPlans && byDate[date].orEmpty().any { !it.cancelled }
-                            val alarm = showAlarms && state.alarms.any { it.ringsOn(date, zone) }
-                            val holiday = showHolidays && IndianHolidays.on(date).isNotEmpty()
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .then(
-                                        if (on) {
-                                            Modifier.skySurface(crayon.red, crayon.berryDeep, Color.Transparent, 0f, cornerRadius = 17.dp, depth = 3.dp, belly = false)
-                                        } else if (date == today) {
-                                            Modifier.drawBehind { drawCircle(crayon.red, style = Stroke(2.dp.toPx())) }
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .clip(CircleShape)
-                                    .clickable(role = Role.Button) { actions.onSelect(date) }
-                                    .semantics {
-                                        this.selected = on
-                                        contentDescription = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
-                                    },
-                            ) {
-                                Text(date.dayOfMonth.toString(), style = SkyType.t.copy(fontSize = 15.sp, lineHeight = 15.sp), color = if (on) crayon.onRed else SkyInk.ink)
-                                // The dots under a day: plans (accent), alarms (blue), holidays (butter).
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    modifier = Modifier.align(Alignment.BottomCenter).offset(y = 1.dp),
-                                ) {
-                                    if (plan) Dot(if (on) crayon.onRed else crayon.red)
-                                    if (alarm) Dot(Color(0xFF3F7FD0))
-                                    if (holiday) Dot(Color(0xFFE0A21B))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState())) {
-            SkyChip(stringResource(R.string.home_sky_filter_plans), selected = showPlans, onClick = { showPlans = !showPlans })
-            SkyChip(stringResource(R.string.home_sky_filter_alarms), selected = showAlarms, onClick = { showAlarms = !showAlarms })
-            SkyChip(stringResource(R.string.home_sky_filter_holidays), selected = showHolidays, onClick = { showHolidays = !showHolidays })
-        }
+/** A note pinned to a day, here or on the web: an all-day plan of my own, nobody invited. Its emoji is the paper's colour. */
+internal val PadPaper.emoji: String
+    get() = when (this) {
+        PadPaper.Yellow -> "📌"
+        PadPaper.Pink -> "🌸"
+        PadPaper.Mint -> "🌿"
+        PadPaper.Sky -> "💙"
     }
+
+internal fun noteOf(event: EventInfo): PadNote {
+    val paper = PadPaper.entries.firstOrNull { it.emoji == event.emoji }
+    val note = event.mine && event.allDay && paper != null && event.participants.isEmpty() && event.note.isNullOrBlank() && event.remindMinutes == null
+    val time = if (event.allDay) "" else event.start?.atZone(ZoneId.systemDefault())?.toLocalTime()?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)).orEmpty() + " "
+    return PadNote(event.id, if (note) event.title else time + event.title, paper ?: if (event.mine) PadPaper.Yellow else PadPaper.Sky, editable = note)
 }
 
+/** The whole month as a pad you tear the months off: plans are pinned as notes, dots are alarms and holidays. */
 @Composable
-private fun Dot(color: Color) {
-    Box(Modifier.size(6.dp).background(color, CircleShape))
+private fun MonthPad(state: HomeUiState, actions: SkyHomeActions, showPlans: Boolean, showAlarms: Boolean, showHolidays: Boolean, onWeek: () -> Unit) {
+    val zone = remember { ZoneId.systemDefault() }
+    val byDate = remember(state.events) { CalendarGrid.byDate(state.events, zone) }
+    val today = LocalDate.now()
+    val selected = state.selected
+    fun day(date: LocalDate) = PadDay(
+        notes = if (showPlans) byDate[date].orEmpty().map(::noteOf) else emptyList(),
+        dots = listOfNotNull(
+            Color(0xFF3F7FD0).takeIf { showAlarms && state.alarms.any { it.ringsOn(date, zone) } },
+            Color(0xFFE0A21B).takeIf { showHolidays && IndianHolidays.on(date).isNotEmpty() },
+        ),
+        words = if (showHolidays) IndianHolidays.on(date).firstOrNull()?.name else null,
+        // The server keeps plans from a year back to five years ahead.
+        canPin = date > today.minusDays(365) && date < today.plusDays(1820),
+    )
+    val pinned = byDate.filterKeys { YearMonth.from(it) == state.month }.values.sumOf { it.size }
+    val own = day(selected)
+    TearOffPad(
+        month = state.month,
+        selected = selected,
+        today = today,
+        day = ::day,
+        onMonth = actions.onMonth,
+        onSelect = actions.onSelect,
+        count = if (pinned > 0) pluralStringResource(R.plurals.home_pad_pinned, pinned, pinned) else null,
+        pinLabel = stringResource(R.string.home_pad_pin),
+        action = if (own.canPin) stringResource(if (own.notes.any { it.editable }) R.string.home_pad_edit_on else R.string.home_pad_pin_on, selected.dayOfMonth) else null,
+        onSave = { date, text, paper, old -> actions.onPinNote(date, text, paper.emoji, old?.id) },
+        onRemove = { _, note -> actions.onRemoveNote(note.id) },
+        onCollapse = onWeek,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
 }
 
 /** The chosen day's rows under the strip, each on a hairline: plans (with "I'm in"), holidays and alarms. */

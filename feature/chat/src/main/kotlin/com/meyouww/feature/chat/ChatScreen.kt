@@ -438,6 +438,8 @@ fun ChatScreen(
     val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) viewModel.sendMedia(pickerContext, uri)
     }
+    // A sticker being carried from a picker to a place on the chat.
+    val stickerDrag = remember { StickerDrag() }
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.sendMedia(pickerContext, uri)
     }
@@ -541,6 +543,12 @@ fun ChatScreen(
                         timeline = timeline,
                         artTool = artTool,
                         onChooseSticker = { artTool = it },
+                        stickerDrag = stickerDrag,
+                        onDropSticker = { mark ->
+                            inEditor = true
+                            artTool = ARRANGE
+                            viewModel.addStroke(mark)
+                        },
                         pending = if (inEditor) pending else emptyList(),
                         ink = color, width = width,
                         onRemoveDrawing = { removeId = it },
@@ -636,6 +644,7 @@ fun ChatScreen(
                             mentionMembers = if (isGroup) members.filter { it.userId != myId } else emptyList(),
                             onChatDraw = { openEditor() },
                             onPlaceSticker = { inEditor = true; artTool = it },
+                            stickerDrag = stickerDrag,
                             onMedia = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                             onPdf = { pickPdf.launch(arrayOf("application/pdf", MediaKind.DOCX, MediaKind.DOC)) },
                             onTyping = viewModel::onTyping,
@@ -764,6 +773,8 @@ internal fun ChatTimeline(
     onRemoveDrawing: (String) -> Unit = {},
     onDrawOver: () -> Unit = {},
     onChooseSticker: (String) -> Unit = {},
+    stickerDrag: StickerDrag? = null,
+    onDropSticker: (ChatArt) -> Unit = {},
     onArt: (ChatArt) -> Unit = {},
     onWallpaperAction: (String, String, String?) -> Unit = { _, _, _ -> },
     onEditSticker: (Int, ChatArt) -> Unit = { _, _ -> },
@@ -962,7 +973,7 @@ internal fun ChatTimeline(
                 item(key = "typing", contentType = "typing") { TypingRow(name) }
             }
         }
-        ChatArtLayer(marks, pending, ink, width, anchorKeys, remember(rows) { listOf("e2ee") + rows.map { it.key } }, onStroke, listState, artTool, onArt, onChooseSticker, onEditSticker)
+        ChatArtLayer(marks, pending, ink, width, anchorKeys, remember(rows) { listOf("e2ee") + rows.map { it.key } }, onStroke, listState, artTool, onArt, onChooseSticker, onEditSticker, stickerDrag, onDropSticker)
     }
 }
 
@@ -1864,6 +1875,7 @@ internal fun Composer(
     onSticker: (String) -> Unit,
     onChatDraw: (() -> Unit)? = null,
     onPlaceSticker: (String) -> Unit = {},
+    stickerDrag: StickerDrag? = null,
     mentionMembers: List<ChatGroupMember> = emptyList(),
     /** Null in a group (doodles and wallpapers go to one person). */
     onDraw: (() -> Unit)?,
@@ -1896,14 +1908,21 @@ internal fun Composer(
     val appContext = LocalContext.current.applicationContext
     val recorder = remember { VoiceRecorder(appContext) }
     var recording by remember { mutableStateOf(false) }
+    // Stopped, but not sent yet: it can be heard first.
+    var review by remember { mutableStateOf<Pair<java.io.File, Long>?>(null) }
     val callActive = com.meyouww.core.calls.InCall()
     LaunchedEffect(callActive) {
         if (callActive) {
             VoicePlayer.stop()
-            if (recording) { recorder.cancel(); recording = false }
+            if (recording && review == null) { recorder.cancel(); recording = false }
         }
     }
-    DisposableEffect(Unit) { onDispose { recorder.cancel() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            recorder.cancel()
+            review?.let { if (VoicePlayer.playingId == REVIEW_ID) VoicePlayer.stop(); it.first.delete() }
+        }
+    }
     val micFailed = stringResource(R.string.chat_voice_failed)
     val micNeeded = stringResource(R.string.chat_voice_permission)
     val tooShort = stringResource(R.string.chat_voice_too_short)
@@ -1913,13 +1932,24 @@ internal fun Composer(
         if (recorder.start()) recording = true else Toast.makeText(appContext, micFailed, Toast.LENGTH_SHORT).show()
     }
     fun finishRecording(send: Boolean) {
+        if (VoicePlayer.playingId == REVIEW_ID) VoicePlayer.stop()
+        val heard = review
         recording = false
+        review = null
         if (!send) {
             recorder.cancel()
+            heard?.first?.delete()
             return
         }
-        val done = recorder.finish()
+        val done = heard ?: recorder.finish()
         if (done == null) Toast.makeText(appContext, tooShort, Toast.LENGTH_SHORT).show() else onVoice?.invoke(done.first, done.second)
+    }
+    fun stopRecording() {
+        review = recorder.finish()
+        if (review == null) {
+            recording = false
+            Toast.makeText(appContext, tooShort, Toast.LENGTH_SHORT).show()
+        }
     }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startRecording() else Toast.makeText(appContext, micNeeded, Toast.LENGTH_LONG).show()
@@ -2000,6 +2030,8 @@ internal fun Composer(
                     onSticker("whity:" + sticker.name)
                 },
                 onPlace = { sticker -> tray = false; onPlaceSticker("whity:" + sticker.name) },
+                drag = stickerDrag,
+                onDropped = { tray = false },
                 onDismiss = { tray = false },
             ) {
                 if (showSound) {
@@ -2103,6 +2135,8 @@ internal fun Composer(
         AnimatedVisibility(visible = stickers, enter = panelEnter, exit = panelExit) {
             StickerPicker(
                 onPlace = { sticker -> stickers = false; onPlaceSticker("whity:" + sticker.name) },
+                drag = stickerDrag,
+                onDropped = { stickers = false },
                 onPick = { sticker ->
                     stickers = false
                     onSticker("whity:" + sticker.name)
@@ -2110,7 +2144,7 @@ internal fun Composer(
             )
         }
         if (recording) {
-            RecordingBar(recorder, onCancel = { finishRecording(send = false) }, onSend = { finishRecording(send = true) })
+            RecordingBar(recorder, review, onCancel = { finishRecording(send = false) }, onStop = { stopRecording() }, onSend = { finishRecording(send = true) })
             return@Column
         }
         if (crayon.living) {
@@ -2277,22 +2311,16 @@ internal fun Composer(
     }
 }
 
-/**
- * While recording: a pulsing red dot, the time, a live wave of your voice, and buttons to
- * throw it away or send it.
- */
+/** The pill while recording ([review] null) or with a finished recording to listen to. */
 @Composable
-private fun RecordingBar(recorder: VoiceRecorder, onCancel: () -> Unit, onSend: () -> Unit) {
-    val crayon = MeyouwwTheme.crayon
+private fun RecordingBar(recorder: VoiceRecorder, review: Pair<java.io.File, Long>?, onCancel: () -> Unit, onStop: () -> Unit, onSend: () -> Unit) {
     var elapsed by remember { mutableLongStateOf(0L) }
-    var level by remember { mutableFloatStateOf(0f) }
     val levels = remember { mutableStateListOf<Float>() }
-    LaunchedEffect(Unit) {
-        while (true) {
+    LaunchedEffect(review == null) {
+        while (review == null) {
             elapsed = recorder.elapsedMs()
-            level = recorder.level()
             // Quiet talking is still easy to see: the square root lifts the soft parts.
-            levels.add(sqrt(level))
+            levels.add(sqrt(recorder.level()))
             if (levels.size > LIVE_WAVE_KEEP) levels.removeAt(0)
             // The longest a voice message can be: it goes as it is.
             if (elapsed >= VoiceRecorder.MAX_MS) {
@@ -2302,45 +2330,19 @@ private fun RecordingBar(recorder: VoiceRecorder, onCancel: () -> Unit, onSend: 
             delay(LIVE_WAVE_MS)
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        RoundButton(fill = crayon.errorFill, label = stringResource(R.string.chat_voice_cancel), onClick = onCancel) {
-            Icon(PastelIcons.Trash, contentDescription = null, tint = crayon.onError)
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 52.dp)
-                .crayonSurface(
-                    fill = MaterialTheme.colorScheme.surface,
-                    outline = crayon.red,
-                    seed = 32,
-                    cornerRadius = 26.dp,
-                    strokeWidth = 2.dp,
-                )
-                .padding(horizontal = 18.dp, vertical = 13.dp)
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        ) {
-            val recording = stringResource(R.string.chat_voice_recording)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(18.dp).semantics { contentDescription = recording },
-            ) {
-                Box(Modifier.size((10 + 8 * level).dp).clip(CircleShape).background(Color(0xFFE23D2D)))
-            }
-            Text(clock(elapsed), style = MaterialTheme.typography.titleMedium)
-            LiveVoiceWave(
-                levels = levels,
-                color = crayon.red,
-                modifier = Modifier.weight(1f).height(26.dp),
-            )
-        }
-        RoundButton(fill = crayon.red, label = stringResource(R.string.chat_voice_send), onClick = onSend) {
-            Icon(PastelIcons.Send, contentDescription = null, tint = crayon.onRed)
-        }
-    }
+    val playing = review != null && VoicePlayer.playingId == REVIEW_ID && !VoicePlayer.paused
+    RecordingPill(
+        phase = if (review == null) PillPhase.Recording else if (playing) PillPhase.Playing else PillPhase.Ready,
+        levels = levels,
+        time = clock(if (review == null) elapsed else if (VoicePlayer.playingId == REVIEW_ID) VoicePlayer.positionMs else review.second),
+        onDiscard = onCancel,
+        onMiddle = { if (review == null) onStop() else VoicePlayer.toggle(REVIEW_ID, review.first) },
+        onSend = onSend,
+    )
 }
+
+/** The recording being listened to before it is sent. */
+private const val REVIEW_ID = "voice-review"
 
 /** A round pastel button that sits on its own deeper-coloured shadow (attach, send). */
 @Composable
@@ -2618,7 +2620,7 @@ private fun TypingRow(name: String) {
 
 /** Whity packs: a tab per pack (its first sticker and name) and a grid of that pack. */
 @Composable
-private fun StickerPicker(onPlace: (WhitySticker) -> Unit, onPick: (WhitySticker) -> Unit) {
+private fun StickerPicker(onPlace: (WhitySticker) -> Unit, drag: StickerDrag?, onDropped: () -> Unit, onPick: (WhitySticker) -> Unit) {
     val crayon = MeyouwwTheme.crayon
     val packs = WhityPacks.all
     var selected by rememberSaveable { mutableStateOf(packs.first().first) }
@@ -2627,6 +2629,8 @@ private fun StickerPicker(onPlace: (WhitySticker) -> Unit, onPick: (WhitySticker
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
+            // Out of the way while a sticker is carried to the chat. It stays: the finger's drag belongs to it.
+            .graphicsLayer { alpha = if (drag?.sticker != null) 0f else 1f }
             .crayonSurface(
                 fill = MaterialTheme.colorScheme.surface,
                 outline = crayon.outline,
@@ -2669,7 +2673,7 @@ private fun StickerPicker(onPlace: (WhitySticker) -> Unit, onPick: (WhitySticker
                     sticker,
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .combinedClickable(onClickLabel = stringResource(sticker.label), onLongClickLabel = stringResource(R.string.chat_place_sticker), onLongClick = { onPlace(sticker) }, onClick = { onPick(sticker) }),
+                        .pickSticker(sticker, drag, stringResource(sticker.label), stringResource(R.string.chat_place_sticker), onPlace = { onPlace(sticker) }, onDropped = onDropped, onPick = { onPick(sticker) }),
                     size = 72.dp,
                 )
             }

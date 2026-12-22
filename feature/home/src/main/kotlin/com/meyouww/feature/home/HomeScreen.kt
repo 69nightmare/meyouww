@@ -124,6 +124,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -194,7 +195,8 @@ class HomeViewModel @Inject constructor(
     private suspend fun loadEvents() {
         val month = _state.value.month
         val from = minOf(month.atDay(1), LocalDate.now()).minusDays(7)
-        val to = maxOf(month.atEndOfMonth(), LocalDate.now().plusDays(60))
+        // The month under the one on top is seen while it is torn off.
+        val to = maxOf(month.plusMonths(1).atEndOfMonth(), LocalDate.now().plusDays(60))
         val outcome = calendar.refresh(from, to)
         if (outcome is Outcome.Success && month == _state.value.month) {
             _state.update { it.copy(events = calendar.events.value ?: outcome.value) }
@@ -216,6 +218,21 @@ class HomeViewModel @Inject constructor(
     fun respond(event: EventInfo, going: Boolean) = act(event.id) { calendar.respond(event.id, going) }
 
     fun cancel(event: EventInfo) = act(event.id) { calendar.cancel(event.id) }
+
+    /** Pins [text] to [date]. The note it replaces goes only after the new one is safe. */
+    suspend fun pinNote(date: LocalDate, text: String, emoji: String, replaces: String?): Boolean = viewModelScope.async {
+        val made = calendar.create(text, date.atStartOfDay(), allDay = true, note = null, emoji = emoji, remindMinutes = null, invitees = emptyList())
+        val ok = made is Outcome.Success && made.value.ok
+        if (ok && replaces != null) calendar.cancel(replaces)
+        if (ok) loadEvents()
+        ok
+    }.await()
+
+    suspend fun removeNote(id: String): Boolean = viewModelScope.async {
+        val ok = (calendar.cancel(id) as? Outcome.Success)?.value == true
+        if (ok) loadEvents()
+        ok
+    }.await()
 
     private fun act(id: String, block: suspend () -> Unit) = viewModelScope.launch {
         _state.update { it.copy(busy = it.busy + id) }
@@ -275,6 +292,8 @@ fun HomeScreen(
                 onRespond = { event, going -> viewModel.respond(event, going) },
                 onCancel = { viewModel.cancel(it) },
                 onRetry = { viewModel.refresh() },
+                onPinNote = viewModel::pinNote,
+                onRemoveNote = viewModel::removeNote,
             ),
             heart = heart,
             banner = banner,

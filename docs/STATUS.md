@@ -22,7 +22,13 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
-## v0.39.0: wallpapers in the backup, and safer browsers (22 Dec)
+## v0.39.0: the web's look, wallpapers in the backup, and safer browsers (22 Dec)
+
+- Home's month and the cycle tracker use a tear-off pad (`TearOffPad.kt`), as on the web. A pinned note is an all-day event of your own whose emoji (📌 🌸 🌿 💙) carries the colour, so it is the same note in both places. Android reminds you about it like any all-day event: the evening before and that morning. Marking several period days at once still uses the sheet.
+- `WhityDeckCurtain` covers a cold start for about a second, unless a notification or a share opened the app. `InkSpill.kt` covers the way into the sketch pad. `RollingText` rolls button labels. All of them are off when the phone's animations are off.
+- A sticker held in the picker can be carried onto the chat (`StickerDrag.kt`). Voice messages can be heard before they are sent (`RecordingPill.kt`).
+- `PhotoTurns` remembers on this phone which profile photos to show turned. The crop dialog can turn your own before it is uploaded.
+- Not ported: the web's 3D moon, garden and light rays, and the cursor trail.
 
 - The Drive backup includes the wallpapers in chats, so the web can show older ones and a new phone gets them back. A phone never deletes a wallpaper from Drive just because it has no copy itself. Drive keeps the newest 200. Ones removed from the chat leave the backup.
 - Settings can sign out all browsers, and a new browser is announced.

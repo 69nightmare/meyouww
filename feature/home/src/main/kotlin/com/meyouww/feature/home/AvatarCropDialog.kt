@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -92,7 +93,10 @@ internal fun AvatarCropDialog(uri: Uri, onDismiss: () -> Unit, onDone: (AvatarCr
                 color = Color.White.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center,
             )
-            val bitmap = photo
+            var turns by remember(uri) { mutableIntStateOf(0) }
+            val original = photo
+            // The first picture is kept: each turn starts from it.
+            val bitmap = remember(original, turns) { original?.let { if (turns == 0) it else AvatarEncoder.turned(it.copy(Bitmap.Config.ARGB_8888, false), turns) } }
             var crop by remember(bitmap) { mutableStateOf<AvatarCrop?>(null) }
             if (bitmap == null) {
                 WhityLoading(stringResource(R.string.home_crop_loading), Modifier.padding(32.dp))
@@ -101,9 +105,10 @@ internal fun AvatarCropDialog(uri: Uri, onDismiss: () -> Unit, onDone: (AvatarCr
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth()) {
                 CrayonButton(stringResource(R.string.home_crop_cancel), onClick = onDismiss, kind = ButtonKind.Secondary, modifier = Modifier.weight(1f))
+                CrayonButton(stringResource(R.string.home_crop_turn), onClick = { turns = (turns + 1) % 4 }, kind = ButtonKind.Secondary, enabled = bitmap != null, modifier = Modifier.weight(1f))
                 CrayonButton(
                     stringResource(R.string.home_crop_use),
-                    onClick = { crop?.let(onDone) },
+                    onClick = { crop?.let { onDone(it.copy(turns = turns)) } },
                     enabled = crop != null,
                     modifier = Modifier.weight(1f),
                 )

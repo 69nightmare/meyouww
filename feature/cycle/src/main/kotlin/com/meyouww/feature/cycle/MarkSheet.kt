@@ -68,8 +68,8 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 
 /** How far back the calendar goes, and how far ahead a day can be marked (as the server allows). */
-private const val HISTORY_DAYS = 730L
-private const val AHEAD_DAYS = 1L
+internal const val HISTORY_DAYS = 730L
+internal const val AHEAD_DAYS = 1L
 
 /**
  * The board's "Mark your period" sheet: a month to tap days on (tap again to unmark), with

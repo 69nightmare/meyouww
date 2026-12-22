@@ -2,7 +2,9 @@ package com.meyouww.app
 
 import android.animation.ObjectAnimator
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -30,6 +32,7 @@ import com.meyouww.core.chat.ChatVisibility
 import com.meyouww.core.data.profile.AvatarRepository
 import com.meyouww.core.designsystem.component.AvatarLoader
 import com.meyouww.core.designsystem.component.LocalAvatarLoader
+import com.meyouww.core.designsystem.component.PhotoTurns
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.InviteLinks
 import com.meyouww.core.notifications.NotificationShade
@@ -62,11 +65,16 @@ class MainActivity : ComponentActivity() {
      * memory, so scrolling a list back and forth doesn't decode them again (no dropped frames).
      */
     private val avatarLoader = AvatarLoader { path ->
-        decodedAvatars.get(path) ?: avatars.bytes(path)?.let { bytes ->
+        // A photo that was saved on its side is kept once for each way it has been turned.
+        val turns = PhotoTurns.of(this, path)
+        val key = if (turns == 0) path else "$path#$turns"
+        decodedAvatars.get(key) ?: avatars.bytes(path)?.let { bytes ->
             withContext(Dispatchers.Default) {
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { photo ->
+                    if (turns == 0) photo else Bitmap.createBitmap(photo, 0, 0, photo.width, photo.height, Matrix().apply { postRotate(turns * 90f) }, true)
+                }?.asImageBitmap()
             }
-        }?.also { decodedAvatars.put(path, it) }
+        }?.also { decodedAvatars.put(key, it) }
     }
 
     /** Where a tapped notification asked to go, consumed by the main navigation. */

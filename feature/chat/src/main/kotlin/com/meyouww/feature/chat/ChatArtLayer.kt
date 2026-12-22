@@ -96,6 +96,9 @@ private fun ChatArt.position(p: ChatPoint, size: IntSize, row: InkRow?, start: I
     return Offset(x, y)
 }
 
+/** How big a sticker is when it is carried from the picker, as on the web. */
+private const val CARRIED_SIZE = 90
+
 private fun ChatArt.anchored(list: LazyListState, keys: Set<String>, size: IntSize): ChatArt {
     val height = size.height
     val layout = list.layoutInfo
@@ -126,6 +129,8 @@ internal fun ChatArtLayer(
     onSend: (ChatArt) -> Unit,
     onChooseSticker: (String) -> Unit,
     onEditSticker: (Int, ChatArt) -> Unit,
+    carried: StickerDrag? = null,
+    onDrop: (ChatArt) -> Unit = {},
 ) {
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     var draft by remember(tool) { mutableStateOf<ChatArt?>(null) }
@@ -234,6 +239,23 @@ internal fun ChatArtLayer(
         }
     }
     var frame by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val dropHere by rememberUpdatedState(onDrop)
+    /** A place on the screen as a mark on this chat, or null when it isn't over it. */
+    fun carriedTo(sticker: WhitySticker, at: Offset): ChatArt? {
+        val to = frame?.takeIf { it.isAttached && bounds.width > 0 && bounds.height > 0 }?.screenToLocal(at) ?: return null
+        if (to.x !in 0f..bounds.width.toFloat() || to.y !in 0f..bounds.height.toFloat()) return null
+        return ChatArt(listOf(ChatPoint((to.x * 1000 / bounds.width).roundToInt(), (to.y * 1000 / bounds.height).roundToInt())), sticker = "whity:" + sticker.name, stickerSize = CARRIED_SIZE)
+    }
+    if (carried != null) androidx.compose.runtime.SideEffect {
+        carried.over = { carriedTo(WhitySticker.Hi, it) != null }
+        carried.drop = { sticker, at ->
+            carriedTo(sticker, at)?.let {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                dropHere(it.anchored(list, keys, bounds))
+            }
+        }
+    }
+    val ghost = carried?.sticker?.let { carriedTo(it, carried.at) }
     // The first finger may start inside a shelf cell while the second lands on the canvas.
     val shelfPinch = if (tool != PEN && tool != ARRANGE) Modifier else Modifier.pointerInput(tool) {
         awaitPointerEventScope {
@@ -248,7 +270,7 @@ internal fun ChatArtLayer(
         }
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { frame = it }.clipToBounds().onSizeChanged { bounds = it }.then(shelfPinch).then(input)) {
-        val all = shared + pending.filterIndexed { i, _ -> i != editing } + listOfNotNull(draft)
+        val all = shared + pending.filterIndexed { i, _ -> i != editing } + listOfNotNull(draft, ghost)
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             for (mark in all) {
                 if (mark.sticker != null) continue

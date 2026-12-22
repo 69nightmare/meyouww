@@ -199,8 +199,14 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
           if [[ "$GITHUB_REF_NAME" == v0.39.0 ]]; then
           cat > notes.md <<'NOTES'
-          ### Wallpapers in your backup, and safer browsers
+          ### The web's new look, wallpapers in your backup, and safer browsers
 
+          - The month on Home and the cycle tracker are a tear-off calendar. Pull a page sideways to tear the month off, tap a day to open it, and pin a note or log a period day.
+          - The app opens with a shuffling deck of Whity cards, and the sketch pad opens through ink.
+          - Hold a sticker and drag it anywhere on the chat.
+          - Voice messages record in one pill. Stop to listen before you send.
+          - Turn a profile photo that lies on its side: open it full size, or use **Turn** when you choose your own.
+          - Button letters roll when you tap.
           - Your Google Drive backup now keeps the wallpapers in your chats, up to 200. They come back on a new phone, and [Meyouww on the web](https://meyouww.vercel.app/) can show them.
           - Sign out every browser from **Settings → Linked devices → Sign out all browsers**. This phone stays signed in.
           - Get an alert when a new browser signs in to your account.

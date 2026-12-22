@@ -118,7 +118,13 @@ object PhotoSanitizer {
  * fractions of the photo's width, [top] as a fraction of its height. The default is the
  * centred square used before the cropper existed.
  */
-data class AvatarCrop(val left: Float, val top: Float, val side: Float) {
+data class AvatarCrop(
+    val left: Float,
+    val top: Float,
+    val side: Float,
+    /** Quarter turns to the right, before the square is cut out: for a photo that was saved on its side. */
+    val turns: Int = 0,
+) {
     companion object {
         /** The largest centred square of a [width] x [height] photo. */
         fun centered(width: Int, height: Int): AvatarCrop {
@@ -142,11 +148,13 @@ object AvatarEncoder {
         decodeUpright(openStream) { w, h -> maxOf(w, h) / maxSide }
 
     fun encode(openStream: () -> InputStream?, crop: AvatarCrop? = null): ByteArray? {
-        val upright = decodeUpright(openStream) { w, h ->
+        val straight = decodeUpright(openStream) { width, height ->
+            val (w, h) = if ((crop?.turns ?: 0) % 2 == 0) width to height else height to width
             // Keep enough pixels that the chosen square is still about SIDE wide.
             val cropSide = crop?.let { (it.side * w).toInt() } ?: minOf(w, h)
             cropSide / SIDE
         } ?: return null
+        val upright = turned(straight, crop?.turns ?: 0)
         val c = crop ?: AvatarCrop.centered(upright.width, upright.height)
         val side = (c.side * upright.width).toInt().coerceIn(1, minOf(upright.width, upright.height))
         val x = (c.left * upright.width).toInt().coerceIn(0, upright.width - side)
@@ -164,6 +172,14 @@ object AvatarEncoder {
         } while (bytes.size > MAX_BYTES && quality >= 40)
         square.recycle()
         return bytes
+    }
+
+    /** [bitmap] turned by quarter turns to the right; the old one is freed. */
+    fun turned(bitmap: Bitmap, turns: Int): Bitmap {
+        if (turns % 4 == 0) return bitmap
+        val next = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(turns % 4 * 90f) }, true)
+        if (next !== bitmap) bitmap.recycle()
+        return next
     }
 
     /**
