@@ -14,6 +14,11 @@
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meyouww">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preload" href="assets/fredoka.ttf" as="font" crossorigin>
 <link rel="preload" href="assets/nunito.ttf" as="font" crossorigin>
 <link rel="preload" href="assets/whity_hi.webp" as="image">
@@ -24,7 +29,7 @@
 <body>
 <main id="landing">
   <header class="top"><a class="brand" href="/"><img src="assets/app_icon.webp" alt="">meyouww</a>
-  <div class="row"><button class="light" id="androidTop">Get Android app <span data-icon="download"></span></button></div></header>
+  <div class="row"><button class="light" id="installTop" hidden>Install app</button><button class="light" id="androidTop">Get Android app <span data-icon="download"></span></button></div></header>
   <div class="welcome">
     <section class="garden">
       <h1>A little closer<br><em>every day.</em></h1>

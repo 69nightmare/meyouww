@@ -9,7 +9,7 @@ try{
 const id=n=>String(n).repeat(8)+'-1111-4111-8111-'+String(n).repeat(12)
 const me={id:id(1),display_name:'Sample',username:'sample',is_adult:true,gender:'other',avatar_path:null}
 const mira={id:id(2),display_name:'Mira',username:'mirai',level:'partner',label:'girlfriend'},jay={id:id(3),display_name:'Jay',username:'jaybird',level:'friend'}
-const context=await browser.newContext({viewport:{width:1280,height:840},permissions:['microphone']})
+const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:840},permissions:['microphone']})
 const p=await context.newPage();p.setDefaultTimeout(8000)
 const errors=[],asked=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept())
 let ident,slow=0;const rows={[mira.id]:[],[jay.id]:[]},sentRows=[]
@@ -60,6 +60,10 @@ const top=i=>p.evaluate(m=>Math.round(document.querySelector('#m'+m).getBounding
 const poll=()=>p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
 const until=async(fn,why)=>{for(let i=0;i<40;i++){if(await fn())return;await p.waitForTimeout(50)}assert.fail(why)}
 assert.ok(await gap()<3,'opens at the newest message')
+// Content that grows between an automatic scroll and its event must not look like reading back.
+await p.evaluate(()=>{const t=document.querySelector('.timeline'),x=document.createElement('div');x.className='grown';x.style.height='300px';t.append(x);t.dispatchEvent(new Event('scroll'))})
+await p.evaluate(()=>{const i=document.querySelector('.timeline img');i.dispatchEvent(new Event('load'))})
+assert.ok(await gap()<3,'late content is followed');await p.evaluate(()=>document.querySelector('.grown').remove())
 // Scroll back while pictures are still on their way: nothing may pull the reader down.
 await p.locator('.timeline').hover();await p.mouse.wheel(0,-1200);await p.waitForTimeout(150)
 const seen=ids[24];await p.evaluate(m=>document.querySelector('#m'+m).scrollIntoView({block:'center'}),seen);await p.waitForTimeout(80)

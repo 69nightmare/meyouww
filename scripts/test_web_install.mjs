@@ -1,0 +1,133 @@
+// Meyouww as an installed app: the manifest, staying signed in, and calls that reach it while it is closed.
+// Uses fixtures and Chrome's own push delivery. No account or push service is involved.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {chromium} from 'playwright'
+const site='http://127.0.0.1:4173',shots=process.env.SHOTS
+const browser=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome'})
+const id=n=>String(n).repeat(8)+'-1111-4111-8111-'+String(n).repeat(12)
+const me={id:id(1),display_name:'Sample',username:'sample',is_adult:true,gender:'other',avatar_path:null},room=id(7)
+const until=async(fn,why)=>{for(let i=0;i<60;i++){const v=await fn();if(v)return v;await new Promise(ok=>setTimeout(ok,100))}assert.fail(why)}
+const key='BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8'
+/** A browser with the fixtures answering, optionally as an installed app. */
+async function open({agent,app,phone}={}){
+ const context=await browser.newContext({viewport:phone?{width:390,height:844}:{width:1280,height:840},...(agent?{userAgent:agent,hasTouch:true}:{})})
+ await context.grantPermissions(['notifications'],{origin:site})
+ const p=await context.newPage(),calls=[],errors=[];p.setDefaultTimeout(8000)
+ p.on('pageerror',e=>errors.push(e.message))
+ await context.addInitScript(app=>{
+  if(location.protocol==='about:')return
+  localStorage['mw-motion']||='calm'
+  if(app)Object.defineProperty(navigator,'standalone',{value:true})
+  // Headless browsers have no push service to subscribe with.
+  const b=n=>new Uint8Array(n).buffer
+  PushManager.prototype.getSubscription=async()=>window.sub||null
+  PushManager.prototype.subscribe=async o=>window.sub={endpoint:'https://fcm.googleapis.com/fcm/send/test',options:o,getKey:k=>b(k==='auth'?16:65),unsubscribe:async()=>{window.sub=null}}
+ },!!app)
+ await context.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:''}))
+ await context.route('https://*.supabase.co/**',r=>{
+  const q=r.request(),name=new URL(q.url()).pathname.split('/').pop(),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
+  if(q.method()==='OPTIONS')return r.fulfill({status:204,headers})
+  const a=q.postDataJSON()||{};calls.push([name,a]);let json=[]
+  if(name==='profiles')json=[me]
+  if(name==='web_timezone')json='UTC'
+  if(['web_inbox','wallpaper_feedback'].includes(name))json={}
+  if(name==='unread_activity_count')json=0
+  if(['set_presence','web_push'].includes(name))json={status:'ok'}
+  if(name==='web_chat')json=a.op==='enroll'?{ok:true}:[]
+  if(name==='call_command')json={state:'unavailable',items:[]}
+  if(name==='call-gateway')json={key}
+  return r.fulfill({json,headers})
+ })
+ const signIn=async(brief=false)=>{
+  await p.goto(site)
+  await p.evaluate(([u,brief])=>{localStorage.setItem('mw-web-1',JSON.stringify({access_token:'x',refresh_token:'y',expires_at:9e9,user:{id:u}}));localStorage.setItem('mw-auto-sync:'+u,'1');if(brief)localStorage.setItem('mw-brief','1')},[me.id,brief])
+  await p.reload();await p.waitForSelector('.morning')
+ }
+ return {context,p,calls,errors,signIn,click:q=>p.locator(q).first().click()}
+}
+try{
+// What browsers read before they offer to install.
+const manifest=JSON.parse(readFileSync(new URL('../web/manifest.webmanifest',import.meta.url)))
+assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'/');assert.ok(manifest.icons.some(i=>i.purpose==='maskable'))
+for(const i of manifest.icons){
+ const png=readFileSync(new URL('../web'+i.src,import.meta.url));assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),i.sizes,i.src)
+}
+{
+ const {context,p,calls,errors,signIn,click}=await open()
+ await p.goto(site);await p.waitForSelector('#auth [type=email]')
+ // The browser's own offer opens from the button.
+ await p.evaluate(()=>{const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>{window.offered=1};e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e)})
+ if(shots)await p.screenshot({path:shots+'/install-desk.png'})
+ await click('#installTop');await until(()=>p.evaluate(()=>window.offered),'the install offer opens')
+ // Without an offer, the steps are written out.
+ await click('#installTop');await p.waitForSelector('#getapp .steps');await click('#getapp [data-act=close]')
+ await signIn()
+ await click('[data-act=alerts-on]');const saved=await until(()=>calls.find(c=>c[0]==='web_push'&&c[1].op==='save'),'this browser is registered')
+ assert.equal(saved[1].arg.p256dh.length,87);assert.equal(saved[1].arg.auth.length,22)
+ assert.equal(await p.evaluate(k=>{const b=window.sub.options.applicationServerKey;return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')===k},key),true)
+ await until(async()=>!await p.locator('[data-act=alerts-on]').count(),'the card goes once alerts are on')
+ await click('#rail [data-act=calls]');await p.waitForSelector('text=even when Meyouww is closed');await p.waitForSelector('[data-act=alerts-off]')
+ console.log('Install offer and call alerts passed')
+ // Real push messages, delivered by Chrome to the real service worker.
+ const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker')
+ const cdp=await context.newCDPSession(p);let registration
+ cdp.on('ServiceWorker.workerRegistrationUpdated',e=>{registration=e.registrations.find(r=>!r.isDeleted)?.registrationId||registration})
+ await cdp.send('ServiceWorker.enable');await until(()=>registration,'the worker is registered')
+ const push=data=>cdp.send('ServiceWorker.deliverPushMessage',{origin:site,registrationId:registration,data:JSON.stringify(data)})
+ const shown=()=>worker.evaluate(async()=>(await self.registration.getNotifications()).map(n=>({title:n.title,body:n.body,tag:n.tag})))
+ const call={kind:'invite',room,name:'Mira',video:true,group:false,left:40000}
+ // Open and visible: the page rings, so nothing else is shown.
+ const asked=calls.filter(c=>c[0]==='call_command').length
+ await push(call);await until(()=>calls.filter(c=>c[0]==='call_command').length>asked,'an open page looks for the call at once')
+ assert.deepEqual(await shown(),[])
+ // Closed.
+ await p.goto('about:blank');await push(call)
+ let list=await until(async()=>{const l=await shown();return l.length&&l},'a closed app shows the call')
+ assert.deepEqual(list,[{title:'Mira',body:'Incoming video call · tap to answer',tag:'call'}])
+ await push({...call,kind:'missed'});await until(async()=>(await shown())[0]?.body==='Missed video call','a missed call says so');assert.equal((await shown()).length,1)
+ await push({...call,room:id(8),video:false});await until(async()=>(await shown())[0]?.body==='Incoming voice call · tap to answer','a voice call')
+ await push({...call,room:id(8),kind:'taken'});await until(async()=>!(await shown()).length,'answered elsewhere: it stops')
+ console.log('Calls reach the closed app, and stop when they are over')
+ // Signing out here also ends the alerts.
+ await p.goto(site);await p.waitForSelector('.morning');await p.evaluate(()=>{window.sub={endpoint:'https://fcm.googleapis.com/fcm/send/test',unsubscribe:async()=>{}}})
+ await click('#rail [data-act=settings]');await click('[data-act=logout]');await until(()=>calls.some(c=>c[0]==='web_push'&&c[1].op==='drop'),'signing out stops alerts')
+ // Without a connection there is a page, not a browser error.
+ await p.waitForSelector('#auth [type=email]');await context.setOffline(true);await p.goto(site).catch(()=>{});await p.waitForSelector('h1:has-text("offline")');await context.setOffline(false)
+ assert.deepEqual(errors,[]);await context.close()
+ console.log('Signing out ends alerts, and the offline page works')
+}
+{
+ // An iPhone: its own steps, no Android button, and alerts only once installed.
+ const iphone='Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.1 Mobile/15E148 Safari/604.1'
+ const web=await open({agent:iphone,phone:true})
+ await web.p.goto(site);await web.p.waitForSelector('#auth [type=email]')
+ assert.equal(await web.p.locator('#androidTop').isVisible(),false)
+ await web.click('#installTop');await web.p.waitForSelector('.steps:has-text("Add to Home Screen")')
+ if(shots)await web.p.screenshot({path:shots+'/install-iphone.png'})
+ await web.click('#getapp [data-act=close]');await web.signIn();await web.p.waitForSelector('.tile[data-act=install]')
+ if(shots)await web.p.screenshot({path:shots+'/install-home.png'})
+ assert.deepEqual(web.errors,[]);await web.context.close()
+ // Installed: a sign-in that would have ended with the browser stays.
+ const app=await open({agent:iphone,phone:true,app:true})
+ await app.p.goto(site);await app.p.waitForSelector('#auth [type=email]')
+ assert.equal(await app.p.locator('#installTop').isVisible(),false);assert.equal(await app.p.locator('#auth [name=stay]').count(),0)
+ await app.signIn(true);assert.equal(await app.p.evaluate(()=>localStorage.getItem('mw-brief')),null)
+ await app.context.clearCookies();await app.p.evaluate(()=>sessionStorage.clear());await app.p.reload();await app.p.waitForSelector('.morning')
+ await app.p.waitForSelector('.tile[data-act=alerts-on]');assert.equal(await app.p.locator('.tile[data-act=install]').count(),0)
+ assert.deepEqual(app.errors,[]);await app.context.close()
+ console.log('An installed app stays signed in and offers call alerts')
+}
+{
+ // An Android phone gets the option inside the sign-in card.
+ const web=await open({agent:'Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',phone:true})
+ for(const width of [390,360,320]){
+  await web.p.setViewportSize({width,height:800});await web.p.goto(site);await web.p.waitForSelector('#auth .tile[data-act=install]')
+  assert.ok(await web.p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'sign-in overflows at '+width)
+ }
+ await web.click('#auth .tile[data-act=install]');await web.p.waitForSelector('.steps:has-text("Install app")')
+ if(shots)await web.p.screenshot({path:shots+'/install-android.png'})
+ assert.deepEqual(web.errors,[]);await web.context.close()
+ console.log('Android phones are offered the web app too')
+}
+}finally{await browser.close()}

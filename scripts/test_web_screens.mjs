@@ -10,7 +10,7 @@ try{
 const id=n=>String(n).repeat(8)+'-1111-4111-8111-'+String(n).repeat(12)
 const me={id:id(1),display_name:'Sample',username:'sample',is_adult:true,gender:'other',avatar_path:null}
 const mira={id:id(2),display_name:'Mira',username:'mirai',level:'partner',label:'girlfriend'}
-const context=await browser.newContext({viewport:{width:1280,height:840},permissions:['microphone','camera']})
+const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:840},permissions:['microphone','camera']})
 const p=await context.newPage();p.setDefaultTimeout(8000)
 const errors=[],calls=[],uploads=[]
 p.on('pageerror',e=>errors.push(e.message))

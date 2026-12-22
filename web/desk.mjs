@@ -1,4 +1,5 @@
-import {me,api,rpc,run,check,profile,logout,kept,remember} from './api.mjs'
+import {me,api,rpc,run,check,profile,logout as signOut,kept,remember,installed} from './api.mjs'
+import {install,ios,android,alertState,alertWords,alertButton,alertsOn,alertsOff,keepAlerts,leaveAlerts} from './install.mjs'
 import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,bondPill,burst,choices,opt,empty,modal,sheet,page,title,when,whity} from './ui.mjs'
 import {phaseAt,phases,phaseNames,minute,sky,setSky,motion,motions,setMotion} from './sky.mjs'
 import {identity} from './boxes.mjs'
@@ -19,6 +20,8 @@ const navItem=id=>btn(id,icon(glyphs[id]||id)+'<span>'+tabs[id]+'</span>',primar
 const rail=$('#rail')
 let friends=[],groups=[],key,view,route=0,cleanup,initial,remind,enrollmentError
 const hint=$('#hint')
+const logout=async()=>{await leaveAlerts();return signOut()}
+const mobile=ios||android
 let inbox={},reading=false
 const roomFilter={tab:'all',query:''}
 const lastRead=id=>'mw-opened:'+me.id+':'+id
@@ -165,7 +168,7 @@ export function start(report,justIn=false){
   // made before drawings travelled with it. QR copies from the phone instead.
   if(justIn||!localStorage.getItem(tried())&&(!localStorage.getItem('mw-sync:'+me.id)||await lacksInk(me.id).catch(()=>false)))guard(autoSync)
  })
- watchPhotos();heartbeat();mini();listen(known);remind=reminders()
+ watchPhotos();heartbeat();mini();listen(known);keepAlerts();remind=reminders()
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollInbox()})
  addEventListener('storage',e=>{
   if(e.key!=='mw-sync:'+me.id||view!=='chat')return
@@ -211,7 +214,7 @@ async function go(tab,id,share){
     '<div class="row">'+btn('chat',icon('chat')+' Open chats','primary')+(Number(unread)?btn('inbox',icon('inbox')+' '+Number(unread)+' new'):'')+'</div></div>'+
     '<button type="button" data-act="pet" aria-label="Pet Whity" class="stage"><span class="say">'+whityLines(phase)[0]+'</span>'+whity(phase==='night'?'Sleepy':'flowers')+'</button></article>'+
     '<div class="split today-grid"><div class="col"><section><div class="headrow"><h2>Today</h2><small class="grow">'+esc(new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'}))+'</small>'+btn('calendar',esc(new Date().toLocaleDateString([],{month:'long'}))+icon('down'),'pill')+'</div>'+calendar+'</section>'+
-    '<button type="button" class="tile" data-act="alarms" data-tone="blue"><span class="coin">'+icon('alarms')+'</span><span class="grow"><strong>Alarms</strong><small>Set one for yourself or wake up a friend</small></span>'+icon('next')+'</button></div>'+
+    '<button type="button" class="tile" data-act="alarms" data-tone="blue"><span class="coin">'+icon('alarms')+'</span><span class="grow"><strong>Alarms</strong><small>Set one for yourself or wake up a friend</small></span>'+icon('next')+'</button>'+invite()+'</div>'+
     '<section><div class="headrow"><h2>Your people</h2>'+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
     '<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div></section></div>'+
     btn('add',icon('plus')+' Add a plan','primary fab')
@@ -220,6 +223,8 @@ async function go(tab,id,share){
     if(a==='restore')return restoreChats()
     if(a==='sync')return syncChats()
     if(a==='pet')return pet()
+    if(a==='install')return install()
+    if(a==='alerts-on'){await alertsOn();if(alive())go('home');return}
     if(['call','video'].includes(a))return contact(a,id)
     const refresh=()=>{remind();if(alive())go('home')}
     if(a==='add')return addEvent(friends,null,refresh)
@@ -349,6 +354,12 @@ async function rename(form){
  check(r);await profile()
  sheet.close();note('Name updated')
 }
+/** One gentle card at a time: put Meyouww on the home screen, then let calls reach it. */
+function invite(){
+ const card=(act,i,head,words)=>'<button type="button" class="tile" data-act="'+act+'" data-tone="lilac"><span class="coin">'+icon(i)+'</span><span class="grow"><strong>'+head+'</strong><small>'+words+'</small></span>'+icon('next')+'</button>'
+ if(mobile&&!installed())return card('install','download','Install Meyouww','Put it on your home screen. You stay signed in.')
+ return alertState()==='off'?card('alerts-on','calls','Turn on call alerts','Get calls even when Meyouww is closed'):''
+}
 async function settings({alive,refresh}){
  await initial
  const refreshMe=()=>{$('.account',rail).innerHTML=person(me)+icon('next');refresh()}
@@ -361,14 +372,17 @@ async function settings({alive,refresh}){
  '<h3>Motion</h3><div class="segments" role="group" aria-label="Motion">'+motions.map(([v,l])=>'<button type="button" data-act="motion:'+v+'" aria-pressed="'+(motion()===v)+'">'+l+'</button>').join('')+'</div>'+
  '<div class="row">'+btn('collection',icon('sticker')+' Whity stickers')+btn('apk',icon('phone')+' Get the Android app')+'</div></section>'+
  '<section class="stack"><h2>Your Google Drive backup</h2><p>One encrypted backup in your own Drive, shared by your phone and the web. Restoring brings the latest 100 messages per chat and older pins to this browser.</p><small>'+esc(backupNote())+'</small>'+btn('backup',icon('send')+' Back up now','primary')+btn('restore',icon('download')+' Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
- '<section class="stack"><h2>Account</h2>'+toggle('stay','Stay signed in',kept())+
+ '<section class="stack"><h2>App and calls</h2><p>'+esc(alertWords[alertState()])+'</p>'+alertButton()+(installed()||alertState()==='install'?'':btn('install',icon('download')+' Install app'))+'</section>'+
+ '<section class="stack"><h2>Account</h2>'+(installed()?'':toggle('stay','Stay signed in',kept()))+
  '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,(me.gender||'')===v)).join('')+'</select></label><button>Save</button></form></section>'+
  '<section class="stack wide"><h2>Your browsers</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>'+(ends?'Don’t recognise one, or lost a computer? Sign it out here. It loses access at once.':'Unlinking stops new messages until that browser signs in again. To sign it out too, sign out and back in on your phone.')+'</p><div>'+
  devices.map(x=>'<div class="item">'+icon('lock')+'<div class="grow">'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'<small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,ends?'Sign out':'Unlink','pill'))+'</div>').join('')+'</div></section></div>'
- $('input[name=stay]',page).onchange=e=>remember(e.target.checked)
+ const stays=$('input[name=stay]',page);if(stays)stays.onchange=e=>remember(e.target.checked)
  form(page,async d=>{await run('set_gender',{p_gender:d.get('gender')||null});me.gender=d.get('gender');note('Saved')})
  handle(page,async(a,id)=>{if(a==='logout')return logout();if(a==='apk')return $('#mini').click()
   if(a==='collection')return go('stickers')
+  if(a==='install')return install()
+  if(a==='alerts-on'||a==='alerts-off'){await (a==='alerts-on'?alertsOn():alertsOff());return refresh()}
   if(a==='photo')return changePhoto(refreshMe)
   if(a==='unphoto'){if(confirm('Remove your photo?')){await removePhoto();refreshMe()}return}
   if(a==='backup'){

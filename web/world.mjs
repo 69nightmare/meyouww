@@ -2,7 +2,8 @@ import {startSky} from './sky.mjs'
 import {auth,restore,login,logout,profile,me,run,clientId,hex,installed} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
-startSky()
+import {prepare,install,onInstall,ios,android} from './install.mjs'
+startSky();prepare()
 const box=$('#auth'), landing=$('#landing')
 // On unless someone turns it off for a shared computer. Phones close browsers on their own.
 let stay=true,justIn=false
@@ -12,7 +13,10 @@ function welcome(){
   '<div id="google"><small>Connecting to Google…</small></div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
   stayInput()+'<button class="primary">Email me a code '+icon('next')+'</button></form>'+
-  '<a href="phone.html" id="qr-link">'+icon('qr')+'<span>Sign in by QR code<small>Sync your Android chats</small></span>'+icon('next')+'</a>'
+  '<a href="phone.html" id="qr-link">'+icon('qr')+'<span>Sign in by QR code<small>Sync your Android chats</small></span>'+icon('next')+'</a>'+
+  // Two buttons don't fit at the top of a phone, so there this one is here.
+  (android&&!installed()?'<button type="button" class="tile" data-act="install" data-tone="blue"><span class="coin">'+icon('download')+'</span><span class="grow"><strong>Install Meyouww</strong><small>Put it on your home screen</small></span>'+icon('next')+'</button>':'')
+ handle(box,a=>a==='install'&&install())
  box.onchange=e=>{if(e.target.name==='stay')stay=e.target.checked}
  form(box,async data=>{
    const email=data.get('email').trim()
@@ -93,6 +97,12 @@ export async function download(){
  d.append(c);d.insertAdjacentHTML('beforeend','<a class="primary" href="'+url+'" rel="noreferrer">Download APK · '+tag+'</a><a href="https://github.com/69nightmare/meyouww/releases/latest" target="_blank" rel="noreferrer">See latest release</a>')
 }
 for(const b of $$('#pet,#mini,#androidTop'))b.onclick=()=>guard(download)
+const top=$('#installTop')
+if(top){
+ // An iPhone can't use the Android app, so it only sees the one that works there.
+ const show=()=>{top.hidden=installed()||android;$('#androidTop').hidden=ios||installed()}
+ show();onInstall(show);top.onclick=()=>guard(install)
+}
 $('[data-icon]').innerHTML=icon('download')
 restore().then(async()=>{
  if(location.pathname.endsWith('/phone.html')){

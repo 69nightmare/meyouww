@@ -58,12 +58,16 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const timeline=$('.timeline',page),ink=inkSheet($('.timeline',page)),text=$('textarea',page),bar=$('.reply',page),file=$('[type=file]',page)
  const latest=$('.latest',page)
  // At the newest message the chat follows along. Once someone scrolls up it stays where they are.
- let stuck=true
+ let stuck=true,from=0
  const gap=()=>timeline.scrollHeight-timeline.scrollTop-timeline.clientHeight
- const down=()=>{stuck=true;timeline.scrollTop=timeline.scrollHeight}
+ const down=()=>{stuck=true;timeline.scrollTop=timeline.scrollHeight;from=timeline.scrollTop}
  const follow=()=>{if(stuck)down();updateLatest()}
  function updateLatest(){latest.hidden=gap()<160}
- timeline.addEventListener('scroll',()=>{stuck=gap()<24;updateLatest()},{passive:true})
+ timeline.addEventListener('scroll',()=>{
+  // A picture that just loaded also leaves a gap below. Only moving up means someone is reading back.
+  const now=timeline.scrollTop
+  stuck=gap()<24||(stuck&&now>=from);from=now;updateLatest()
+ },{passive:true})
  // Pictures arrive after the text, and the keyboard changes the height.
  timeline.addEventListener('load',follow,true)
  const sized=new ResizeObserver(follow);sized.observe(timeline)
@@ -205,7 +209,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const tail=[...timeline.children].findLast(n=>n.dataset.part)
   if(bottom&&tail?.dataset.id&&tail.dataset.id!==prevId&&(!prevId?base.length===1:base.some(m=>m.id===prevId))&&matchMedia('(prefers-reduced-motion:no-preference)').matches){
    const el=tail.querySelector('.bubble')
-   if(el)el.animate([{opacity:0,transform:'translateY(12px) scale(.94)'},{opacity:1,transform:'none'}],{duration:310,easing:'cubic-bezier(.15,.84,.33,1.25)'})
+   if(el)el.animate([{opacity:0,transform:'translateY(12px) scale(.94)'},{opacity:1,transform:'none'}],{duration:310,easing:'cubic-bezier(.15,.84,.33,1.25)'}).onfinish=()=>ink.redraw()
   }
   if(labels)timeline.insertAdjacentHTML('afterbegin','<div class="ink-note"><span>'+(labels===1?'1 older drawing is':labels+' older drawings are')+' still on your phone.</span>'+btn('restore','Bring back from Drive','plain')+btn('sync','Sync from phone','plain')+'</div>')
   // The app has no labels in the chat for these. They are listed in a menu instead.

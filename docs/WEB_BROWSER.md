@@ -26,6 +26,10 @@ To verify against a real account, create an Android backup containing text, a st
 
 `web/marks.mjs` follows `ChatArt.anchored()` and `position()` in `ChatArtLayer.kt`. Anchors are row keys: `m:<message id>`, `w:<wallpaper id>` or `e2ee`. Wide windows keep a 400 px page on the side of the anchored message. Change both files together. `web/cycle.mjs` mirrors `CycleMath` and shares its test cases.
 
+## Installed app and call alerts
+
+`web/manifest.webmanifest` and `web/sw.js` make the site installable. The worker keeps only the offline page, never the app. `web/install.mjs` holds the install steps and the alert switch. A browser saves its push address through `web_push`; `call-gateway` makes the signing pair on first use, keeps it in `private.settings`, and sends `invite`, `missed` or `taken` through `_shared/webpush.ts`. `scripts/test_web_install.mjs` delivers real push messages to the worker.
+
 ## Living Sky
 
 `web/sky.mjs` mirrors `Sky.kt` and `LivingSky.kt`; `scripts/test_web.mjs` compares the colours with the Kotlin file. `web/garden.mjs` is the WebGL 2 scene, without libraries: displaced meshes with triplanar textures, instanced grass and flowers in the wind, image-based light with a filmic curve, soft shadows, GTAO and light shafts. The shafts read a small picture of the page’s boxes, stickers and drawings, listed in `boxes` and `cutouts` in `sky.mjs`. Add new kinds of cards there. Set `localStorage['mw-scene']='force'` to run the scene on a software renderer.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
 try{
-const p=await (await browser.newContext({timezoneId:'UTC'})).newPage()
+const p=await (await browser.newContext({serviceWorkers:'block',timezoneId:'UTC'})).newPage()
 const errors=[]
 const uid='11111111-1111-4111-8111-111111111111'
 const me={id:uid,display_name:'Sample',username:'sample',is_adult:true}

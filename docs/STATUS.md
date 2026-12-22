@@ -29,6 +29,12 @@ _Updated 22 December 2026._
 - Stickers sent from older web versions show the right picture.
 - After a failed sign-in refresh the phone loads its saved session again, instead of asking the server without a sign-in until the next refresh.
 
+## Web: installable, with call alerts (22 Dec)
+
+- The website installs on Android, iPhone, iPad and computers, and stays signed in there.
+- Call alerts reach the installed app when it's closed, through Web Push. Not tested yet on real phones or with a real push service.
+- The migration `20261222202859_web_calls.sql` and `call-gateway` are deployed.
+
 ## Web: chats and sign-in (22 Dec)
 
 - Stay signed in is on by default. It was off, and phones and computers end such a sign-in whenever the browser closes. Only the server saying a sign-in is over signs a browser out.

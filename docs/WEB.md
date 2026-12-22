@@ -44,6 +44,14 @@ Android v0.37.0 supports only the [temporary mirror](https://meyouww.vercel.app/
 
 See [hosting and testing](WEB_BROWSER.md) for setup details.
 
+## Install it as an app
+
+- **Android:** open the website in Chrome and tap **Install Meyouww**, or use the browser's menu → **Install app**.
+- **iPhone and iPad:** in Safari, tap **Share → Add to Home Screen**. Open it from the home screen and sign in there once.
+- **Computer:** select **Install app** at the top of the sign-in page or in **Profile → App and calls**.
+
+The installed app stays signed in. Then tap **Turn on call alerts** so voice and video calls reach it when it's closed. The alert keeps repeating on Android and computers until the call ends. iPhones show it once and need iOS 16.4 or later. Tap it to open the call, then answer. Phone settings such as Do Not Disturb and battery saver still apply. Only the Android app can show a call full screen on a locked phone.
+
 ## The sky behind the app
 
 The moon has tonight’s real shape, and the garden and light follow the time of day. Bubbles, cards, stickers and drawings throw shadows through the light. It needs WebGL 2 and a graphics chip. The scene gets simpler by itself if the computer is slow, and other browsers show a flat sky. **Motion → Calm** holds it still and **Off** also removes the small animations. It also rests after two minutes without a touch.

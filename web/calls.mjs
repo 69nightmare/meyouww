@@ -2,6 +2,7 @@ import {me,api,rpc} from './api.mjs'
 import {tiers,choose,steady,weak,retryDelays,patience} from './callpolicy.mjs'
 import {$,icon,esc,note,page,title,handle,when,empty,stars,orbit,contactLine} from './ui.mjs'
 import {chime} from './planner.mjs'
+import {quiet,alertWords,alertState,alertButton,alertsOn,alertsOff,install} from './install.mjs'
 const panel=$('#call')
 const command=(op,room_id=null,arg={},peer=null)=>rpc('call_command',{op,room_id,peer,arg},AbortSignal.timeout(7500))
 const live=['incoming','ringing','calling','accepted']
@@ -14,6 +15,7 @@ const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
 function close(c){
  if(active!==c)return
  active=null
+ clearInterval(c.ring);quiet()
  clearInterval(c.timer)
  clearInterval(c.meter)
  c.links.forEach(l=>l.close());stop(c.local)
@@ -65,7 +67,7 @@ function mount(r,local,peer=known(r.peer)){
   if(a==='accept'){
    const stream=await media(c.video)
    if(active!==c){stop(stream);return}
-   c.local=stream
+   c.local=stream;clearInterval(c.ring);quiet()
    try{
     const result=await command('accept',c.id)
     if(result.state!=='accepted'||active!==c)throw Error('This call ended.')
@@ -251,6 +253,11 @@ async function measure(c){
   await tx.setParameters(p).catch(()=>{})
  }
 }
+/** Keeps ringing until it is answered or over. */
+function ring(c){
+ const once=()=>{chime();try{navigator.vibrate?.([400,200,400])}catch{}}
+ once();c.ring=setInterval(once,2600)
+}
 async function tick(){
  if(busy||starting)return
  busy=true
@@ -259,7 +266,7 @@ async function tick(){
   if(!c){
    if(document.hidden)return
    const r=await command('current')
-   if(!active&&!starting&&r.state==='incoming'){mount(r);chime();await command('ring',r.id)}
+   if(!active&&!starting&&r.state==='incoming'){mount(r);ring(active);await command('ring',r.id)}
    return
   }
   const r=await command('poll',c.id,{cursor:c.cursor})
@@ -293,18 +300,26 @@ export function listen(find){
   loop()
  }
  loop()
- addEventListener('pagehide',()=>{if(active)end(active).catch(()=>{})})
+ // Closing the page hangs up. A call that only rings here can still be answered on another device.
+ addEventListener('pagehide',()=>{if(active?.local)end(active).catch(()=>{})})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)hurry()})
+ navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='call')hurry()})
  addEventListener('online',()=>hurry())
 }
 const outcome=i=>i.seconds>0?spell(i.seconds):{missed:'Missed',declined:'Declined',busy:'Busy',cancelled:'Cancelled',failed:'Failed'}[i.state]||'Ended'
-export async function history({alive,friends,groups,contact}){
+export async function history(ctx){
+ const {alive,friends,groups,contact}=ctx
  const list=[...friends,...groups],r=await command('history')
  if(!alive())return
  const first=list[0]
- page.innerHTML=title('Voice & video','Calls ring while this tab is open.')+
+ page.innerHTML=title('Voice & video',alertWords[alertState()],alertButton())+
  '<div class="split"><section><h2>Start a call</h2>'+(list.map(contactLine).join('')||empty('Add a friend to make a call.'))+'</section>'+
  (first?'<section class="callpost cosmos">'+stars()+orbit(first)+'<h2>'+esc(first.display_name)+'</h2><div class="callbtns">'+round('call:'+first.id,'calls','Voice call')+round('video:'+first.id,'video','Video call')+'</div></section>':'')+
  '<section class="wide"><h2>History</h2>'+
  (r.items?.map(i=>'<div class="item">'+icon(i.video?'video':'calls')+'<span class="grow">'+(i.outgoing?'Outgoing':'Incoming')+(i.video?' video':' voice')+' call<small>'+when(i.created)+'</small></span><strong>'+esc(outcome(i))+'</strong></div>').join('')||empty('No recent calls.'))+'</section></div>'
- handle(page,contact)
+ handle(page,async(a,id)=>{
+  if(a==='install')return install()
+  if(a==='alerts-on'||a==='alerts-off'){await (a==='alerts-on'?alertsOn():alertsOff());if(alive())return history(ctx);return}
+  return contact(a,id)
+ })
 }

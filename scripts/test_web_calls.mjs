@@ -37,7 +37,7 @@ const browser=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome',
 const errors=[]
 async function join(me){
  const other=Object.keys(people).find(x=>x!==me),profile={id:me,display_name:people[me],username:people[me].toLowerCase(),is_adult:true}
- const c=await browser.newContext({permissions:['microphone','camera'],viewport:{width:1000,height:720}}),p=await c.newPage()
+ const c=await browser.newContext({serviceWorkers:'block',permissions:['microphone','camera'],viewport:{width:1000,height:720}}),p=await c.newPage()
  p.setDefaultTimeout(9000);p.on('pageerror',e=>errors.push(e.message))
  await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:''}))
  await p.route('https://*.supabase.co/**',async r=>{

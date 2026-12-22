@@ -17,7 +17,7 @@ jobs:
           node-version: "22"
       - run: |
           python3 scripts/test_web_window.py
-          for module in web/*.mjs; do node --check "$module"; done
+          for module in web/*.mjs web/sw.js; do node --check "$module"; done
           MEYOUWW_TEST_RELAY=1 node --test scripts/test_web.mjs
       - name: Test the sign-in page and workspace with local fixtures
         run: |
@@ -26,5 +26,6 @@ jobs:
           node scripts/test_web_ui.mjs & main=$!
           node scripts/test_web_screens.mjs
           node scripts/test_web_chat.mjs
+          node scripts/test_web_install.mjs
           sudo -E env "PATH=$PATH" NET=1 node scripts/test_web_calls.mjs
           wait $main
