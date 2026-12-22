@@ -22,6 +22,19 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## Next: fixes from the security check (22 Dec, not published)
+
+Deploy in this order: the migration `20261222160000_safety_gaps.sql`, then the `call-gateway` and `push-dispatch` functions, then the website and Android.
+
+- Blocking or unfriending cancels shared alarms, plans and waiting wallpapers. A blocked person can't add to the inbox or send files.
+- "Turn off everything" also stops ringer changes. With receipts off, senders never learn a wallpaper's outcome.
+- Browsers can be signed out from the web or Android, at once. A new browser is announced on the person's other devices.
+- Uploads must match the app's own file names and have limits: 40 profile photos, 200 wallpapers, 1,500 chat files and 2 GB per folder for each person. Unused pictures are removed after a day.
+- Cloudflare relay passes are cancelled when their owner leaves the call, except a group call's host, whose pass lasts until someone else leaves or the call ends.
+- The web syncs from Drive after Google sign-in without asking.
+
+Still open: web chat keys come from the server and messages aren't signed by their sender, so web chat relies on the server being honest. An admin can still add back someone who left a group.
+
 ## v0.38.1: calls on a weak signal, and web fixes (22 Dec)
 
 - Calls repair lost connection messages, lower quality before delay builds up, and connect sooner on Android and the web.

@@ -21,14 +21,17 @@ await p.route('http://127.0.0.1:4173/',async route=>{
  const source=await route.fetch()
  await route.fulfill({response:source,headers:{...source.headers(),'content-security-policy':policy.value}})
 })
-let backup=driveBackup(pal,pal),driveMode='empty',driveRequests=0
+let backup=driveBackup(pal,pal),driveMode='empty',driveRequests=0,blockPopup=false
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:`
+ window.blockPopup=${blockPopup};window.asked=0
  window.google={accounts:{
   id:{initialize(opts){this.options=opts},renderButton(el){el.textContent="Continue with Google";el.onclick=()=>this.options.callback({credential:"test-id-token"})}},
   oauth2:{initTokenClient(opts){
    if(opts.scope!=='https://www.googleapis.com/auth/drive.appdata'||opts.include_granted_scopes!==false)throw Error('Drive scope')
    return {requestAccessToken(){
     const grant=()=>opts.callback({scope:opts.scope,access_token:'fixture-drive-token'})
+    window.asked++
+    if(window.blockPopup){window.blockPopup=false;return opts.error_callback({type:'popup_failed_to_open'})}
     if(window.holdConsent)window.finishConsent=grant
     else grant()
    }}
@@ -208,6 +211,11 @@ const jar=await p.context().cookies();assert.ok(jar.some(c=>c.name==='mw_open'&&
 await second.close()
 console.log('One sign-in serves every tab')
 console.log('Sign-out and tab-only Google credential flow passed with fixtures')
+// Signing in with Google looks for the backup without a question. A new account simply has none.
+await p.waitForSelector('#toast:has-text("No Meyouww backup")')
+assert.equal(await p.locator('.restore-dialog').count(),0)
+driveRequests=0
+await click('.history-actions [data-act=restore]')
 await p.waitForSelector('.restore-dialog')
 await fit('Drive restore')
 assert.equal(driveRequests,0)
@@ -245,6 +253,21 @@ await p.waitForSelector('#mdrive-122')
 assert.equal(await p.locator('.bubble').count(),102)
 assert.equal(readsBefore,driveRequests)
 console.log('Drive with production CSP, cancelled consent, no backup, wrong owner, repeat restore and reload passed')
+// Signing in again: Google's window is blocked, so the next click brings the chats back by itself.
+await p.evaluate(async uid=>{const m=await import('/transfer.mjs');await m.removeRecent(uid);localStorage.removeItem('mw-sync:'+uid)},uid)
+blockPopup=true
+await click('#rail [data-act=settings]');await click('[data-act=logout]');await p.waitForSelector('#auth [type=email]')
+await click('#google:text-is("Continue with Google")');await p.waitForSelector('.morning')
+await p.waitForFunction(()=>window.asked===1)
+assert.equal(await p.evaluate(uid=>localStorage.getItem('mw-sync:'+uid),uid),null)
+blockPopup=false
+await click('#rail [data-act=calendar]')
+await p.waitForSelector('#toast:has-text("Synced 102 messages")')
+assert.deepEqual([await p.evaluate(()=>window.asked),await p.locator('.restore-dialog').count()],[2,0])
+await click('#rail [data-act=home]');assert.equal(await p.evaluate(()=>window.asked),2)
+await click('#rail [data-act=chat]');await p.waitForSelector('.roomlist small:text-is("From backup 122")')
+await click('[data-act="room:'+pal+'"]');await p.waitForSelector('#mdrive-122')
+console.log('Chats sync after sign-in without a question, also when the first popup is blocked')
 // Cancellation just before the transaction must preserve both the old chat and its preview.
 const rollback=await p.evaluate(async({uid,pal})=>{
  const {restoreRecent,recent,recentPreviews}=await import('/transfer.mjs')

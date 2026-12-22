@@ -24,6 +24,7 @@ export async function sweepExpiredMedia(db: SweepClient): Promise<boolean> {
   const outcomes = await Promise.allSettled([
     sweepBucket(db, "wallpapers", "claim_wallpaper_media_sweep"),
     sweepBucket(db, "chat-media", "claim_chat_media_sweep"),
+    sweepBucket(db, "avatars", "claim_avatar_sweep"),
   ]);
   return outcomes.every(result => result.status === "fulfilled" && result.value);
 }

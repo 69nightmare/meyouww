@@ -34,7 +34,10 @@ export function authorizeDrive(clientId,hint,signal){
     if(result?.error||!result?.access_token||!granted)reject(new RestoreError(denied))
     else resolve(result.access_token)
    },
-   error_callback:e=>reject(new RestoreError(e.type==='popup_failed_to_open'?'Allow the Google popup to restore chats.':denied))
+   error_callback:e=>{
+    const blocked=e.type==='popup_failed_to_open'
+    reject(Object.assign(new RestoreError(blocked?'Allow the Google popup to restore chats.':denied),{blocked}))
+   }
   })
   client.requestAccessToken({prompt:''})
  })

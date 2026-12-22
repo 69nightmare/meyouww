@@ -34,7 +34,7 @@ select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
 select is(public.create_wallpaper_command('bbbbbbbb-0000-0000-0000-000000000002', 'both',
   'aaaaaaaa-0000-0000-0000-000000000001/00000001-1111-2222-3333-444444444444.webp', 'image/webp',
   1080, 2400, 120000, repeat('ab', 32), true, null) ->> 'mode', 'auto', 'a girlfriend''s wallpaper goes on by itself');
-select is((select target from public.wallpaper_commands limit 1), 'both', 'on the screens Riya picked');
+select is(public.list_sent_wallpapers()->0->>'target', 'both', 'on the screens Riya picked');
 
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
 select is(public.update_contact_permissions('aaaaaaaa-0000-0000-0000-000000000001', '{"wallpaper_mode":"ask"}', null) ->> 'status',

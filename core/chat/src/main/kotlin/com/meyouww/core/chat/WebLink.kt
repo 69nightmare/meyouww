@@ -2,6 +2,7 @@ package com.meyouww.core.chat
 
 import android.os.SystemClock
 import com.meyouww.core.data.di.SupabaseProvider
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -9,11 +10,14 @@ import kotlinx.serialization.json.put
 import com.meyouww.core.data.BackendConfig
 import com.meyouww.core.data.auth.AuthRepository
 import com.meyouww.core.data.auth.SessionState
+import com.meyouww.core.data.common.Outcome
+import com.meyouww.core.data.prefs.AppPreferences
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +52,8 @@ sealed interface WebState {
     data object Failed : WebState
 }
 
+enum class BrowserSignOut { Done, WithinTheHour, Failed }
+
 /** A web2 approval signs in a separate device. The web1 companion still ends on disconnect. */
 @Singleton
 class WebLink @Inject constructor(
@@ -56,6 +62,7 @@ class WebLink @Inject constructor(
     private val chat: ChatRepository,
     private val auth: AuthRepository,
     private val keys: KeyManager,
+    private val prefs: AppPreferences,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val status = MutableStateFlow<WebState>(WebState.Idle)
@@ -99,6 +106,28 @@ class WebLink @Inject constructor(
         decision = null
         job?.cancel()
         status.value = WebState.Idle
+    }
+
+    /** Ends every browser's sign-in. This phone, the account's only one, stays signed in. */
+    suspend fun signOutBrowsers(): BrowserSignOut {
+        disconnect()
+        // The server drops their keys and refuses their open sessions straight away.
+        val atOnce = try {
+            supabase.call("web_chat", buildJsonObject {
+                put("op", "signout")
+                put("arg", buildJsonObject { put("installation", prefs.installationId()) })
+            }).jsonObject["ok"]?.jsonPrimitive?.booleanOrNull == true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        val refreshEnded = auth.signOutOthers() is Outcome.Success
+        return when {
+            atOnce -> BrowserSignOut.Done
+            refreshEnded -> BrowserSignOut.WithinTheHour
+            else -> BrowserSignOut.Failed
+        }
     }
 
     private suspend fun session(owner: String, pair: WebPairing, approval: CompletableDeferred<Boolean>) = coroutineScope {

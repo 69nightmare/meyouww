@@ -15,10 +15,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
+import com.meyouww.core.chat.BrowserSignOut
 import com.meyouww.core.chat.WebLink
 import com.meyouww.core.chat.WebState
 import com.meyouww.core.designsystem.component.ButtonKind
@@ -26,9 +28,27 @@ import com.meyouww.core.designsystem.component.CrayonButton
 import com.meyouww.core.designsystem.component.CrayonCard
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 @HiltViewModel
-class WebLinkViewModel @Inject constructor(val link: WebLink) : ViewModel()
+class WebLinkViewModel @Inject constructor(val link: WebLink) : ViewModel() {
+    /** Null until asked; then how it went. */
+    val signedOut = MutableStateFlow<BrowserSignOut?>(null)
+    val signingOut = MutableStateFlow(false)
+
+    fun signOutBrowsers() {
+        if (signingOut.value) return
+        signingOut.value = true
+        viewModelScope.launch {
+            try {
+                signedOut.value = link.signOutBrowsers()
+            } finally {
+                signingOut.value = false
+            }
+        }
+    }
+}
 
 @Composable
 internal fun WebLinkSettings(viewModel: WebLinkViewModel = hiltViewModel()) {
@@ -36,6 +56,9 @@ internal fun WebLinkSettings(viewModel: WebLinkViewModel = hiltViewModel()) {
     val state by link.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var failed by remember { mutableStateOf(false) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    val signedOut by viewModel.signedOut.collectAsStateWithLifecycle()
+    val signingOut by viewModel.signingOut.collectAsStateWithLifecycle()
     val busy = state is WebState.SigningIn || state is WebState.Active || state is WebState.Connecting || state is WebState.Confirm
     val hint = when {
         state is WebState.SigningIn -> R.string.web_sync
@@ -63,6 +86,35 @@ internal fun WebLinkSettings(viewModel: WebLinkViewModel = hiltViewModel()) {
                         .addOnFailureListener { failed = true }
                 }
             },
+        )
+        CrayonButton(
+            text = stringResource(R.string.web_sign_out_all),
+            kind = ButtonKind.Quiet,
+            modifier = Modifier.fillMaxWidth(),
+            loading = signingOut,
+            onClick = { confirmSignOut = true },
+        )
+        signedOut?.let { result ->
+            val text = when (result) {
+                BrowserSignOut.Done -> R.string.web_signed_out
+                BrowserSignOut.WithinTheHour -> R.string.web_signed_out_later
+                BrowserSignOut.Failed -> R.string.web_sign_out_failed
+            }
+            Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text(stringResource(R.string.web_sign_out_title)) },
+            text = { Text(stringResource(R.string.web_sign_out_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    viewModel.signOutBrowsers()
+                }) { Text(stringResource(R.string.web_sign_out_all)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
     (state as? WebState.Confirm)?.let { request ->

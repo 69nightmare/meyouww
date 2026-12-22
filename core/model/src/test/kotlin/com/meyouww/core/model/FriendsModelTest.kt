@@ -60,6 +60,7 @@ class FriendsModelTest {
         assertThat(item.dataString("label")).isEqualTo("Love")
         assertThat(item.dataString("missing")).isNull()
         assertThat(item.createdInstant).isEqualTo(Instant.parse("2026-11-07T09:00:00.123456Z"))
+        assertThat(ActivityKind.fromWire("security_new_browser")).isEqualTo(ActivityKind.SecurityNewBrowser)
         assertThat(ActivityKind.fromWire("from_the_future")).isEqualTo(ActivityKind.Unknown)
         assertThat(ActivityKind.fromWire("")).isEqualTo(ActivityKind.Unknown)
     }

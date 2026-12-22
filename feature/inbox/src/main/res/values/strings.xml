@@ -108,4 +108,6 @@
     <string name="history_today_at">Today %1$s</string>
     <string name="girlfriend_added_detail">%1$s added a girlfriend</string>
     <string name="wall_update_failed">The wallpaper could not be updated. Check your connection and try again.</string>
+    <string name="inbox_new_browser">A new browser signed in to your account</string>
+    <string name="inbox_new_browser_detail">Wasn\u2019t you? Sign out all browsers in Settings, under Linked devices.</string>
 </resources>

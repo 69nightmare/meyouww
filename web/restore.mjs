@@ -1,12 +1,81 @@
 import {me,rpc,clientId,signedInAs,driveHint} from './api.mjs'
-import {$,btn,ib,esc,icon,handle,when} from './ui.mjs'
+import {$,btn,ib,esc,icon,handle,when,note} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
 import {authorizeDrive,downloadManifest,openManifest,projectHistory,fetchPhotos,listDrive,uploadDrive,deleteDrive,isManifest,manifestName,RestoreError} from './drive.mjs'
 import {restoreRecent} from './transfer.mjs'
 import {mergeBackup,sealBackup,sealBytes} from './backup.mjs'
 import {openBox} from './boxes.mjs'
 
+/** Asks Google for the private folder, then keeps the newest backup on this browser. Nothing if it was called off. */
+async function pull({owner,signal,valid,status}){
+ status('Choose the Google account you use for Android backups.')
+ let token=await authorizeDrive(clientId,driveHint(),signal)
+ if(!valid())return
+ status('Looking for your latest backup…')
+ const blob=await downloadManifest(token,signal)
+ status('Checking the backup on this browser…')
+ const [credentials,friends,groups,blocked]=await Promise.all([
+  rpc('backup_key'),rpc('list_friends'),rpc('list_my_groups'),rpc('list_blocked')])
+ if(!valid())return
+ if(credentials?.status==='rate_limited')throw new RestoreError('Too many restore attempts. Please try again in an hour.')
+ const manifest=await openManifest(blob,credentials?.key,owner)
+ const allow=new Set([owner,...friends.map(f=>f.id),...groups.map(g=>g.group_id)])
+ const excluded=new Set(blocked.map(p=>(p.user||p).id))
+ const history=projectHistory(manifest,owner,allow,excluded)
+ if(!valid())return
+ status('Bringing back photos…')
+ await fetchPhotos(token,credentials.key,history,signal,(n,all)=>{if(valid())status('Bringing back photos '+n+' of '+all+'…')})
+ token=null
+ if(!valid())return
+ status('Saving chats from '+when(manifest.createdAt)+'…')
+ const report=await restoreRecent(owner,history,manifest.createdAt,signal,valid)
+ if(!valid())return
+ if(report.count)try{localStorage.setItem('mw-sync:'+owner,String(Date.now()))}catch{}
+ return report
+}
+
+let auto
+/**
+ * After signing in, chats come back without a question. Browsers only let Google open its window
+ * from a click, so it starts now if the sign-in click still counts, or else on the next click.
+ * `free` says whether a click may be used: never one that starts a call or leaves the page.
+ */
+export async function syncFromDrive({free,done}){
+ if(auto)return
+ const owner=me.id,controller=auto=new AbortController(),signal=controller.signal
+ const valid=()=>!signal.aborted&&signedInAs(owner)
+ let blocked=0
+ const finish=()=>{if(auto===controller)auto=null}
+ const wait=()=>addEventListener('click',click,{capture:true,signal})
+ function click(e){
+  if(!valid()||e.button||!free(e.target.closest?.('[data-act]')?.dataset.act||''))return
+  removeEventListener('click',click,true)
+  run()
+ }
+ async function run(){
+  const timeout=setTimeout(()=>controller.abort(),180000)
+  try{
+   note('Syncing your chats from Google Drive…')
+   const report=await pull({owner,signal,valid,status(){}})
+   if(report)await done(report)
+   finish()
+  }catch(error){
+   if(!valid())return finish()
+   if(error.blocked&&!blocked++)return wait()
+   finish()
+   note((error instanceof RestoreError?error.message:'Couldn’t sync your chats.')+' You can also use Chats, then Restore.')
+  }finally{clearTimeout(timeout)}
+ }
+ try{await loadGoogle()}catch{return finish()}
+ if(!valid())return finish()
+ if(navigator.userActivation?.isActive)run()
+ else wait()
+}
+/** The person is restoring by hand, so the automatic one steps aside. */
+export function stopAutoSync(){auto?.abort();auto=null}
+
 export function restoreDialog({phone,done}){
+ stopAutoSync()
  const owner=me.id,controller=new AbortController(),signal=controller.signal
  const dialog=document.createElement('dialog')
  dialog.className='restore-dialog'
@@ -53,33 +122,12 @@ export function restoreDialog({phone,done}){
   scan.disabled=true
   const timeout=setTimeout(stop,180000)
   try{
-   status('Choose the Google account you use for Android backups.')
-   let token=await authorizeDrive(clientId,driveHint(),signal)
-   if(!valid())return
-   status('Looking for your latest backup…')
-   const blob=await downloadManifest(token,signal)
-   status('Checking the backup on this browser…')
-   const [credentials,friends,groups,blocked]=await Promise.all([
-    rpc('backup_key'),rpc('list_friends'),rpc('list_my_groups'),rpc('list_blocked')])
-   if(!valid())return
-   if(credentials?.status==='rate_limited')throw new RestoreError('Too many restore attempts. Please try again in an hour.')
-   const manifest=await openManifest(blob,credentials?.key,owner)
-   const allow=new Set([owner,...friends.map(f=>f.id),...groups.map(g=>g.group_id)])
-   const excluded=new Set(blocked.map(p=>(p.user||p).id))
-   const history=projectHistory(manifest,owner,allow,excluded)
-   if(!valid())return
-   status('Bringing back photos…')
-   await fetchPhotos(token,credentials.key,history,signal,(n,all)=>{if(valid())status('Bringing back photos '+n+' of '+all+'…')})
-   token=null
-   if(!valid())return
-   status('Saving chats from '+when(manifest.createdAt)+'…')
-   const report=await restoreRecent(owner,history,manifest.createdAt,signal,valid)
-   if(!valid())return
+   const report=await pull({owner,signal,valid,status})
+   if(!report)return
    if(!report.count){
     status('You already have this history or a more recent copy. No chats were changed.')
     return
    }
-   try{localStorage.setItem('mw-sync:'+owner,String(Date.now()))}catch{}
    exit()
    await done(report)
   }catch(error){

@@ -500,6 +500,7 @@ private fun headline(item: ActivityItem, name: String): String {
         ActivityKind.AlarmAdded -> stringResource(R.string.inbox_alarm_added, name)
         ActivityKind.AlarmAccepted -> stringResource(R.string.inbox_alarm_accepted, name)
         ActivityKind.AlarmDeclined -> stringResource(R.string.inbox_alarm_declined, name)
+        ActivityKind.SecurityNewBrowser -> stringResource(R.string.inbox_new_browser)
         ActivityKind.Unknown -> stringResource(R.string.inbox_unknown, name)
     }
 }
@@ -508,6 +509,7 @@ private fun headline(item: ActivityItem, name: String): String {
 private fun detail(item: ActivityItem): String? = when {
     item.kindValue == ActivityKind.RelationshipInvite && RelationshipLevel.fromWire(item.dataString("level")) == RelationshipLevel.Partner ->
         stringResource(R.string.inbox_partner_invite_label, item.dataString("label") ?: stringResource(R.string.inbox_partner_default))
+    item.kindValue == ActivityKind.SecurityNewBrowser -> stringResource(R.string.inbox_new_browser_detail)
     item.kindValue in EVENT_KINDS ->
         listOfNotNull(
             listOfNotNull(item.dataString("emoji"), item.dataString("title")).joinToString(" ").ifEmpty { null },

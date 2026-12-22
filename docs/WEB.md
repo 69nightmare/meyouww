@@ -4,9 +4,13 @@ Open [Meyouww](https://meyouww.vercel.app/) on a trusted computer. Sign in or cr
 
 ## Restore chats after Google sign-in
 
-On a new browser, choose **Restore from Google Drive** when prompted. You can also open **Chats → Restore** later. Choose the same Google account that holds your Android backup and approve access to Meyouww’s private app folder. The browser opens the newest available backup locally and saves the latest 100 visible messages per current chat plus older pinned and starred messages. Newer web messages still appear. You can close the phone and reopen these chats without granting Drive access again on this browser.
+After every Google sign-in, Meyouww syncs from your Drive backup by itself. Browsers only let Google open its window from a click, so if it can’t open straight away it opens on your next click. Google asks for access the first time. After an email sign-in, or at any time, use **Chats → Restore**. Choose the same Google account that holds your Android backup and approve access to Meyouww’s private app folder. The browser opens the newest available backup locally and saves the latest 100 visible messages per current chat plus older pinned and starred messages. Newer web messages still appear. You can close the phone and reopen these chats without granting Drive access again on this browser.
 
 The backup only covers the time through its last successful save. To refresh it, back up again in Android settings and restore again on the web. For a missing backup or a history file over 64 MiB, use **Chats → Sync chats** with your phone. Your latest photos and voice notes come back too. Videos and documents stay on Android. **Profile → Clear copied history** clears local imports only.
+
+## Lost computer or a browser you don’t know
+
+Your other devices show a message when a new browser signs in. To sign one out, open **Profile → Your browsers** on the web. To sign out all of them, open **Settings → Linked devices → Sign out all browsers** on Android (after v0.38.1). It loses access at once.
 
 ## Back up from the web
 

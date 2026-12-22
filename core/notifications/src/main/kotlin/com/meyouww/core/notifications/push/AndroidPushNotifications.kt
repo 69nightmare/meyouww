@@ -272,6 +272,7 @@ class AndroidPushNotifications @Inject constructor(
         ActivityKind.AlarmAdded -> s(R.string.activity_alarm_added_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.AlarmAccepted -> s(R.string.activity_alarm_accepted_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.AlarmDeclined -> s(R.string.activity_alarm_declined_generic) to s(R.string.activity_tap_to_see)
+        ActivityKind.SecurityNewBrowser -> s(R.string.activity_new_browser_title) to s(R.string.activity_new_browser_text)
         ActivityKind.Unknown -> s(R.string.activity_unknown_title) to s(R.string.activity_tap_to_see)
     }
 
@@ -307,7 +308,7 @@ class AndroidPushNotifications @Inject constructor(
             ActivityKind.AlarmAdded -> s(R.string.activity_alarm_added_title, name) to alarmText(item)
             ActivityKind.AlarmAccepted -> s(R.string.activity_alarm_accepted_title, name) to alarmText(item)
             ActivityKind.AlarmDeclined -> s(R.string.activity_alarm_declined_title, name) to alarmText(item)
-            ActivityKind.Unknown -> genericActivityText(kind)
+            ActivityKind.SecurityNewBrowser, ActivityKind.Unknown -> genericActivityText(kind)
         }
     }
 
@@ -423,6 +424,7 @@ class AndroidPushNotifications @Inject constructor(
             // The alarms channel (alarm sound) is only for an alarm that is ringing.
             ActivityKind.AlarmRequest, ActivityKind.AlarmAdded -> MeyouwwChannels.REMINDERS
             ActivityKind.EventInvite, ActivityKind.EventAdded, ActivityKind.EventCancelled -> MeyouwwChannels.REMINDERS
+            ActivityKind.SecurityNewBrowser -> MeyouwwChannels.SECURITY
             else -> MeyouwwChannels.FRIENDS
         }
 

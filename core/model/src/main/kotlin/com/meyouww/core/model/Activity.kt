@@ -29,6 +29,7 @@ enum class ActivityKind(val wire: String) {
     AlarmAdded("alarm_added"),
     AlarmAccepted("alarm_accepted"),
     AlarmDeclined("alarm_declined"),
+    SecurityNewBrowser("security_new_browser"),
     Unknown("");
 
     companion object {

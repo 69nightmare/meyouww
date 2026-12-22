@@ -249,7 +249,13 @@
     <string name="backup_remove_failed">Deletion could not finish. Check your connection and try again to remove any remaining copies.</string>
     <string name="web_title">Linked devices</string>
     <string name="web_scan">Link a device</string>
-    <string name="web_hint">Open meyouww.vercel.app on your computer and scan the sign-in code. Sign out other sessions in your account to revoke access.</string>
+    <string name="web_hint">Open meyouww.vercel.app on your computer and scan the sign-in code.</string>
+    <string name="web_sign_out_all">Sign out all browsers</string>
+    <string name="web_sign_out_title">Sign out all browsers?</string>
+    <string name="web_sign_out_body">Every computer signed in to your account loses access to it. This phone stays signed in.</string>
+    <string name="web_signed_out">Every browser is signed out.</string>
+    <string name="web_signed_out_later">Browsers are signed out. An open one can take up to an hour to lose access.</string>
+    <string name="web_sign_out_failed">Could not sign out your browsers. Check your connection and try again.</string>
     <string name="web_wait">Waiting for your browser…</string>
     <string name="web_full_confirm">Only approve if you see %1$s on your own computer at meyouww.vercel.app. This signs the browser into your full account, including private logs, calls and chats. It can stay signed in after your phone goes offline and keep an encrypted copy of your latest 100 messages plus pins per chat.</string>
     <string name="web_sync">Signing in and copying recent messages…</string>

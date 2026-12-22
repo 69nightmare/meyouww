@@ -1,7 +1,7 @@
 import {me,api,rpc,run,check,profile,logout,kept,remember,usesGoogle} from './api.mjs'
 import {$,esc,btn,ib,icon,form,guard,handle,toggle,note,avatar,face,reach,contactLine,person,choices,opt,empty,modal,sheet,page,title,when,whity,palettes,palette,setPalette,still,setStill} from './ui.mjs'
 import {identity} from './boxes.mjs'
-import {restoreDialog,backupDialog,backupNote} from './restore.mjs'
+import {restoreDialog,syncFromDrive,stopAutoSync,backupDialog,backupNote} from './restore.mjs'
 import {watchPhotos,framePhoto,removePhoto} from './photos.mjs'
 import {heartbeat,markOnline} from './presence.mjs'
 import {removeRecent,recentPreviews} from './transfer.mjs'
@@ -101,6 +101,7 @@ async function afterSync(report,preferred){
  setTimeout(()=>banner.remove(),partial?9000:4800)
 }
 async function syncChats(preferred){
+ stopAutoSync()
  const {scan}=await import('./signin.mjs')
  const d=document.createElement('dialog')
  d.className='sync-dialog'
@@ -122,12 +123,22 @@ function restoreChats(preferred){
   return afterSync(report,preferred)
  }})
 }
-function offerRestore(){
- const offered='mw-drive-offered:'+me.id
- if(view!=='home'||$('dialog[open]')||!$('.morning',page))return
- if(localStorage.getItem('mw-sync:'+me.id)||localStorage.getItem(offered))return
- restoreChats()
- localStorage.setItem(offered,'1')
+// Clicks that start something of their own never open Google's window as well.
+const busyClick=/^(restore|sync|logout|apk|accept|decline|video|voice|call|join|mic|photo|backup)/
+function autoSync(){
+ const done='mw-drive-offered:'+me.id
+ try{localStorage.setItem(done,'1')}catch{}
+ return syncFromDrive({free:act=>!busyClick.test(act)&&!$('dialog[open]')&&($('#call')?.hidden??true),done:async({count,chats})=>{
+  if(!count)return note('Your chats are up to date.')
+  note('Synced '+count+' message'+(count===1?'':'s')+' in '+chats+' chat'+(chats===1?'':'s')+'.')
+  historyChanged()
+ }})
+}
+/** Shows newly copied history without losing what is being written. */
+function historyChanged(){
+ if(view!=='chat')return
+ if($('textarea',page)?.value||$('.drawing',page)||sheet.open)return note('Your chats are synced. Reopen this chat to see them.')
+ return go('chat',$('.roomlist .chosen',page)?.dataset.act.split(':')[1])
 }
 export function start(report,googleLogin=false){
  rail.innerHTML='<a href="/" class="brand"><img src="assets/app_icon.webp" alt="">meyouww</a>'+
@@ -142,16 +153,15 @@ export function start(report,googleLogin=false){
   await rpc('web_chat',{op:'enroll',arg:{device:k.device,pub:k.pub}});key=k;pollInbox();setInterval(pollInbox,15000)
  }).catch(e=>{enrollmentError=e;note('Couldn’t connect chats. Open Chats to retry.')})
  if(report)afterSync(report)
- else go('home').then(()=>{if(googleLogin||usesGoogle())guard(offerRestore)})
+ else go('home').then(()=>{
+  // Every Google sign-in, and once on a browser that was already signed in but has no copy yet.
+  if(googleLogin||usesGoogle()&&!localStorage.getItem('mw-sync:'+me.id)&&!localStorage.getItem('mw-drive-offered:'+me.id))guard(autoSync)
+ })
  watchPhotos();heartbeat();mini();listen(known);remind=reminders()
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollInbox()})
  addEventListener('storage',e=>{
   if(e.key!=='mw-sync:'+me.id||view!=='chat')return
-  if($('textarea',page)?.value||$('.drawing',page)||sheet.open){
-   note('History changed in another tab. Reopen this chat when ready.')
-   return
-  }
-  go('chat',$('.roomlist .chosen',page)?.dataset.act.split(':')[1])
+  historyChanged()
  })
 }
 async function circle(){
@@ -231,9 +241,10 @@ async function go(tab,id,share){
 const stories={friend_request:'sent you a friend request',friend_accepted:'accepted your friend request',relationship_invite:'invited you to be closer',relationship_accepted:'accepted your invitation',
  girlfriend_added:'has a new girlfriend',event_invite:'invited you to a plan',event_added:'added you to a plan',event_accepted:'is coming to your plan',event_declined:'can’t make your plan',event_cancelled:'cancelled a plan',
  alarm_request:'wants to set an alarm for you',alarm_added:'set an alarm for you',alarm_accepted:'accepted your alarm',alarm_declined:'declined your alarm',
- wallpaper_request:'sent you a wallpaper',wallpaper_received:'received your wallpaper',wallpaper_applied:'is using your wallpaper',wallpaper_declined:'passed on your wallpaper'}
+ wallpaper_request:'sent you a wallpaper',wallpaper_received:'received your wallpaper',wallpaper_applied:'is using your wallpaper',wallpaper_declined:'passed on your wallpaper',
+ security_new_browser:'saw a new browser sign in to your account. Wasn’t you? Sign it out in Profile.'}
 function story(kind){
- const [tab,glyph]=/alarm/.test(kind)?['alarms','alarms']:/event/.test(kind)?['calendar','calendar']:/call/.test(kind)?['calls','calls']:/wallpaper/.test(kind)?['people','photo']:/relationship|girlfriend/.test(kind)?['people','hearts']:['people','people']
+ const [tab,glyph]=/^security/.test(kind)?['settings','lock']:/alarm/.test(kind)?['alarms','alarms']:/event/.test(kind)?['calendar','calendar']:/call/.test(kind)?['calls','calls']:/wallpaper/.test(kind)?['people','photo']:/relationship|girlfriend/.test(kind)?['people','hearts']:['people','people']
  return [tab,glyph,stories[kind]||'· '+kind.replaceAll('_',' ')]
 }
 async function people({alive,refresh}){
@@ -334,8 +345,8 @@ async function settings({alive,refresh}){
  '<section class="stack"><h2>Your Google Drive backup</h2><p>One encrypted backup in your own Drive, shared by your phone and the web. Restoring brings the latest 100 messages per chat and older pins to this browser.</p><small>'+esc(backupNote())+'</small>'+btn('backup',icon('send')+' Back up now','primary')+btn('restore',icon('download')+' Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
  '<section class="stack"><h2>Account</h2>'+toggle('stay','Stay signed in',kept())+
  '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,(me.gender||'')===v)).join('')+'</select></label><button>Save</button></form></section>'+
- '<section class="stack wide"><h2>Chat keys</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>Unlinking stops new messages until that browser signs in again. It does not sign the browser out.</p><div>'+
- devices.map(x=>'<div class="item">'+icon('lock')+'<div class="grow">'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'<small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,'Unlink','pill'))+'</div>').join('')+'</div></section></div>'
+ '<section class="stack wide"><h2>Your browsers</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>Don’t recognise one, or lost a computer? Sign it out here. It loses access at once.</p><div>'+
+ devices.map(x=>'<div class="item">'+icon('lock')+'<div class="grow">'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'<small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,'Sign out','pill'))+'</div>').join('')+'</div></section></div>'
  $('input[name=stay]',page).onchange=e=>remember(e.target.checked)
  form(page,async d=>{await run('set_gender',{p_gender:d.get('gender')||null});me.gender=d.get('gender');note('Saved')})
  handle(page,async(a,id)=>{if(a==='logout')return logout();if(a==='apk')return $('#mini').click()
@@ -356,5 +367,8 @@ async function settings({alive,refresh}){
    if(confirm('Clear restored chats from this browser? Your phone and Drive backup won’t change.')){await removeRecent(me.id);localStorage.removeItem('mw-sync:'+me.id);note('Copied history cleared')}
    return
   }
-  if(a==='unlink'&&confirm('Stop sending new chats to this browser?')){await rpc('web_chat',{op:'unlink',arg:{device:id}});refresh()}})
+  if(a==='unlink'&&confirm('Sign out that browser?')){
+   const r=await rpc('web_chat',{op:'unlink',arg:{device:id}})
+   note(r.ended?'Signed out':'It gets no new messages, but may still be signed in. To be sure, sign out and back in on your phone.');refresh()
+  }})
 }

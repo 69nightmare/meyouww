@@ -55,6 +55,8 @@ export function json(body: unknown, status = 200): Response {
 
 /** Reads a JSON body of at most `maxBytes`. */
 export async function readJson(req: Request, maxBytes = 16_384): Promise<Record<string, unknown> | null> {
+  // Refuse before reading when the sender says it is too big.
+  if (Number(req.headers.get("content-length") ?? 0) > maxBytes) return null;
   const text = await req.text();
   if (text.length > maxBytes) return null;
   try {

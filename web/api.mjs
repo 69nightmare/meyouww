@@ -69,7 +69,11 @@ function refresh(){
 export async function api(path,body,method,signal){
   if(!session)throw Error('Sign in to continue.')
   if(session.expires_at*1000<Date.now()+60000)await refresh()
-  return request(path,body,session.access_token,method,signal)
+  try{return await request(path,body,session.access_token,method,signal)}catch(e){
+    // Signed out from the phone or another browser: leave here as well.
+    if(e.message==='session ended'){forget();session=null;document.body.replaceChildren();location.replace('/')}
+    throw e
+  }
 }
 // Private pictures. Kept apart from request(), which always reads JSON.
 export async function binary(path){

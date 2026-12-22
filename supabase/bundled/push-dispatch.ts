@@ -59,6 +59,8 @@ function json(body: unknown, status = 200): Response {
 
 /** Reads a JSON body of at most `maxBytes`. */
 async function readJson(req: Request, maxBytes = 16_384): Promise<Record<string, unknown> | null> {
+  // Refuse before reading when the sender says it is too big.
+  if (Number(req.headers.get("content-length") ?? 0) > maxBytes) return null;
   const text = await req.text();
   if (text.length > maxBytes) return null;
   try {
@@ -395,6 +397,7 @@ async function sweepExpiredMedia(db: SweepClient): Promise<boolean> {
   const outcomes = await Promise.allSettled([
     sweepBucket(db, "wallpapers", "claim_wallpaper_media_sweep"),
     sweepBucket(db, "chat-media", "claim_chat_media_sweep"),
+    sweepBucket(db, "avatars", "claim_avatar_sweep"),
   ]);
   return outcomes.every(result => result.status === "fulfilled" && result.value);
 }

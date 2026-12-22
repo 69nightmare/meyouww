@@ -909,7 +909,8 @@ class ChatRepository @Inject constructor(
 
     private suspend fun deliverOne(row: OutboxRow, installation: String): Step {
         // A file goes up (encrypted) before the message that carries its key.
-        ChatPayload.decode(row.payload)?.file?.let { uploadIfNeeded(row.messageId, it) }
+        val file = ChatPayload.decode(row.payload)?.file
+        if (file != null && !uploadIfNeeded(row.messageId, file)) return Step.Rejected
         if (messages.conversation(row.conversationId)?.isGroup == true) return deliverGroup(row, installation)
         val plaintext = Padding.pad(row.payload.toByteArray(Charsets.UTF_8))
         repeat(2) { attempt ->
@@ -1039,10 +1040,13 @@ class ChatRepository @Inject constructor(
     /** Members without chat keys, and when to look again (so each message doesn't ask). */
     private val keylessUntil = ConcurrentHashMap<String, Long>()
 
-    /** Uploads a file's ciphertext once; throws (so the send is retried) if that fails. */
-    private suspend fun uploadIfNeeded(messageId: String, meta: Attachment) {
+    /**
+     * Uploads a file's ciphertext once; throws (so the send is retried) if that fails. False if
+     * the server refuses it for good: not friends any more, or too many files are waiting.
+     */
+    private suspend fun uploadIfNeeded(messageId: String, meta: Attachment): Boolean {
         val blob = media.outbox(messageId)
-        if (!blob.exists()) return
+        if (!blob.exists()) return true
         try {
             supabase.client().storage.from(MEDIA_BUCKET).upload(meta.path, blob.readBytes()) {
                 upsert = false
@@ -1051,9 +1055,11 @@ class ChatRepository @Inject constructor(
         } catch (e: Exception) {
             // Already there from an earlier attempt whose reply got lost: that is fine.
             val text = e.message.orEmpty()
+            if (text.contains("row-level security", ignoreCase = true)) return false
             if (!text.contains("Duplicate", ignoreCase = true) && !text.contains("already exists", ignoreCase = true)) throw e
         }
         blob.delete()
+        return true
     }
 
     /** Only texts, stickers and files are worth a notification on the other phone. */

@@ -157,4 +157,6 @@
     <string name="chat_added_ink">Drew on the chat</string>
     <string name="girlfriend_added_generic">A relationship update</string>
     <string name="girlfriend_added_detail">%1$s added a girlfriend</string>
+    <string name="activity_new_browser_title">New browser signed in</string>
+    <string name="activity_new_browser_text">Wasn\u2019t you? Open Settings, then Linked devices, and sign out all browsers.</string>
 </resources>

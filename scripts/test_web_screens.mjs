@@ -14,7 +14,7 @@ const p=await context.newPage();p.setDefaultTimeout(8000)
 const errors=[],calls=[],uploads=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('dialog',d=>d.accept())
-let call={state:'unavailable',items:[]},avatar=null,sent=[]
+let call={state:'unavailable',items:[]},avatar=null,sent=[],over=false,linked=[{device:id(9),seen:new Date(),can_end:true}]
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:'window.google={accounts:{id:{initialize(){},renderButton(){}}}}'}))
 await p.route('https://*.supabase.co/**',async r=>{
  const req=r.request(),path=new URL(req.url()).pathname,name=path.split('/').pop(),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
@@ -26,12 +26,13 @@ await p.route('https://*.supabase.co/**',async r=>{
   return r.fulfill({headers,json:{}})
  }
  const a=req.postDataJSON()||{};calls.push([name,a])
+ if(over)return r.fulfill({status:403,headers,json:{code:'28000',message:'session ended'}})
  let json=[]
  if(name==='profiles')json=[{...me,avatar_path:avatar}]
  if(name==='list_friends')json=[mira]
  if(name==='web_timezone')json='UTC'
  if(name==='web_inbox'||name==='wallpaper_feedback')json={}
- if(name==='web_chat')json=a.op==='enroll'?{ok:true}:a.op==='read'?{rows:[],stamp:'none'}:[]
+ if(name==='web_chat')json=a.op==='enroll'?{ok:true}:a.op==='read'?{rows:[],stamp:'none'}:a.op==='devices'?linked:a.op==='unlink'?(linked=[],{ok:true,ended:true}):[]
  if(name==='unread_activity_count')json=0
  if(name==='list_friend_requests')json={incoming:[],outgoing:[]}
  if(name==='set_avatar'){avatar=a.p_path;json={status:'ok'}}
@@ -121,5 +122,12 @@ await p.waitForSelector('.thread h2:text-is("Mira")')
 await click('.composer [data-act=stickers]')
 const cell=await p.locator('#sheet .pack button').first().boundingBox();assert.ok(Math.abs(cell.width-cell.height)<6,'sticker cells are squashed')
 await shot('picker')
+// Another browser is signed out from here, and this one leaves when it is signed out elsewhere
+await p.keyboard.press('Escape');await click('#rail [data-act=settings]')
+await click('[data-act^=unlink]');await p.waitForSelector('[data-act^=unlink]',{state:'detached'})
+assert.deepEqual(last('web_chat').op==='unlink'||calls.some(c=>c[1].op==='unlink'&&c[1].arg.device===id(9)),true)
+over=true;await click('#rail [data-act=inbox]');await p.waitForSelector('.hello')
+assert.equal(await p.evaluate(()=>localStorage.getItem('mw-web-1')),null)
+console.log('Signing browsers out passed')
 assert.deepEqual(errors,[])
 }finally{await browser.close()}

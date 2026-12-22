@@ -63,7 +63,7 @@
     <string name="pause_switch_off">Your per-friend settings apply.</string>
     <string name="pause_revoke_all">Turn off everything for everyone</string>
     <string name="pause_revoke_all_title">Turn off everything?</string>
-    <string name="pause_revoke_all_body">Every friend goes to “Never allow” for wallpapers, alarm requests stop, and screen specs stop being shared. You can turn things back on per friend.</string>
+    <string name="pause_revoke_all_body">Every friend goes to “Never allow” for wallpapers, alarm requests stop, nobody can change your ringer, and screen specs stop being shared. You can turn things back on per friend.</string>
     <string name="pause_revoke_all_confirm">Turn everything off</string>
     <string name="blocked_people">Blocked people</string>
 
