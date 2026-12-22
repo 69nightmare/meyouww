@@ -213,11 +213,20 @@ class ChatViewModel @Inject constructor(
         wallpapers.refreshFeedback()
         val sent = (wallpapers.sent() as? Outcome.Success)?.value.orEmpty()
             .filter { it.recipient.id == peerId }
-            .map { TimelineItem.Wallpaper(it.id, fromMe = true, status = it.status, at = millis(it.createdAt), target = WallpaperTarget.fromWire(it.target)) }
+            .map {
+                TimelineItem.Wallpaper(
+                    it.id,
+                    fromMe = true,
+                    status = it.status,
+                    at = millis(it.createdAt),
+                    file = gallery.historyCopy(it.id),
+                    target = WallpaperTarget.fromWire(it.target),
+                )
+            }
         val received = (wallpapers.received() as? Outcome.Success)?.value.orEmpty()
             .filter { it.sender.id == peerId }
             .map {
-                // From before the chat kept its own copy: show the Undo copy if this phone still has it.
+                // No record on this phone: show the copy from Drive or the Undo copy if there is one.
                 TimelineItem.Wallpaper(
                     it.id,
                     fromMe = false,

@@ -22,7 +22,7 @@ Choose **Profile → Back up now** and pick the Google account you use for Andro
 |---|---|
 | Drawings and stickers on chat | Hang from the same message, at phone size, in both, with the same Whity. To remove one, open the message’s menu or **+ → Drawings here**. Everyone needs Android v0.38.0 or later. |
 | Living Sky | The same colours, hours, buttons and cards. Choose a sky or its motion in **Profile → Look**. |
-| Wallpapers | Send a sketch or photo from **Create**. The Android app applies it on your friend’s phone, following their permissions. The chat shows the picture if this browser sent it, the server still has it or your Drive backup includes it. Backups include wallpapers from the Android version after v0.38.1. |
+| Wallpapers | Send a sketch or photo from **Create**. The Android app applies it on your friend’s phone, following their permissions. The chat shows the picture if this browser sent it, the server still has it or your Drive backup includes it. Backups include wallpapers from Android v0.39.0. |
 | Profile photo, name, friends and permissions | One account. Change them in either place. |
 | Cycle, calendar and alarms | One database and the same cycle calculation. |
 | Online and typing | Shared both ways. |

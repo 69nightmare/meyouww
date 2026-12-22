@@ -22,16 +22,21 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.39.0: wallpapers in the backup, and safer browsers (22 Dec)
+
+- The Drive backup includes the wallpapers in chats, so the web can show older ones and a new phone gets them back. A phone never deletes a wallpaper from Drive just because it has no copy itself. Drive keeps the newest 200. Ones removed from the chat leave the backup.
+- Settings can sign out all browsers, and a new browser is announced.
+- Stickers sent from older web versions show the right picture.
+
 ## Web: Living Sky and wallpaper pictures (22 Dec)
 
 - The web has the app's Living Sky on every screen. It replaces the four palettes.
 - Behind it are a textured moon in its real phase and a garden, with light that the page's own cards, bubbles and stickers block. Weaker computers get a simpler or flat version. Real graphics chips have not been tested.
 - Web chats show the wallpaper's picture instead of only its status.
-- Android's next version adds wallpapers in chats to the Drive backup, so the web can show older ones.
 
-## Fixes from the security check (22 Dec; website published, database and Android not yet)
+## Fixes from the security check (22 Dec)
 
-Deploy in this order: the migration `20261222160000_safety_gaps.sql`, then the `call-gateway` and `push-dispatch` functions, then the website and Android.
+The migration `20261222171741_safety_gaps.sql` and the `call-gateway` and `push-dispatch` functions are deployed, and the website is published. Android has them from v0.39.0.
 
 - Blocking or unfriending cancels shared alarms, plans and waiting wallpapers. A blocked person can't add to the inbox or send files.
 - "Turn off everything" also stops ringer changes. With receipts off, senders never learn a wallpaper's outcome.
@@ -39,7 +44,7 @@ Deploy in this order: the migration `20261222160000_safety_gaps.sql`, then the `
 - Uploads must match the app's own file names and have limits: 40 profile photos, 200 wallpapers, 1,500 chat files and 2 GB per folder for each person. Unused pictures are removed after a day.
 - Cloudflare relay passes are cancelled when their owner leaves the call, except a group call's host, whose pass lasts until someone else leaves or the call ends.
 - The web syncs from Drive after Google or email sign-in without asking. QR sign-in copies from the phone.
-- Web stickers use the phone's names (`web/whity.mjs`), so placed and sent stickers show the right picture on both sides. Packs match the app. Android's next version also reads stickers older web versions sent.
+- Web stickers use the phone's names (`web/whity.mjs`), so placed and sent stickers show the right picture on both sides. Packs match the app. Android v0.39.0 also reads stickers older web versions sent.
 
 Still open: web chat keys come from the server and messages aren't signed by their sender, so web chat relies on the server being honest. An admin can still add back someone who left a group.
 

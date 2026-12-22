@@ -3,6 +3,7 @@ package com.meyouww.core.chat
 import android.content.Context
 import androidx.room.withTransaction
 import com.meyouww.core.data.di.SupabaseProvider
+import com.meyouww.core.data.wallpaper.WallpaperRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.security.GeneralSecurityException
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -97,6 +99,7 @@ class ChatBackup @Inject constructor(
     private val supabase: SupabaseProvider,
     private val media: ChatMediaFiles,
     private val keys: KeyManager,
+    private val wallpapers: WallpaperRepository,
 ) {
     private val dao = db.messages()
     private val prefs = context.getSharedPreferences("chat_backup", Context.MODE_PRIVATE)
@@ -192,7 +195,9 @@ class ChatBackup @Inject constructor(
                 var files = 0
                 if (_state.value.includeMedia) {
                     // Wallpapers in the chats too: the server deletes them once applied, so these are the only copies.
-                    val walls = wallpaperFiles()
+                    wallpapers.refreshFeedback()
+                    val removed = wallpapers.feedback.value.filterValues { it.hidden }.keys
+                    val walls = wallpaperFiles().filterKeys { wallpaperId(it) !in removed }
                     val wanted = messages.filter { !it.deleted }.mapNotNull { StoredAttachment.decode(it.attachment)?.local }.toSet() + walls.keys
                     val have = existing.filter { it.name.startsWith(MEDIA_PREFIX) }.associateBy { it.name.removePrefix(MEDIA_PREFIX) }
                     val missing = wanted.filter { it !in have && (walls[it] ?: media.media(it)).exists() }
@@ -206,7 +211,11 @@ class ChatBackup @Inject constructor(
                         _state.update { it.copy(done = it.done + 1) }
                     }
                     // Deleted on the phone (or the chat was cleared): out of the backup too.
-                    have.filterKeys { it !in wanted }.values.forEach { runCatching { drive.delete(it.id) } }
+                    // Not a wallpaper that is only missing here: after a sign-out or on a new phone Drive has the last copy.
+                    val spare = have.filterKeys { it !in wanted }
+                    val drop = spare.filterKeys { !WALLPAPER_IN_DRIVE.matches(it) }.values +
+                        wallpapersToDrop(spare.values.filter { WALLPAPER_IN_DRIVE.matches(it.name.removePrefix(MEDIA_PREFIX)) }, removed, walls.size)
+                    drop.forEach { runCatching { drive.delete(it.id) } }
                 }
                 // The new list of chats goes up last, then the copies it replaces go.
                 drive.upload(MANIFEST, manifestBlob)
@@ -245,7 +254,8 @@ class ChatBackup @Inject constructor(
                 val key = backupKey()
                 val owner = keys.ownerId() ?: return@withLock RestoreResult.Failed
                 val drive = DriveClient(token)
-                val entry = drive.list().filter { it.name == MANIFEST }.maxByOrNull { it.modifiedTime.orEmpty() }
+                val inDrive = drive.list()
+                val entry = inDrive.filter { it.name == MANIFEST }.maxByOrNull { it.modifiedTime.orEmpty() }
                     ?: return@withLock RestoreResult.NoBackup
                 drive.download(entry.id, blob)
                 val plain = ByteArrayOutputStream()
@@ -279,7 +289,7 @@ class ChatBackup @Inject constructor(
                         if (dao.groupMembers(group).isEmpty()) dao.putGroupMembers(members)
                     }
                 }
-                RestoreResult.Done(added, filesWaiting())
+                RestoreResult.Done(added, filesWaiting() + missingWallpapers(inDrive).size)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DriveException) {
@@ -303,11 +313,12 @@ class ChatBackup @Inject constructor(
             try {
                 val key = KeyManager.b64(backupKey())
                 val missing = missingFiles()
-                if (missing.isEmpty()) return@withLock 0
                 val drive = DriveClient(token)
-                val have = drive.list().filter { it.name.startsWith(MEDIA_PREFIX) }.associateBy { it.name.removePrefix(MEDIA_PREFIX) }
+                val inDrive = drive.list()
+                val walls = missingWallpapers(inDrive)
+                val have = inDrive.filter { it.name.startsWith(MEDIA_PREFIX) }.associateBy { it.name.removePrefix(MEDIA_PREFIX) }
                 val wanted = missing.filter { it in have }
-                _state.update { it.copy(running = true, done = 0, total = wanted.size) }
+                _state.update { it.copy(running = true, done = 0, total = wanted.size + walls.size) }
                 for (name in wanted) {
                     val target = media.media(name)
                     val part = File(target.parentFile, "$name.part")
@@ -320,11 +331,28 @@ class ChatBackup @Inject constructor(
                     }
                     _state.update { it.copy(done = it.done + 1) }
                 }
+                for (entry in walls) {
+                    val target = File(wallpaperDir().apply { mkdirs() }, entry.name.removePrefix(MEDIA_PREFIX).removePrefix(WALLPAPER_PREFIX))
+                    val part = File(target.parentFile, target.name + ".part")
+                    try {
+                        drive.download(entry.id, blob)
+                        part.outputStream().buffered().use { MediaCrypto.decrypt(blob, key, MediaCrypto.sha256Of(blob), it) }
+                        // Its age decides which wallpapers later backups keep.
+                        entry.at()?.let { part.setLastModified(it) }
+                        if (!part.renameTo(target)) part.copyTo(target, overwrite = true)
+                    } catch (e: GeneralSecurityException) {
+                        // Another meyouww account's picture in the same Drive, or a damaged one: leave it.
+                    } finally {
+                        part.delete()
+                    }
+                    _state.update { it.copy(done = it.done + 1) }
+                }
                 filesWaiting()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                filesWaiting()
+                // At least one is left, even if it is only a wallpaper: the worker tries again.
+                maxOf(1, filesWaiting())
             } finally {
                 blob.delete()
                 _state.update { it.copy(running = false) }
@@ -332,15 +360,30 @@ class ChatBackup @Inject constructor(
         }
     }
 
-    /** Files that messages point to but that aren't on this phone. */
     /** The chat's kept wallpapers (core:notifications WallpaperGallery) by their name in the backup. */
     private fun wallpaperFiles(): Map<String, File> =
-        File(context.filesDir, WALLPAPERS).listFiles().orEmpty()
+        wallpaperDir().listFiles().orEmpty()
             .filter { it.isFile && WALLPAPER_NAME.matches(it.name) }
             .sortedByDescending { it.lastModified() }
             .take(MAX_WALLPAPERS)
             .associateBy { WALLPAPER_PREFIX + it.name }
 
+    private fun wallpaperDir() = File(context.filesDir, WALLPAPERS)
+
+    /** Wallpapers in Drive that this phone has no copy of and that weren't removed from the chat. */
+    private fun missingWallpapers(inDrive: List<DriveClient.Entry>): List<DriveClient.Entry> {
+        val removed = wallpapers.feedback.value.filterValues { it.hidden }.keys
+        return inDrive.filter { it.name.startsWith(MEDIA_PREFIX) }
+            .filter { entry ->
+                val name = entry.name.removePrefix(MEDIA_PREFIX)
+                WALLPAPER_IN_DRIVE.matches(name) && entry.size > MIN_ENCRYPTED && wallpaperId(name) !in removed &&
+                    !File(wallpaperDir(), name.removePrefix(WALLPAPER_PREFIX)).isFile
+            }
+            .sortedByDescending { it.modifiedTime.orEmpty() }
+            .take(MAX_WALLPAPERS)
+    }
+
+    /** Files that messages point to but that aren't on this phone. */
     private suspend fun missingFiles(): List<String> =
         dao.liveAttachments().mapNotNull { StoredAttachment.decode(it)?.local }.distinct().filter { !media.media(it).exists() }
 
@@ -353,7 +396,7 @@ class ChatBackup @Inject constructor(
         return KeyManager.unb64(key).also { check(it.size == 32) { "bad backup key" } }
     }
 
-    private companion object {
+    internal companion object {
         const val MANIFEST = "meyouww-chats-v1"
         const val MEDIA_PREFIX = "m-"
 
@@ -362,6 +405,28 @@ class ChatBackup @Inject constructor(
         const val WALLPAPERS = "wallpaper_gallery"
         const val MAX_WALLPAPERS = 60
         val WALLPAPER_NAME = Regex("[0-9a-f-]{36}\\.(png|webp|jpg)")
+        val WALLPAPER_IN_DRIVE = Regex(WALLPAPER_PREFIX + WALLPAPER_NAME.pattern)
+
+        /** A nonce and a tag: anything this small holds no picture. */
+        const val MIN_ENCRYPTED = 28L
+
+        /** Wallpapers kept in Drive, this phone's included. */
+        const val MAX_IN_DRIVE = 200
+
+        /** The command ID in a wallpaper's name (w-<id>.png). */
+        fun wallpaperId(name: String): String = name.removePrefix(WALLPAPER_PREFIX).substringBefore('.')
+
+        /**
+         * Which wallpapers that only Drive has can go: ones removed from the chat, and the
+         * oldest beyond [MAX_IN_DRIVE]. [here] is how many this phone keeps there itself.
+         */
+        fun wallpapersToDrop(onlyInDrive: List<DriveClient.Entry>, removed: Set<String>, here: Int): List<DriveClient.Entry> {
+            val (gone, kept) = onlyInDrive.partition { wallpaperId(it.name.removePrefix(MEDIA_PREFIX)) in removed }
+            return gone + kept.sortedByDescending { it.modifiedTime.orEmpty() }.drop((MAX_IN_DRIVE - here).coerceAtLeast(0))
+        }
+
+        private fun DriveClient.Entry.at(): Long? = modifiedTime?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+
         const val K_NIGHTLY = "nightly"
         const val K_MEDIA = "include_media"
         const val K_WIFI = "wifi_only"

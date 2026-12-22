@@ -197,7 +197,24 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.38.1 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.39.0 ]]; then
+          cat > notes.md <<'NOTES'
+          ### Wallpapers in your backup, and safer browsers
+
+          - Your Google Drive backup now keeps the wallpapers in your chats, up to 200. They come back on a new phone, and [Meyouww on the web](https://meyouww.vercel.app/) can show them.
+          - Sign out every browser from **Settings → Linked devices → Sign out all browsers**. This phone stays signed in.
+          - Get an alert when a new browser signs in to your account.
+          - Stickers sent from the older website show the right picture.
+          - A file the server refuses for good, for example after you stop being friends, now shows as not sent instead of retrying forever.
+
+          Afterwards, open **Settings → Chat backup** and back up once with photos and wallpapers included. Then press **Restore** on the web.
+
+          Back up your chats and install **meyouww-v0.39.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.39.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.39.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.38.1 ]]; then
           cat > notes.md <<'NOTES'
           ### Video calls on a weak signal
 

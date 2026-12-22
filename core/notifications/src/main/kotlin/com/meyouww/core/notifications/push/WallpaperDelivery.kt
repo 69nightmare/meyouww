@@ -59,10 +59,11 @@ class WallpaperGallery @Inject constructor(
         }
     }.flowOn(Dispatchers.IO) // file checks stay off the main thread, so the chat scrolls smoothly
 
-    /** A picture applied before the chat kept its own copy: the Undo copy, if it's still here. */
+    /** A picture the chat has no record of: one brought back from Drive, or the Undo copy, if it's still here. */
     suspend fun historyCopy(commandId: String): File? = withContext(Dispatchers.IO) {
-        val dir = WallpaperApplier.historyDir(context)
-        HISTORY_EXTENSIONS.map { File(dir, "${safe(commandId)}.$it") }.firstOrNull { it.isFile }
+        listOf(dir, WallpaperApplier.historyDir(context))
+            .flatMap { from -> HISTORY_EXTENSIONS.map { File(from, "${safe(commandId)}.$it") } }
+            .firstOrNull { it.isFile }
     }
 
     /** Saves the picture (before anything else can go wrong) and remembers it for the chat. */

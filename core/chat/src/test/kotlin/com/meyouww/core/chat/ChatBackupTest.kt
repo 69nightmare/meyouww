@@ -61,4 +61,19 @@ class ChatBackupTest {
             blob.delete()
         }
     }
+
+    @Test
+    fun `a wallpaper only Drive has stays, unless it was removed or there are too many`() {
+        fun wall(n: Int) = DriveClient.Entry("f$n", "m-w-00000000-0000-4000-8000-%012d.png".format(n), 9, "2026-12-%02dT%02d:00:00Z".format(1 + n / 24, n % 24))
+        val walls = (1..210).map(::wall)
+        val id = ChatBackup.wallpaperId("w-00000000-0000-4000-8000-000000000003.png")
+
+        // A new phone has none of its own: nothing goes.
+        assertThat(ChatBackup.wallpapersToDrop(walls.take(5), emptySet(), here = 0)).isEmpty()
+        assertThat(ChatBackup.wallpapersToDrop(walls.take(5), setOf(id), here = 0).map { it.id }).containsExactly("f3")
+        // 60 here and 210 more: the oldest 70 go.
+        assertThat(ChatBackup.wallpapersToDrop(walls.shuffled(), emptySet(), here = 60).map { it.id }).containsExactlyElementsIn((1..70).map { "f$it" })
+        assertThat(ChatBackup.WALLPAPER_IN_DRIVE.matches("w-00000000-0000-4000-8000-000000000003.png")).isTrue()
+        assertThat(ChatBackup.WALLPAPER_IN_DRIVE.matches("w-../../evil.png")).isFalse()
+    }
 }
