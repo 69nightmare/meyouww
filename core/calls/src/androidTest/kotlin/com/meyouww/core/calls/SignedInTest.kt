@@ -20,8 +20,8 @@ import org.junit.*
 import org.junit.runner.RunWith
 
 /**
- * A call checks that its person is still signed in. The sign-in library's own habit is to forget that while no screen
- * is showing, which ended every call whose person opened another app.
+ * A call checks that its person is still signed in. Once a sign-in has been renewed (about hourly), the sign-in
+ * library's own habit is to forget it while no screen is showing, which ended the call of anyone who opened another app.
  */
 @RunWith(AndroidJUnit4::class)
 class SignedInTest {
@@ -29,10 +29,9 @@ class SignedInTest {
     private val me="11111111-1111-4111-8111-111111111111"
     private val manager=EncryptedSessionManager(ctx,AeadProvider(ctx))
 
-    @Before fun signIn() = runBlocking {
-        // Nothing is sent anywhere with it: it is only read back.
-        manager.saveSession(UserSession(accessToken="test",refreshToken="test",expiresIn=86400,tokenType="bearer",user=UserInfo(aud="authenticated",id=me)))
-    }
+    // Nothing is sent anywhere with it: it is only read back.
+    private fun session(token:String)=UserSession(accessToken=token,refreshToken=token,expiresIn=86400,tokenType="bearer",user=UserInfo(aud="authenticated",id=me))
+    @Before fun signIn() = runBlocking { manager.saveSession(session("first")) }
     @After fun signOut() = runBlocking { manager.deleteSession() }
 
     private fun whileAway(check:(String)->Unit) = ActivityScenario.launch(ComponentActivity::class.java).use {
@@ -46,8 +45,8 @@ class SignedInTest {
     }
 
     @Test fun someoneInACallStaysSignedInWhileAnotherAppIsOpen() {
-        val auth=AuthRepository(SupabaseProvider(manager))
-        runBlocking { check(auth.ensureFreshSession()) }
+        val provider=SupabaseProvider(manager);val auth=AuthRepository(provider)
+        runBlocking { check(auth.ensureFreshSession());provider.client().auth.importSession(session("renewed")) }
         whileAway { at->
             check(auth.currentUserId()==me) { "Signed out while $at" }
             check(auth.isStillSignedInAs(me))
@@ -60,7 +59,7 @@ class SignedInTest {
     /** The habit itself. If this fails, the library has changed and `enableLifecycleCallbacks = false` may not be needed. */
     @Test fun theLibraryForgetsByItself() {
         val client=createSupabaseClient(BackendConfig.supabaseUrl,BackendConfig.supabasePublishableKey) { install(Auth) { sessionManager=manager } }
-        runBlocking { client.auth.awaitInitialization() }
+        runBlocking { client.auth.awaitInitialization();client.auth.importSession(session("renewed")) }
         var forgot=false;var waits=false
         whileAway { at->
             if(at!="away" || client.auth.currentUserOrNull()!=null) return@whileAway
