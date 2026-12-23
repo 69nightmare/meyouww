@@ -176,9 +176,12 @@ void main(){
  for(float i=0.;i<steps;i++){vec2 q=uv+stride*(i+jitter);open+=weight*(1.-blocked(q));all+=weight;weight*=.975;}
  float clear=open/all;vec2 way=normalize(to*size+1e-4);
  // Streaks are read around a circle, so they have no beginning and no end.
- float beams=.5+1.*textureLod(map,way*.31+time*.004,0.).b*textureLod(map,way*.83+vec2(.4,-time*.006),0.).b*2.2;
- float reach=exp(-far/(length(size)*.42)),dust=.85+.3*textureLod(map,uv*vec2(1.6,.9)+time*.004,0.).b;
- o=vec4(clear*beams*reach*dust*power,(1.-clear)*exp(-far/(length(size)*.8)),0.,1.);
+ float streak=textureLod(map,way*.31+time*.004,0.).b*textureLod(map,way*.83+vec2(.4,-time*.006),0.).b;
+ // A phone is narrow: its rays reach further and stand out more, or they fade before they have spread.
+ float tall=clamp(size.y/size.x-1.,0.,1.),fine=textureLod(map,way*.72+vec2(.13,time*.005),0.).b*textureLod(map,way*1.57+vec2(-time*.004,.6),0.).b;
+ float shaft=smoothstep(.1,.46,streak*.55+fine*.6),beams=mix(.5+2.2*streak,.14+1.25*shaft,tall);
+ float reach=exp(-far/(length(size)*mix(.42,.66,tall))),dust=.85+.3*textureLod(map,uv*vec2(1.6,.9)+time*.004,0.).b;
+ o=vec4(min(.36,clear*beams*reach*dust*power),min(1.,(1.-clear)*exp(-far/(length(size)*.8))+tall*(1.-shaft)*reach*.42),0.,1.);
 }`],
  finish:[flatQuad,head+tone+`in vec2 at;out vec4 o;uniform sampler2D plants,closed,depth,shafts;uniform vec3 beam;uniform vec2 texel;uniform float strip,occluded,veil;
 void main(){
@@ -188,7 +191,7 @@ void main(){
   for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 q=at+(vec2(x,y)-.5)*texel;float near=exp(-abs(textureLod(depth,q,0.).r-here)*900.)+1e-3;open+=textureLod(closed,q,0.).r*near;w+=near;}
   open=pow(open/w,1.35);}
  vec3 base=c.rgb/c.a,bounce=max(vec3(open),((open*2.04-.33)*base-(4.79*open-.64))*base*0.+vec3(open)*(1.+.35*base*(1.-open)));
- vec3 lit=film(base*bounce);vec2 ray=texture(shafts,vec2(at.x,at.y*strip)).rg;lit=lit*(1.-veil*ray.g)+beam*ray.r*.7;
+ vec3 lit=film(base*bounce);vec2 ray=texture(shafts,vec2(at.x,at.y*strip)).rg;lit=lit*(1.-veil*ray.g)+beam*ray.r*.5;
  o=vec4(lit*c.a,c.a);
 }`]
 }
@@ -338,9 +341,11 @@ export function createScene(canvas,force){
     const near=.1,far=40;bind(5,depth);gl.bindFramebuffer(gl.FRAMEBUFFER,shut);gl.viewport(0,0,GW>>1,GH>>1)
     use('gtao',{lens,texel:[1/GW,1/GH],reach:[(far+near)/(near-far),2*far*near/(near-far)],slices:3},{depth:5});fill()
    }
-   const origin=[from.x,from.y*390*unit/h],beam=blend(p=>rgb(({dawn:'#fff0dc',day:'#ffffff',gold:'#fff0c4',dusk:'#ffd9ec',night:'#cfd8ff'})[p])),power=from.alpha*(lunar?.05+.2*shape.lit:({dawn:.2,day:.17,gold:.24,dusk:.18,night:.1})[phase]),veil=from.alpha*(lunar?.1+.34*shape.lit:.2)
+   const origin=[from.x,from.y*390*unit/h],beam=blend(p=>rgb(({dawn:'#fff0dc',day:h>w*1.2?'#fff3cc':'#ffffff',gold:'#fff0c4',dusk:'#ffd9ec',night:'#cfd8ff'})[p])),narrow=Math.max(0,Math.min(1,h/w-1)),power=from.alpha*(1+(lunar?.5:phase==='day'?.9:.3)*narrow)*(lunar?.05+.2*shape.lit:({dawn:.2,day:.17,gold:.24,dusk:.18,night:.1})[phase]),veil=from.alpha*(lunar?.1+.34*shape.lit:.2)
    bind(6,plants);gl.bindFramebuffer(gl.FRAMEBUFFER,air);gl.viewport(0,0,RW,RH)
-   if(level){use('rays',{size:[w,h],source:origin,strip,steps:level>2?40:22,power,time},{mask:2,plants:6});bind(2,mask);fill()}else{gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}
+   // The lowest quality keeps its rays, with fewer steps and without what stands in their way.
+   if(!level){bind(2,mask);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))}
+   use('rays',{size:[w,h],source:origin,strip,steps:level>2?40:level?22:12,power,time},{mask:2,plants:6});bind(2,mask);fill()
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);bind(7,shafts)
    const glow=faces[phase][1]
    use('sky',{top,middle,bottom,beam,veil,sunface:rgb(faces[phase][0]),sunglow:[...rgb(glow),parseInt(glow.slice(7),16)/255],size:[w,h],time,unit,starry:dark*(.3+.45*nightish),

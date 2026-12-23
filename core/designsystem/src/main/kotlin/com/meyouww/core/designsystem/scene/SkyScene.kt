@@ -53,7 +53,7 @@ private val GREENS = listOf(
     Green(0x3F4C86, 0xA596DC, 0x56609C, 0xD9A4E0, 0.9f),
     Green(0x2A4A5E, 0x93BDB8, 0x38556A, 0xD3DEFF, 0.95f),
 )
-private val BEAMS = listOf(0xFFF0DC, 0xFFFFFF, 0xFFF0C4, 0xFFD9EC, 0xCFD8FF).map { rgbOf(it.toLong()) }
+private val BEAMS = listOf(0xFFF0DC, 0xFFF3CC, 0xFFF0C4, 0xFFD9EC, 0xCFD8FF).map { rgbOf(it.toLong()) }
 private val SUN_POWER = floatArrayOf(0.2f, 0.17f, 0.24f, 0.18f, 0.1f)
 private val SUN_FACE = listOf(0xFFE9B8, 0xFFF3B0, 0xFFD27A, 0xFFB48A, 0xFFF0C9).map { rgbOf(it.toLong()) }
 private val SUN_GLOW = listOf(0xFFDCAA to 0x8C, 0xFFF6BE to 0xB3, 0xFFBE6E to 0x99, 0xFF9682 to 0x80, 0xFFF0C9 to 0x33)
@@ -323,28 +323,26 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>, private var 
             fill()
         }
         val beam = blend { BEAMS[it] }
-        val power = from.alpha * if (lunar) 0.05f + 0.2f * lit else SUN_POWER[phase]
+        val narrow = (h / w - 1f).coerceIn(0f, 1f)
+        val power = from.alpha * (1f + (if (lunar) 0.5f else if (frame.phase == SkyPhase.Day) 0.9f else 0.3f) * narrow) * if (lunar) 0.05f + 0.2f * lit else SUN_POWER[phase]
         val veil = from.alpha * if (lunar) 0.1f + 0.34f * lit else 0.2f
         bind(6, plants)
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, air)
         GL.glViewport(0, 0, max(2, fullW / 4), max(2, fullH / 4))
-        if (level > 0) {
-            bind(2, mask)
-            use("rays").apply {
-                unit("mask", 2)
-                unit("plants", 6)
-                set("size", vec(w, h))
-                set("source", vec(from.x, from.y * 390f * unit / h))
-                set("strip", strip)
-                set("steps", if (level > 2) 40f else 22f)
-                set("power", power)
-                set("time", time)
-            }
-            fill()
-        } else {
-            GL.glClearColor(0f, 0f, 0f, 1f)
-            GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+        // The lowest quality keeps its rays, with fewer steps and without what stands in their way.
+        bind(2, mask)
+        if (level == 0) image(GL.GL_RGBA, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, ByteBuffer.allocateDirect(4))
+        use("rays").apply {
+            unit("mask", 2)
+            unit("plants", 6)
+            set("size", vec(w, h))
+            set("source", vec(from.x, from.y * 390f * unit / h))
+            set("strip", strip)
+            set("steps", if (level > 2) 40f else if (level > 0) 22f else 12f)
+            set("power", power)
+            set("time", time)
         }
+        fill()
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, screen)
         GL.glViewport(0, 0, fullW, fullH)
         bind(7, shafts)

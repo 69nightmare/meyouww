@@ -31,6 +31,7 @@ _Updated 22 December 2026._
 - Messages to a friend without the Android app: a queued "read" tick has no web form, came back as "peer not ready" and blocked the chat's queue for good (`ChatRepository.deliverOutbox`). `PlatformSync.send` now says what became of each item; only a missing browser or a passing fault holds the queue. Their answer from a browser marks earlier messages read.
 - `peer_presence` says `typing_on` (`web` or `phone`) while someone types; `set_presence` tells a browser by its sign-in, so older apps are told apart too. Whity in the chat's right corner shows it on both clients.
 - A caller's phone went silent the moment its person left the app during a video call (server log, 23 Dec; also 22 Dec). Not reproduced: `BackgroundTest` leaves and returns five times during a live call without trouble. `CallService` is now a `phoneCall` service, and `CrashLog` shows Android's own record of why the app last closed.
+- Light shafts on tall screens reach further, have finer streaks and more contrast (`rays` in `web/garden.mjs`, copied to Android). The lowest quality draws them with 12 steps and no page mask. Not measured on a real phone.
 - Status and navigation bar icons follow the sky (`SkySystemBars`).
 - Not tested: real phones, a call over the lock screen, group calls with three real people.
 
