@@ -546,3 +546,19 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 /* The back camera is seen as it is, not as in a mirror. */
 .streams .selfie.back{transform:none}
 @media(max-width:480px){.callbtns{gap:12px}.callbtns button{width:52px;height:52px}}
+
+/* Invitations (invite.mjs) */
+.sharing{display:grid;justify-items:center;gap:12px;text-align:center}
+.sharing p,.sharing small{margin:0}.sharing small{overflow-wrap:anywhere;user-select:all}
+.sharing .row{justify-content:center}
+.sharing .avatar{width:84px;height:84px;font-size:32px}
+.share-code{padding:8px;border-radius:26px;background:#fff;box-shadow:0 5px 0 var(--card-edge),0 14px 24px -8px var(--shade)}
+.share-code canvas{display:block;width:min(210px,58vw);height:auto;border-radius:18px}
+.share-id{font:600 24px/1.2 Fredoka,system-ui;color:var(--ink)}
+.sharing a.pill,.invited a.pill{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:99px;background:var(--face);color:var(--ink);box-shadow:0 3px 0 var(--quiet);font:750 15px/1.2 Nunito,system-ui;text-decoration:none}
+.invited{display:flex;align-items:center;gap:12px;margin:4px 0 12px;padding:12px 14px;border-radius:24px;text-align:left;background:var(--pink);color:var(--cocoa);box-shadow:0 4px 0 var(--pink-deep)}
+.invited strong{display:block;overflow-wrap:anywhere}.invited small{color:#5a4650!important;font-weight:600}
+.invited .coin{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;color:#c7386b}
+.invited .coin svg{width:22px;height:22px}
+.invited a.pill{flex:none;background:#fff;color:#3a2a32;box-shadow:0 3px 0 var(--pink-deep);padding-inline:14px}
+@media(max-width:480px){.invited{flex-wrap:wrap}.invited .grow{flex:1 1 60%}.invited a.pill{flex:1 1 100%}}

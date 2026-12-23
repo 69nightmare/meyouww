@@ -30,5 +30,6 @@ jobs:
           node scripts/test_web_calendar.mjs
           node scripts/test_web_pet.mjs
           node scripts/test_web_google.mjs
+          node scripts/test_web_invite.mjs
           sudo -E env "PATH=$PATH" NET=1 node scripts/test_web_calls.mjs
           wait $main

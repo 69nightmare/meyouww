@@ -12,6 +12,7 @@ import {studio} from './draw.mjs'
 import {spill} from './spill.mjs'
 import {planner,alarms,setAlarm,reminders,week,upNext,addEvent,cancelEvent} from './planner.mjs'
 import {collection} from './stickers.mjs'
+import {shareId,answerInvite,idIn} from './invite.mjs'
 import {whityPet,visit,petState,setShown,setRoams} from './pet.mjs'
 import {startCall,listen,history} from './calls.mjs'
 const tabs={home:'Home',chat:'Chats',people:'Friends',calendar:'Calendar',draw:'Create',calls:'Calls',stickers:'Stickers',alarms:'Alarms',cycle:'Cycle',inbox:'Activity',settings:'Profile'}
@@ -163,6 +164,7 @@ export function start(report,justIn=false){
   const copied=localStorage.getItem('mw-sync:'+me.id)
   if(copied?!localStorage.getItem(tried())&&await lacksInk(me.id).catch(()=>false):justIn||!localStorage.getItem(tried()))guard(autoSync)
  })
+ answerInvite({open:id=>go('chat',id),done:()=>{if(['people','home'].includes(view))go(view)}}).catch(()=>{})
  watchPhotos();heartbeat();mini();listen(known);keepAlerts();remind=reminders()
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollInbox()})
  addEventListener('storage',e=>{
@@ -219,7 +221,7 @@ async function change(tab,id,share){
     '<div class="stage"></div></article>'+
     '<div class="split today-grid"><div class="col"><section><div class="headrow"><h2>Today</h2><small class="grow">'+esc(new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'}))+'</small>'+btn('calendar',esc(new Date().toLocaleDateString([],{month:'long'}))+icon('down'),'pill')+'</div>'+calendar+'</section>'+
     '<div class="tile alarm-tile" data-tone="blue"><button type="button" data-act="alarms"><span class="coin">'+icon('alarms')+'</span><span class="grow"><strong>Alarms</strong><small>For yourself or to wake up a friend</small></span></button>'+btn('alarm-new',icon('plus')+' Set alarm','primary')+'</div>'+invite()+'</div>'+
-    '<section><div class="headrow"><h2>Your people</h2>'+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
+    '<section><div class="headrow"><h2>Your people</h2>'+ib('invite','share','Invite someone')+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
     (localStorage.getItem('mw-sync:'+me.id)?'':'<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div>')+'</section></div>'+
     btn('add',icon('plus')+' Add a plan','primary fab')
    recents()
@@ -227,6 +229,7 @@ async function change(tab,id,share){
    handle(page,async(a,id)=>{
     if(a==='restore')return restoreChats()
     if(a==='sync')return syncChats()
+    if(a==='invite')return shareId()
     if(a==='install')return install()
     if(a==='alerts-on'){await alertsOn();if(alive())go('home');return}
     if(['call','video'].includes(a))return contact(a,id)
@@ -276,17 +279,21 @@ async function people({alive,refresh}){
  const [r,blocked]=await Promise.all([rpc('list_friend_requests'),rpc('list_blocked')]);if(!alive())return
  const request=(x,incoming)=>'<div class="item">'+person(x.user)+(incoming?btn('accept:'+x.id,'Accept','pill')+btn('decline:'+x.id,'Decline','pill'):btn('cancel:'+x.id,'Cancel','pill'))+'</div>'
  const requests=r.incoming.map(x=>request(x,true)).join('')+r.outgoing.map(x=>request(x,false)).join('')
- page.innerHTML=title('Friends','',btn('group',icon('people')+' New group','pill')+btn('add',icon('personAdd')+' Add friend','pill'))+
+ page.innerHTML=title('Friends','',btn('invite',icon('share')+' Invite','pill')+btn('group',icon('people')+' New group','pill')+btn('add',icon('personAdd')+' Add friend','pill'))+
  (requests?'<section><h2>Requests</h2>'+requests+'</section>':'')+
  '<div class="friendsGrid">'+friends.map(p=>'<section data-person="'+p.id+'">'+avatar(p)+'<h2>'+esc(p.display_name)+'</h2><p>@'+esc(p.username)+'</p>'+(p.invite?.direction==='in'?'<small class="bond">'+icon('hearts')+'Invitation waiting</small>':bondPill(p))+'<div class="row">'+reach(p)+ib('open:'+p.id,'more','More about '+p.display_name)+'</div></section>').join('')+
  groups.map(g=>'<section>'+face(g)+'<h2>'+esc(g.display_name)+'</h2><p>'+g.members.length+' members</p><div class="row">'+reach(g)+ib('manage:'+g.id,'more','Group members')+'</div></section>').join('')+'</div>'+
- (friends.length||groups.length?'':'<section class="nap">'+whity('hi')+'<h2>Bring your people</h2><p>Add friends to chat, call and make plans.</p>'+btn('add',icon('personAdd')+' Add friend','primary')+'</section>')+
+ (friends.length||groups.length?'':'<section class="nap">'+whity('hi')+'<h2>Bring your people</h2><p>Add friends to chat, call and make plans.</p>'+'<div class="row">'+btn('invite',icon('share')+' Invite friends','primary')+btn('add',icon('personAdd')+' Add friend')+'</div></section>')+
  (Array.isArray(blocked)&&blocked.length?'<section><h2>Blocked</h2>'+blocked.map(x=>'<div class="item">'+person(x.user||x)+btn('unblock:'+(x.user||x).id,'Unblock','pill')+'</div>').join('')+'</section>':'')
  const apply=async(name,args)=>{await run(name,args);refresh()}
  markOnline($('.friendsGrid',page),friends)
  handle(page,(a,id)=>{
   if(['chat','call','video'].includes(a))return contact(a,id)
-  if(a==='add')return modal('Add a friend','<form><label>Friend’s username<input name="name" placeholder="@username" autocapitalize="none" autocomplete="off" required maxlength="21"></label><small>Yours is @'+esc(me.username)+'. Share it so friends can find you.</small><button class="primary">Send request</button></form>',null,d=>apply('send_friend_request',{p_username:d.get('name').trim().replace(/^@/,'')}))
+  if(a==='invite')return shareId()
+  if(a==='add')return modal('Add a friend','<form><label>Friend’s username or link<input name="name" placeholder="@username" autocapitalize="none" autocomplete="off" required maxlength="300"></label><button class="primary">Send request</button></form><p>Yours is @'+esc(me.username)+'.</p>'+btn('invite',icon('share')+' Share my ID'),()=>shareId(),d=>{
+   const id=idIn(d.get('name'));if(!id)throw Error('That isn’t a Meyouww username or link.')
+   return apply('send_friend_request',{p_username:id})
+  })
   if(a==='unblock')return apply('unblock_user',{p_user:id})
   if(a==='cancel')return apply('cancel_friend_request',{p_request_id:id})
   if(['accept','decline'].includes(a))return apply('respond_friend_request',{p_request_id:id,p_accept:a==='accept'})
@@ -372,7 +379,7 @@ async function settings({alive,refresh}){
  // Older servers can only stop new messages. Say what will really happen.
  const ends=devices.some(x=>'can_end' in x)
  page.innerHTML=title('Profile')+
- '<div class="split"><section class="identity">'+avatar(me)+'<h2>'+esc(me.display_name)+'</h2><p>@'+esc(me.username)+'</p><div class="row">'+btn('photo',icon('photo')+(me.avatar_path?' Change photo':' Add photo'))+btn('rename','Edit name')+(me.avatar_path?btn('unphoto','Remove photo','plain'):'')+btn('logout',icon('signout')+' Sign out')+'</div></section>'+
+ '<div class="split"><section class="identity">'+avatar(me)+'<h2>'+esc(me.display_name)+'</h2><p>@'+esc(me.username)+'</p>'+btn('invite',icon('share')+' Share my ID','primary')+'<div class="row">'+btn('photo',icon('photo')+(me.avatar_path?' Change photo':' Add photo'))+btn('rename','Edit name')+(me.avatar_path?btn('unphoto','Remove photo','plain'):'')+btn('logout',icon('signout')+' Sign out')+'</div></section>'+
  '<section class="stack look"><h2>Look</h2><h3>Living Sky</h3><div class="segments" role="group" aria-label="Sky">'+[['auto','Follow my day'],...phases.map(p=>[p,phaseNames[p]])].map(([v,l])=>'<button type="button" data-act="sky:'+v+'" aria-pressed="'+(sky()===v)+'">'+l+'</button>').join('')+'</div>'+
  '<h3>Motion</h3><div class="segments" role="group" aria-label="Motion">'+motions.map(([v,l])=>'<button type="button" data-act="motion:'+v+'" aria-pressed="'+(motion()===v)+'">'+l+'</button>').join('')+'</div>'+
  '<h3>Whity</h3>'+toggle('petted','Show Whity to pet',petState().shown)+toggle('roams','Let her pop in and chat',petState().roams)+
@@ -388,6 +395,7 @@ async function settings({alive,refresh}){
  form(page,async d=>{await run('set_gender',{p_gender:d.get('gender')||null});me.gender=d.get('gender');note('Saved')})
  handle(page,async(a,id)=>{if(a==='logout')return logout();if(a==='apk')return $('#mini').click()
   if(a==='collection')return go('stickers')
+  if(a==='invite')return shareId()
   if(a==='install')return install()
   if(a==='alerts-on'||a==='alerts-off'){await (a==='alerts-on'?alertsOn():alertsOff());return refresh()}
   if(a==='photo')return changePhoto(refreshMe)

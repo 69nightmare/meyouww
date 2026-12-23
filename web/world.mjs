@@ -3,8 +3,9 @@ import {auth,hasSession,restore,login,logout,profile,me,run,clientId,hex,install
 import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note,calm,waiting} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
 import {startRolling} from './roll.mjs'
+import {arrived,inviteBanner} from './invite.mjs'
 import {prepare,install,onInstall,ios,android} from './install.mjs'
-startSky();prepare();startRolling()
+startSky();prepare();startRolling();arrived()
 // Only where there is a mouse, and after everything that matters.
 if(matchMedia('(any-pointer: fine)').matches)addEventListener('load',()=>import('./trail.mjs').catch(()=>{}))
 const box=$('#auth'), landing=$('#landing')
@@ -31,7 +32,7 @@ function revealPage(){
 }
 function welcome(){
  reveal()
- box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
+ box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+inviteBanner()+
   '<div id="google">'+waiting('Connecting to Google…')+'</div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
   stayInput()+'<button class="primary">Email me a code '+icon('next')+'</button></form>'+

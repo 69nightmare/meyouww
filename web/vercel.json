@@ -58,5 +58,12 @@
       "source": "/stickers/:name.webp",
       "destination": "https://raw.githubusercontent.com/69nightmare/meyouww/7eb53c542117ac9d55e7dfc911fed8a9e17de5a2/core/designsystem/src/main/res/drawable-nodpi/whity_:name.webp"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/add/:id([A-Za-z0-9._@]{3,21})",
+      "destination": "/?add=:id",
+      "permanent": false
+    }
   ]
 }
