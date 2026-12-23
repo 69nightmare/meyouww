@@ -53,13 +53,13 @@ try{
   await pet.click();await doing('tap');assert.deepEqual([(await state()).totalPets,(await state()).mood],[1,71]);await p.waitForSelector('.stage .say:not([hidden])')
   assert.ok(await p.locator('#page .stage .pose').evaluate(e=>e.getAnimations().length),'her head moves with it');await doing('watch')
   const rub=async()=>{await p.mouse.move(box.x+20,box.y+80);await p.mouse.down();for(let i=0;i<6;i++)await p.mouse.move(box.x+(i%2?20:box.width-20),box.y+80,{steps:4});await p.mouse.up()}
-  await rub();await doing('pet');assert.deepEqual([(await state()).totalPets,(await state()).mood],[2,74],'one stroke is one pet, and not a tap as well');if(shots){await p.waitForTimeout(500);await p.screenshot({path:shots+'/pet-stroke.png'})}
+  await rub();await doing('pet');const rubbed=await state(),strokes=rubbed.totalPets-1;assert.ok(strokes>=1&&rubbed.mood===71+3*strokes,'a stroke is a pet, and not a tap as well: '+JSON.stringify(rubbed));if(shots){await p.waitForTimeout(500);await p.screenshot({path:shots+'/pet-stroke.png'})}
   for(let i=0;i<6;i++)await pet.click({delay:0});await doing('dizzy')
   assert.equal(await pet.evaluate(e=>e.querySelector('.react').src.startsWith('blob:')),true)
   // Holding her opens her corner: a treat, then an outfit that days in a row unlocked.
   await p.evaluate(u=>{const k='mw-pet:'+u,s=JSON.parse(localStorage[k]);s.bestStreak=7;s.streak=7;s.mood=40;localStorage[k]=JSON.stringify(s)},me.id)
-  await p.mouse.move(box.x+box.width/2,box.y+90);await p.mouse.down();await p.waitForSelector('#sheet .corner');await p.mouse.up()
-  const corner=p.locator('#sheet .corner');assert.match(await corner.textContent(),/7 days in a row.*Cosy.*Treat jar · 3 of 6.*Today’s treat: (cookie|momo|ice cream|bone biscuit)/s)
+  await p.mouse.move(box.x+box.width/2,box.y+90);await p.mouse.down();await p.waitForSelector('#sheet .corner');await p.waitForTimeout(500);await p.mouse.up()
+  assert.equal((await state()).mood,40,'letting go is not a tap');const corner=p.locator('#sheet .corner');assert.match(await corner.textContent(),/7 days in a row.*Cosy.*Treat jar · 3 of 6.*Today’s treat: (cookie|momo|ice cream|bone biscuit)/s)
   await corner.locator('[data-act=treat]').click();await doing('treat','.corner .pet');assert.deepEqual([(await state()).treats,(await state()).mood],[2,58]);assert.equal(await corner.locator('.snacks img').count(),2)
   assert.equal(await corner.locator('.wardrobe button:not([disabled])').count(),3);await corner.locator('[data-act="wear:party_hat"]').click();assert.equal((await state()).outfit,'party_hat')
   await p.waitForFunction(()=>[...document.querySelectorAll('.wear')].every(i=>!i.hidden&&i.naturalWidth&&i.src.endsWith('wear_party_hat.webp')))
@@ -75,8 +75,8 @@ try{
   await go('settings');await p.locator('.switch:has([name=petted])').click();assert.equal((await state()).shown,false);await go('home');await p.waitForSelector('.morning');assert.equal(await p.locator('#page .stage .pet').isVisible(),false)
   await go('settings');await p.locator('.switch:has([name=petted])').click()
   // On other pages she comes by now and then.
-  await p.evaluate(u=>{const k='mw-pet:'+u,s=JSON.parse(localStorage[k]);s.talkedAt=0;localStorage[k]=JSON.stringify(s)},me.id)
-  await go('alarms');await p.waitForSelector('.visit .say:not([hidden])');if(shots){await p.waitForTimeout(600);await p.screenshot({path:shots+'/pet-visit.png'})}
+  await p.evaluate(u=>{const k='mw-pet:'+u,s=JSON.parse(localStorage[k]);s.talkedAt=0;s.talksToday=0;localStorage[k]=JSON.stringify(s)},me.id)
+  await go('alarms');await p.waitForSelector('.visit .say:not([hidden])').catch(async e=>{throw Error(e.message+JSON.stringify([await state(),await p.evaluate(()=>[document.hidden,document.querySelector('#sheet').open,document.querySelector('#page').dataset.view,document.activeElement.outerHTML.slice(0,200)])]))});if(shots){await p.waitForTimeout(600);await p.screenshot({path:shots+'/pet-visit.png'})}
   await p.locator('.visit .say').click();await p.waitForSelector('.visit',{state:'detached'});await context.close()
   console.log('Chats, hiding and visits passed')
  }

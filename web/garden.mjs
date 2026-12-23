@@ -11,7 +11,7 @@
 //    bubbles, cards, stickers and drawings throw shadows through it.
 const SIZE=256
 /** Repeating noise: R moon height with craters, G the moon's dark seas, B hills, A fine grain. */
-function material(){
+export function material(){
  let seed=7
  const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647
  const lattice=Array.from({length:4096},rnd)
@@ -82,7 +82,7 @@ vec3 lightUp(vec3 albedo,vec3 n,vec3 p,float shaded,float rough,float glow){
 `
 const flatQuad=`#version 300 es
 in vec2 p;out vec2 at;void main(){at=p*.5+.5;gl_Position=vec4(p,0.,1.);}`
-const programs={
+export const programs={
  sky:[flatQuad,head+tone+`in vec2 at;out vec4 o;
 uniform sampler2D shafts;uniform vec3 top,middle,bottom,sunface,beam;uniform vec4 sunglow,sunat,moonat;uniform vec2 size;uniform float starry,unit,veil;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -209,7 +209,7 @@ const bright=c=>c.map(v=>v**2.2)
 const unitise=v=>{const n=Math.hypot(...v);return v.map(x=>x/n)}
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 // Garden colours for each phase: roots, tips, soil, and the colour and strength of the sun or moon.
-const greens={dawn:['#3f7d5c','#d6d98c','#6f9f76','#ffd2b0',2.2],day:['#2f8a52','#b4e678','#5fae66','#fff1cf',2.7],gold:['#5f7f3a','#ffd873','#8c9549','#ffb873',2.9],dusk:['#3f4c86','#a596dc','#56609c','#d9a4e0',.9],night:['#2a4a5e','#93bdb8','#38556a','#d3deff',.95]}
+export const greens={dawn:['#3f7d5c','#d6d98c','#6f9f76','#ffd2b0',2.2],day:['#2f8a52','#b4e678','#5fae66','#fff1cf',2.7],gold:['#5f7f3a','#ffd873','#8c9549','#ffb873',2.9],dusk:['#3f4c86','#a596dc','#56609c','#d9a4e0',.9],night:['#2a4a5e','#93bdb8','#38556a','#d3deff',.95]}
 function sphere(rows,cols){
  const at=[],index=[]
  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){const a=Math.PI*j/rows,b=2*Math.PI*i/cols;at.push(Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b))}

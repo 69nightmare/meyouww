@@ -98,7 +98,7 @@ export function whityPet(host,{chatty=false,next,idle,corner=true,label=''}={}){
   if(e.button)return
   ignore=0;press={id:e.pointerId,x:e.clientX,y:e.clientY,went:0,purred:0}
   try{self.setPointerCapture(e.pointerId)}catch{}
-  clearTimeout(held);held=setTimeout(()=>{if(press&&press.went<10){press=null;ignore=performance.now();open()}},500)
+  clearTimeout(held);held=setTimeout(()=>{if(press&&press.went<10){press=null;ignore=Infinity;open()}},500)
  }
  self.onpointermove=e=>{
   if(press?.id===e.pointerId){
@@ -118,7 +118,7 @@ export function whityPet(host,{chatty=false,next,idle,corner=true,label=''}={}){
  }
  // The click after a stroke or a hold is not a tap. Keyboards and screen readers only send clicks.
  self.onclick=e=>{e.stopPropagation();if(performance.now()-ignore<400&&e.detail)return;tap()}
- self.oncontextmenu=e=>{e.preventDefault();if(performance.now()-ignore>400){ignore=performance.now();press=null;clearTimeout(held);open()}}
+ self.oncontextmenu=e=>{e.preventDefault();if(ignore!==Infinity){ignore=Infinity;press=null;clearTimeout(held);open()}}
  self.onkeydown=e=>{if(corner&&(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)){e.preventDefault();open()}}
  say.onclick=()=>say.hidden=true
  const home={host,sync(s){
