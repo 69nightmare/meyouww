@@ -228,7 +228,8 @@ for how in now away; do
   [ "$(since lastUpdateTime)" != "$was" ] || { shot "29_self_update_$how"; adb logcat -d | grep -iE "PackageInstaller|$PKG" | tail -20; echo "It did not update itself ($how)"; exit 1; }
   [ "$(since firstInstallTime)" = "$born" ] || { echo "The update was not in place"; exit 1; }
   echo "updated itself: $how"
-  sleep 3
+  # Android asks about a second silent update of the same app within half a minute.
+  sleep 40
 done
 # A real release is fetched and checked, and refused by this test build, which has another key.
 adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es selfupdate fetch >/dev/null
