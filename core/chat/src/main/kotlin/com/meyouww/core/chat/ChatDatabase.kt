@@ -338,6 +338,10 @@ interface MessageDao {
     )
     suspend fun advanceStatus(conversationId: String, ids: List<String>, status: String)
 
+    /** They answered from a browser at [at]: they have seen what I sent before that. */
+    @Query("UPDATE messages SET status = 'read' WHERE conversationId = :conversationId AND fromMe = 1 AND deleted = 0 AND sentAt <= :at AND status IN ('sent', 'delivered')")
+    suspend fun readUpTo(conversationId: String, at: Long)
+
     @Query("UPDATE messages SET status = :status WHERE id IN (SELECT messageId FROM outbox WHERE peerId = :peerId) AND fromMe = 1")
     suspend fun setOutboxStatusForPeer(peerId: String, status: String)
 

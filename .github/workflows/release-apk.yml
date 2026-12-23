@@ -206,6 +206,9 @@ jobs:
           - The buttons sit by your thumb, each with its name: sound, mute, camera, switch, more and end. Over a video they step aside; tap to bring them back.
           - Big **Answer** and **Decline** buttons. A video call can still be answered with the camera off.
           - While a video call rings, you see yourself first.
+          - Fixed: messages to a friend who only uses the web could get stuck on "waiting for them to update meyouww" after they replied. Stuck messages go out after you update.
+          - When a friend answers from the web, your earlier messages show as read.
+          - The clock and battery at the top of the screen are light on dark skies.
 
           Back up your chats and install **meyouww-v0.41.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
 

@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.util.Rational
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -97,7 +98,8 @@ class CallActivity:ComponentActivity() {
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent);setIntent(intent);open(intent) }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val clear=android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge(SystemBarStyle.light(clear,clear),SystemBarStyle.light(clear,clear))
         open(intent)
         val loader=AvatarLoader { path->avatars.bytes(path)?.let { BitmapFactory.decodeByteArray(it,0,it.size)?.asImageBitmap() } }
         setContent { MeyouwwTheme { CompositionLocalProvider(LocalAvatarLoader provides loader) {

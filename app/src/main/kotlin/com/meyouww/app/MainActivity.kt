@@ -34,6 +34,7 @@ import com.meyouww.core.designsystem.component.AvatarLoader
 import com.meyouww.core.designsystem.component.LocalAvatarLoader
 import com.meyouww.core.designsystem.component.PhotoTurns
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
+import com.meyouww.core.designsystem.theme.SkySystemBars
 import com.meyouww.core.model.InviteLinks
 import com.meyouww.core.notifications.NotificationShade
 import com.meyouww.core.notifications.push.AndroidPushNotifications
@@ -104,7 +105,7 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            // Light only: dark status and navigation bar icons on the sky, even in dark mode.
+            // See-through bars. SkySystemBars gives their icons the colour of the hour.
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         setContent {
             MeyouwwTheme {
+                SkySystemBars()
                 CompositionLocalProvider(com.meyouww.core.calls.LocalCalls provides calls, LocalAvatarLoader provides avatarLoader, LocalReconnect provides reconnect.collectAsStateWithLifecycle().value) {
                     androidx.compose.foundation.layout.Box {
                         MeyouwwApp(appViewModel, pendingDestination, pendingShare)

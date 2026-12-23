@@ -85,20 +85,37 @@ internal class PlatformSync(
         command("pin", chat.peerId, chat.isGroup, buildJsonObject { put("id", id); put("on", on) })
     }
 
+    /** What became of something meant for a friend's browsers. */
+    sealed interface Copy {
+        data class Sent(val seq: Long) : Copy
+        /** Browsers have no use for it (a "read" tick, say): it is done. */
+        data object Unneeded : Copy
+        /** This one can't go to a browser, but the next one can. */
+        data object TooMuch : Copy
+        /** They have no browser either. */
+        data object NoBrowser : Copy
+        /** Not now: try again. */
+        data object Later : Copy
+    }
+
     /** Normal Android delivery keeps Signal. A web-only friend can receive a shared envelope directly. */
-    suspend fun send(row: OutboxRow, installation: String, signalDelivered: Boolean): Long? {
-        val p = ChatPayload.decode(row.payload) ?: return null
-        val chat = dao.conversation(row.conversationId) ?: return null
-        val owner = keys.ownerId() ?: return null
-        val op = when (p.kind) {
-            ChatPayload.KIND_DELETE -> "delete"
-            ChatPayload.KIND_REACTION -> "react"
-            ChatPayload.KIND_VOTE -> "vote"
-            ChatPayload.KIND_EDIT -> "edit"
-            ChatPayload.KIND_SAVE -> "pin"
-            else -> if (p.visible) (if (signalDelivered) "copy" else "send") else return null
+    suspend fun send(row: OutboxRow, installation: String, signalDelivered: Boolean): Copy {
+        val p = ChatPayload.decode(row.payload) ?: return Copy.Unneeded
+        val op = webOp(p, signalDelivered) ?: return Copy.Unneeded
+        return try {
+            deliver(row, p, op, installation)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // A change to a message the browsers no longer have will never arrive.
+            if (!p.visible && refusedForGood(e.message)) Copy.Unneeded else Copy.Later
         }
-        val id = if (p.visible) p.id else p.target ?: return null
+    }
+
+    private suspend fun deliver(row: OutboxRow, p: ChatPayload, op: String, installation: String): Copy {
+        val chat = dao.conversation(row.conversationId) ?: return Copy.Unneeded
+        val owner = keys.ownerId() ?: return Copy.Later
+        val id = if (p.visible) p.id else p.target ?: return Copy.Unneeded
         val self = device(owner, installation)
         val reply = p.replyTo?.let { dao.message(it) }?.takeIf { it.conversationId == chat.id }
         val local = if (p.file != null) StoredAttachment.decode(dao.message(id)?.attachment)?.local else null
@@ -106,14 +123,14 @@ internal class PlatformSync(
             put("id", id)
             when (op) {
                 "react" -> put("emoji", p.emoji.orEmpty())
-                "vote" -> put("choice", p.choices?.firstOrNull() ?: return null)
+                "vote" -> put("choice", p.choices?.firstOrNull() ?: return Copy.Unneeded)
                 "pin" -> put("on", p.saved == true)
                 "delete" -> Unit
                 else -> {
                     val targets = command("keys", chat.peerId, chat.isGroup).jsonArray.map { it.obj }
-                    if (op == "copy" && targets.none { !it.flag("android") }) return null
-                    if (op == "send" && targets.none { it.s("owner") != owner }) return null
-                    if (op == "send" && local != null && media.media(local).length() > 815000L) return null
+                    if (op == "copy" && targets.none { !it.flag("android") }) return Copy.Unneeded
+                    if (op == "send" && targets.none { it.s("owner") != owner }) return Copy.NoBrowser
+                    if (op == "send" && local != null && media.media(local).length() > 815000L) return Copy.TooMuch
                     val recipients = targets.associate { it.s("device") to it.s("pub") }
                     check(self.device in recipients && owner == keys.ownerId())
                     put("device", self.device)
@@ -122,7 +139,7 @@ internal class PlatformSync(
             }
         }
         val result = command(op, chat.peerId, chat.isGroup, arg).obj
-        return result.s("seq").toLongOrNull() ?: if (result.flag("ok")) 0L else null
+        return (result.s("seq").toLongOrNull() ?: if (result.flag("ok")) 0L else null)?.let(Copy::Sent) ?: Copy.Later
     }
 
     suspend fun receive(installation: String, notices: MutableList<IncomingNotice>, resolve: suspend (String, String, Boolean) -> ConversationRow) {
@@ -160,6 +177,9 @@ internal class PlatformSync(
                             if (previous == null) {
                                 db.crypto().putKv(KvRow(known, byteArrayOf(1)))
                                 val incoming = !msg.fromMe
+                                // A browser sends no "read" ticks. Someone who answers has seen what came before; their
+                                // phone, if they have one, says so itself (or keeps it private).
+                                if (incoming && !chat.isGroup && db.crypto().peerDevices(chat.peerId).isEmpty()) dao.readUpTo(chat.id, msg.sentAt)
                                 val recent = msg.sentAt >= chat.lastAt || chat.lastKind == null
                                 if (recent || incoming) dao.touch(chat.id, if (recent) msg.text else chat.lastText,
                                     if (recent) msg.kind else chat.lastKind.orEmpty(), if (recent) msg.fromMe else chat.lastFromMe,
@@ -229,3 +249,17 @@ internal class PlatformSync(
         return StoredAttachment(meta, name).encode()
     }
 }
+
+/** How a browser is told about [p], or null when there is nothing a browser could do with it. */
+internal fun webOp(p: ChatPayload, signalDelivered: Boolean): String? = when (p.kind) {
+    ChatPayload.KIND_DELETE -> "delete"
+    ChatPayload.KIND_REACTION -> "react"
+    ChatPayload.KIND_VOTE -> "vote"
+    ChatPayload.KIND_EDIT -> "edit"
+    ChatPayload.KIND_SAVE -> "pin"
+    else -> if (!p.visible) null else if (signalDelivered) "copy" else "send"
+}
+
+/** The server's answers (web_rooms.command) that stay the same however often it is asked. */
+internal fun refusedForGood(message: String?): Boolean =
+    listOf("Message unavailable", "Operation not allowed", "Cannot expand access", "Message removed").any { message.orEmpty().contains(it) }

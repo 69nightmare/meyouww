@@ -28,6 +28,8 @@ _Updated 22 December 2026._
 - Phases: ringing, connecting, live, weak, lost. The string's sag and tremble follow them; Android reads the other side's voice level about once a second, the web about eight times.
 - Video fills the screen, your own picture sits in a corner, and the buttons step aside after 5.5 s.
 - Web: the call is a modal dialog of its own. Before, a call that came in while a sheet was open could not be answered.
+- Messages to a friend without the Android app: a queued "read" tick has no web form, came back as "peer not ready" and blocked the chat's queue for good (`ChatRepository.deliverOutbox`). `PlatformSync.send` now says what became of each item; only a missing browser or a passing fault holds the queue. Their answer from a browser marks earlier messages read.
+- Status and navigation bar icons follow the sky (`SkySystemBars`).
 - Not tested: real phones, a call over the lock screen, group calls with three real people.
 
 ## v0.40.0: the 3D sky on Android, Whity on the web (23 Dec)

@@ -23,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import com.meyouww.core.designsystem.component.*
+import com.meyouww.core.designsystem.theme.SkySystemBars
 import kotlinx.coroutines.delay
 import org.webrtc.*
 
@@ -105,6 +106,7 @@ private val glass=Color(0xd0382b50)
             if(s.poor)"Weak signal" else null,
             if(s.sharing)"Sharing screen" else if(s.members.any{it.shared})"Screen share" else null,
             if(s.interrupted)"Audio paused" else null).joinToString(" · ")
+    if(pictured||pip) SkySystemBars(light=true) else SkySystemBars()
     val open=controls || remote==null || grid || s.incoming || s.finished || s.since==0L || s.sharing || s.phase==Phase.Lost
     Box((if(pictured||pip)Modifier.fillMaxSize().background(night) else Modifier.fillMaxSize().kasukabeBackdrop(garden=true))
         .pointerInput(Unit){detectTapGestures(onTap={controls=!controls},onDoubleTap={swap=!swap})}) {

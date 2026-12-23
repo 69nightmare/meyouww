@@ -870,8 +870,14 @@ class ChatRepository @Inject constructor(
                         native
                     }
                     Step.PeerNotReady -> {
-                        val seq = runCatching { platform.send(row, installation, signalDelivered = false) }.getOrNull()
-                        if (seq != null) Step.Sent(seq) else native
+                        // No phone with Meyouww: their browsers get it. What a browser can't use must not hold up the rest.
+                        when (val copy = platform.send(row, installation, signalDelivered = false)) {
+                            is PlatformSync.Copy.Sent -> Step.Sent(copy.seq)
+                            PlatformSync.Copy.Unneeded -> Step.Done
+                            PlatformSync.Copy.TooMuch -> Step.Held
+                            PlatformSync.Copy.NoBrowser -> native
+                            PlatformSync.Copy.Later -> Step.Retry
+                        }
                     }
                     else -> native
                 }
@@ -879,6 +885,11 @@ class ChatRepository @Inject constructor(
                     is Step.Sent -> {
                         messages.setStatus(row.messageId, STATUS_SENT, step.seq)
                         messages.deleteOutbox(row.messageId)
+                    }
+                    Step.Done -> messages.deleteOutbox(row.messageId)
+                    Step.Held -> {
+                        messages.setStatus(row.messageId, STATUS_WAITING, null)
+                        retry = true
                     }
                     Step.Rejected -> {
                         messages.setStatus(row.messageId, STATUS_FAILED, null)
@@ -902,6 +913,10 @@ class ChatRepository @Inject constructor(
 
     private sealed interface Step {
         data class Sent(val seq: Long?) : Step
+        /** Nothing left to do for it. */
+        data object Done : Step
+        /** Waits for them to have the app; the messages after it go on. */
+        data object Held : Step
         data object Rejected : Step
         data object PeerNotReady : Step
         data object Retry : Step

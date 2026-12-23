@@ -77,7 +77,7 @@
     <string name="chat_edited">edited</string>
     <string name="chat_sticker">🐶 Sticker</string>
     <string name="chat_status_sending">sending…</string>
-    <string name="chat_status_waiting">waiting for %1$s to update meyouww</string>
+    <string name="chat_status_waiting">waiting for %1$s to open the meyouww app</string>
     <string name="chat_status_sent">not delivered yet</string>
     <string name="chat_status_delivered">delivered</string>
     <string name="chat_status_read">read</string>

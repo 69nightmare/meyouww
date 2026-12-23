@@ -56,6 +56,7 @@ import com.meyouww.core.designsystem.component.CrayonButton
 import com.meyouww.core.designsystem.component.Sticker
 import com.meyouww.core.designsystem.component.WhitySticker
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
+import com.meyouww.core.designsystem.theme.SkySystemBars
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -92,7 +93,7 @@ class AlarmActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge(
-            // Light only: dark status and navigation bar icons on the sky, even in dark mode.
+            // See-through bars. SkySystemBars gives their icons the colour of the hour.
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
@@ -102,6 +103,7 @@ class AlarmActivity : ComponentActivity() {
         setContent {
             val current = alarm ?: return@setContent
             MeyouwwTheme {
+                SkySystemBars()
                 // A replacement alarm starts with fresh scroll and hold-to-dismiss state.
                 key(current.id) {
                     AlarmScene(
