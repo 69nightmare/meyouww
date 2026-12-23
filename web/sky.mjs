@@ -14,6 +14,8 @@ export const palettes={
 }
 export const phaseAt=m=>m<300?'night':m<480?'dawn':m<960?'day':m<1110?'gold':m<1200?'dusk':'night'
 const ramp=(m,a,b)=>Math.min(1,Math.max(0,(m-a)/(b-a)))
+/** How far the night has gone: black from ten until the first light. */
+export const deepAt=m=>m>=1200?ramp(m,1200,1320):m<300?1-ramp(m,250,300):0
 /** How strongly each phase's sky shows, painted in order over the night. */
 export const layers=m=>[ramp(m,270,330)*(1-ramp(m,640,641)),ramp(m,435,525)*(1-ramp(m,1100,1101)),ramp(m,915,1005)*(1-ramp(m,1215,1216)),ramp(m,1080,1140)*(1-ramp(m,1330,1331)),ramp(m,1170,1230)]
 function arc(p){
@@ -55,6 +57,7 @@ function paint(){
   root.style.setProperty('--card-soft',c.cardSoft||c.soft);root.style.setProperty('--card-link',c.cardLink||c.link);root.style.setProperty('--sunx',c.sunX+'px')
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',c.top)
  }
+ const deep=deepAt(minute());root.style.setProperty('--deep',deep.toFixed(3));root.classList.toggle('deep',deep>.01)
  restart()
 }
 const wave=(ms,period,offset=0)=>(1-Math.cos(2*Math.PI*((ms+offset)%period)/period))/2
@@ -130,7 +133,20 @@ function beside(at){
 function drawScene(ms){
  const w=innerWidth,m=minute(),now=Date.now()
  if(scene.level)shadows(w,innerHeight)
- scene.draw({w,h:innerHeight,dpr:Math.min(devicePixelRatio||1,w<700?2:1.5),ms,on:layers(m),phases,colours:palettes,phase:phaseAt(m),faces,sun:beside(sun(m)),moon:beside(moon(m)),shape:moonAt(now),unit:scale(w),day:now/864e5})
+ scene.draw({w,h:innerHeight,dpr:Math.min(devicePixelRatio||1,w<700?2:1.5),ms,on:layers(m),phases,colours:palettes,phase:phaseAt(m),faces,sun:beside(sun(m)),moon:beside(moon(m)),shape:moonAt(now),unit:scale(w),day:now/864e5,deep:deepAt(m)})
+ light(w,m)
+}
+/** The page is lit from where the sun or moon stands: each thing gets the way the light comes to it. */
+let litAt=0
+function light(w,m){
+ if(performance.now()-litAt<300)return
+ litAt=performance.now()
+ const day=layers(m),o=1-Math.max(day[0],day[1],day[2])>.5?beside(moon(m)):beside(sun(m)),x=o.x*w,y=o.y*390*scale(w)
+ for(const el of document.querySelectorAll('.bubble,.contact,.composer,.day-label span,.thread header,#page section,.morning h1,.morning em,.coins .avatar,#rail,.heading h1')){
+  const b=el.getBoundingClientRect();if(!b.width||b.bottom<0||b.top>innerHeight)continue
+  const dx=b.left+b.width/2-x,dy=b.top+b.height/2-y,l=Math.hypot(dx,dy)||1,near=Math.exp(-l/(innerHeight*.55))
+  el.style.setProperty('--dx',(dx/l).toFixed(2));el.style.setProperty('--dy',(dy/l).toFixed(2));el.style.setProperty('--near',near.toFixed(2))
+ }
 }
 function flat(){scene=null;ground?.remove();ground=null}
 function paintAir(ms){
@@ -170,9 +186,10 @@ function paintAir(ms){
   if(top*u>h*.62)continue
   const swing=wave(ms,period*2),shape=cloud(width*u,34*u),fill=g.createLinearGradient(0,-17*u,0,34*u)
   fill.addColorStop(0,c.cloud);fill.addColorStop(1,c.cloudBelly)
+  const thin=1-.82*deepAt(m)
   g.save();g.translate(left/390*w+(-26+56*(back?1-swing:swing))*u,top*u)
   g.save();g.translate(c.sunX*u*2,12*u);g.globalAlpha=.35*strength;g.fillStyle=c.shadow;g.fill(shape);g.restore()
-  g.globalAlpha=strength;g.fillStyle=fill;g.fill(shape);g.restore()
+  g.globalAlpha=strength*thin;g.fillStyle=fill;g.fill(shape);g.restore()
  }
  if(ms>0){
   const shape=heart(18*u);g.fillStyle=c.heart

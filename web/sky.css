@@ -664,3 +664,10 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 }
 @media(max-height:480px){.callhead h1{font-size:26px}.callhead .kind{min-height:28px;font-size:13px}.dock{margin-bottom:calc(var(--safe-b) + 8px);padding-block:8px 6px}.key i{width:46px;height:46px}.sitter{display:none}.pick{min-height:52px}}
 @media(prefers-reduced-motion:reduce){.live .streams .selfie{transition:none}}
+
+/* Deep night: black, and lit by the moon alone (sky.mjs, light()) */
+.deep{--card:color-mix(in srgb,#2b2547,#0e0c1a calc(var(--deep)*100%))!important;--card-edge:color-mix(in srgb,#1a1533,#000 calc(var(--deep)*100%))!important;--field:color-mix(in srgb,#1f1a38,#07060f calc(var(--deep)*100%))!important;--middle:color-mix(in srgb,#2a2063,#000 calc(var(--deep)*100%))!important;background:#000!important}
+.deep :is(.bubble,.contact,.composer,.thread header,#page section,#rail,.day-label span){--rim:color-mix(in srgb,#cdd8ff calc(var(--deep)*(18% + 62%*var(--near,.3))),transparent);
+ box-shadow:inset calc(var(--dx,0)*-1.6px) calc(var(--dy,1)*-1.6px) 1.5px var(--rim),inset calc(var(--dx,0)*-7px) calc(var(--dy,1)*-7px) 14px -8px var(--rim),calc(var(--dx,0)*12px) calc(var(--dy,1)*12px) 18px -2px #000c!important}
+.deep .mine .words{text-shadow:calc(var(--dx,0)*1px) calc(var(--dy,1)*1px) 1px #7a305038}
+.deep :is(.morning h1,.morning em,.heading h1,.bubble:not(.mine) .words){text-shadow:calc(var(--dx,0)*-.6px) calc(var(--dy,1)*-.6px) .5px #eef2ffb0,calc(var(--dx,0)*3px) calc(var(--dy,1)*3px) 3px #000d!important}
