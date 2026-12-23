@@ -11,6 +11,7 @@ import {phoneName} from './whity.mjs'
 import {wallpaperPictures} from './walls.mjs'
 import {startCall} from './calls.mjs'
 import {recorder} from './voice.mjs'
+import {whityPet,earn} from './pet.mjs'
 import {looking,typing,presence,lastSeen,markOnline} from './presence.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
 // Chats opened since the page loaded, so opening one again shows it at once.
@@ -21,12 +22,12 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
  const action=(op,arg={})=>rpc('web_chat',{op,peer:peer.id,is_group:!!peer.group,arg})
  const past=recalled.get(peer.id),pictures=past?.pictures||new Map()
- let overlays=[],rows=past?.rows||[],walls=past?.walls||[],archive=[],stamp,reply,replyId,edit,painting,recording,busy=false,again=false,cache=past?.cache||new Map()
+ let peeking,overlays=[],rows=past?.rows||[],walls=past?.walls||[],archive=[],stamp,reply,replyId,edit,painting,recording,busy=false,again=false,cache=past?.cache||new Map()
  const subtitle=p=>p.id===me.id?'Only you':p.group?p.members.length+' members':p.username?'@'+p.username:''
  const face=p=>p.id===me.id?'<span class="avatar notes" data-tone="butter">'+icon('draw')+'</span>':p.group?'<span class="avatar group" data-tone="butter">'+icon('people')+'</span>':avatar(p)
  const history=recent(me.id,peer.id).then(r=>{archive=r}).catch(()=>note('Couldn’t open local chat history.'))
  const everyone=all.map(p=>p.id).join(' ')
- const listed=()=>'<section class="threads" data-people="'+everyone+'">'+title('Your people','',ib('people','personAdd','Friends and requests'))+
+ const listed=()=>'<section class="threads" data-people="'+everyone+'">'+title('Your people','','<span class="perch"></span>'+ib('people','personAdd','Friends and requests'))+
   '<label class="room-search">'+icon('search')+'<input type="search" placeholder="Search your people" aria-label="Search chats"></label>'+
   '<div class="coins" aria-label="Online now">'+friends.map((p,i)=>'<button type="button" data-act="room:'+p.id+'" data-person="'+p.id+'" style="--i:'+i%5+'">'+avatar(p)+'<span>'+esc(p.display_name)+'</span></button>').join('')+'</div>'+
   '<div class="filters" role="group" aria-label="Filter chats">'+btn('filter:all','All')+btn('filter:unread','Unread')+btn('filter:groups','Groups')+'</div>'+
@@ -37,7 +38,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','search','Search messages and pins')+'</header>'+
   '<button type="button" class="pin-strip" data-act="pins" hidden>'+icon('pin')+'<strong></strong><span></span>'+icon('next')+'</button>'+
   '<div class="timeline" tabindex="0" aria-label="Chat history"></div>'+
-  '<button type="button" class="latest icon" aria-label="Jump to latest message" data-act="latest" hidden>'+icon('next')+'</button><div class="reply" hidden></div>'+
+  '<button type="button" class="latest icon" aria-label="Jump to latest message" data-act="latest" hidden>'+icon('next')+'</button><div class="peek"></div><div class="reply" hidden></div>'+
   '<form class="composer">'+ib('add','plus','Add a photo, sticker or poll')+'<div class="compose-field">'+
   '<textarea rows="1" maxlength="4000" name="msg" placeholder="Message" aria-label="Your message"></textarea>'+
   ib('stickers','smile','Send a Whity sticker')+'</div>'+ib('ink','draw','Draw over a message')+ib('mic','mic','Record a voice note')+'<button class="primary icon" aria-label="Send">'+icon('send')+'</button></form>'+
@@ -248,7 +249,9 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
     row.content=prev&&!prev.archive&&prev.edited===row.edited?prev.content:await openBox(row,key.secret).catch(()=>({text:'Message could not be opened'}))
     next.set(row.id,row)
    }
-   if(alive()&&!painting){rows=merged;cache=next;stamp=r.stamp;show();opened(peer.id,rows)}
+   if(alive()&&!painting){
+    const last=merged.at(-1);if(stamp&&last&&last.by!==me.id&&!cache.has(last.id))peeking?.react('love')
+    rows=merged;cache=next;stamp=r.stamp;show();opened(peer.id,rows)}
   }finally{busy=false;if(again){again=false;guard(read)}}
  }
  const showBar=(label,words)=>{bar.hidden=false;bar.innerHTML='<div class="grow"><strong>'+esc(label)+'</strong><span>'+esc(words)+'</span></div>'+ib('clear','close','Cancel');text.focus()}
@@ -268,6 +271,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const payload=await seal(content,id,me.id,targets)
   if(!alive())return false
   await action(editing?'edit':'send',{id,payload})
+  if(!editing){earn('message');peeking?.react('tap')}
   down();await read().catch(()=>note('Sent. Refreshing the chat…'));return true
  }
  const refresh=async(op,arg)=>{await action(op,arg);sheet.close();await read()}
@@ -409,12 +413,25 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   for(const {peer:id,row} of items)if(row&&id!==peer.id&&!(seen.get(id)>=Date.parse(row.at)))preview(people.get(id),row)
  }).catch(()=>{})
  previews().catch(()=>{})
+ /** Whity peeks over the message box while they have this chat open. */
+ function peek(here){
+  const box=$('.peek',page)
+  if(here===!!peeking||!box)return
+  if(here)peeking=whityPet(box,{label:name+' has this chat open'})
+  else{peeking.end();peeking=null;box.replaceChildren()}
+ }
+ // Heart eyes while a chat has something new.
+ const perch=$('.perch',page)
+ if(perch)perch.whity??=whityPet(perch,{chatty:true})
+ const swoon=()=>perch?.whity.idle($('.roomlist .unread',page)?'love':null)
+ setTimeout(swoon,700)
  const line=$('.thread header small',page),direct=!self&&!peer.group
  async function status(){
   if(!direct||document.hidden)return
   const r=await presence(peer.id)
   if(!alive()||!r)return
   $('.thread header',page).classList.toggle('is-online',!!r.online)
+  peek(!!r.in_chat&&!r.typing)
   line.textContent=r.typing?'typing…':r.in_chat?'In this chat now':r.online?'Online':lastSeen(r.last_seen)||subtitle(peer)
  }
  if(direct&&id){
@@ -433,7 +450,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const online=()=>{if(!document.hidden&&alive())markOnline($('.threads',page),friends)}
  online()
  const circle=setInterval(online,45000)
- const update=()=>{if(!document.hidden){read().catch(()=>{});status()}}
+ const update=()=>{if(!document.hidden){read().catch(()=>{});status();swoon()}}
  const timer=setInterval(update,4500)
  document.addEventListener('visibilitychange',update)
  addEventListener('online',update)
@@ -444,7 +461,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    // Found before the tools open: they make the chat shorter, which moves the messages.
    const mark=stickerAt(ink,name,x,y);draw();painting?.stick(mark)
   }})
- const dispose=()=>{undrag();sized.disconnect();clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
+ const dispose=()=>{peeking?.end();undrag();sized.disconnect();clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
  dispose.filter=filterRooms
  dispose.previews=()=>previews().catch(()=>{})
  return dispose

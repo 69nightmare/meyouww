@@ -19,6 +19,8 @@ async function open({agent,app,phone}={}){
  await context.addInitScript(app=>{
   if(location.protocol==='about:')return
   localStorage['mw-motion']||='calm'
+  // Of the two loading screens, the deck. scripts/test_web_pet.mjs looks at both.
+  const random=Math.random;let first=true;Math.random=()=>first?(first=false,.1):random()
   if(app)Object.defineProperty(navigator,'standalone',{value:true})
   // Headless browsers have no push service to subscribe with.
   const b=n=>new Uint8Array(n).buffer

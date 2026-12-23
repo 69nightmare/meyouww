@@ -120,8 +120,7 @@ button.item:hover,button.contact:hover{background:var(--hover)}
 .morning{border:0;box-shadow:none;background:none;min-height:0;padding:0 0 0 4px;align-items:end;animation:none}
 .morning em{font:800 16px/1.3 Nunito,system-ui}
 .morning h1{font-size:clamp(34px,5vw,60px);line-height:1.1;margin:2px 0 20px}
-.stage,.stage:hover,.stage:active:not(:disabled){position:relative;isolation:isolate;flex:none;display:grid;justify-items:center;width:clamp(150px,24vw,270px);padding:0 0 9%;margin-right:clamp(0px,4vw,60px);border-radius:0;background:none;box-shadow:none;white-space:normal}
-.stage .sticker{width:78%;margin-bottom:-7%;position:relative;z-index:1;animation:bob 4.2s ease-in-out infinite;filter:drop-shadow(0 4px 3px #0002)}
+.stage{position:relative;isolation:isolate;flex:none;display:grid;justify-items:center;width:clamp(150px,24vw,270px);padding:0 0 9%;margin-right:clamp(0px,4vw,60px);border-radius:0;background:none;box-shadow:none;white-space:normal}
 .stage:before,.stage:after,#pet:before,#pet:after{content:"";position:absolute;z-index:-1;background:linear-gradient(var(--cloud) 20%,var(--cloud-belly));border-radius:999px}
 .stage:before,#pet:before{left:0;right:0;bottom:0;height:27%;box-shadow:var(--sunx) 12px 16px -6px var(--shade)}
 .stage:after,#pet:after{left:13%;width:46%;bottom:9%;height:36%}
@@ -306,7 +305,7 @@ button.item:hover,button.contact:hover{background:var(--hover)}
 .qr-box p,.qr-box small{color:#4a4458}
 .reading{border-radius:28px;background:var(--card);box-shadow:0 4px 0 var(--card-edge)}
 .reading p,.reading li{color:var(--ink)}
-:is(:root[data-motion=calm],:root[data-motion=off]) :is(.stage .sticker,#pet img,.coins button){animation:none}
+:is(:root[data-motion=calm],:root[data-motion=off]) :is(#pet img,.coins button){animation:none}
 
 @media(max-width:1080px) and (min-width:801px){
  #rail{border-radius:32px;padding:12px 6px}
@@ -324,7 +323,7 @@ button.item:hover,button.contact:hover{background:var(--hover)}
  .chats .thread .composer .primary,.chats .thread .composer .primary:hover{width:44px;height:44px}
  .chats .thread header .avatar{width:40px;height:40px;margin-right:4px}
  .chats .compose-field{padding-left:6px}
- .stage,.stage:hover{width:42vw;max-width:190px;margin-right:0}
+ .stage{width:42vw;max-width:190px;margin-right:0}
  .morning h1{margin-bottom:14px}
  .morning .row{gap:10px}
  .fab{bottom:4px}
@@ -453,3 +452,66 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .toc-key .expected{border-radius:50%;background:none;border:1.5px dashed var(--accent)}
 .toc-key .fertile{border-radius:50%;background:var(--lilac)}
 #page section.agendaView{max-width:880px;margin-inline:auto}
+
+/* Whity to pet (pet.mjs). Her pictures are 330 by 247, and she rests her chin on whatever is under her. */
+.pet-home{position:relative;display:block}
+.pet-away{display:none!important}
+.pet,.pet:hover,.pet:active:not(:disabled){display:block;position:relative;z-index:1;width:100%;aspect-ratio:330/247;min-height:0;padding:0;border:0;border-radius:40%;background:none!important;box-shadow:none!important;transform:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pet:active:not(:disabled){cursor:grabbing}
+.pet .pose{position:absolute;inset:0;transform-origin:50% 96.39%}
+.pet img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.pet .react{filter:drop-shadow(0 4px 3px #0002)}
+.pet .snack{height:auto;aspect-ratio:1}
+.pet-home .say{position:absolute;z-index:3;left:50%;bottom:81%;width:max-content;max-width:min(230px,60vw);margin:0;transform:translateX(-50%);border-radius:18px;text-align:center;cursor:pointer;animation:say-in .24s cubic-bezier(.3,1.4,.5,1)}
+.pet-home .say:after{content:"";position:absolute;left:calc(50% - 8px);top:100%;border:8px solid #0000;border-top:12px solid var(--card)}
+.pet-home .say[hidden]{display:none}
+@keyframes say-in{from{opacity:0;transform:translateX(-50%) scale(.8)}}
+.stage.pet-home{display:block;padding-top:52px}
+.stage .pet{width:88%!important;margin:0 auto -5%}
+.morning .stage .say{left:auto;right:0;transform:none;transform-origin:70% 100%;animation-name:say-side}
+.morning .stage .say:after{left:auto;right:calc(clamp(75px,12vw,135px) - 8px)}
+@keyframes say-side{from{opacity:0;transform:scale(.8)}}
+.threads .heading{align-items:end;flex-wrap:nowrap}
+.perch{flex:none;width:80px;margin:-14px 0 -12px auto;align-self:end}
+.perch .say{bottom:74%;left:auto;right:-20px;transform:none;animation-name:say-side;max-width:210px}
+.perch .say:after{left:auto;right:55px}
+.peek{position:relative;z-index:3;height:0;margin:0 0 0 24px;width:78px;animation:peek-up .3s cubic-bezier(.2,.9,.3,1.2)}
+.peek .pet{position:absolute;bottom:-9px;left:0}
+.peek .say{bottom:52px;left:0;transform:none;animation-name:say-side}
+.peek .say:after{left:32px}
+@keyframes peek-up{from{transform:translateY(30px);opacity:0}}
+.visit{position:fixed;z-index:6;left:22px;bottom:0;width:118px;animation:visit-in .4s cubic-bezier(.2,.9,.3,1.15)}
+.visit .say{left:4px;transform:none;animation-name:say-side}
+.visit .say:after{left:46px}
+.visit.leaving{transform:translateY(110%);transition:transform .3s ease-in}
+@keyframes visit-in{from{transform:translateY(100%)}}
+.corner{display:grid;gap:14px;justify-items:center;text-align:center}
+.corner>p,.corner section p,.corner h3,.corner small{margin:0}
+.corner .days{font-weight:800;color:var(--card-soft)}
+.corner .hearts{display:flex;align-items:center;gap:3px;padding:5px 14px;border-radius:99px;background:var(--face);font:750 14px/1.4 Nunito,system-ui}
+.corner .hearts i{width:17px;height:17px;color:var(--line)}.corner .hearts i.on{color:var(--accent)}
+.corner .hearts svg{width:17px;height:17px;display:block;fill:currentColor}
+.corner .hearts i:last-of-type{margin-right:6px}
+.corner .stage{width:min(230px,62vw)!important;margin:0}
+.corner section{justify-self:stretch;padding:16px;border-radius:24px;background:color-mix(in srgb,var(--ink) 5%,var(--card));text-align:left}
+.corner .jar{display:grid;grid-template-columns:auto 1fr;gap:12px 18px;align-items:center}
+.corner .jar button{margin-top:10px}
+.corner .snacks{display:grid;grid-template-columns:repeat(3,34px);gap:6px;padding:10px;border-radius:18px;background:var(--card);box-shadow:0 3px 0 var(--quiet)}
+.corner .snacks img{width:34px;height:34px;object-fit:contain}
+.corner .snacks i{width:26px;height:26px;margin:4px;border:1.5px dashed var(--edge);border-radius:50%}
+.corner .earns{grid-column:1/-1;font-size:14px}
+.corner .earns span{display:inline-block;margin:2px 1px;padding:2px 10px;border-radius:99px;background:var(--lilac);color:var(--cocoa);font-weight:750}
+.corner .earns .done{background:var(--mint,#cdeedd)}
+.corner .wardrobe{display:flex;gap:6px;margin:10px -6px 4px;padding:4px 6px 8px;overflow-x:auto}
+.corner .wardrobe button,.corner .wardrobe button:hover{flex:1 0 78px;display:grid;justify-items:center;align-content:start;gap:7px;min-height:0;padding:4px 2px;background:none;box-shadow:none;color:var(--ink);font:750 13px/1.25 Nunito,system-ui;white-space:normal}
+.corner .wardrobe span{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--card);box-shadow:0 3px 0 var(--quiet)}
+.corner .wardrobe span{position:relative;overflow:hidden}
+.corner .wardrobe img{position:absolute;left:-7px;top:6px;width:72px;max-width:none;height:auto}
+.corner .wardrobe [aria-pressed=true]{color:var(--card-link)}
+.corner .wardrobe [aria-pressed=true] span{outline:3px solid var(--accent);outline-offset:2px}
+.corner .wardrobe :disabled{opacity:1;color:var(--card-soft)}
+.corner .wardrobe :disabled img{opacity:.35}
+.corner .wardrobe em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.corner .counts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;justify-self:stretch}
+.corner .counts div{padding:10px 6px;border-radius:20px;background:color-mix(in srgb,var(--ink) 5%,var(--card));color:var(--card-soft);font:750 13px/1.3 Nunito,system-ui}
+.corner .counts b{display:block;color:var(--ink);font:600 24px/1.2 Fredoka,system-ui}

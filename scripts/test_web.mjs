@@ -194,12 +194,34 @@ test('Living Sky has the app’s colours, hours and moon',async()=>{
   const m=sky.moonAt(Date.parse(at));assert.ok(Math.abs(m.lit-lit)<.02,at+' '+m.lit);if(waxing!==null)assert.equal(m.waxing,waxing)
  }
 })
+test('Whity on the web moves, dresses, eats and talks like the phone’s',async()=>{
+ const {petData,petModule,pictures}=await import('./web_pet.mjs'),rules=await import('../web/pet-rules.mjs')
+ const bytes=p=>readFileSync(new URL('../'+p,import.meta.url))
+ assert.equal(bytes('web/pet-data.mjs').toString(),petModule(petData()),'run node scripts/web_pet.mjs')
+ for(const [from,to] of pictures)assert.ok(bytes(from).equals(bytes(to)),to+': run node scripts/web_pet.mjs')
+ const at=(d,h=12)=>new Date(2026,11,d,h),day1=rules.settle(rules.fresh,at(1))
+ assert.deepEqual([day1.streak,day1.treats,day1.mood],[1,3,70])
+ // Two points an hour, never under the floor. A new day fills the jar; one missed day is forgiven, two are not.
+ let s=rules.settle({...day1,treats:0},at(2));assert.deepEqual([s.streak,s.treats,s.mood,s.news],[2,3,22,'unlocked'])
+ assert.equal(rules.settle(s,at(4)).streak,3);assert.equal(rules.settle(s,at(5)).streak,1);assert.equal(rules.settle(s,at(9)).mood,10)
+ assert.deepEqual(rules.unlocked(s),['bow']);assert.equal(rules.wear(s,'beanie').outfit,'');s=rules.wear(s,'bow');assert.equal(rules.outfitOn(s,at(2)),'bow');assert.equal(rules.outfitOn(s,at(25)),'santa_hat')
+ // The first 20 pets a day lift her mood.
+ let p={...day1,mood:0};for(let i=0;i<25;i++)p=rules.pet(p);assert.deepEqual([p.mood,p.petsToday,p.totalPets],[60,25,25])
+ assert.equal(rules.feed({...day1,treats:0}),null);assert.deepEqual([rules.feed(day1).treats,rules.feed(day1).mood],[2,88])
+ // One treat a day for each kind.
+ let e=rules.earn(rules.earn(day1,'message'),'message');assert.deepEqual([e.treats,e.weekly.message,e.news],[4,2,'message'])
+ const [thanks,after]=rules.pick(e,at(1));assert.match(thanks,/Thanks for chatting/);assert.equal(after.news,'')
+ assert.equal(rules.mayTalk(after,new Date(at(1).getTime()+60000)),false);assert.equal(rules.mayTalk(after,new Date(at(1).getTime()+1800000)),true);assert.equal(rules.mayTalk({...after,roams:false},at(3)),false)
+ assert.equal(rules.pick(after,at(24))[0],'It’s Christmas Eve! 🎄');assert.equal(rules.treatOn(at(24)),'cupcake')
+ // The same treat as the phone on an ordinary day: the days since 1970, by four.
+ assert.equal(rules.treatOn(at(10)),['cookie','momo','ice_cream','bone'][Math.floor(Date.UTC(2026,11,10)/864e5)%4])
+})
 test('all web module imports resolve and required static files are present',()=>{
  const html=read('index.html')
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
   if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
  }
- for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden','voice','install','roll','spill','stick','swipe','trail','pad']){
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden','voice','install','roll','spill','stick','swipe','trail','pad','pet','pet-rules','pet-data']){
   const js=read(m+'.mjs')
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)

@@ -1,3 +1,4 @@
+import {earn} from './pet.mjs'
 import {api,rpc,run,hex,me} from './api.mjs'
 import {saveWallpaper} from './walls.mjs'
 import {waiting,$,btn,ib,icon,empty,esc,face,modal,handle,guard,note,page,choices,opt,stickerGrid,sheet,title,when} from './ui.mjs'
@@ -105,6 +106,7 @@ export async function studio({friends,alive,refresh,recipient}){
     if(e.message==='invalid'&&at)throw Error('Pick a time in the next 7 days, in your friend’s time zone.')
     throw e
    }
+   earn('doodle')
    if(r.command_id)await saveWallpaper(me.id,r.command_id,c).catch(()=>{})
    sheet.close()
    note(r.status==='scheduled'?'Scheduled for '+when(r.apply_at):r.status==='held'?'It will arrive after quiet hours.':r.mode==='ask'?'Sent. Your friend will be asked first.':'Sent to your friend’s phone.')

@@ -1,0 +1,95 @@
+// Whity to pet, and the two loading screens, against fixtures. No account is used.
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+const shots=process.env.SHOTS,b=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome'}),site='http://127.0.0.1:4173',id=n=>String(n).repeat(8)+'-1111-4111-8111-'+String(n).repeat(12)
+const me={id:id(1),display_name:'Sample',username:'sample',is_adult:true,gender:'female',avatar_path:null},mira={id:id(2),display_name:'Mira',username:'mira',level:'partner'}
+const errors=[],day=new Date('2026-12-10T12:00:00Z')
+async function open({width=1280,height=860,at=day,sky='day',motion='',load,touch}={}){
+ const context=await b.newContext({viewport:{width,height},locale:'en-US',timezoneId:'UTC',hasTouch:!!touch}),p=await context.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>errors.push(e.message))
+ await p.clock.setFixedTime(at)
+ await p.addInitScript(([sky,motion,load])=>{localStorage['mw-sky']=sky;if(motion)localStorage['mw-motion']=motion;const random=Math.random;let first=load!=null;Math.random=()=>first?(first=false,load):random()},[sky,motion,load])
+ await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:''}))
+ await p.route('https://*.supabase.co/**',r=>{
+  const q=r.request(),name=new URL(q.url()).pathname.split('/').pop(),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
+  if(q.method()==='OPTIONS')return r.fulfill({status:204,headers})
+  const a=q.postDataJSON()||{};let json=[]
+  if(name==='profiles')json=[me]
+  if(name==='list_friends')json=[mira]
+  if(name==='web_timezone')json='UTC'
+  if(['web_inbox','wallpaper_feedback'].includes(name))json={}
+  if(name==='unread_activity_count')json=0
+  if(name==='set_presence'||/^create_/.test(name))json={status:'ok'}
+  if(name==='peer_presence')json={status:'ok',online:true,in_chat:true,typing:false}
+  if(name==='open_conversation')json={conversation_id:id(7)}
+  if(name==='web_chat')json=a.op==='enroll'?{ok:true}:a.op==='read'?{rows:[],stamp:1,removed:[]}:[]
+  if(name==='call_command')json={state:'unavailable',items:[]}
+  r.fulfill({json,headers}).catch(()=>{})
+ })
+ const signIn=async()=>{await p.goto(site+'/privacy.html');await p.evaluate(u=>{localStorage.setItem('mw-web-1',JSON.stringify({access_token:'x',refresh_token:'y',expires_at:9e12,user:{id:u}}));localStorage.setItem('mw-auto-sync:'+u,'1')},me.id);await p.goto(site);await p.waitForSelector('.morning .pet');await p.waitForSelector('#splash',{state:'detached'})}
+ const state=()=>p.evaluate(u=>JSON.parse(localStorage['mw-pet:'+u]),me.id),doing=(name,q='.pet')=>p.waitForSelector(q+'[data-doing='+name+']')
+ return {p,context,signIn,state,doing,go:tab=>p.evaluate(t=>document.querySelector('#rail [data-act='+t+']').click(),tab)}
+}
+try{
+ // One of two loading screens, at random.
+ for(const [load,shown,hidden] of [[.1,'.pile','.word'],[.9,'.word','.pile']]){
+  const {p,context}=await open({load,sky:'gold'});let go;const held=new Promise(ok=>go=ok);await context.route('**/world.mjs',async r=>{await held;r.continue().catch(()=>{})})
+  await p.goto(site,{waitUntil:'commit'});await p.waitForSelector('#splash '+shown);assert.equal(await p.locator('#splash '+hidden).isVisible(),false)
+  if(shown==='.word'){
+   assert.equal(await p.locator('#splash .letters').textContent(),'meyouww');assert.equal(await p.locator('#splash .busy').isVisible(),false)
+   await p.waitForFunction(()=>document.querySelector('#splash .word img').naturalWidth&&document.querySelector('#splash .letters i').getAnimations().length)
+   if(shots){await p.waitForTimeout(700);await p.screenshot({path:shots+'/load-word.png'})}
+   // On a slow connection it says so, on this one too.
+   await p.waitForSelector('#splash .busy',{timeout:9000});assert.match(await p.locator('#splash .busy').textContent(),/slow/);if(shots)await p.screenshot({path:shots+'/load-word-slow.png'})
+  }
+  go();await p.waitForSelector('#splash',{state:'detached'});await p.waitForSelector('#auth [type=email]');await context.close()
+ }
+ console.log('Both loading screens passed')
+ {
+  const {p,context,signIn,state,doing,go}=await open();await signIn();await doing('watch')
+  if(shots){await p.waitForTimeout(2200);await p.screenshot({path:shots+'/pet-home.png'})}
+  const pet=p.locator('#page .stage .pet'),box=await pet.boundingBox()
+  assert.equal((await state()).totalPets,0)
+  // A tap makes her hop, lifts her mood and gets a hint. A stroke shuts her eyes. Six quick taps are too many.
+  await pet.click();await doing('tap');assert.deepEqual([(await state()).totalPets,(await state()).mood],[1,71]);await p.waitForSelector('.stage .say:not([hidden])')
+  assert.ok(await p.locator('#page .stage .pose').evaluate(e=>e.getAnimations().length),'her head moves with it');await doing('watch')
+  const rub=async()=>{await p.mouse.move(box.x+20,box.y+80);await p.mouse.down();for(let i=0;i<6;i++)await p.mouse.move(box.x+(i%2?20:box.width-20),box.y+80,{steps:4});await p.mouse.up()}
+  await rub();await doing('pet');assert.deepEqual([(await state()).totalPets,(await state()).mood],[2,74],'one stroke is one pet, and not a tap as well');if(shots){await p.waitForTimeout(500);await p.screenshot({path:shots+'/pet-stroke.png'})}
+  for(let i=0;i<6;i++)await pet.click({delay:0});await doing('dizzy')
+  assert.equal(await pet.evaluate(e=>e.querySelector('.react').src.startsWith('blob:')),true)
+  // Holding her opens her corner: a treat, then an outfit that days in a row unlocked.
+  await p.evaluate(u=>{const k='mw-pet:'+u,s=JSON.parse(localStorage[k]);s.bestStreak=7;s.streak=7;s.mood=40;localStorage[k]=JSON.stringify(s)},me.id)
+  await p.mouse.move(box.x+box.width/2,box.y+90);await p.mouse.down();await p.waitForSelector('#sheet .corner');await p.mouse.up()
+  const corner=p.locator('#sheet .corner');assert.match(await corner.textContent(),/7 days in a row.*Cosy.*Treat jar · 3 of 6.*Today’s treat: (cookie|momo|ice cream|bone biscuit)/s)
+  await corner.locator('[data-act=treat]').click();await doing('treat','.corner .pet');assert.deepEqual([(await state()).treats,(await state()).mood],[2,58]);assert.equal(await corner.locator('.snacks img').count(),2)
+  assert.equal(await corner.locator('.wardrobe button:not([disabled])').count(),3);await corner.locator('[data-act="wear:party_hat"]').click();assert.equal((await state()).outfit,'party_hat')
+  await p.waitForFunction(()=>[...document.querySelectorAll('.wear')].every(i=>!i.hidden&&i.naturalWidth&&i.src.endsWith('wear_party_hat.webp')))
+  if(shots){await p.waitForTimeout(900);await p.locator('#sheet').screenshot({path:shots+'/pet-corner.png'})}
+  await p.keyboard.press('Escape')
+  // The keyboard reaches her too.
+  await p.waitForSelector('#sheet:not([open])',{state:'attached'});await pet.focus();const was=(await state()).totalPets;await p.keyboard.press('Enter');await p.waitForFunction(([u,n])=>JSON.parse(localStorage['mw-pet:'+u]).totalPets===n+1,[me.id,was])
+  console.log('Petting, treats and outfits passed')
+  // She sits in Chats, and peeks over the message box while they have the chat open.
+  await go('chat');await p.waitForSelector('.perch .pet');await p.locator('.roomlist [data-act="room:'+mira.id+'"]').click();await p.waitForSelector('.peek .pet');assert.match(await p.locator('.peek .pet').getAttribute('aria-label'),/Mira has this chat open/)
+  if(shots){await p.waitForTimeout(900);await p.screenshot({path:shots+'/pet-chat.png'})}
+  // Hidden in Profile, she is gone everywhere until she is brought back.
+  await go('settings');await p.locator('.switch:has([name=petted])').click();assert.equal((await state()).shown,false);await go('home');await p.waitForSelector('.morning');assert.equal(await p.locator('#page .stage .pet').isVisible(),false)
+  await go('settings');await p.locator('.switch:has([name=petted])').click()
+  // On other pages she comes by now and then.
+  await p.evaluate(u=>{const k='mw-pet:'+u,s=JSON.parse(localStorage[k]);s.talkedAt=0;localStorage[k]=JSON.stringify(s)},me.id)
+  await go('alarms');await p.waitForSelector('.visit .say:not([hidden])');if(shots){await p.waitForTimeout(600);await p.screenshot({path:shots+'/pet-visit.png'})}
+  await p.locator('.visit .say').click();await p.waitForSelector('.visit',{state:'detached'});await context.close()
+  console.log('Chats, hiding and visits passed')
+ }
+ {
+  // On a phone at night on Christmas Eve: asleep, in her Santa hat, and nothing moves with motion off.
+  const {p,context,signIn,state,doing,go}=await open({width:390,height:844,at:new Date('2026-12-24T22:30:00Z'),sky:'night',motion:'off',touch:true});await signIn();await doing('sleepy')
+  await p.waitForSelector('.stage .wear[src$="wear_santa_hat.webp"]');await p.waitForSelector('.stage .say:has-text("Christmas Eve")')
+  assert.match(await p.locator('#page .stage .react').getAttribute('src'),/sleepy_still/);assert.equal(await p.locator('#page .stage .pose').evaluate(e=>e.getAnimations().length),0)
+  if(shots)await p.screenshot({path:shots+'/pet-phone.png'})
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);await p.locator('#page .stage .pet').tap();await doing('tap');assert.equal((await state()).totalPets,1);await doing('sleepy')
+  await go('chat');await p.waitForSelector('.perch .pet');if(shots){await p.waitForTimeout(400);await p.screenshot({path:shots+'/pet-phone-chats.png'})}
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);await context.close()
+  console.log('Phone, festival and motion off passed')
+ }
+ assert.deepEqual(errors,[])
+}finally{await b.close()}

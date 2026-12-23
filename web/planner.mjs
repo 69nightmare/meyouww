@@ -1,3 +1,4 @@
+import {earn} from './pet.mjs'
 import {me,rpc,run} from './api.mjs'
 import {outlook} from './cycle.mjs'
 import {tearOff} from './pad.mjs'
@@ -31,15 +32,22 @@ export async function addEvent(friends,day,done){
  modal('Add a plan','<form><label>Title<input name="title" required maxlength="60"></label><label>Local date and time<input type="datetime-local" name="start" required value="'+(day||date(new Date()))+'T12:00"></label>'+toggle('day','All day')+'<label>Note<textarea name="note" maxlength="200"></textarea></label><label>Remind me<select name="mins"><option value="">Off</option><option value="0">At the start</option><option value="15">15 minutes before</option><option value="60">An hour before</option></select></label>'+
   (friends.length?'<label>Invite friends<select name="who" multiple>'+choices(friends)+'</select></label>':'')+'<button class="primary">Add plan</button></form>',null,async f=>{
    await run('create_event',{p_title:f.get('title'),p_start_local:f.get('day')?f.get('start'):zoned(new Date(f.get('start')),zone),p_all_day:!!f.get('day'),p_note:f.get('note'),p_invitees:f.getAll('who'),p_remind_minutes:f.get('mins')===''?null:+f.get('mins')})
+   earn('reminder')
    await done()
   })
 }
 // Use the same local-day rules here and in the full calendar.
+let ahead=''
+/** What is coming up in the next week, for Whity to say. */
+export const upNext=()=>ahead
 export async function week(){
  const today=date(new Date()),monday=shift(today,-((local(today).getDay()+6)%7))
  const dates=days.map((label,i)=>({label,key:shift(monday,i)}))
- const items=await rpc('list_events',{p_from:monday,p_to:dates[6].key}).catch(()=>null)
+ const items=await rpc('list_events',{p_from:monday,p_to:shift(today,7)>dates[6].key?shift(today,7):dates[6].key}).catch(()=>null)
  const events=key=>items?.filter(e=>eventDate(e)===key)||[]
+ const soon=items?.filter(e=>!e.cancelled&&e.my_status!=='declined'&&eventDate(e)>=today&&eventDate(e)<=shift(today,7)).sort((a,b)=>eventDate(a)<eventDate(b)?-1:eventDate(a)>eventDate(b)?1:order(a,b))[0]
+ const wait=soon?Math.round((local(eventDate(soon))-local(today))/864e5):0
+ ahead=soon?((soon.emoji||'')+' '+soon.title).trim()+(wait>1?' is in '+wait+' days!':wait?' is tomorrow!':' is today!'):''
  const strip=dates.map(({label,key})=>{
   const day=local(key),current=key===today,has=events(key).length
   const accessible=day.toLocaleDateString([],{dateStyle:'full'})+(has?', with events':'')
@@ -180,7 +188,7 @@ export async function setAlarm({friends,to,done}){
  modal('Set alarm','<form><label>Who<select name="who">'+opt(me.id,'Me',!to)+friends.map(p=>opt(p.id,p.display_name+' · @'+p.username,p.id===to)).join('')+'</select></label><label>Title<input required maxlength="60" name="title" placeholder="Wake up"></label><label>Time<input type="datetime-local" name="time" required value="'+date(now)+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+'"></label><small>For friends, use their local time.</small><label>Message<input name="message" maxlength="200"></label><div class="row">'+days.map((s,i)=>'<label><input type="checkbox" name="days" value="'+(1<<i)+'"> '+s+'</label>').join('')+'</div><button class="primary">Save alarm</button></form>',null,async f=>{
   const who=f.get('who'),friend=friends.find(p=>p.id===who),at=f.get('time')
   const r=await run('create_alarm',{p_recipient:who,p_title:f.get('title'),p_message:f.get('message'),p_ring_local:who===me.id?zoned(new Date(at),zone):at,p_repeat_days:f.getAll('days').reduce((n,i)=>n+Number(i),0)}).catch(e=>{throw Error(refused[e.message]||e.message)})
-  sheet.close()
+  sheet.close();earn('reminder')
   const time=clock(new Date(at))
   note(!friend?'Alarm set for '+time+'.':r?.status==='sent'?friend.display_name+' needs to accept the alarm for '+time+'.':'Alarm set for '+friend.display_name+' at '+time+'.')
   done?.()

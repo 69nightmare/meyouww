@@ -1,0 +1,42 @@
+// Copies the phone's Whity to the web: how her head moves, her festivals, her lines and her pictures.
+// Run it again after scripts/whity_reactions.py, a new year of holidays or new lines: node scripts/web_pet.mjs
+// scripts/test_web.mjs fails while the two differ.
+import {readFileSync,writeFileSync,copyFileSync,mkdirSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+const root=new URL('../',import.meta.url),read=p=>readFileSync(new URL(p,root),'utf8')
+const pets='core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/pet/',res='core/designsystem/src/main/res/'
+export const reactions=['watch','tap','pet','treat','dizzy','sleepy','love']
+const outfits=['bow','party_hat','flower_crown','cool_shades','beanie','santa_hat','diyas','holi','kite'],treats=['cookie','momo','ice_cream','bone','laddoo','gujiya','cupcake']
+/** [from, to] for every picture. */
+export const pictures=[
+ ...reactions.flatMap(r=>[[res+'raw/whity_react_'+r+'.webp','web/assets/pet/'+r+'.webp'],[res+'drawable-nodpi/whity_react_'+r+'_still.webp','web/assets/pet/'+r+'_still.webp']]),
+ ...outfits.map(o=>[res+'drawable-nodpi/whity_outfit_'+o+'.webp','web/assets/pet/wear_'+o+'.webp']),
+ ...treats.map(t=>[res+'drawable-nodpi/whity_treat_'+t+'.webp','web/assets/pet/treat_'+t+'.webp'])
+]
+const snake=s=>s.replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase()
+/** How long an animated WebP plays, from its own frame headers. */
+function length(file){
+ const b=readFileSync(new URL(file,root));let at=12,ms=0
+ while(at+8<=b.length){const kind=b.toString('latin1',at,at+4),size=b.readUInt32LE(at+4);if(kind==='ANMF')ms+=b.readUIntLE(at+8+12,3);at+=8+size+(size&1)}
+ return ms
+}
+export function petData(){
+ const kotlin=read(pets+'WhityTracks.kt'),tracks={}
+ for(const [,name,body] of kotlin.matchAll(/val (\w+) = floatArrayOf\(([\s\S]*?)\n    \)/g))tracks[name.toLowerCase()]=[...body.matchAll(/-?[\d.]+(?=f)/g)].map(m=>Number(m[0]))
+ const known=new Map([...read(pets+'WhityTalk.kt').matchAll(/WhityFestival\("([^"]+)", "([^"]+)"([^)]*)\),/g)].map(([,name,greeting,rest])=>[name,[greeting.replace(/'/g,'’'),snake(/WhityOutfit\.(\w+)/.exec(rest)?.[1]||''),snake(/WhityTreat\.(\w+)/.exec(rest)?.[1]||'')]]))
+ const days=[...read('core/model/src/main/kotlin/com/meyouww/core/model/IndianHolidays.kt').matchAll(/day\((\d+), (\d+), (\d+), "([^"]+)"(, gazetted = false)?\)/g)].map(([,y,m,d,name,less])=>({key:[y,m.padStart(2,'0'),d.padStart(2,'0')].join('-'),name,less:!!less}))
+ const festivals={}
+ for(const d of [...days.filter(d=>!d.less),...days.filter(d=>d.less)])if(known.has(d.name))festivals[d.key]??=known.get(d.name)
+ const text=read(res+'values/strings.xml'),facts=[.../<string-array name="whity_facts">([\s\S]*?)<\/string-array>/.exec(text)[1].matchAll(/<item>(.*?)<\/item>/g)].map(m=>m[1].replace(/\\'/g,'’'))
+ return {tracks,festivals:Object.fromEntries(Object.entries(festivals).sort()),facts,lasts:Object.fromEntries(reactions.map(r=>[r,length(res+'raw/whity_react_'+r+'.webp')]))}
+}
+export const petModule=d=>'// Made by scripts/web_pet.mjs from the Android app. Run it again instead of editing this file.\n'+
+ '/** Frame by frame: how long it shows, then width, height, across, down and turn. treat_path: across, down and size of the treat. */\nexport const tracks='+JSON.stringify(d.tracks)+'\n'+
+ '/** Day: [wish, outfit, treat]. */\nexport const festivals='+JSON.stringify(d.festivals,null,1)+'\n'+
+ 'export const facts='+JSON.stringify(d.facts,null,1)+'\n'+
+ '/** How long each reaction plays, in ms. */\nexport const lasts='+JSON.stringify(d.lasts)+'\n'
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+ mkdirSync(new URL('web/assets/pet/',root),{recursive:true})
+ for(const [from,to] of pictures)copyFileSync(new URL(from,root),new URL(to,root))
+ writeFileSync(new URL('web/pet-data.mjs',root),petModule(petData()))
+}

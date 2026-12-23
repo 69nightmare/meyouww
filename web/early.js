@@ -5,15 +5,17 @@
  try{sky=localStorage.getItem('mw-sky');motion=localStorage.getItem('mw-motion');signedIn=!!localStorage.getItem('mw-web-1')}catch(e){}
  if(!/^(dawn|day|gold|dusk|night)$/.test(sky||''))sky=m<300?'night':m<480?'dawn':m<960?'day':m<1110?'gold':m<1200?'dusk':'night'
  root.dataset.sky=sky
+ // Two loading screens take turns at random: Whity's cards, or the name rolling its letters.
+ root.dataset.load=Math.random()<.5?'deck':'word'
  if(motion==='calm'||motion==='off')root.dataset.motion=motion
  // Without this each file is only discovered after the one that asks for it. scripts/test_web.mjs keeps the list right.
- if(signedIn)'backup boxes callpolicy calls chat cycle desk draw drive ink marks pad photos planner presence restore signin link spill stick stickers swipe transfer voice walls'.split(' ').forEach(function(n){
+ if(signedIn)'backup boxes callpolicy calls chat cycle desk draw drive ink marks pad pet pet-data pet-rules photos planner presence restore signin link spill stick stickers swipe transfer voice walls'.split(' ').forEach(function(n){
   var l=document.createElement('link');l.rel='modulepreload';l.href=n+'.mjs';document.head.appendChild(l)
  })
  function say(words,again){
   var s=document.getElementById('splash')
   if(!s||root.dataset.ready)return
-  s.querySelector('.busy span').textContent=words
+  s.dataset.said='1';s.querySelector('.busy span').textContent=words
   if(again&&!s.querySelector('button')){var b=s.appendChild(document.createElement('button'));b.type='button';b.textContent='Try again';b.onclick=function(){location.reload()}}
  }
  addEventListener('error',function(e){

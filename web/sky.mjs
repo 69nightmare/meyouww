@@ -96,7 +96,7 @@ function draw(ms){
 }
 // What the light can't pass: the page's own boxes, stickers and drawings, at a quarter of the size.
 const boxes='.bubble:not(:has(> .sticker)),.contact,.thread header,.composer,.pin-strip,.day-label span,#rail,#page:not(.chats) section,.tile,.drawpad,.say,.level,.coins .is-online .avatar,.primary,.pill,.heading .icon,.room-search,.filters,.entry,.top button,dialog[open]'
-const cutouts='.stage .sticker,.bubble > .sticker,#pet img',corners=new WeakMap()
+const cutouts='.pet .react,.bubble > .sticker,#pet img',corners=new WeakMap()
 let shade,ink,stale=true,seen=0
 function shadows(w,h){
  const now=performance.now()

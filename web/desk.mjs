@@ -10,8 +10,9 @@ import {removeRecent,recentPreviews,lacksInk} from './transfer.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
 import {spill} from './spill.mjs'
-import {planner,alarms,setAlarm,reminders,week,addEvent,cancelEvent} from './planner.mjs'
+import {planner,alarms,setAlarm,reminders,week,upNext,addEvent,cancelEvent} from './planner.mjs'
 import {collection} from './stickers.mjs'
+import {whityPet,visit,petState,setShown,setRoams} from './pet.mjs'
 import {startCall,listen,history} from './calls.mjs'
 const tabs={home:'Home',chat:'Chats',people:'Friends',calendar:'Calendar',draw:'Create',calls:'Calls',stickers:'Stickers',alarms:'Alarms',cycle:'Cycle',inbox:'Activity',settings:'Profile'}
 const primary=['home','chat','calendar','draw']
@@ -87,12 +88,6 @@ function mini(){
   if(Date.now()-Number(localStorage.getItem(pref)||0)<3*86400000)return
   localStorage.setItem(pref,Date.now());hint.hidden=false;setTimeout(()=>hint.hidden=true,9000)}
  setTimeout(remindMe,90000);setInterval(remindMe,600000)
-}
-const whityLines=phase=>[({dawn:'Good morning! ☀️',day:'So happy to see you!',gold:'How was your day? 🌇',dusk:'How was your day? 🌇',night:'It’s late… sleepy time soon 🌙'})[phase],'Best day ever!','Comfy and calm.','Psst… I can smell a treat 🍪']
-let pats=0
-function pet(){
- const stage=$('.stage',page)
- burst(stage);$('.say',stage).textContent=whityLines(phaseAt(minute()))[++pats%4]
 }
 async function afterSync(report,preferred){
  const {count,chats,partial,latest}=report
@@ -198,6 +193,7 @@ async function change(tab,id,share){
  view=tab;page.dataset.view=tab;page.onclick=page.onsubmit=null
  if(!within){page.className='';page.scrollTop=0}
  document.title=tabs[tab]+' · Meyouww'
+ visit(page,['people','calendar','alarms','cycle','inbox','stickers','calls'].includes(tab))
  for(const b of rail.querySelectorAll('button')){
   b.classList.toggle('chosen',b.dataset.act===tab||(b.dataset.act==='menu'&&secondary.includes(tab)))
   if(b.dataset.act===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')
@@ -216,21 +212,21 @@ async function change(tab,id,share){
    if(!alive())return
    copied=new Map(previews.filter(p=>p.row).map(p=>[p.peer,Date.parse(p.row.at)]))
    activity(unread)
-   const phase=phaseAt(minute()),hour=new Date().getHours()
+   const hour=new Date().getHours()
    const hello=hour<5||hour>=21?'Good night':hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'
    page.innerHTML='<article class="morning"><div class="hey"><em>'+hello+'</em><h1>'+esc(me.display_name)+'</h1>'+
     '<div class="row">'+btn('chat',icon('chat')+' Open chats','primary')+(Number(unread)?btn('inbox',icon('inbox')+' '+Number(unread)+' new'):'')+'</div></div>'+
-    '<button type="button" data-act="pet" aria-label="Pet Whity" class="stage"><span class="say">'+whityLines(phase)[0]+'</span>'+whity(phase==='night'?'Sleepy':'flowers')+'</button></article>'+
+    '<div class="stage"></div></article>'+
     '<div class="split today-grid"><div class="col"><section><div class="headrow"><h2>Today</h2><small class="grow">'+esc(new Date().toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'}))+'</small>'+btn('calendar',esc(new Date().toLocaleDateString([],{month:'long'}))+icon('down'),'pill')+'</div>'+calendar+'</section>'+
     '<div class="tile alarm-tile" data-tone="blue"><button type="button" data-act="alarms"><span class="coin">'+icon('alarms')+'</span><span class="grow"><strong>Alarms</strong><small>For yourself or to wake up a friend</small></span></button>'+btn('alarm-new',icon('plus')+' Set alarm','primary')+'</div>'+invite()+'</div>'+
     '<section><div class="headrow"><h2>Your people</h2>'+ib('people','personAdd','Add friends')+'</div><div class="recent-list"></div>'+
     (localStorage.getItem('mw-sync:'+me.id)?'':'<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div>')+'</section></div>'+
     btn('add',icon('plus')+' Add a plan','primary fab')
    recents()
+   whityPet($('.stage',page),{chatty:true,next:upNext})
    handle(page,async(a,id)=>{
     if(a==='restore')return restoreChats()
     if(a==='sync')return syncChats()
-    if(a==='pet')return pet()
     if(a==='install')return install()
     if(a==='alerts-on'){await alertsOn();if(alive())go('home');return}
     if(['call','video'].includes(a))return contact(a,id)
@@ -379,6 +375,7 @@ async function settings({alive,refresh}){
  '<div class="split"><section class="identity">'+avatar(me)+'<h2>'+esc(me.display_name)+'</h2><p>@'+esc(me.username)+'</p><div class="row">'+btn('photo',icon('photo')+(me.avatar_path?' Change photo':' Add photo'))+btn('rename','Edit name')+(me.avatar_path?btn('unphoto','Remove photo','plain'):'')+btn('logout',icon('signout')+' Sign out')+'</div></section>'+
  '<section class="stack look"><h2>Look</h2><h3>Living Sky</h3><div class="segments" role="group" aria-label="Sky">'+[['auto','Follow my day'],...phases.map(p=>[p,phaseNames[p]])].map(([v,l])=>'<button type="button" data-act="sky:'+v+'" aria-pressed="'+(sky()===v)+'">'+l+'</button>').join('')+'</div>'+
  '<h3>Motion</h3><div class="segments" role="group" aria-label="Motion">'+motions.map(([v,l])=>'<button type="button" data-act="motion:'+v+'" aria-pressed="'+(motion()===v)+'">'+l+'</button>').join('')+'</div>'+
+ '<h3>Whity</h3>'+toggle('petted','Show Whity to pet',petState().shown)+toggle('roams','Let her pop in and chat',petState().roams)+
  '<div class="row">'+btn('collection',icon('sticker')+' Whity stickers')+btn('apk',icon('phone')+' Get the Android app')+'</div></section>'+
  '<section class="stack"><h2>Your Google Drive backup</h2><p>One encrypted backup in your own Drive, shared by your phone and the web. Restoring brings the latest 100 messages per chat and older pins to this browser.</p><small>'+esc(copyNote())+'</small><small>'+esc(backupNote())+'</small>'+btn('backup',icon('send')+' Back up now','primary')+btn('restore',icon('download')+' Restore from Google Drive','light')+btn('sync',icon('qr')+' Sync chats')+btn('forget','Clear copied history','plain')+'</section>'+
  '<section class="stack"><h2>App and calls</h2><p>'+esc(alertWords[alertState()])+'</p>'+alertButton()+(installed()||alertState()==='install'?'':btn('install',icon('download')+' Install app'))+'</section>'+
@@ -386,6 +383,7 @@ async function settings({alive,refresh}){
  '<form><label>Gender<select name="gender">'+[['','Prefer not to say'],['female','Female'],['male','Male'],['other','Other']].map(([v,l])=>opt(v,l,(me.gender||'')===v)).join('')+'</select></label><button>Save</button></form></section>'+
  '<section class="stack wide"><h2>Your browsers</h2><p>New messages go to your registered devices, including up to six recent browsers. Clearing site data loses this browser’s private key. Signing out keeps it here for your next sign-in.</p><p>'+(ends?'Don’t recognise one, or lost a computer? Sign it out here. It loses access at once.':'Unlinking stops new messages until that browser signs in again. To sign it out too, sign out and back in on your phone.')+'</p><div>'+
  devices.map(x=>'<div class="item">'+icon('lock')+'<div class="grow">'+(x.device===key?.device?'This browser':esc(x.device.slice(0,8)))+'<small>'+when(x.seen)+'</small></div>'+(x.device===key?.device?'':btn('unlink:'+x.device,ends?'Sign out':'Unlink','pill'))+'</div>').join('')+'</div></section></div>'
+ $('input[name=petted]',page).onchange=e=>setShown(e.target.checked);$('input[name=roams]',page).onchange=e=>setRoams(e.target.checked)
  const stays=$('input[name=stay]',page);if(stays)stays.onchange=e=>remember(e.target.checked)
  form(page,async d=>{await run('set_gender',{p_gender:d.get('gender')||null});me.gender=d.get('gender');note('Saved')})
  handle(page,async(a,id)=>{if(a==='logout')return logout();if(a==='apk')return $('#mini').click()
