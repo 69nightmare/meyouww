@@ -14,7 +14,12 @@ dismiss_system_dialogs() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
   if grep -q "t responding" /tmp/ui.xml 2>/dev/null; then
-    echo "dismissing a system 'not responding' dialog"
+    # Say whose it is: a slow emulator's own programs stop answering too, but ours never may.
+    local whose
+    whose=$(grep -o 'text="[^"]*t responding[^"]*"' /tmp/ui.xml | head -1)
+    echo "dismissing a system 'not responding' dialog: $whose"
+    adb logcat -d -s ActivityManager:E 2>/dev/null | grep -A3 "ANR in" | tail -4 || true
+    if echo "$whose" | grep -qi meyouww; then echo "Meyouww stopped responding"; exit 1; fi
     _tap_from_dump "Wait"
     sleep 2
   fi

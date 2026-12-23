@@ -331,21 +331,24 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>, private var 
         bind(6, plants)
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, air)
         GL.glViewport(0, 0, max(2, fullW / 4), max(2, fullH / 4))
-        // The lowest quality keeps its rays, with fewer steps and without what stands in their way.
-        bind(2, mask)
-        if (level == 0) image(GL.GL_RGBA, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, ByteBuffer.allocateDirect(4))
-        use("rays").apply {
-            unit("mask", 2)
-            unit("plants", 6)
-            set("size", vec(w, h))
-            set("source", vec(from.x, from.y * 390f * unit / h))
-            set("strip", strip)
-            set("steps", if (level > 2) 40f else if (level > 0) 22f else 12f)
-            set("power", power)
-            set("deep", frame.deep)
-            set("time", time)
+        if (level > 0) {
+            bind(2, mask)
+            use("rays").apply {
+                unit("mask", 2)
+                unit("plants", 6)
+                set("size", vec(w, h))
+                set("source", vec(from.x, from.y * 390f * unit / h))
+                set("strip", strip)
+                set("steps", if (level > 2) 40f else 22f)
+                set("power", power)
+                set("deep", frame.deep)
+                set("time", time)
+            }
+            fill()
+        } else {
+            GL.glClearColor(0f, 0f, 0f, 1f)
+            GL.glClear(GL.GL_COLOR_BUFFER_BIT)
         }
-        fill()
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, screen)
         GL.glViewport(0, 0, fullW, fullH)
         bind(7, shafts)

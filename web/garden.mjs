@@ -371,9 +371,7 @@ export function createScene(canvas,force){
    }
    const origin=[from.x,from.y*390*unit/h],beam=blend(p=>rgb(({dawn:'#fff0dc',day:'#ffffff',gold:'#fff0c4',dusk:'#ffd9ec',night:'#cfd8ff'})[p])),power=from.alpha*(lunar?.05+.2*shape.lit:({dawn:.2,day:.17,gold:.24,dusk:.18,night:.1})[phase]),veil=from.alpha*(lunar?.1+.34*shape.lit:.2)
    bind(6,plants);gl.bindFramebuffer(gl.FRAMEBUFFER,air);gl.viewport(0,0,RW,RH)
-   // The lowest quality keeps its rays, with fewer steps and without what stands in their way.
-   if(!level){bind(2,mask);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))}
-   use('rays',{size:[w,h],source:origin,strip,steps:level>2?40:level?22:12,power,time,deep},{mask:2,plants:6});bind(2,mask);fill()
+   if(level){use('rays',{size:[w,h],source:origin,strip,steps:level>2?40:22,power,time,deep},{mask:2,plants:6});bind(2,mask);fill()}else{gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);bind(7,shafts)
    const glow=faces[phase][1]
    use('sky',{top,middle,bottom,beam,veil,sunface:rgb(faces[phase][0]),sunglow:[...rgb(glow),parseInt(glow.slice(7),16)/255],size:[w,h],time,unit,deep,starry:dark*(.3+.45*nightish),

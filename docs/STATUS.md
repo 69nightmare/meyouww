@@ -32,7 +32,7 @@ _Updated 22 December 2026._
 - `peer_presence` says `typing_on` (`web` or `phone`) while someone types; `set_presence` tells a browser by its sign-in, so older apps are told apart too. Whity in the chat's right corner shows it on both clients.
 - A call ended the moment its person left the app: supabase-kt's lifecycle callbacks set the session to `Initializing` when no screen is showing (only once the session has been renewed in that process, so it came and went), `currentUserId()` became null and `CallMesh` ended the call without a word. The callbacks are off (`SupabaseProvider`), a call ends only when its person is really signed out (`isStillSignedInAs`), and `SignedInTest` shows both the habit and the fix on the emulator. Phones in picture-in-picture were spared, as their call screen still counted as showing.
 - `CallService` is a `phoneCall` service, and `CrashLog` shows Android's own record of why the app last closed.
-- Deep night (`SkyMath.deep`, `deepAt`): black from 22:00 to 04:10 with three star fields, the Milky Way and shooting stars; the page's shadows fall on the grass. Not measured on a real phone. The lowest quality draws light rays with 12 steps and no page mask.
+- Deep night (`SkyMath.deep`, `deepAt`): black from 22:00 to 04:10 with three star fields, the Milky Way and shooting stars; the page's shadows fall on the grass. Not measured on a real phone.
 - Status and navigation bar icons follow the sky (`SkySystemBars`).
 - Not tested: real phones, a call over the lock screen, group calls with three real people.
 
