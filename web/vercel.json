@@ -55,8 +55,12 @@
   ],
   "rewrites": [
     {
+      "source": "/stickers/live/:name.webp",
+      "destination": "https://raw.githubusercontent.com/69nightmare/meyouww/1784f62046aeb9d80ebeeeea8c4e26417877e0b7/core/designsystem/src/main/res/raw/whity_live_:name.webp"
+    },
+    {
       "source": "/stickers/:name.webp",
-      "destination": "https://raw.githubusercontent.com/69nightmare/meyouww/7eb53c542117ac9d55e7dfc911fed8a9e17de5a2/core/designsystem/src/main/res/drawable-nodpi/whity_:name.webp"
+      "destination": "https://raw.githubusercontent.com/69nightmare/meyouww/1784f62046aeb9d80ebeeeea8c4e26417877e0b7/core/designsystem/src/main/res/drawable-nodpi/whity_:name.webp"
     }
   ],
   "redirects": [
