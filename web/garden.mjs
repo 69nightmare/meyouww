@@ -217,8 +217,8 @@ void main(){
  vec3 lit=film(base*bounce);vec3 ray=texture(shafts,vec2(at.x,at.y*strip)).rgb;
  // By night the moon is the only lamp: what stands between it and the grass throws its shadow there, and the open patches shine.
  float open2=1.-smoothstep(.05,.42,ray.b),near=exp(-pow((at.x-pool)*1.7,2.));
- lit*=mix(1.,(.07+1.5*open2)*(.42+1.05*near)*(.55+.6*(1.-at.y)),deep);
- lit=lit*(1.-veil*ray.g*(1.-deep))+beam*ray.r*mix(.5,.9,deep);
+ lit*=mix(1.,(.035+.44*open2)*(.3+1.*near)*(.5+.6*(1.-at.y)),deep);
+ lit=lit*(1.-veil*ray.g*(1.-deep))+beam*ray.r*mix(.5,.35,deep);
  o=vec4(lit*c.a,c.a);
 }`]
 }

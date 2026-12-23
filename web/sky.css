@@ -671,3 +671,15 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
  box-shadow:inset calc(var(--dx,0)*-1.6px) calc(var(--dy,1)*-1.6px) 1.5px var(--rim),inset calc(var(--dx,0)*-7px) calc(var(--dy,1)*-7px) 14px -8px var(--rim),calc(var(--dx,0)*12px) calc(var(--dy,1)*12px) 18px -2px #000c!important}
 .deep .mine .words{text-shadow:calc(var(--dx,0)*1px) calc(var(--dy,1)*1px) 1px #7a305038}
 .deep :is(.morning h1,.morning em,.heading h1,.bubble:not(.mine) .words){text-shadow:calc(var(--dx,0)*-.6px) calc(var(--dy,1)*-.6px) .5px #eef2ffb0,calc(var(--dx,0)*3px) calc(var(--dy,1)*3px) 3px #000d!important}
+
+/* Night colours of the message boxes. DRAFT: three to choose from (data-tint). */
+:root[data-sky=night]{--mine-a:#8f2f5a;--mine-b:#5c1c3c;--mine-edge:#3a0f25;--mine-ink:#ffeef4;--mine-soft:#f0bfd0;--theirs:#1c1928;--send:#d9568a;--send-deep:#8a2c54}
+:root[data-sky=night][data-tint=blue]{--mine-a:#2f5196;--mine-b:#1b3268;--mine-edge:#0f1d40;--mine-ink:#eef4ff;--mine-soft:#b9cdf5;--theirs:#151a29;--send:#6c96ee;--send-deep:#34559c}
+:root[data-sky=night][data-tint=violet]{--mine-a:#5d49a6;--mine-b:#3a2c75;--mine-edge:#211846;--mine-ink:#f5f0ff;--mine-soft:#cfc3f2;--theirs:#1a172b;--send:#a48cf0;--send-deep:#5f4aa8}
+:root[data-sky=night] .chats .bubble.mine:not(:has(> .sticker)){background:linear-gradient(var(--mine-a),var(--mine-b));color:var(--mine-ink)}
+:root[data-sky=night] .chats .bubble:not(.mine,:has(> .sticker)){background:var(--theirs)}
+:root[data-sky=night] .chats .mine:not(:has(> .sticker)) .stamp :is(small,.icon),:root[data-sky=night] .mine .author{color:var(--mine-soft)}
+:root[data-sky=night] .chats .thread .composer>[data-act=add]{background:color-mix(in srgb,var(--mine-b) 70%,#000);color:var(--mine-ink);box-shadow:0 4px 0 #0008}
+:root[data-sky=night] .chats .thread .composer :is(.primary,[data-act=mic]){background:var(--send);color:#fff;box-shadow:0 5px 0 var(--send-deep)}
+:root[data-sky=night] .chats .compose-field{border-color:color-mix(in srgb,var(--mine-a) 75%,#8a86a0);background:#0a0912}
+.deep .mine .words{text-shadow:calc(var(--dx,0)*1px) calc(var(--dy,1)*1px) 1.5px #0007!important}
