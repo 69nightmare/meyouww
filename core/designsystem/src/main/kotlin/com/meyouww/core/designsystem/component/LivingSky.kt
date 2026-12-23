@@ -29,6 +29,7 @@ import com.meyouww.core.designsystem.theme.SkyMath
 import com.meyouww.core.designsystem.theme.SkyPalette
 import com.meyouww.core.designsystem.theme.SkyPhase
 import com.meyouww.core.designsystem.theme.SkyState
+import com.meyouww.core.designsystem.scene.skyCaster
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -178,8 +179,24 @@ private fun cloudShape(w: Float, h: Float): Path = Path().apply {
     addOval(Rect(Offset(w * 0.51f, -h * 0.52f), Size(w * 0.34f, h * 1.16f)))
 }
 
-/** Paints the Living Sky. Read by the theme's backdrop when that look is on. */
-internal fun Modifier.livingSkyBackdrop(sky: SkyState): Modifier = this.drawWithCache {
+/** The flat garden's hill [lift] dp above the bottom, a wave of [k]. */
+private fun hill(w: Float, h: Float, u: Float, lift: Float, k: Float): Path = Path().apply {
+    moveTo(0f, h)
+    var x = 0f
+    while (x <= w + 20f * u) {
+        lineTo(x, h - (lift + sin(x / u / 140f * k + lift) * 14f) * u)
+        x += 20f * u
+    }
+    lineTo(w, h)
+    close()
+}
+
+/**
+ * Paints the Living Sky. Read by the theme's backdrop when that look is on. Over the 3D sky
+ * ([scene]) only the clouds and hearts are left to paint; on phones without one, [garden] adds a
+ * flat garden along the bottom.
+ */
+internal fun Modifier.livingSkyBackdrop(sky: SkyState, scene: Boolean = false, garden: Boolean = false): Modifier = this.drawWithCache {
     val w = size.width
     val h = size.height
     val u = w / 390f // one design unit
@@ -197,9 +214,12 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState): Modifier = this.drawWith
     val cloudBrushes = CLOUDS.map { Brush.verticalGradient(0f to Color(colors.cloud), 1f to Color(colors.cloudBelly), startY = -17f * u, endY = 34f * u) }
     val cloudShadow = Color(colors.shadow)
     val heartColor = Color(colors.heart)
+    val far = hill(w, h, u, 74f, 0.9f)
+    val near = hill(w, h, u, 48f, 1.7f)
     onDrawBehind {
         val minute = sky.minute
         val ms = sky.millis
+        if (!scene) {
         drawRect(base)
         SkyMath.layers(minute, weights)
         for (i in 0 until 5) if (weights[i] > 0.003f) drawRect(brushes[i], alpha = weights[i])
@@ -231,6 +251,21 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState): Modifier = this.drawWith
             drawCircle(Color.White.copy(alpha = 0.10f), moonR, c, alpha = moon.alpha)
             drawCircle(Color(0x59FFF0C9), moonR, c, alpha = moon.alpha, style = Stroke(1.5f * u))
             translate(c.x, c.y) { drawPath(lit, Color(0xFFFFF0C9), alpha = moon.alpha) }
+        }
+        if (garden) {
+            val dark = daylight < 0.5f
+            drawPath(far, Color(if (dark) 0xFF2A3468 else 0xFFA5D6A0))
+            drawPath(near, Color(if (dark) 0xFF1B2656 else 0xFF7FC489))
+            val blade = Color(if (dark) 0xFF41598F else 0xFF5FAE6D)
+            var x = 4f
+            while (x < w / u) {
+                val top = 16f + (x * 37f) % 17f
+                val y = h - (48f + sin(x / 140f * 1.7f + 48f) * 14f) * u + 6f * u
+                val lean = sin(ms / 900f + x / 60f) * 4f
+                drawLine(blade, Offset(x * u, y + 4f * u), Offset((x + lean) * u, y - top * u), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+                x += 9f
+            }
+        }
         }
 
         // Clouds drifting slowly, each with a soft shadow that follows the sun.
@@ -285,7 +320,7 @@ fun Modifier.skySurface(
     /** A tighter top corner (bubbles in the middle of a run from one person). */
     topStart: Dp? = null,
     topEnd: Dp? = null,
-): Modifier = this.drawWithCache {
+): Modifier = (if (fill.alpha > 0.3f) this.skyCaster(cornerRadius) else this).drawWithCache {
     val w = size.width
     val hgt = size.height
     val r = cornerRadius.toPx().coerceAtMost(minOf(w, hgt) / 2f)

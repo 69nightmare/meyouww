@@ -195,6 +195,7 @@ import com.meyouww.core.designsystem.pet.WhityEarn
 import com.meyouww.core.designsystem.pet.WhityPetStore
 import com.meyouww.core.designsystem.pet.WhityReaction
 import com.meyouww.core.designsystem.theme.LocalCrayonGrain
+import com.meyouww.core.designsystem.scene.skyStage
 import com.meyouww.core.designsystem.theme.LocalReducedMotion
 import com.meyouww.core.designsystem.theme.MeyouwwTextStyles
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
@@ -867,7 +868,7 @@ internal fun ChatTimeline(
     Box(modifier) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().chatDoodles(mood, crayon.outline),
+            modifier = Modifier.fillMaxSize().skyStage().chatDoodles(mood, crayon.outline),
             contentPadding = PaddingValues(horizontal = if (crayon.living) 14.dp else 10.dp, vertical = 8.dp),
         ) {
             if (crayon.living) {

@@ -160,6 +160,14 @@ jobs:
           path: shots/*_drawing_*.png
           if-no-files-found: ignore
           retention-days: 7
+      - name: Keep every screenshot of a run started by hand
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-screens
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Publish screenshots to the ci-screens branch
         if: always() && github.event_name == 'push'
         run: |

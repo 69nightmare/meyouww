@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.meyouww.core.designsystem.component.WhitySticker
+import com.meyouww.core.designsystem.scene.skyCaster
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -133,6 +134,7 @@ internal fun ChatArtLayer(
     onDrop: (ChatArt) -> Unit = {},
 ) {
     var bounds by remember { mutableStateOf(IntSize.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
     var draft by remember(tool) { mutableStateOf<ChatArt?>(null) }
     val send by rememberUpdatedState(onSend)
     val finishStroke by rememberUpdatedState(onStroke)
@@ -271,7 +273,31 @@ internal fun ChatArtLayer(
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { frame = it }.clipToBounds().onSizeChanged { bounds = it }.then(shelfPinch).then(input)) {
         val all = shared + pending.filterIndexed { i, _ -> i != editing } + listOfNotNull(draft, ghost)
-        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+        // Drawings stand in the light of the 3D sky too. A new list of lines, or a scrolled chat, is a new shadow.
+        val start = layout.viewportStartOffset
+        val lines = remember(all, visibleRows, bounds, start) {
+            { canvas: android.graphics.Canvas, paint: android.graphics.Paint ->
+                val brush = android.graphics.Paint(paint).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                }
+                for (mark in all) {
+                    if (mark.sticker != null) continue
+                    val row = mark.anchor?.let { visibleRows[it] }
+                    if (row == null && mark.anchor != null) continue
+                    brush.strokeWidth = (if (mark.eraser) mark.width * 3 else mark.width) * density
+                    brush.xfermode = if (mark.eraser) android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) else null
+                    var previous: Offset? = null
+                    for (p in mark.points) {
+                        val at = mark.position(p, bounds, row, start)
+                        val from = previous ?: at
+                        canvas.drawLine(from.x, from.y, at.x, at.y, brush)
+                        previous = at
+                    }
+                }
+            }
+        }
+        Canvas(Modifier.fillMaxSize().then(if (all.any { it.sticker == null }) Modifier.skyCaster(lines) else Modifier).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
             for (mark in all) {
                 if (mark.sticker != null) continue
                 val row = mark.anchor?.let { visibleRows[it] }

@@ -1,0 +1,365 @@
+//@ sky vertex
+#version 300 es
+in vec2 p;out vec2 at;void main(){at=p*.5+.5;gl_Position=vec4(p,0.,1.);}
+//@ sky fragment
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+vec3 film(vec3 x){x*=.92;return pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2));}
+in vec2 at;out vec4 o;
+uniform sampler2D shafts;uniform vec3 top,middle,bottom,sunface,beam;uniform vec4 sunglow,sunat,moonat;uniform vec2 size;uniform float starry,unit,veil;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){
+ vec2 px=vec2(at.x,1.-at.y)*size;float y=px.y/size.y;
+ vec3 c=y<.5?mix(top,middle,y*2.):mix(middle,bottom,y*2.-1.);
+ if(starry>.02){
+  vec2 cell=floor(px/46.),f=fract(px/46.);float h=hash(cell);
+  if(h>.52){vec2 s=.2+.6*vec2(hash(cell+3.),hash(cell+7.));float big=h>.93?2.1:1.15,d=length((f-s)*46.);
+   float twinkle=.55+.45*sin(time*(1.2+h*1.6)+h*60.);
+   c=mix(c,h>.8?vec3(1.,.89,.64):vec3(1.),smoothstep(big,big-.9,d)*starry*twinkle*smoothstep(.72,.35,y));}
+ }
+ float d=length(px-sunat.xy);
+ c=mix(c,sunglow.rgb,sunglow.a*sunat.w*max(0.,1.-d/(100.*unit)));float disc=d;
+ d=length(px-moonat.xy)/moonat.z;c+=vec3(1.,.94,.79)*moonat.w*.34*exp(-max(0.,d-.8)*1.9);
+ vec2 ray=texture(shafts,at).rg;c=c*(1.-veil*ray.g)+beam*ray.r;
+ if(sunat.w>.01&&disc<sunat.z*2.2){
+  vec2 q=(px-sunat.xy)/sunat.z;float r=length(q),a=atan(q.y,q.x);
+  float tongue=textureLod(map,vec2(a*.31831,time*.011),0.).b*.6+textureLod(map,vec2(a*.95493,.5-time*.017),0.).a*.4;
+  c=mix(c,mix(sunface,vec3(1.),.35),sunat.w*.5*smoothstep(1.16+.34*tongue,.98,r));
+  vec3 n=vec3(q.x,-q.y,sqrt(max(0.,1.-r*r)));float spin=time*.03,co=cos(spin),si=sin(spin);
+  vec3 p=vec3(co*n.x+si*n.z,n.y,co*n.z-si*n.x);vec4 wave=triplanar(p*.42+time*.004,p);
+  vec4 g=triplanar(p*1.35+(wave.bab-.5)*.16,p);float grain=(g.b-.5)*.8+(g.a-.5)*.22+(wave.b-.5)*.5,rim=1.-pow(1.-n.z,2.6)*.42;
+  vec3 hot=mix(sunface,vec3(1.),.3),deep=sunface*vec3(1.,.80,.52);
+  vec3 face=mix(deep,hot,clamp(.5+.3*n.z+grain*1.4,0.,1.))*vec3(1.,mix(.86,1.,rim),mix(.6,1.,rim));
+  c=mix(c,face,sunat.w*smoothstep(1.+1.5/sunat.z,1.,r));
+ }
+ o=vec4(c+(hash(px)-.5)/255.,1.);
+}
+//@ moon vertex
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+in vec3 p;uniform vec4 place;uniform vec2 size;uniform vec2 turn;out vec3 at;out vec3 facing;
+void main(){
+ mat3 r=mat3(turn.y,0.,-turn.x,0.,1.,0.,turn.x,0.,turn.y);at=r*p;facing=p;
+ float h=triplanar(at*.42,at).r;vec3 q=p*(1.+(h-.5)*.075);
+ vec2 px=place.xy+vec2(q.x,-q.y)*place.z;gl_Position=vec4(px/size*2.-1.,-q.z*.1,1.);gl_Position.y*=-1.;
+}
+//@ moon fragment
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+vec3 film(vec3 x){x*=.92;return pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2));}
+in vec3 at;in vec3 facing;uniform vec4 place;uniform vec3 light;uniform vec2 turn;out vec4 o;
+float high(vec3 p){return triplanar(p*.42,normalize(p)).r;}
+void main(){
+ vec3 n=normalize(at),m=vec3(high(n+vec3(.02,0.,0.)),high(n+vec3(0.,.02,0.)),high(n+vec3(0.,0.,.02)))-high(n);
+ vec3 slope=m-n*dot(m,n);mat3 back=transpose(mat3(turn.y,0.,-turn.x,0.,1.,0.,turn.x,0.,turn.y));
+ vec3 bumped=normalize(back*(n-slope*7.));vec4 rock=triplanar(n*.42,n);
+ float sun=dot(normalize(facing),light),shown=smoothstep(-.05,.2,sun),lit=shown*clamp(dot(bumped,light)*1.05+.1,0.,1.1);
+ vec3 dust=linear(mix(vec3(1.,.95,.83),vec3(.62,.59,.63),rock.g*.85))*(.5+.75*rock.r)*(.9+.2*rock.a);
+ vec3 c=film(dust*lit*1.25+dust*vec3(.05,.05,.11));
+ float body=mix(.45,1.,clamp(lit*1.6,0.,1.))*smoothstep(0.,.16,normalize(facing).z)*place.w;
+ o=vec4(c*body,body);
+}
+//@ ground vertex
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+uniform mat4 view;uniform vec3 eye;uniform vec2 lens;
+float land(vec2 p){return textureLod(map,p*.045+.13,0.).b*1.25+textureLod(map,p*.16,0.).b*.22-.55+smoothstep(0.,7.,-p.y)*.32;}
+float gust(vec2 p,float own){return sin(time*1.15+p.x*1.1+p.y*.6)*.32+(textureLod(map,vec2(p.x*.035-time*.028,p.y*.05),0.).b-.45)*2.1+sin(time*3.4+own*40.)*.07;}
+float half_width(float z){return (5.6-z)*lens.x*1.06;}
+vec3 blade(vec4 spot,float up){
+ vec2 root=vec2(spot.x*half_width(spot.y),spot.y);float bend=gust(root,spot.w)*up*up*spot.z;
+ return vec3(root.x+bend*.62,land(root)+up*spot.z-abs(bend)*.26*up,root.y+bend*.14);
+}
+uniform sampler2D around,shade;uniform mat4 toLight;uniform vec3 light,lamp;uniform float soft;
+vec3 sky(vec3 d,float blur){vec3 c=textureLod(around,vec2(atan(d.x,-d.z)/6.28318+.5,acos(clamp(d.y,-1.,1.))/3.14159),blur).rgb;return c*c*8.;}
+float shadow(vec3 p,vec2 at){
+ vec3 q=(toLight*vec4(p,1.)).xyz*.5+.5;vec2 rim=smoothstep(vec2(0.),vec2(.06),q.xy)*smoothstep(vec2(0.),vec2(.06),1.-q.xy);float inside=rim.x*rim.y;
+ if(inside<=0.||soft<.5)return 1.;
+ float turn=dither(at)*6.28318,near=0.,found=0.;vec2 texel=1./vec2(textureSize(shade,0));q.z-=.0022;
+ for(int i=0;i<6;i++){float a=turn+float(i)*2.4,r=sqrt(float(i)+.5)*3.2;float d=textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r;if(d<q.z){near+=d;found++;}}
+ if(found<.5)return 1.;
+ float wide=clamp((q.z-near/found)*150.,1.1,9.),sum=0.;int n=soft>1.5?14:7;
+ for(int i=0;i<n;i++){float a=turn+float(i)*2.4,r=sqrt((float(i)+.5)/float(n))*wide;sum+=step(q.z,textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r);}
+ return mix(1.,sum/float(n),inside);
+}
+vec3 lightUp(vec3 albedo,vec3 n,vec3 p,float shaded,float rough,float glow){
+ vec3 v=normalize(eye-p);float face=max(dot(n,light),0.),through=glow*pow(max(dot(-v,light),0.),3.)*.9+glow*max(dot(-n,light),0.)*.55;
+ float edge=.04+.96*pow(1.-max(dot(n,v),0.),5.);
+ return albedo*sky(n,4.2)+albedo*lamp*(face+through)*shaded+sky(reflect(-v,n),rough*4.)*edge*.35*mix(.5,1.,shaded);
+}
+in vec2 p;uniform float casting;out vec3 at;void main(){float z=4.3-p.y*11.8;vec2 q=vec2(p.x*half_width(z),z);at=vec3(q.x,land(q),q.y);gl_Position=casting>.5?toLight*vec4(at,1.):view*vec4(at,1.);}
+//@ ground fragment
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+uniform mat4 view;uniform vec3 eye;uniform vec2 lens;
+float land(vec2 p){return textureLod(map,p*.045+.13,0.).b*1.25+textureLod(map,p*.16,0.).b*.22-.55+smoothstep(0.,7.,-p.y)*.32;}
+float gust(vec2 p,float own){return sin(time*1.15+p.x*1.1+p.y*.6)*.32+(textureLod(map,vec2(p.x*.035-time*.028,p.y*.05),0.).b-.45)*2.1+sin(time*3.4+own*40.)*.07;}
+float half_width(float z){return (5.6-z)*lens.x*1.06;}
+vec3 blade(vec4 spot,float up){
+ vec2 root=vec2(spot.x*half_width(spot.y),spot.y);float bend=gust(root,spot.w)*up*up*spot.z;
+ return vec3(root.x+bend*.62,land(root)+up*spot.z-abs(bend)*.26*up,root.y+bend*.14);
+}
+uniform sampler2D around,shade;uniform mat4 toLight;uniform vec3 light,lamp;uniform float soft;
+vec3 sky(vec3 d,float blur){vec3 c=textureLod(around,vec2(atan(d.x,-d.z)/6.28318+.5,acos(clamp(d.y,-1.,1.))/3.14159),blur).rgb;return c*c*8.;}
+float shadow(vec3 p,vec2 at){
+ vec3 q=(toLight*vec4(p,1.)).xyz*.5+.5;vec2 rim=smoothstep(vec2(0.),vec2(.06),q.xy)*smoothstep(vec2(0.),vec2(.06),1.-q.xy);float inside=rim.x*rim.y;
+ if(inside<=0.||soft<.5)return 1.;
+ float turn=dither(at)*6.28318,near=0.,found=0.;vec2 texel=1./vec2(textureSize(shade,0));q.z-=.0022;
+ for(int i=0;i<6;i++){float a=turn+float(i)*2.4,r=sqrt(float(i)+.5)*3.2;float d=textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r;if(d<q.z){near+=d;found++;}}
+ if(found<.5)return 1.;
+ float wide=clamp((q.z-near/found)*150.,1.1,9.),sum=0.;int n=soft>1.5?14:7;
+ for(int i=0;i<n;i++){float a=turn+float(i)*2.4,r=sqrt((float(i)+.5)/float(n))*wide;sum+=step(q.z,textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r);}
+ return mix(1.,sum/float(n),inside);
+}
+vec3 lightUp(vec3 albedo,vec3 n,vec3 p,float shaded,float rough,float glow){
+ vec3 v=normalize(eye-p);float face=max(dot(n,light),0.),through=glow*pow(max(dot(-v,light),0.),3.)*.9+glow*max(dot(-n,light),0.)*.55;
+ float edge=.04+.96*pow(1.-max(dot(n,v),0.),5.);
+ return albedo*sky(n,4.2)+albedo*lamp*(face+through)*shaded+sky(reflect(-v,n),rough*4.)*edge*.35*mix(.5,1.,shaded);
+}
+in vec3 at;uniform vec3 soil,tip,haze;uniform float casting;out vec4 o;
+void main(){
+ if(casting>.5){o=vec4(1.);return;}
+ float e=.05;vec3 n=normalize(vec3(land(at.xz-vec2(e,0.))-land(at.xz+vec2(e,0.)),2.*e,land(at.xz-vec2(0.,e))-land(at.xz+vec2(0.,e))));
+ vec4 t=triplanar(at*.55,n),fine=triplanar(at*2.3,n);
+ vec3 c=mix(soil,tip,.08+.34*t.b)*(.6+.4*fine.a+.25*fine.b);
+ c=lightUp(c,normalize(n+vec3(fine.a-.5,0.,fine.b-.5)*.5),at,shadow(at,gl_FragCoord.xy),.9,0.);
+ o=vec4(mix(c,haze,smoothstep(3.,-7.5,at.z)*.5),1.);
+}
+//@ grass vertex
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+uniform mat4 view;uniform vec3 eye;uniform vec2 lens;
+float land(vec2 p){return textureLod(map,p*.045+.13,0.).b*1.25+textureLod(map,p*.16,0.).b*.22-.55+smoothstep(0.,7.,-p.y)*.32;}
+float gust(vec2 p,float own){return sin(time*1.15+p.x*1.1+p.y*.6)*.32+(textureLod(map,vec2(p.x*.035-time*.028,p.y*.05),0.).b-.45)*2.1+sin(time*3.4+own*40.)*.07;}
+float half_width(float z){return (5.6-z)*lens.x*1.06;}
+vec3 blade(vec4 spot,float up){
+ vec2 root=vec2(spot.x*half_width(spot.y),spot.y);float bend=gust(root,spot.w)*up*up*spot.z;
+ return vec3(root.x+bend*.62,land(root)+up*spot.z-abs(bend)*.26*up,root.y+bend*.14);
+}
+uniform sampler2D around,shade;uniform mat4 toLight;uniform vec3 light,lamp;uniform float soft;
+vec3 sky(vec3 d,float blur){vec3 c=textureLod(around,vec2(atan(d.x,-d.z)/6.28318+.5,acos(clamp(d.y,-1.,1.))/3.14159),blur).rgb;return c*c*8.;}
+float shadow(vec3 p,vec2 at){
+ vec3 q=(toLight*vec4(p,1.)).xyz*.5+.5;vec2 rim=smoothstep(vec2(0.),vec2(.06),q.xy)*smoothstep(vec2(0.),vec2(.06),1.-q.xy);float inside=rim.x*rim.y;
+ if(inside<=0.||soft<.5)return 1.;
+ float turn=dither(at)*6.28318,near=0.,found=0.;vec2 texel=1./vec2(textureSize(shade,0));q.z-=.0022;
+ for(int i=0;i<6;i++){float a=turn+float(i)*2.4,r=sqrt(float(i)+.5)*3.2;float d=textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r;if(d<q.z){near+=d;found++;}}
+ if(found<.5)return 1.;
+ float wide=clamp((q.z-near/found)*150.,1.1,9.),sum=0.;int n=soft>1.5?14:7;
+ for(int i=0;i<n;i++){float a=turn+float(i)*2.4,r=sqrt((float(i)+.5)/float(n))*wide;sum+=step(q.z,textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r);}
+ return mix(1.,sum/float(n),inside);
+}
+vec3 lightUp(vec3 albedo,vec3 n,vec3 p,float shaded,float rough,float glow){
+ vec3 v=normalize(eye-p);float face=max(dot(n,light),0.),through=glow*pow(max(dot(-v,light),0.),3.)*.9+glow*max(dot(-n,light),0.)*.55;
+ float edge=.04+.96*pow(1.-max(dot(n,v),0.),5.);
+ return albedo*sky(n,4.2)+albedo*lamp*(face+through)*shaded+sky(reflect(-v,n),rough*4.)*edge*.35*mix(.5,1.,shaded);
+}
+in vec2 p;in vec4 spot;uniform float wide,casting;out float up;out vec2 look;out vec3 at;out vec3 n;
+void main(){up=p.y;vec3 q=blade(spot,p.y);float side=mix(.7,1.,fract(spot.w*7.)),lean=fract(spot.w*31.)-.5;q.x+=p.x*wide*side*(1.-p.y*p.y*.92)*(.7+spot.z);
+ look=vec2(spot.w,smoothstep(3.,-7.5,spot.y));at=q;n=normalize(vec3(p.x*.75+lean*.8,.55+.3*p.y,.62));gl_Position=casting>.5?toLight*vec4(q,1.):view*vec4(q,1.);}
+//@ grass fragment
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+uniform mat4 view;uniform vec3 eye;uniform vec2 lens;
+float land(vec2 p){return textureLod(map,p*.045+.13,0.).b*1.25+textureLod(map,p*.16,0.).b*.22-.55+smoothstep(0.,7.,-p.y)*.32;}
+float gust(vec2 p,float own){return sin(time*1.15+p.x*1.1+p.y*.6)*.32+(textureLod(map,vec2(p.x*.035-time*.028,p.y*.05),0.).b-.45)*2.1+sin(time*3.4+own*40.)*.07;}
+float half_width(float z){return (5.6-z)*lens.x*1.06;}
+vec3 blade(vec4 spot,float up){
+ vec2 root=vec2(spot.x*half_width(spot.y),spot.y);float bend=gust(root,spot.w)*up*up*spot.z;
+ return vec3(root.x+bend*.62,land(root)+up*spot.z-abs(bend)*.26*up,root.y+bend*.14);
+}
+uniform sampler2D around,shade;uniform mat4 toLight;uniform vec3 light,lamp;uniform float soft;
+vec3 sky(vec3 d,float blur){vec3 c=textureLod(around,vec2(atan(d.x,-d.z)/6.28318+.5,acos(clamp(d.y,-1.,1.))/3.14159),blur).rgb;return c*c*8.;}
+float shadow(vec3 p,vec2 at){
+ vec3 q=(toLight*vec4(p,1.)).xyz*.5+.5;vec2 rim=smoothstep(vec2(0.),vec2(.06),q.xy)*smoothstep(vec2(0.),vec2(.06),1.-q.xy);float inside=rim.x*rim.y;
+ if(inside<=0.||soft<.5)return 1.;
+ float turn=dither(at)*6.28318,near=0.,found=0.;vec2 texel=1./vec2(textureSize(shade,0));q.z-=.0022;
+ for(int i=0;i<6;i++){float a=turn+float(i)*2.4,r=sqrt(float(i)+.5)*3.2;float d=textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r;if(d<q.z){near+=d;found++;}}
+ if(found<.5)return 1.;
+ float wide=clamp((q.z-near/found)*150.,1.1,9.),sum=0.;int n=soft>1.5?14:7;
+ for(int i=0;i<n;i++){float a=turn+float(i)*2.4,r=sqrt((float(i)+.5)/float(n))*wide;sum+=step(q.z,textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r);}
+ return mix(1.,sum/float(n),inside);
+}
+vec3 lightUp(vec3 albedo,vec3 n,vec3 p,float shaded,float rough,float glow){
+ vec3 v=normalize(eye-p);float face=max(dot(n,light),0.),through=glow*pow(max(dot(-v,light),0.),3.)*.9+glow*max(dot(-n,light),0.)*.55;
+ float edge=.04+.96*pow(1.-max(dot(n,v),0.),5.);
+ return albedo*sky(n,4.2)+albedo*lamp*(face+through)*shaded+sky(reflect(-v,n),rough*4.)*edge*.35*mix(.5,1.,shaded);
+}
+in float up;in vec2 look;in vec3 at;in vec3 n;uniform vec3 root,tip,haze;uniform float casting;out vec4 o;
+void main(){if(casting>.5){o=vec4(1.);return;}
+ vec3 c=mix(root,mix(tip,tip*vec3(.75,1.03,.8),fract(look.x*13.)),smoothstep(0.,1.05,up))*(.8+.36*fract(look.x*29.));
+ c=lightUp(c,normalize(n),at,shadow(at,gl_FragCoord.xy),.55,.35+.65*up);o=vec4(mix(c,haze,look.y*.45),1.);}
+//@ flower vertex
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+uniform mat4 view;uniform vec3 eye;uniform vec2 lens;
+float land(vec2 p){return textureLod(map,p*.045+.13,0.).b*1.25+textureLod(map,p*.16,0.).b*.22-.55+smoothstep(0.,7.,-p.y)*.32;}
+float gust(vec2 p,float own){return sin(time*1.15+p.x*1.1+p.y*.6)*.32+(textureLod(map,vec2(p.x*.035-time*.028,p.y*.05),0.).b-.45)*2.1+sin(time*3.4+own*40.)*.07;}
+float half_width(float z){return (5.6-z)*lens.x*1.06;}
+vec3 blade(vec4 spot,float up){
+ vec2 root=vec2(spot.x*half_width(spot.y),spot.y);float bend=gust(root,spot.w)*up*up*spot.z;
+ return vec3(root.x+bend*.62,land(root)+up*spot.z-abs(bend)*.26*up,root.y+bend*.14);
+}
+uniform sampler2D around,shade;uniform mat4 toLight;uniform vec3 light,lamp;uniform float soft;
+vec3 sky(vec3 d,float blur){vec3 c=textureLod(around,vec2(atan(d.x,-d.z)/6.28318+.5,acos(clamp(d.y,-1.,1.))/3.14159),blur).rgb;return c*c*8.;}
+float shadow(vec3 p,vec2 at){
+ vec3 q=(toLight*vec4(p,1.)).xyz*.5+.5;vec2 rim=smoothstep(vec2(0.),vec2(.06),q.xy)*smoothstep(vec2(0.),vec2(.06),1.-q.xy);float inside=rim.x*rim.y;
+ if(inside<=0.||soft<.5)return 1.;
+ float turn=dither(at)*6.28318,near=0.,found=0.;vec2 texel=1./vec2(textureSize(shade,0));q.z-=.0022;
+ for(int i=0;i<6;i++){float a=turn+float(i)*2.4,r=sqrt(float(i)+.5)*3.2;float d=textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r;if(d<q.z){near+=d;found++;}}
+ if(found<.5)return 1.;
+ float wide=clamp((q.z-near/found)*150.,1.1,9.),sum=0.;int n=soft>1.5?14:7;
+ for(int i=0;i<n;i++){float a=turn+float(i)*2.4,r=sqrt((float(i)+.5)/float(n))*wide;sum+=step(q.z,textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r);}
+ return mix(1.,sum/float(n),inside);
+}
+vec3 lightUp(vec3 albedo,vec3 n,vec3 p,float shaded,float rough,float glow){
+ vec3 v=normalize(eye-p);float face=max(dot(n,light),0.),through=glow*pow(max(dot(-v,light),0.),3.)*.9+glow*max(dot(-n,light),0.)*.55;
+ float edge=.04+.96*pow(1.-max(dot(n,v),0.),5.);
+ return albedo*sky(n,4.2)+albedo*lamp*(face+through)*shaded+sky(reflect(-v,n),rough*4.)*edge*.35*mix(.5,1.,shaded);
+}
+in vec2 p;in vec4 spot;uniform float casting;out vec2 uv;out vec2 look;out vec3 at;
+void main(){uv=p;vec3 q=blade(spot,1.);float s=.06+.04*fract(spot.w*17.),a=gust(q.xz,spot.w)*.5;q.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*p*s;q.z+=.02;at=q;look=vec2(spot.w,smoothstep(3.,-7.5,spot.y));gl_Position=casting>.5?toLight*vec4(q,1.):view*vec4(q,1.);}
+//@ flower fragment
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+uniform mat4 view;uniform vec3 eye;uniform vec2 lens;
+float land(vec2 p){return textureLod(map,p*.045+.13,0.).b*1.25+textureLod(map,p*.16,0.).b*.22-.55+smoothstep(0.,7.,-p.y)*.32;}
+float gust(vec2 p,float own){return sin(time*1.15+p.x*1.1+p.y*.6)*.32+(textureLod(map,vec2(p.x*.035-time*.028,p.y*.05),0.).b-.45)*2.1+sin(time*3.4+own*40.)*.07;}
+float half_width(float z){return (5.6-z)*lens.x*1.06;}
+vec3 blade(vec4 spot,float up){
+ vec2 root=vec2(spot.x*half_width(spot.y),spot.y);float bend=gust(root,spot.w)*up*up*spot.z;
+ return vec3(root.x+bend*.62,land(root)+up*spot.z-abs(bend)*.26*up,root.y+bend*.14);
+}
+uniform sampler2D around,shade;uniform mat4 toLight;uniform vec3 light,lamp;uniform float soft;
+vec3 sky(vec3 d,float blur){vec3 c=textureLod(around,vec2(atan(d.x,-d.z)/6.28318+.5,acos(clamp(d.y,-1.,1.))/3.14159),blur).rgb;return c*c*8.;}
+float shadow(vec3 p,vec2 at){
+ vec3 q=(toLight*vec4(p,1.)).xyz*.5+.5;vec2 rim=smoothstep(vec2(0.),vec2(.06),q.xy)*smoothstep(vec2(0.),vec2(.06),1.-q.xy);float inside=rim.x*rim.y;
+ if(inside<=0.||soft<.5)return 1.;
+ float turn=dither(at)*6.28318,near=0.,found=0.;vec2 texel=1./vec2(textureSize(shade,0));q.z-=.0022;
+ for(int i=0;i<6;i++){float a=turn+float(i)*2.4,r=sqrt(float(i)+.5)*3.2;float d=textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r;if(d<q.z){near+=d;found++;}}
+ if(found<.5)return 1.;
+ float wide=clamp((q.z-near/found)*150.,1.1,9.),sum=0.;int n=soft>1.5?14:7;
+ for(int i=0;i<n;i++){float a=turn+float(i)*2.4,r=sqrt((float(i)+.5)/float(n))*wide;sum+=step(q.z,textureLod(shade,q.xy+vec2(cos(a),sin(a))*r*texel,0.).r);}
+ return mix(1.,sum/float(n),inside);
+}
+vec3 lightUp(vec3 albedo,vec3 n,vec3 p,float shaded,float rough,float glow){
+ vec3 v=normalize(eye-p);float face=max(dot(n,light),0.),through=glow*pow(max(dot(-v,light),0.),3.)*.9+glow*max(dot(-n,light),0.)*.55;
+ float edge=.04+.96*pow(1.-max(dot(n,v),0.),5.);
+ return albedo*sky(n,4.2)+albedo*lamp*(face+through)*shaded+sky(reflect(-v,n),rough*4.)*edge*.35*mix(.5,1.,shaded);
+}
+in vec2 uv;in vec2 look;in vec3 at;uniform vec3 haze;uniform float casting;out vec4 o;
+void main(){
+ float r=length(uv),a=atan(uv.y,uv.x),edge=.66+.27*cos(a*5.+look.x*6.);if(r>edge)discard;
+ if(casting>.5){o=vec4(1.);return;}
+ float k=fract(look.x*11.);vec3 petal=k<.3?vec3(1.,.62,.75):k<.5?vec3(1.,.88,.50):k<.72?vec3(1.,.98,.97):k<.87?vec3(.74,.66,.98):vec3(1.,.70,.56);
+ vec3 c=mix(petal*.82,petal,smoothstep(.15,.7,r));c=mix(vec3(.98,.70,.22),c,smoothstep(.2,.27,r));
+ vec3 n=normalize(vec3(uv*.55*(1.-2.*step(r,.24)),1.));n=normalize(n+vec3(0.,.35,0.));
+ o=vec4(mix(lightUp(linear(c),n,at,shadow(at,gl_FragCoord.xy),.6,.8),haze,look.y*.3),1.);
+}
+//@ gtao vertex
+#version 300 es
+in vec2 p;out vec2 at;void main(){at=p*.5+.5;gl_Position=vec4(p,0.,1.);}
+//@ gtao fragment
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+in vec2 at;out vec4 o;uniform sampler2D depth;uniform vec2 lens,texel,reach;uniform float slices;
+vec3 spot(vec2 uv){float z=textureLod(depth,uv,0.).r*2.-1.,d=reach.y/(reach.x+z);return vec3((uv*2.-1.)*lens*d,-d);}
+float arc(float h,float n){return .25*(-cos(2.*h-n)+cos(n)+2.*h*sin(n));}
+void main(){
+ float raw=textureLod(depth,at,0.).r;if(raw>=1.){o=vec4(1.);return;}
+ vec3 p=spot(at),l=spot(at-vec2(texel.x,0.)),r=spot(at+vec2(texel.x,0.)),d=spot(at-vec2(0.,texel.y)),u=spot(at+vec2(0.,texel.y));
+ vec3 dx=abs(l.z-p.z)<abs(r.z-p.z)?p-l:r-p,dy=abs(d.z-p.z)<abs(u.z-p.z)?p-d:u-p,n=normalize(cross(dx,dy)),v=normalize(-p);
+ float size=clamp(.42/(-p.z*lens.y)*.5,texel.y*4.,.3),noise=dither(gl_FragCoord.xy),off=dither(gl_FragCoord.yx+17.),sum=0.;
+ for(float s=0.;s<slices;s++){
+  float phi=(s+noise)*3.14159/slices;vec2 way=vec2(cos(phi),sin(phi));vec3 dir=vec3(way,0.),flatDir=dir-v*dot(dir,v),axis=normalize(cross(flatDir,v)),pn=n-axis*dot(n,axis);
+  float len=length(pn),gamma=sign(dot(flatDir,pn))*acos(clamp(dot(pn,v)/max(len,1e-4),-1.,1.));vec2 horizon=vec2(-1.);
+  for(int side=0;side<2;side++)for(float k=0.;k<4.;k++){
+   vec2 uv=at+way*vec2(lens.y/lens.x,1.)*size*pow((k+.4+off*.6)/4.,1.6)*(side==0?-1.:1.);vec3 q=spot(clamp(uv,0.,1.))-p;float far=length(q),c=dot(q/max(far,1e-4),v);
+   c=mix(-1.,c,clamp(1.6-far/.42*1.6,0.,1.));if(side==0)horizon.x=max(horizon.x,c);else horizon.y=max(horizon.y,c);
+  }
+  float h0=gamma+max(-acos(horizon.x)-gamma,-1.5708),h1=gamma+min(acos(horizon.y)-gamma,1.5708);sum+=len*(arc(h0,gamma)+arc(h1,gamma));
+ }
+ o=vec4(vec3(clamp(sum/slices,0.,1.)),1.);
+}
+//@ rays vertex
+#version 300 es
+in vec2 p;out vec2 at;void main(){at=p*.5+.5;gl_Position=vec4(p,0.,1.);}
+//@ rays fragment
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+in vec2 at;out vec4 o;uniform sampler2D mask,plants;uniform vec2 size,source;uniform float strip,steps,power;
+float blocked(vec2 uv){float m=textureLod(mask,uv,0.).a;float y=1.-uv.y;if(y<strip)m=max(m,textureLod(plants,vec2(uv.x,y/strip),0.).a);return m;}
+void main(){
+ vec2 uv=vec2(at.x,1.-at.y),to=source-uv;float far=length(to*size),jitter=dither(gl_FragCoord.xy),open=0.,all=0.,weight=1.;
+ vec2 stride=to*min(1.,.96)/steps;
+ for(float i=0.;i<steps;i++){vec2 q=uv+stride*(i+jitter);open+=weight*(1.-blocked(q));all+=weight;weight*=.975;}
+ float clear=open/all;vec2 way=normalize(to*size+1e-4);
+ float beams=.5+1.*textureLod(map,way*.31+time*.004,0.).b*textureLod(map,way*.83+vec2(.4,-time*.006),0.).b*2.2;
+ float reach=exp(-far/(length(size)*.42)),dust=.85+.3*textureLod(map,uv*vec2(1.6,.9)+time*.004,0.).b;
+ o=vec4(clear*beams*reach*dust*power,(1.-clear)*exp(-far/(length(size)*.8)),0.,1.);
+}
+//@ finish vertex
+#version 300 es
+in vec2 p;out vec2 at;void main(){at=p*.5+.5;gl_Position=vec4(p,0.,1.);}
+//@ finish fragment
+#version 300 es
+precision highp float;precision highp sampler2D;
+uniform sampler2D map;uniform float time;
+vec4 triplanar(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;return textureLod(map,p.zy,0.)*w.x+textureLod(map,p.xz,0.)*w.y+textureLod(map,p.xy,0.)*w.z;}
+vec3 linear(vec3 c){return pow(c,vec3(2.2));}
+float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+vec3 film(vec3 x){x*=.92;return pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2));}
+in vec2 at;out vec4 o;uniform sampler2D plants,closed,depth,shafts;uniform vec3 beam;uniform vec2 texel;uniform float strip,occluded,veil;
+void main(){
+ vec4 c=texture(plants,at);if(c.a<.004)discard;
+ float open=1.;
+ if(occluded>.5){float here=textureLod(depth,at,0.).r,w=0.;open=0.;
+  for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 q=at+(vec2(x,y)-.5)*texel;float near=exp(-abs(textureLod(depth,q,0.).r-here)*900.)+1e-3;open+=textureLod(closed,q,0.).r*near;w+=near;}
+  open=pow(open/w,1.35);}
+ vec3 base=c.rgb/c.a,bounce=max(vec3(open),((open*2.04-.33)*base-(4.79*open-.64))*base*0.+vec3(open)*(1.+.35*base*(1.-open)));
+ vec3 lit=film(base*bounce);vec2 ray=texture(shafts,vec2(at.x,at.y*strip)).rg;lit=lit*(1.-veil*ray.g)+beam*ray.r*.7;
+ o=vec4(lit*c.a,c.a);
+}

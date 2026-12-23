@@ -56,7 +56,7 @@ import com.meyouww.core.designsystem.component.InkSpillBox
 import com.meyouww.core.designsystem.component.PastelIcons
 import com.meyouww.core.designsystem.component.TabBarItem
 import com.meyouww.core.designsystem.component.WhityDeckCurtain
-import com.meyouww.core.designsystem.component.kasukabeBackdrop
+import com.meyouww.core.designsystem.scene.SkyBackdrop
 import com.meyouww.core.designsystem.component.rememberInkSpill
 import com.meyouww.core.designsystem.pet.LocalWhityCorner
 import com.meyouww.core.designsystem.pet.WhityEarn
@@ -138,8 +138,9 @@ fun MeyouwwApp(
     com.meyouww.core.designsystem.theme.OnReconnect { viewModel.recheck() }
     // Surface sets the default text colour for the theme (needed for dark mode).
     // The sky (or starry night) behind every screen, as on the Kuchhu-chan site.
-    Surface(
-        modifier = Modifier.fillMaxSize().kasukabeBackdrop(),
+    // In the Living Sky look it is a 3D sky with a garden, where the phone can draw one.
+    SkyBackdrop(Modifier.fillMaxSize()) { Surface(
+        modifier = Modifier.fillMaxSize(),
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
@@ -162,7 +163,7 @@ fun MeyouwwApp(
         // A notification or a share is somewhere to be: no waiting for the cards then.
         val hurry = remember { waiting != null || sharing != null }
         WhityDeckCurtain(loading = phase == AppPhase.Loading, hurry = hurry)
-    }
+    } }
 }
 
 @Composable

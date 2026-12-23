@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.material3.LocalContentColor
 import com.meyouww.core.designsystem.theme.LocalCrayonGrain
 import com.meyouww.core.designsystem.theme.LocalSky
+import com.meyouww.core.designsystem.scene.LocalSkyShade
 import com.meyouww.core.designsystem.theme.MeyouwwFonts
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.designsystem.theme.Palette
@@ -172,7 +173,16 @@ private val DOT_STEP = 20.dp
 @Composable
 fun Modifier.kasukabeBackdrop(): Modifier {
     val crayon = MeyouwwTheme.crayon
-    LocalSky.current?.let { return livingSkyBackdrop(it) }
+    LocalSky.current?.let {
+        // A page with a sky of its own hides the 3D one, which can rest meanwhile.
+        LocalSkyShade.current?.let { shade ->
+            androidx.compose.runtime.DisposableEffect(shade) {
+                shade.covers++
+                onDispose { shade.covers-- }
+            }
+        }
+        return livingSkyBackdrop(it)
+    }
     if (crayon.classic) return classicBackdrop()
     val dark = crayon.isDark
     val world = crayon.world

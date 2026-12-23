@@ -55,6 +55,7 @@ import com.meyouww.core.designsystem.component.pingPong
 import com.meyouww.core.designsystem.component.skyHeart
 import com.meyouww.core.designsystem.theme.LocalReducedMotion
 import com.meyouww.core.designsystem.theme.LocalSky
+import com.meyouww.core.designsystem.scene.skyCaster
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -266,6 +267,7 @@ fun LivingSticker(
     Box(
         modifier
             .size(size)
+            .skyCaster(sticker.drawable)
             .then(touchModifier)
             .drawWithCache {
                 val w = this.size.width

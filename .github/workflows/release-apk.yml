@@ -197,7 +197,23 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.39.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.40.0 ]]; then
+          cat > notes.md <<'NOTES'
+          ### A living 3D sky and garden
+
+          - The Living Sky is now 3D, as on the web: a glowing sun, a cratered moon in tonight's real shape, and a garden with grass and flowers that sway in the wind.
+          - The sun and moon throw rays of light. Your bubbles, cards, stickers and drawings cast shadows through them.
+          - The app turns the 3D sky down by itself on a phone that finds it hard, and uses the flat sky, now with a garden too, where it can't be drawn. It rests in Battery Saver, when the phone is warm, and after two minutes without a touch.
+          - Prefer it still? Choose **Settings → Look → Motion → Calm**.
+          - Two loading screens take turns: Whity's cards, and the name rolling its letters.
+          - Whity can now be petted, fed and dressed on [Meyouww on the web](https://meyouww.vercel.app/) too.
+
+          Back up your chats and install **meyouww-v0.40.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.40.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.40.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.39.0 ]]; then
           cat > notes.md <<'NOTES'
           ### The web's new look, wallpapers in your backup, and safer browsers
 

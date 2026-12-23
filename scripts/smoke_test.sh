@@ -181,6 +181,14 @@ shot 27_offline_calendar 1
 adb shell cmd connectivity airplane-mode disable
 adb shell svc wifi enable
 
+# The 3D sky, drawn by the emulator's own OpenGL ES 3 (slowly: there is no graphics chip here).
+flat() { adb logcat -d -s SkyScene | grep -c "flat sky"; }
+before=$(flat)
+for sky in Gold Night; do
+  adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es level partner --es look Sky --es sky "$sky" >/dev/null
+  shot "28_scene_${sky}" 14
+done
+[ "$(flat)" = "$before" ] || { echo "The 3D sky wasn't drawn:"; adb logcat -d -s SkyScene; exit 1; }
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION" -A20 "$OUT/logcat.txt" | grep -q "$PKG"; then
   echo "The app crashed:"; grep -E "FATAL EXCEPTION" -A30 "$OUT/logcat.txt"

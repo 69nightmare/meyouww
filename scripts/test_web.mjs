@@ -216,6 +216,13 @@ test('Whity on the web moves, dresses, eats and talks like the phone’s',async(
  // The same treat as the phone on an ordinary day: the days since 1970, by four.
  assert.equal(rules.treatOn(at(10)),['cookie','momo','ice_cream','bone'][Math.floor(Date.UTC(2026,11,10)/864e5)%4])
 })
+test('Android draws its sky with the web’s shaders and garden colours',async()=>{
+ const {shaderText,target}=await import('./sky_shaders.mjs'),{greens}=await import('../web/garden.mjs')
+ assert.equal(readFileSync(target,'utf8'),shaderText(),'run node scripts/sky_shaders.mjs')
+ const kotlin=readFileSync(new URL('../core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/scene/SkyScene.kt',import.meta.url),'utf8')
+ const app=[...kotlin.matchAll(/Green\(0x(\w{6}), 0x(\w{6}), 0x(\w{6}), 0x(\w{6}), ([\d.]+)f\)/g)].map(([,...v])=>v.map((x,i)=>i<4?'#'+x.toLowerCase():Number(x)))
+ assert.deepEqual(app,['dawn','day','gold','dusk','night'].map(p=>greens[p]))
+})
 test('all web module imports resolve and required static files are present',()=>{
  const html=read('index.html')
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){

@@ -22,6 +22,14 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.40.0: the 3D sky on Android, Whity on the web (23 Dec)
+
+- `core/designsystem/.../scene/` draws the web's 3D sky with OpenGL ES 3 behind every screen: `SkyScene` (the port of `web/garden.mjs`), `SkyRenderer` (its thread, how far it turns itself down, and a guard that falls back to the flat sky if a driver ends the app twice), `SkyShade` (what throws shadows) and `SkyBackdrop` (the page behind the app).
+- The shaders are shared. After changing them in `web/garden.mjs`, run `node scripts/sky_shaders.mjs`. A web test fails while the two differ.
+- Emulators and phones without OpenGL ES 3 get the flat sky, with a flat garden. The smoke test forces the 3D one through the debug preview (`--es sky Night`).
+- The website has Whity to pet (`web/pet.mjs`, `web/pet-rules.mjs`). Her rules follow `WhityPetState.kt` and `WhityTalk.kt`; her pictures, movements, lines and festivals are copied by `node scripts/web_pet.mjs`. What she remembers stays in that browser, as the phone's stays on the phone.
+- Both apps open with one of two loading screens at random.
+
 ## v0.39.0: the web's look, wallpapers in the backup, and safer browsers (22 Dec)
 
 - Home's month and the cycle tracker use a tear-off pad (`TearOffPad.kt`), as on the web. A pinned note is an all-day event of your own whose emoji (📌 🌸 🌿 💙) carries the colour, so it is the same note in both places. Android reminds you about it like any all-day event: the evening before and that morning. Marking several period days at once still uses the sheet.

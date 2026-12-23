@@ -27,7 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.meyouww.core.designsystem.component.kasukabeBackdrop
+import com.meyouww.core.designsystem.scene.SkyBackdrop
+import com.meyouww.core.designsystem.scene.SkySceneSwitch
+import com.meyouww.core.designsystem.theme.SkyPhase
+import com.meyouww.core.designsystem.theme.SkyStore
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.RelationshipLevel
 import com.meyouww.feature.chat.ChatDesignSample
@@ -47,11 +50,16 @@ class DesignPreviewActivity : ComponentActivity() {
         )
         val level = RelationshipLevel.fromWire(intent.getStringExtra("level") ?: "partner")
         val wallpaper = sampleWallpaper()
+        // --es sky Night: that hour's sky, in 3D even on an emulator without a graphics chip.
+        intent.getStringExtra("sky")?.let { name ->
+            SkySceneSwitch.forced = true
+            SkyPhase.entries.firstOrNull { it.name == name }?.let { held -> SkyStore.update(this) { it.copy(followTime = false, held = held) } }
+        }
         val look = com.meyouww.core.designsystem.theme.MeyouwwLook.entries.firstOrNull { it.name == intent.getStringExtra("look") }
         setContent {
             MeyouwwTheme(look = look) {
                 // Like the app's root: the Surface gives text its theme colour (dark mode).
-                Surface(modifier = Modifier.fillMaxSize().kasukabeBackdrop(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
+                SkyBackdrop(Modifier.fillMaxSize()) { Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
                     val fixture = intent.getStringExtra("calendar_fixture")
                     if (fixture == null) ChatDesignSample(level, wallpaper)
                     else {
@@ -60,7 +68,7 @@ class DesignPreviewActivity : ComponentActivity() {
                         }
                         events?.let { OfflineHomeSample(it) }
                     }
-                }
+                } }
             }
         }
     }

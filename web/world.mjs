@@ -100,7 +100,7 @@ export async function download(){
  $('#hint').hidden=true
  d.innerHTML='<header class="row between"><h2>Meyouww for Android</h2>'+ib('close','close','Close')+'</header><p>'+waiting('Checking the latest release…')+'</p>'
  handle(d,()=>d.close());if(!d.open)d.showModal()
- let tag='v0.38.1', live=false
+ let tag='v0.39.0', live=false
  try{
   const r=await fetch('https://api.github.com/repos/69nightmare/meyouww/releases/latest',{cache:'no-store',signal:AbortSignal.timeout(5000)})
   const j=await r.json()

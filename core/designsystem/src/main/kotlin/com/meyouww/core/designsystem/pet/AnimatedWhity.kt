@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.meyouww.core.designsystem.R
+import com.meyouww.core.designsystem.scene.skyCaster
 import com.meyouww.core.designsystem.theme.LocalReducedMotion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +119,7 @@ fun AnimatedWhity(
     }
     val pose = remember { FloatArray(5) }
     Box(
-        modifier = modifier.graphicsLayer {
+        modifier = modifier.skyCaster(R.drawable.whity_react_watch_still).graphicsLayer {
             if (motion == null || startedAt < 0) return@graphicsLayer
             motion.at(elapsedMs, loop, pose)
             scaleX = pose[0]

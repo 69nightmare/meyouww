@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,8 +33,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -49,8 +54,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.meyouww.core.designsystem.R
 import com.meyouww.core.designsystem.theme.LocalReducedMotion
+import com.meyouww.core.designsystem.theme.LocalSky
 import com.meyouww.core.designsystem.theme.MeyouwwFonts
+import com.meyouww.core.designsystem.theme.SkyPalette
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 private class DeckCard(val sticker: WhitySticker, val title: Int, val color: Color)
 
@@ -180,6 +188,78 @@ fun WhityDeck(modifier: Modifier = Modifier, done: Boolean = false) {
     }
 }
 
+/** How far letter [index] of the name has rolled, 0 to 1, [seconds] into the loading screen: a turn, a rest, and again. */
+internal fun wordRoll(index: Int, seconds: Float): Float {
+    val t = seconds - index * 0.075f
+    if (t < 0f) return 0f
+    val p = (t % WORD_S) / WORD_S
+    return EaseInOut.transform(((p - 0.12f) / 0.26f).coerceIn(0f, 1f))
+}
+
+private const val WORD_S = 1.9f
+private val EaseInOut = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+
+/** The other loading screen: the name rolling its letters under the icon, over the sky of the hour (as on the web). */
+@Composable
+fun WordScreen(modifier: Modifier = Modifier) {
+    val reduced = LocalReducedMotion.current
+    var seconds by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(reduced) {
+        if (reduced) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        while (true) seconds = withFrameNanos { (it - start) / 1e9f }
+    }
+    val sky = LocalSky.current?.colors ?: SkyPalette.day
+    val label = stringResource(R.string.deck_label)
+    val style = TextStyle(fontFamily = MeyouwwFonts.Pop, fontSize = 40.sp, lineHeight = 54.sp, color = Color(sky.onSky))
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Brush.verticalGradient(0f to Color(sky.top), 0.5f to Color(sky.middle), 1f to Color(sky.bottom)))
+                // Puffs along its lower edge, seen when it lifts away.
+                val r = 51.dp.toPx()
+                clipRect(top = size.height, bottom = size.height + r) {
+                    var x = 0f
+                    while (x < size.width + r) {
+                        drawCircle(Color(sky.bottom), r, Offset(x, size.height))
+                        x += r * 1.45f
+                    }
+                }
+            }
+            .clearAndSetSemantics { contentDescription = label },
+    ) {
+        Image(
+            painterResource(R.drawable.load_icon),
+            contentDescription = null,
+            modifier = Modifier
+                .size(104.dp)
+                .graphicsLayer {
+                    translationY = -5.dp.toPx() * pingPong((seconds * 1000).toLong(), 2_600L)
+                    shadowElevation = 14.dp.toPx()
+                    shape = RoundedCornerShape(27.dp)
+                    clip = true
+                },
+        )
+        Row {
+            "meyouww".forEachIndexed { i, c ->
+                Text(
+                    c.toString(), style = style,
+                    modifier = Modifier.drawWithContent {
+                        val p = wordRoll(i, seconds)
+                        clipRect(left = -size.width, right = size.width * 2) {
+                            translate(top = -p * size.height) { this@drawWithContent.drawContent() }
+                            if (p > 0f) translate(top = (1f - p) * size.height) { this@drawWithContent.drawContent() }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
 /**
  * The deck over the app while it starts: it stays at least until one card was thrown, then lifts away once
  * there is something behind it ([loading] false). [hurry]: a call, a chat or a share is waiting, so it goes at once.
@@ -191,6 +271,8 @@ fun WhityDeckCurtain(loading: Boolean, hurry: Boolean = false) {
     val reduced = LocalReducedMotion.current
     val lift = remember { Animatable(0f) }
     val since = remember { System.nanoTime() }
+    // Two loading screens take turns at random: Whity's cards, or the name rolling its letters.
+    val word = rememberSaveable { Random.nextBoolean() }
     LaunchedEffect(loading, hurry) {
         if (loading) return@LaunchedEffect
         if (!hurry && !reduced) {
@@ -199,13 +281,11 @@ fun WhityDeckCurtain(loading: Boolean, hurry: Boolean = false) {
         }
         over = true
     }
-    WhityDeck(
-        done = !loading,
-        modifier = Modifier
-            .graphicsLayer { translationY = -lift.value * (size.height + 6.dp.toPx()) }
-            // Nothing behind it can be tapped by accident.
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
-    )
+    val curtain = Modifier
+        .graphicsLayer { translationY = -lift.value * (size.height + (if (word) 60 else 6).dp.toPx()) }
+        // Nothing behind it can be tapped by accident.
+        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+    if (word) WordScreen(curtain) else WhityDeck(done = !loading, modifier = curtain)
 }
 
 private const val LEAST_MS = 1150L
