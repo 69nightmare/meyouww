@@ -29,11 +29,10 @@ function revealPage(){
  const watch=new MutationObserver(()=>{if(ready()){watch.disconnect();reveal()}})
  watch.observe(page,{childList:true});setTimeout(()=>{watch.disconnect();reveal()},4000)
 }
-const googlePill=words=>'<span class="gpill"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-3c-1.08.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28V6.63H1.29a12 12 0 0 0 0 10.74l3.98-3.09z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.35.61 4.6 1.8l3.43-3.43A11.97 11.97 0 0 0 12 0 12 12 0 0 0 1.29 6.63l3.98 3.09C6.22 6.88 8.87 4.77 12 4.77z"/></svg></i><span>'+words+'</span></span>'
 function welcome(){
  reveal()
  box.innerHTML='<div class="hello"><img src="assets/app_icon.webp" alt=""><h2>Come on in</h2><p>New here? Signing in creates your account.</p></div>'+
-  '<div id="google">'+googlePill(waiting('Connecting to Google…'))+'</div><div class="or">or use your email</div>'+
+  '<div id="google">'+waiting('Connecting to Google…')+'</div><div class="or">or use your email</div>'+
   '<form><label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>'+
   stayInput()+'<button class="primary">Email me a code '+icon('next')+'</button></form>'+
   '<a href="phone.html" id="qr-link">'+icon('qr')+'<span>Sign in by QR code<small>Sync your Android chats</small></span>'+icon('next')+'</a>'+
@@ -62,12 +61,11 @@ async function googleButton(){
    justIn=true
    await enter()
   })})
-  // Google draws its button in a frame of its own that can't be restyled. It lies unseen over ours, so a
-  // click, a tap or the keyboard still reaches the real one.
-  slot.innerHTML=googlePill('Continue with Google')+'<div class="real"></div>'
-  $('.gpill',slot).setAttribute('aria-hidden','true');slot.classList.add('ready')
-  google.accounts.id.renderButton($('.real',slot),{type:'standard',theme:'outline',text:'continue_with',size:'large',shape:'pill',width:Math.min(400,slot.clientWidth)})
- }catch{slot.classList.remove('ready');slot.textContent='Google sign-in couldn’t load. Use email or reload.'}
+  // Google's own button, on our gradient. It ignores clicks unless all of it can be seen, so nothing may lie over
+  // it, and it can't be see-through or stretched.
+  slot.replaceChildren();slot.classList.add('ready')
+  google.accounts.id.renderButton(slot,{type:'standard',theme:'outline',text:'continue_with',size:'large',shape:'pill',width:Math.floor(Math.min(400,slot.clientWidth)-12)})
+ }catch{slot.classList.replace('ready','lost')||slot.classList.add('lost');slot.textContent='Google sign-in couldn’t load. Use email or reload.'}
 }
 function verify(email){
  box.innerHTML='<h2>Check your inbox</h2><p>Enter the code sent to '+esc(email)+'</p><form><label>Email code<input inputmode="numeric" autocomplete="one-time-code" name="code" pattern="[0-9]{6,10}" required></label>'+stayInput()+'<button class="primary">Continue</button></form>'+btn('back','Use a different email','plain')
