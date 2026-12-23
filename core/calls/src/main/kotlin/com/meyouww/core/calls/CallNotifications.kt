@@ -115,7 +115,10 @@ class CallService:Service() {
         val types=if(Build.VERSION.SDK_INT>=30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
             (if(camera) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0) else 0
         val share=if(screen && Build.VERSION.SDK_INT>=29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
-        ServiceCompat.startForeground(this,ACTIVE,notification(s,false),types or share)
+        val call=if(Build.VERSION.SDK_INT>=29) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL else 0
+        // As a phone call where the phone allows it. A refusal must not cost the call.
+        try { ServiceCompat.startForeground(this,ACTIVE,notification(s,false),types or share or call) }
+        catch(_:SecurityException) { ServiceCompat.startForeground(this,ACTIVE,notification(s,false),types or share) }
     }
     override fun onDestroy() {
         calls.detached(this)

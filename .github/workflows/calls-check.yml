@@ -109,7 +109,8 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front emulated
           script: |
-            ./gradlew :core:calls:connectedDebugAndroidTest
+            adb logcat -c
+            ./gradlew :core:calls:connectedDebugAndroidTest || { adb logcat -d -b crash | tail -120; adb logcat -d *:E | tail -120; exit 1; }
             adb pull /sdcard/Pictures/MeyouwwTest/incoming.png incoming.png
       - uses: actions/upload-artifact@v4
         with:
