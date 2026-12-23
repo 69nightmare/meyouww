@@ -110,7 +110,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front emulated
           script: |
             adb logcat -c
-            ./gradlew :core:calls:connectedDebugAndroidTest || { adb logcat -d -b crash | tail -120; adb logcat -d *:E | tail -120; exit 1; }
+            ./gradlew :core:calls:connectedDebugAndroidTest || { grep -rhE -A14 '<testcase|<failure' core/calls/build/outputs/androidTest-results --include='*.xml' | cut -c1-300 | head -90; adb logcat -d -s TestRunner | tail -60; adb logcat -d -b crash | tail -120; adb logcat -d *:E | tail -120; exit 1; }
             adb pull /sdcard/Pictures/MeyouwwTest/incoming.png incoming.png
       - uses: actions/upload-artifact@v4
         with:

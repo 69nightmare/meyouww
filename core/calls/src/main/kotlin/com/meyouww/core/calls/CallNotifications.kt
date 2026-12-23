@@ -101,6 +101,14 @@ class CallAction:BroadcastReceiver() {
     }
 }
 
+/** What the system lets a call go on doing while another app is open. */
+internal fun serviceTypes(camera:Boolean,screen:Boolean,call:Boolean):Int {
+    val types=if(Build.VERSION.SDK_INT>=30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+        (if(camera) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0) else 0
+    val share=if(screen && Build.VERSION.SDK_INT>=29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
+    return types or share or if(call && Build.VERSION.SDK_INT>=29) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL else 0
+}
+
 @AndroidEntryPoint
 class CallService:Service() {
     @Inject lateinit var calls:CallManager
@@ -112,13 +120,9 @@ class CallService:Service() {
         return START_NOT_STICKY
     }
     internal fun show(s:CallUi,camera:Boolean,screen:Boolean) {
-        val types=if(Build.VERSION.SDK_INT>=30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-            (if(camera) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0) else 0
-        val share=if(screen && Build.VERSION.SDK_INT>=29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0
-        val call=if(Build.VERSION.SDK_INT>=29) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL else 0
         // As a phone call where the phone allows it. A refusal must not cost the call.
-        try { ServiceCompat.startForeground(this,ACTIVE,notification(s,false),types or share or call) }
-        catch(_:SecurityException) { ServiceCompat.startForeground(this,ACTIVE,notification(s,false),types or share) }
+        try { ServiceCompat.startForeground(this,ACTIVE,notification(s,false),serviceTypes(camera,screen,call=true)) }
+        catch(_:SecurityException) { ServiceCompat.startForeground(this,ACTIVE,notification(s,false),serviceTypes(camera,screen,call=false)) }
     }
     override fun onDestroy() {
         calls.detached(this)

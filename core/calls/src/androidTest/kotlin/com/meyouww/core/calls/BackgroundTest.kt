@@ -53,6 +53,9 @@ class BackgroundTest {
                 if(full) Video(theirs,false,Modifier.fillMaxSize())
                 FloatingFeed(if(full)media.preview else theirs,false,{})
             } } } }
+            val hold=android.content.Intent(device.targetContext,HoldingService::class.java)
+            device.targetContext.startForegroundService(hold)
+            until("No call service") { HoldingService.running }
             repeat(5) { round->
                 // From the call to the chat and straight out of the app, as quickly as a person does it.
                 device.runOnMainSync { full=round%2==0 }
@@ -65,6 +68,7 @@ class BackgroundTest {
                 until("No picture after coming back, round $round") { frames.get()>before+3 }
             }
         }
+        device.targetContext.stopService(android.content.Intent(device.targetContext,HoldingService::class.java))
         device.runOnMainSync { a.close();b.close();media.close();scope.cancel() }
         SkySceneSwitch.forced=false
         if(Build.VERSION.SDK_INT>=30) check(device.targetContext.getSystemService(ActivityManager::class.java)!!
