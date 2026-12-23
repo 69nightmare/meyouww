@@ -66,7 +66,7 @@ await p.reload();await p.waitForSelector('.morning')
 // Calling out, muting, and hanging up
 await click('#rail [data-act=calls]');await p.waitForSelector('.item strong:text-is("01:15")')
 await click('.callpost [data-act^=video]')
-await p.waitForSelector('#call .kind:text-is("Video call · ringing")')
+await p.waitForSelector('#call .kind:has-text("Ringing…")')
 assert.equal(last('call_command').op==='start'||calls.some(c=>c[1].op==='start'&&c[1].peer===mira.id),true)
 await click('#call [data-act=mic]');await p.waitForSelector('#call [data-act=mic][aria-pressed=true]')
 await click('#call [data-act=speaker]');await p.waitForSelector('#call [data-act=speaker][aria-pressed=true]')
@@ -77,8 +77,14 @@ call={state:'incoming',id:id(7),peer:mira.id,name:'Mira',video:false}
 await p.waitForSelector('#call [data-act=accept]',{timeout:12000})
 assert.equal(await p.locator('#call h1').textContent(),'Mira')
 await shot('call-in')
-await click('#call [data-act=accept]');await p.waitForSelector('#call .kind:text-is("Voice call · connecting…")')
-await click('#call .hang');await p.waitForSelector('#call',{state:'hidden'})
+await click('#call [data-act=accept]');await p.waitForSelector('#call .kind:has-text("Connecting…")')
+assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#workspace')).visibility),'hidden')
+await click('#call .hang');await p.waitForSelector('#call',{state:'hidden'});call={state:'unavailable'}
+// Being called while a sheet is open: it can be answered, and what was typed is still there afterwards.
+await click('#rail [data-act=people]');await click('.heading [data-act=add]');await p.locator('#sheet [name=name]').fill('half a na');call={state:'incoming',id:id(8),peer:mira.id,name:'Mira',video:false}
+await p.waitForSelector('#call [data-act=accept]',{timeout:12000});await p.keyboard.press('Escape');assert.ok(await p.locator('#call').isVisible(),'Escape is not an answer')
+await p.locator('#call [data-act=accept]').click();await p.waitForSelector('#call .kind:has-text("Connecting…")');await click('#call .hang');await p.waitForSelector('#call',{state:'hidden'})
+assert.equal(await p.locator('#sheet [name=name]').inputValue(),'half a na');await p.keyboard.press('Escape')
 console.log('Outgoing and incoming calls passed')
 
 // A photo wallpaper goes to the friend's phone with a matching checksum

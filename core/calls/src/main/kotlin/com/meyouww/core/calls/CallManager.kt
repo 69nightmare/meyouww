@@ -211,7 +211,7 @@ class CallManager @Inject internal constructor(
             "unavailable"->"Call unavailable. Check your account and chat."
             else->"Call ended"
         }
-        ui.value=CallUi(id=s.id,name=s.name,finished=true,status=status)
+        ui.value=CallUi(id=s.id,name=s.name,peer=s.peer,photo=s.photo,finished=true,status=status)
         if(send) scope.launch { runCatching { repo.rpc("fail",s.id) } }
         timer?.cancel()
         job?.cancel()

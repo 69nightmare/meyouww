@@ -171,7 +171,7 @@ private val DOT_STEP = 20.dp
  * The crayon look paints its sky of clouds and hearts (or its starry night) instead.
  */
 @Composable
-fun Modifier.kasukabeBackdrop(): Modifier {
+fun Modifier.kasukabeBackdrop(garden: Boolean = false): Modifier {
     val crayon = MeyouwwTheme.crayon
     LocalSky.current?.let {
         // A page with a sky of its own hides the 3D one, which can rest meanwhile.
@@ -181,7 +181,7 @@ fun Modifier.kasukabeBackdrop(): Modifier {
                 onDispose { shade.covers-- }
             }
         }
-        return livingSkyBackdrop(it)
+        return livingSkyBackdrop(it, garden = garden)
     }
     if (crayon.classic) return classicBackdrop()
     val dark = crayon.isDark

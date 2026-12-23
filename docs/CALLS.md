@@ -27,7 +27,7 @@ Open a direct chat with any confirmed friend, best friend or partner, or a group
 
 - Answer with the camera off from notifications. Opening a video invitation also offers a camera choice. Enable microphone, camera and notifications as prompted. To change permissions later use Android Settings → Apps → Meyouww → Permissions or Notifications.
 - In a voice call, use More options to request video. The other party must agree and each person switches on their own camera. For groups start a new video call. The camera button returns a video call to audio for that sender.
-- In a video call tap to reveal controls. Drag your preview, double tap to swap in a direct call, use More options for camera switching, screen sharing, connection diagnostics and reactions. Stop sharing from the call or notification. Prefer one-app capture. The system can exclude protected content.
+- In a video call tap to reveal controls. Drag your preview, double tap to swap in a direct call, use Switch for the other camera, and More options for screen sharing, connection diagnostics and reactions. Stop sharing from the call or notification. Prefer one-app capture. The system can exclude protected content.
 - Use the down arrow to chat. The ongoing notification and chat banner return to the call. Home opens PiP for eligible video calls when allowed. Open Android Settings → Apps → Special app access → Picture-in-picture → Meyouww if disabled.
 - Tap the latest call card under the conversation header for the most recent 100 calls and callback. Settings → Calls covers video limits, processing, speaker, sound, vibration, reactions, PiP and total call time. Statistics use the date of the call start in India. Group duration measures the room, not individual talk time.
 

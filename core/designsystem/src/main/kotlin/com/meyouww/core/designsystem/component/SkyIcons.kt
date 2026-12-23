@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 object SkyIcons {
     val VideoCall by lazy { icon("VideoCall", "M5 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V8a2 2 0 0 1 2 -2zM16 10l5-3v10l-5-3") }
     val Handset by lazy { icon("Handset", "M4 3h4l2 5-3 2c2 4 3 5 7 7l2-3 5 2v4c-1 2-6 1-10-2S1 8 4 3z") }
+    val HangUp by lazy { icon("HangUp", "M3 14.5c-.6-2.2 0-4 1.800-5 4.600-2.600 9.800-2.600 14.400 0 1.800 1 2.400 2.800 1.800 5l-4.200.8-1.300-3.300c-2.300-.7-4.700-.7-7 0l-1.300 3.300z") }
     val FlipCamera by lazy { icon("FlipCamera","M4 11a8 8 0 0 1 15-3M19 4v5h-5M20 13a8 8 0 0 1-15 3M5 20v-5h5") }
     val Speaker by lazy { icon("Speaker","M4 10v4h4l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12") }
     val Back by lazy { icon("Back", "M15 5l-7 7 7 7", autoMirror = true) }

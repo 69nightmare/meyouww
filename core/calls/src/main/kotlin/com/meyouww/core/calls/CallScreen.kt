@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import com.meyouww.core.designsystem.component.*
@@ -65,12 +64,13 @@ import org.webrtc.*
     }
 }
 @Composable internal fun FloatingFeed(feed:Feed,mirror:Boolean,onTap:()->Unit,onDouble:()->Unit=onTap) {
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(14.dp)) {
+    // It never covers the buttons at the bottom.
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(start=14.dp,end=14.dp,top=14.dp,bottom=126.dp)) {
         val w=minOf(118.dp,maxWidth*0.34f)
         val h=minOf(w*1.42f,maxHeight*0.47f)
         val right=with(LocalDensity.current) { (maxWidth-w).roundToPx() }
         val bottom=with(LocalDensity.current) { (maxHeight-h).roundToPx() }
-        var pos by remember(right,bottom) { mutableStateOf(Offset(right.toFloat(),bottom*0.10f)) }
+        var pos by remember(right,bottom) { mutableStateOf(Offset(right.toFloat(),0f)) }
         Video(feed,mirror,Modifier.offset { IntOffset(pos.x.toInt(),pos.y.toInt()) }.size(w,h)
             .clip(RoundedCornerShape(22.dp)).border(2.dp,Color.White.copy(.6f),RoundedCornerShape(22.dp))
             .pointerInput(right,bottom) {
@@ -81,50 +81,80 @@ import org.webrtc.*
             }.pointerInput(onTap,onDouble) { detectTapGestures(onTap={onTap()},onDoubleTap={onDouble()}) })
     }
 }
-private val berry=Color(0xffff91a4)
 private val glass=Color(0xd0382b50)
-@Composable private fun Key(icon:ImageVector,label:String,fill:Color=paper,action:()->Unit) {
-    FilledIconButton(action,modifier=Modifier.size(49.dp).border(2.dp,plum,CircleShape),
-        colors=IconButtonDefaults.filledIconButtonColors(containerColor=fill,contentColor=plum)) { Icon(icon,label) }
-}
 @Composable internal fun CallScreen(s:CallUi,calls:CallManager,pip:Boolean,accept:(Boolean)->Unit,minimize:()->Unit,
-    camera:()->Unit,share:()->Unit) {
+    camera:()->Unit,share:()->Unit,self:Self=Self()) {
     var menu by remember { mutableStateOf("") }
     var controls by remember { mutableStateOf(true) }
     var swap by remember { mutableStateOf(false) }
     var time by remember { mutableLongStateOf(elapsedRealtime()) }
     val remote=s.members.firstOrNull { it.video }
     val local=if(s.camera)s.preview else null
-    val showingVideo=remote!=null || local!=null
+    val grid=s.group && s.members.isNotEmpty() && !pip
     LaunchedEffect(s.since) { while(true) {time=elapsedRealtime();delay(1000)} }
     LaunchedEffect(controls,remote?.id,s.since,menu) {
         if(controls&&remote!=null&&s.since>0&&menu.isEmpty()) { delay(5500);controls=false }
     }
-    val portrait=remote==null && !(s.group && s.members.isNotEmpty()) && !pip
-    val status=listOfNotNull(s.status,if(s.since>0) duration(((time-s.since)/1000).coerceAtLeast(0)) else null,
-            if(s.members.any {it.muted})"Muted" else null,if(s.poor)"Weak signal" else null,
+    // Your own picture fills the screen while it rings, theirs once it arrives. Otherwise the sky shows.
+    val mirrored=local!=null && remote==null && !grid && s.since==0L
+    val pictured=!grid && (remote!=null || mirrored)
+    // Your own small picture stands in the corner, so the words keep to the other side.
+    val beside=!grid && !mirrored && (remote!=null || local!=null)
+    val spent=if(s.since>0) duration(((time-s.since)/1000).coerceAtLeast(0)).removePrefix("00:") else ""
+    val extra=listOfNotNull(if(s.muted)"You’re muted" else null,if(!s.group&&s.members.any {it.muted})"Muted on their side" else null,
+            if(s.poor)"Weak signal" else null,
             if(s.sharing)"Sharing screen" else if(s.members.any{it.shared})"Screen share" else null,
             if(s.interrupted)"Audio paused" else null).joinToString(" · ")
-    Box(Modifier.fillMaxSize().background(plum)
+    val open=controls || remote==null || grid || s.incoming || s.finished || s.since==0L || s.sharing || s.phase==Phase.Lost
+    Box((if(pictured||pip)Modifier.fillMaxSize().background(night) else Modifier.fillMaxSize().kasukabeBackdrop(garden=true))
         .pointerInput(Unit){detectTapGestures(onTap={controls=!controls},onDoubleTap={swap=!swap})}) {
-        if(portrait) {
-            CallPaper()
-            CallPortrait(s,status) { calls.note("") }
-        } else if(s.group && s.members.isNotEmpty() && !pip) {
-            LazyVerticalGrid(GridCells.Adaptive(158.dp),Modifier.fillMaxSize().safeDrawingPadding().padding(vertical=86.dp)) {
+        if(grid) {
+            LazyVerticalGrid(GridCells.Adaptive(158.dp),Modifier.fillMaxSize().safeDrawingPadding().padding(top=116.dp,bottom=122.dp,start=6.dp,end=6.dp)) {
                 items(s.members,key={it.id}) { m->
-                    Box(Modifier.padding(3.dp).aspectRatio(.83f).clip(RoundedCornerShape(22.dp)).background(glass),contentAlignment=Alignment.Center) {
+                    Box(Modifier.padding(3.dp).aspectRatio(.83f).clip(RoundedCornerShape(26.dp)).background(glass),contentAlignment=Alignment.Center) {
                         if(m.video) Video(m.feed,false,Modifier.fillMaxSize(),m.shared)
-                        else PersonAvatar(m.name.take(1),m.id.hashCode(),size=64.dp)
-                        Text(m.name+if(m.muted)" · Muted" else "",Modifier.align(Alignment.BottomCenter).background(glass).padding(6.dp),color=Color.White,maxLines=1)
+                        else PersonAvatar(m.name.take(1),m.id.hashCode(),size=72.dp)
+                        Text(m.name+if(m.muted)" · Muted" else "",Modifier.align(Alignment.BottomCenter).padding(8.dp).background(glass,CircleShape).padding(horizontal=12.dp,vertical=5.dp),
+                            color=Color.White,style=MaterialTheme.typography.labelLarge,maxLines=1)
                     }
                 }
             }
         } else if(remote!=null && (!swap||local==null||pip)) Video(remote.feed,false,Modifier.fillMaxSize(),remote.shared)
-        else if(local!=null&&!pip) Video(local,s.front,Modifier.fillMaxSize())
-        else Box(Modifier.align(Alignment.Center)) { PersonAvatar(s.name.take(1),s.peer.hashCode(),photo=s.photo) }
+        else if(remote!=null || mirrored&&!pip) Video(local!!,s.front,Modifier.fillMaxSize())
+        else if(pip) Box(Modifier.align(Alignment.Center)) { PersonAvatar(s.name.take(1),s.peer.hashCode(),photo=s.photo,size=72.dp) }
         if(pip) return@Box
-        if(local!=null) {
+        if(pictured&&open) Box(Modifier.fillMaxWidth().height(210.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(.6f),Color.Transparent))))
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Box(Modifier.fillMaxWidth().padding(top=6.dp)) {
+                if(open&&!s.incoming&&!s.finished) SkyIconButton(SkyIcons.Down,"Minimize",minimize,Modifier.align(Alignment.TopStart).padding(start=14.dp,top=4.dp),SkyIconSize.Small,SkyIconTone.Glass)
+                if(open) Box(Modifier.fillMaxWidth().padding(top=if(beside)60.dp else 14.dp)) { CallHead(s,spent,extra,pictured,beside) { calls.note("") } }
+            }
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                if(mirrored) PersonAvatar(s.name.take(1),s.peer.hashCode(),Modifier.align(Alignment.TopCenter).padding(top=16.dp).border(4.dp,Color.White,CircleShape),size=92.dp,photo=s.photo)
+                else if(!grid&&!pictured) {
+                    Strung(s,self,beside)
+                    WhityWaits(s)
+                }
+            }
+            if(open) Column(Modifier.fillMaxWidth().padding(bottom=16.dp,top=8.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                if(s.incoming) IncomingKeys(s,calls::end,accept)
+                else if(s.finished) SkyButton("Back to chat",onClick=minimize)
+                else {
+                    if(s.sharing) SkyButton("Stop sharing",onClick=calls::stopShare)
+                    CallDock {
+                        CallKey(SkyIcons.Speaker,"Sound","Audio output") {menu="Audio output"}
+                        CallKey(SkyIcons.Mic,if(s.muted)"Unmute" else "Mute",if(s.muted)"Unmute" else "Mute",s.muted,action=calls::mute)
+                        if(s.video&&!s.sharing)CallKey(SkyIcons.VideoCall,"Camera",if(s.camera)"Camera off" else "Camera on",!s.camera,action=camera)
+                        if(s.camera&&!s.sharing)CallKey(SkyIcons.FlipCamera,"Switch","Switch camera",action=calls::flip)
+                        CallKey(SkyIcons.More,"More","More options") {menu="More options"}
+                        CallKey(SkyIcons.HangUp,"End","End call",end=true,action=calls::end)
+                    }
+                }
+            }
+        }
+        // Above everything but the menus: it can be dragged over the words, never under them.
+        if(local!=null&&!mirrored) {
             val flipped=swap && !s.group && remote!=null
             FloatingFeed(if(flipped)remote!!.feed else local,!flipped&&s.front,{controls=true},{ swap=!swap })
         }
@@ -132,40 +162,6 @@ private val glass=Color(0xd0382b50)
             Box(Modifier.align(Alignment.Center).offset(y=(-((time-s.stamp).coerceAtLeast(0)/22)).toInt().dp)) {
                 if(s.reaction=="whity") Image(painterResource(com.meyouww.core.designsystem.R.drawable.whity_teddy),"Whity hug",Modifier.size(120.dp))
                 else Text(s.reaction,fontSize=64.sp)
-            }
-        }
-        if(!portrait && (!showingVideo || controls || s.incoming || s.finished || s.sharing || s.status=="Reconnecting…")) {
-            Column(Modifier.fillMaxWidth().safeDrawingPadding().padding(10.dp).align(Alignment.TopCenter),horizontalAlignment=Alignment.CenterHorizontally) {
-                Surface(color=glass,shape=RoundedCornerShape(22.dp),contentColor=Color.White) {
-                    Column(Modifier.padding(horizontal=18.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text(s.name,style=MaterialTheme.typography.titleLarge,maxLines=1)
-                        Text(status,textAlign=TextAlign.Center)
-                        if(s.note.isNotBlank())Text(s.note,Modifier.clickable { calls.note("") },textAlign=TextAlign.Center)
-                    }
-                }
-            }
-        }
-        if(controls||portrait||!showingVideo||s.incoming||s.since==0L||s.sharing) {
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().safeDrawingPadding().padding(bottom=14.dp),
-                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(s.incoming) {
-                    IncomingKeys(s,calls::end,accept)
-                } else if(s.finished) Button(minimize){Text("Back to chat")}
-                else {
-                    if(s.sharing) Button(calls::stopShare){Text("Stop sharing")}
-                    // Front and back camera, within reach of the thumb. The row below has no room for a seventh on a small phone.
-                    if(s.camera&&!s.sharing) Row(Modifier.fillMaxWidth().padding(end=18.dp),horizontalArrangement=Arrangement.End) {
-                        Key(SkyIcons.FlipCamera,"Switch camera",action=calls::flip)
-                    }
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Key(SkyIcons.Down,"Minimize",action=minimize)
-                        Key(SkyIcons.Mic,if(s.muted)"Unmute" else "Mute",if(s.muted)berry else paper,calls::mute)
-                        Key(SkyIcons.Handset,"End call",berry,calls::end)
-                        Key(SkyIcons.Speaker,"Audio output",action={menu="Audio output"})
-                        if(s.video&&!s.sharing)Key(SkyIcons.VideoCall,if(s.camera)"Camera off" else "Camera on",if(!s.camera)berry else paper,camera)
-                        Key(SkyIcons.More,"More options",action={menu="More options"})
-                    }
-                }
             }
         }
     }

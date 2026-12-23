@@ -1,6 +1,7 @@
 import {me,api,rpc} from './api.mjs'
 import {tiers,choose,steady,weak,retryDelays,patience} from './callpolicy.mjs'
 import {$,icon,esc,note,page,title,handle,when,empty,stars,orbit,contactLine} from './ui.mjs'
+import {scene,strung,corners,stepAside,covered,fitted} from './callview.mjs'
 import {chime} from './planner.mjs'
 import {quiet,alertWords,alertState,alertButton,alertsOn,alertsOff,install} from './install.mjs'
 const panel=$('#call')
@@ -42,7 +43,9 @@ function close(c){
  clearInterval(c.timer)
  clearInterval(c.meter)
  c.links.forEach(l=>l.close());stop(c.local)
- panel.hidden=true;panel.replaceChildren()
+ c.view?.end();c.aside?.(true);clearInterval(c.ear);covered(false);document.documentElement.classList.remove('calling')
+ if(panel.contains($('#toast')))document.body.append($('#toast'))
+ panel.hidden=true;panel.close();panel.replaceChildren()
 }
 async function end(c){
  c.links.forEach(l=>l.say('bye'))
@@ -51,44 +54,63 @@ async function end(c){
  close(c);await command('end',c.id)
 }
 const spell=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
-const wave=()=>'<div class="wave" aria-hidden="true">'+Array.from({length:32},(_,i)=>'<i style="--w:'+(12+Math.round(Math.abs(Math.sin(i*.35)*Math.cos(i*1.5))*84))+'%;--i:'+i+'"></i>').join('')+'</div>'
 const round=(name,i,label,cls='',on)=>'<button type="button" class="'+cls+'" data-act="'+name+'" title="'+label+'" aria-label="'+label+'"'+(on==null?'':' aria-pressed="'+on+'"')+'>'+icon(i)+'</button>'
+/** A button of the call: its picture, with one word below it. */
+const key=(name,i,word,label,on,cls='')=>'<button type="button" class="key '+cls+'" data-act="'+name+'" aria-label="'+label+'"'+(on==null?'':' aria-pressed="'+on+'"')+'><i>'+icon(i)+'</i><span>'+word+'</span></button>'
+const phases={incoming:'incoming',calling:'ringing',ringing:'ringing'}
 function mount(r,local,peer=known(r.peer)){
  const c=active={id:r.id,local,links:new Map(),cursor:0,state:r.state,video:r.video,group:!!r.group,servers:direct,seen:Date.now()}
  const who=peer||{display_name:r.name||'Meyouww',group:r.group}
- panel.hidden=false
- panel.innerHTML='<div class="oncall cosmos'+(c.video?' isvideo':'')+'">'+stars()+'<small class="kind" role="status"></small>'+orbit(who)+
-  '<h1>'+esc(r.group?'Group call':who.display_name)+'</h1><div class="seconds" hidden>00:00</div>'+wave()+'<div class="streams"></div><div class="callbtns"></div></div>'
+ panel.innerHTML='<div class="oncall'+(c.video?' isvideo':'')+'" data-corner="tr"><div class="streams"></div><header class="callhead"><small class="kind">'+icon(c.video?'video':'calls')+'<span role="status"></span></small>'+
+  '<h1>'+esc(r.group?'Group call':who.display_name)+'</h1><div class="seconds" hidden>00:00</div></header>'+scene(who,me)+'<div class="sitter"></div><div class="dock"></div></div>'
+ // A dialog of its own, so a sheet that is open can't keep anyone from answering. The sheet is still there afterwards.
+ document.documentElement.classList.add('calling');panel.hidden=false;if(!panel.open)panel.showModal()
+ panel.oncancel=e=>e.preventDefault()
  const stage=$('.oncall',panel),timer=$('.seconds',panel)
  c.label=()=>{
   const links=[...c.links.values()],up=links.some(l=>l.up)
-  const state=c.state!=='accepted'?c.state:up?'connected'+(c.weak?' · weak signal'+(c.video?', lighter video':''):''):c.began?'reconnecting…':'connecting…'
-  stage.classList.toggle('pictured',links.some(l=>l.shows))
-  const s=(c.video?'Video':'Voice')+' call · '+state;if($('.kind',panel).textContent!==s)$('.kind',panel).textContent=s
+  const phase=c.phase=c.state!=='accepted'?phases[c.state]||'ringing':up?c.weak?'weak':'live':c.began?'lost':'connecting'
+  const s={incoming:'Incoming '+(c.video?'video':'voice')+' call',ringing:c.state==='calling'?'Calling…':'Ringing…',connecting:'Connecting…',live:'Connected',weak:'Weak signal'+(c.video?' · lighter video':''),lost:'Reconnecting…'}[phase]
+  stage.dataset.phase=phase
+  if($('.kind span',panel).textContent!==s)$('.kind span',panel).textContent=s
+  see()
+ }
+ /** Whose picture fills the screen: theirs, your own while you wait, or nobody's and the sky shows. */
+ function see(){
+  const theirs=[...c.links.values()].filter(l=>l.shows&&l.video.srcObject).length,cam=!!c.local&&c.video&&!!c.local.getVideoTracks()[0]?.enabled
+  stage.classList.toggle('pictured',theirs>0);stage.classList.toggle('mirrored',cam&&!c.began);stage.classList.toggle('camoff',!cam)
+  $('.streams',panel).dataset.n=Math.min(theirs,4)
+  covered(theirs>0||cam&&!c.began)
+  for(const l of c.links.values())l.fit?.()
+  c.view?.again()
  }
  c.live=()=>{
   if(c.began||active!==c)return
-  c.began=Date.now();timer.hidden=false;stage.classList.add('live')
+  c.began=Date.now();timer.hidden=false;stage.classList.add('live');see();c.aside?.()
   c.timer=setInterval(()=>timer.textContent=spell(Math.floor((Date.now()-c.began)/1000)),1000)
  }
  function buttons(){
   const mic=c.local?.getAudioTracks()[0]?.enabled,cam=c.local?.getVideoTracks()[0]?.enabled
-  $('.callbtns',panel).innerHTML=c.local?
-   round('speaker',c.deaf?'soundOff':'sound',c.deaf?'Turn sound on':'Turn sound off','',!!c.deaf)+
-   round('mic',mic?'mic':'mute',mic?'Mute microphone':'Unmute microphone','',!mic)+round('end','end','Hang up','hang')+
-   (c.video?round('video',cam?'video':'camoff',cam?'Turn camera off':'Turn camera on','',!cam)+(c.cameras>1?round('flip','flip','Switch camera'):''):''):
-   round('end','end','Decline','hang')+round('accept',c.video?'video':'calls','Answer','answer')
+  $('.dock',panel).innerHTML=c.local?
+   key('speaker',c.deaf?'soundOff':'sound','Sound',c.deaf?'Turn sound on':'Turn sound off',!!c.deaf)+
+   key('mic',mic?'mic':'mute',mic?'Mute':'Unmute',mic?'Mute microphone':'Unmute microphone',!mic)+
+   (c.video?key('video',cam?'video':'camoff','Camera',cam?'Turn camera off':'Turn camera on',!cam)+(c.cameras>1?key('flip','flip','Switch','Switch camera'):''):'')+
+   key('end','end','End','End call',null,'hang'):
+   '<button type="button" class="pick hang" data-act="end">'+icon('end')+'Decline</button><button type="button" class="pick answer" data-act="accept">'+icon(c.video?'video':'calls')+'Answer</button>'
+  $('.dock',panel).classList.toggle('asked',!c.local);see()
  }
  function render(){
   buttons();c.label()
-  $('.streams',panel).innerHTML=c.local&&c.video?'<video class="selfie" muted playsinline autoplay></video>':''
+  $('.streams',panel).innerHTML=c.local&&c.video?'<video class="selfie" muted playsinline autoplay title="Your camera"></video>':''
   if(c.local&&c.video){
-   const v=$('.selfie',panel);v.muted=true;v.srcObject=c.local;v.classList.toggle('back',!!c.back)
+   const v=$('.selfie',panel);v.muted=true;v.onresize=()=>v.style.setProperty('--ar',Math.max(.6,Math.min(1.6,v.videoWidth/v.videoHeight||.75)));v.srcObject=c.local;v.classList.toggle('back',!!c.back)
    // Browsers name every camera only after one was allowed.
    cameras().then(list=>{if(active===c&&c.cameras!==list.length){c.cameras=list.length;buttons()}})
   }
  }
  render()
+ c.view=strung(stage,()=>({phase:c.phase,them:c.heard?.[0]||0,you:c.heard?.[1]||0}));corners(stage);c.aside=stepAside(stage)
+ c.ear=setInterval(()=>hear(c),130)
  handle(panel,async a=>{
   if(a==='end')return end(c)
   if(a==='accept'){
@@ -116,7 +138,7 @@ function mount(r,local,peer=known(r.peer)){
    flags(c)
   }
   if(active!==c)return
-  buttons();$('[data-act='+a+']',panel)?.focus()
+  buttons();$('[data-act='+a+']',panel)?.focus({preventScroll:true})
  })
 }
 export async function startCall(peer,video){
@@ -129,6 +151,18 @@ export async function startCall(peer,video){
   if(!live.includes(r.state))throw Error('Call '+r.state)
   mount(r,local);hurry()
  }catch(e){stop(local);throw e}finally{starting=false}
+}
+/** How loud each side is right now, for the string. Nothing is recorded, and it only looks while the string is on screen. */
+let turn=0
+function hear(c){
+ if(!c.began||document.hidden||document.documentElement.classList.contains('covered'))return
+ let them=0
+ for(const l of c.links.values())for(const rx of l.pc.getReceivers())if(rx.track?.kind==='audio')them=Math.max(them,rx.getSynchronizationSources?.()[0]?.audioLevel||0)
+ c.heard=[them,c.heard?.[1]||0]
+ if(turn++%2)return
+ const mic=[...c.links.values()][0]?.pc.getSenders().find(s=>s.track?.kind==='audio')
+ if(!mic?.track.enabled){c.heard[1]=0;return}
+ mic.getStats().then(r=>{for(const x of r.values())if(x.type==='media-source'&&x.audioLevel!=null)c.heard[1]=x.audioLevel}).catch(()=>{})
 }
 const direct=[{urls:'stun:stun.cloudflare.com:3478'}]
 const relayUrl=/^turns?:turn\.cloudflare\.com:(3478|5349|443|80)\?transport=(udp|tcp)$/
@@ -153,13 +187,14 @@ function link(c,peer){
  const pc=new RTCPeerConnection({iceServers:c.servers,bundlePolicy:'max-bundle'})
  const offers=me.id<peer.id,video=document.createElement('video')
  video.autoplay=true;video.playsInline=true;video.title=peer.name;video.hidden=!c.video;video.muted=!!c.deaf
+ const fit=fitted(video)
  $('.streams',panel).append(video)
  for(const t of c.local.getTracks()){if(t.kind==='video')t.contentHint='motion';pc.addTrack(t,c.local)}
  const channel=pc.createDataChannel('meyouww',{negotiated:true,id:42})
  const say=text=>{if(channel.readyState==='open')try{channel.send(text)}catch{}}
  let gen=0,described=0,pending=false,ready=false,repeats=0,queue=[],closed=false,work=Promise.resolve()
  let timer,tries=0,lost=Date.now(),ever=false,poked=0
- const self={pc,video,up:false,shows:c.video,stats:null,say}
+ const self={pc,video,fit,up:false,shows:c.video,stats:null,say}
  // Signals travel over the same weak network, so each one gets a few chances.
  async function emit(body){
   const arg={to:peer.id,nonce:crypto.randomUUID(),body}
@@ -224,7 +259,7 @@ function link(c,peer){
   if(c.group&&[...c.links.values()].some(l=>l.up)){note(peer.name+' couldn’t reconnect.');return}
   close(c);command('fail',c.id).catch(()=>{});note('The connection was lost. Check your network and call again.')
  }
- pc.ontrack=e=>{video.srcObject=e.streams[0]||new MediaStream([e.track]);video.play().catch(()=>{video.hidden=false;video.controls=true})}
+ pc.ontrack=e=>{video.srcObject=e.streams[0]||new MediaStream([e.track]);video.play().catch(()=>{video.hidden=false;video.controls=true});c.label()}
  pc.onicecandidate=e=>{const a=e.candidate;if(a?.candidate)emit({kind:'ice',gen,mid:a.sdpMid,line:a.sdpMLineIndex,sdp:a.candidate})}
  pc.onconnectionstatechange=()=>{
   if(closed)return

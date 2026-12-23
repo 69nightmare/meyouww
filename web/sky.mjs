@@ -95,7 +95,7 @@ function draw(ms){
  paintAir(ms)
 }
 // What the light can't pass: the page's own boxes, stickers and drawings, at a quarter of the size.
-const boxes='.bubble:not(:has(> .sticker)),.contact,.thread header,.composer,.pin-strip,.day-label span,#rail,#page:not(.chats) section,.tile,.drawpad,.say,.level,.coins .is-online .avatar,.primary,.pill,.heading .icon,.room-search,.filters,.entry,.top button,dialog[open]'
+const boxes='.strung .avatar,.dock,.bubble:not(:has(> .sticker)),.contact,.thread header,.composer,.pin-strip,.day-label span,#rail,#page:not(.chats) section,.tile,.drawpad,.say,.level,.coins .is-online .avatar,.primary,.pill,.heading .icon,.room-search,.filters,.entry,.top button,dialog[open]'
 const cutouts='.pet .react,.bubble > .sticker,#pet img',corners=new WeakMap()
 let shade,ink,stale=true,seen=0
 function shadows(w,h){
@@ -187,12 +187,14 @@ function paintAir(ms){
 // Nobody watching for two minutes: hold the scene still and let the battery rest.
 let touched=0
 const idle=()=>performance.now()-touched>120000
-const moving=()=>motion()==='full'&&!document.hidden&&!idle()&&!matchMedia('(prefers-reduced-motion:reduce)').matches
+// A picture over the whole screen hides it: a video call.
+const covered=()=>root.classList.contains('covered')
+const moving=()=>motion()==='full'&&!document.hidden&&!covered()&&!idle()&&!matchMedia('(prefers-reduced-motion:reduce)').matches
 function loop(t){
  frame=requestAnimationFrame(loop)
  // 24 frames a second is plenty for drifting clouds, and easy on a laptop. The flat version runs at 12.
  if(t-last<(scene?41:83))return
- if(idle())return restart()
+ if(idle()||covered())return restart()
  if(scene&&last&&drawn++<400){
   // A machine that can't keep up gets a thinner field, then the flat one.
   slow+=t-last>75?1:-.5;slow=Math.max(0,slow)
@@ -215,6 +217,7 @@ export function startSky(){
  else ground.addEventListener('webglcontextlost',()=>{flat();restart()})
  root.dataset.motion=motion();paint()
  clearInterval(timer);timer=setInterval(paint,20000)
+ addEventListener('mw-covered',restart)
  addEventListener('resize',()=>{stale=true;if(!frame)draw(0)})
  addEventListener('scroll',()=>{stale=true;if(!frame&&scene)requestAnimationFrame(()=>draw(0))},{capture:true,passive:true})
  document.addEventListener('visibilitychange',paint)

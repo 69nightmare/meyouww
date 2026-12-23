@@ -62,41 +62,56 @@ async function join(me){
  await p.goto('http://127.0.0.1:4173/');await p.waitForSelector('.morning')
  return p
 }
+// The buttons step aside over a picture. Like a person, move first.
+const press=async(p,q)=>{const {width,height}=p.viewportSize();await p.mouse.move(width/2,height/3);await p.mouse.move(width/2+9,height/3+9);await p.locator(q).click()}
 const frames=p=>p.evaluate(()=>document.querySelector('.streams video:not(.selfie)')?.getVideoPlaybackQuality().totalVideoFrames||0)
 const moving=async(p,limit=9000)=>{const from=await frames(p),t=Date.now();while(Date.now()-t<limit){await p.waitForTimeout(150);if(await frames(p)>from+8)return Date.now()-t}throw Error('Picture stopped')}
 const stat=(p,type,kind)=>p.evaluate(async([type,kind])=>{const r=[...(await window.links.at(-1).getStats()).values()].find(x=>x.type===type&&x.kind===kind);return r&&{h:r.frameHeight,fps:r.framesPerSecond,delay:r.jitterBufferDelay/r.jitterBufferEmittedCount}},[type,kind])
-const label=(p,s)=>p.waitForFunction(s=>document.querySelector('#call .kind')?.textContent.includes(s),s)
+const phase=(p,...s)=>p.waitForFunction(s=>s.includes(document.querySelector('.oncall')?.dataset.phase),s)
 const [a,b]=await Promise.all([join(id(1)),join(id(2))])
 async function call(){
  room=null;sent=[]
  await a.locator('#rail [data-act=calls]').click();await a.locator('.callpost [data-act^=video]').click()
- await b.locator('#call [data-act=accept]').click();const t=Date.now()
+ await press(b,'#call [data-act=accept]');const t=Date.now()
  await Promise.all([moving(a),moving(b)])
  return Date.now()-t
 }
-const hang=async()=>{await a.locator('#call .hang').click();for(const p of [a,b])await p.waitForSelector('#call',{state:'hidden'})}
+const hang=async()=>{await press(a,'#call .hang');for(const p of [a,b])await p.waitForSelector('#call',{state:'hidden'})}
 const net=(...rule)=>execFileSync('iptables',rule)
 try{
  const quick=await call()
- await label(a,'connected');console.log('Both pictures moving '+quick+' ms after answering')
+ await phase(a,'live');console.log('Both pictures moving '+quick+' ms after answering')
  assert.ok(quick<4500,'slow to connect: '+quick)
+ // Their picture fills the screen, your own sits in a corner, and every button is on screen.
+ const look=()=>a.evaluate(()=>{const r=q=>{const b=document.querySelector(q).getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};return {W:innerWidth,H:innerHeight,them:r('.streams video:not(.selfie)'),me:r('.selfie'),keys:[...document.querySelectorAll('.dock button')].map(b=>b.getBoundingClientRect()).map(b=>[b.left,b.top,b.right,b.bottom])}})
+ for(const [width,height] of [[1000,720],[320,568],[852,393],[393,852]]){
+  await a.setViewportSize({width,height});await a.mouse.move(9,height/2);await a.waitForTimeout(600);const s=await look()
+  assert.deepEqual([s.them.l,s.them.t,s.them.w,s.them.h],[0,0,width,height]);assert.ok(s.me.w<width*.45&&s.me.r<=width&&s.me.t>=0,'own picture '+JSON.stringify(s.me));assert.ok(s.keys.length===5&&s.keys.every(([l,t,r,b])=>l>=0&&t>=0&&r<=width&&b<=height),'buttons off screen at '+width)
+ }
+ // Dragged, it settles in the nearest corner.
+ const m=(await look()).me;await a.mouse.move(m.l+20,m.t+20);await a.mouse.down();await a.mouse.move(60,700,{steps:5});await a.mouse.up();await a.waitForTimeout(600);const low=await look();assert.equal(await a.locator('.oncall').getAttribute('data-corner'),'bl');assert.ok(low.me.l<30&&low.me.b<Math.min(...low.keys.map(k=>k[1])),'above the buttons')
+ await a.setViewportSize({width:1000,height:720});console.log('Full screen picture passed')
+ // The buttons step aside, and come back with a move. With their camera off they stay.
+ await a.waitForSelector('.oncall.quiet',{timeout:9000});await a.mouse.move(300,300);await a.waitForSelector('.oncall:not(.quiet)')
  // What the Android app needs to hear before it shows a camera.
- await b.locator('#call [data-act=video]').click()
+ await press(b,'#call [data-act=video]')
  await a.waitForFunction(()=>document.querySelector('.streams video:not(.selfie)').classList.contains('dark'))
- await b.locator('#call [data-act=video]').click()
+ await a.waitForSelector('.oncall:not(.pictured)');assert.ok(await a.locator('.strung').isVisible());assert.equal(await a.evaluate(()=>document.documentElement.classList.contains('covered')),false,'the sky is drawn again')
+ const cord=()=>a.evaluate(()=>document.querySelector('.thread').getAttribute('d')),one=await cord();assert.match(one,/^M[\d.]+ /);await a.waitForTimeout(200);assert.notEqual(await cord(),one,'the string moves')
+ await press(b,'#call [data-act=video]')
  await a.waitForFunction(()=>!document.querySelector('.streams video:not(.selfie)').classList.contains('dark'))
 
  // Switching camera: a new picture in the same call, seen the right way round, and the front camera comes back.
  const mine=()=>a.evaluate(()=>{const v=document.querySelector('.selfie'),t=v.srcObject.getVideoTracks();return [t.length,t[0].id,t[0].readyState,v.classList.contains('back'),window.links.at(-1).getSenders().find(s=>s.track?.kind==='video').track.id===t[0].id]})
- const front=await mine(),offers=sent.length;await a.locator('#call [data-act=flip]').click();await a.waitForFunction(id=>document.querySelector('.selfie').srcObject.getVideoTracks()[0]?.id!==id,front[1])
+ const front=await mine(),offers=sent.length;await press(a,'#call [data-act=flip]');await a.waitForFunction(id=>document.querySelector('.selfie').srcObject.getVideoTracks()[0]?.id!==id,front[1])
  await a.waitForSelector('.selfie.back');const back=await mine();assert.deepEqual([back[0],back[2],back[3],back[4]],[1,'live',true,true]);await moving(b);assert.equal(sent.length,offers,'the call itself is not set up again')
- await a.locator('#call [data-act=flip]').click();await a.waitForSelector('.selfie:not(.back)');await moving(b)
+ await press(a,'#call [data-act=flip]');await a.waitForSelector('.selfie:not(.back)');await moving(b)
  // A camera that can't be opened: the one before stays, and it says so.
- await a.evaluate(()=>{window.broken='environment'});await a.locator('#call [data-act=flip]').click();await a.waitForSelector('#toast:has-text("other camera")')
+ await a.evaluate(()=>{window.broken='environment'});await press(a,'#call [data-act=flip]');await a.waitForSelector('#toast:has-text("other camera")')
  const kept=await mine();assert.deepEqual([kept[0],...kept.slice(2)],[1,'live',false,true]);await moving(b);await a.evaluate(()=>{window.broken=null})
  // Off stays off after switching.
- await a.locator('#call [data-act=video]').click();await a.locator('#call [data-act=flip]').click();await a.waitForSelector('.selfie.back');assert.equal(await a.evaluate(()=>document.querySelector('.selfie').srcObject.getVideoTracks()[0].enabled),false)
- await a.locator('#call [data-act=video]').click();await moving(b);if(process.env.SHOTS){await a.setViewportSize({width:393,height:852});await a.waitForTimeout(400);await a.screenshot({path:process.env.SHOTS+'/flip.png'});await a.setViewportSize({width:1000,height:720})}
+ await press(a,'#call [data-act=video]');await press(a,'#call [data-act=flip]');await a.waitForSelector('.selfie.back',{state:'attached'});assert.equal(await a.evaluate(()=>document.querySelector('.selfie').srcObject.getVideoTracks()[0].enabled),false)
+ await press(a,'#call [data-act=video]');await moving(b);if(process.env.SHOTS){await a.setViewportSize({width:393,height:852});await a.waitForTimeout(400);await a.screenshot({path:process.env.SHOTS+'/flip.png'});await a.setViewportSize({width:1000,height:720})}
  console.log('Switching camera passed')
  await hang();console.log('Camera on and off reaches the other side, and hanging up ends both')
 
@@ -113,14 +128,14 @@ try{
   console.log('Good link',await stat(a,'outbound-rtp','video'),await stat(a,'inbound-rtp','video'))
   net('-I',...thin)
   try{
-   await label(a,'weak signal');await a.waitForTimeout(5000)
+   await phase(a,'weak');await a.waitForTimeout(5000)
    await Promise.all([moving(a),moving(b)])
    console.log('18% packet loss: still moving',await stat(a,'outbound-rtp','video'),await stat(a,'inbound-rtp','video'))
   }finally{net('-D',...thin)}
   net('-I',...drop)
-  try{await label(a,'reconnecting');await a.waitForTimeout(Number(process.env.GAP||9000))}finally{net('-D',...drop)}
+  try{await phase(a,'lost');await a.waitForTimeout(Number(process.env.GAP||9000))}finally{net('-D',...drop)}
   const t=Date.now();await Promise.all([moving(a,20000),moving(b,20000)])
-  console.log('Signal gone, then back: moving again after '+(Date.now()-t)+' ms');await label(a,'connected')
+  console.log('Signal gone, then back: moving again after '+(Date.now()-t)+' ms');await phase(a,'live','weak')
  }
  await hang();assert.deepEqual(errors,[]);console.log('Calls passed')
 }finally{await browser.close()}

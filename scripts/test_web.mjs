@@ -228,7 +228,7 @@ test('all web module imports resolve and required static files are present',()=>
  for (const [,file] of html.matchAll(/(?:src|href)="([^"#]+)"/g)){
   if(!file.startsWith('https:')&&file!=='/')assert.ok(read(file.replace(/^\//,'')).length)
  }
- for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden','voice','install','roll','spill','stick','swipe','trail','pad','pet','pet-rules','pet-data','invite','hold']){
+ for(const m of ['api','world','desk','planner','chat','ui','draw','calls','boxes','stickers','chat-art','ink','marks','cycle','photos','presence','backup','drive','restore','transfer','google','whity','walls','sky','garden','voice','install','roll','spill','stick','swipe','trail','pad','pet','pet-rules','pet-data','invite','hold','callview','callstring']){
   const js=read(m+'.mjs')
   for(const [,dep] of js.matchAll(/['"]\.\/([\w.-]+\.mjs)['"]/g))assert.ok(read(dep).length)
   assert.doesNotMatch(js,/service_role|sb_secret_|eval\(/)
@@ -408,4 +408,16 @@ test('a web backup adds to the phone’s backup and restores with the Android fo
  assert.throws(()=>mergeBackup({...old,owner:mira},owner,[]),/different/)
  const fresh=mergeBackup(null,owner,[{chat,peer:mira,name:'Mira',rows:rows.slice(1,2),removed:[]}]).manifest
  assert.deepEqual(fresh.conversations[0],{id:chat,peerId:mira,peerName:'Mira',lastText:'From the web',lastKind:'text',lastFromMe:false,lastAt:9000,unread:0,muted:false,isGroup:false})
+})
+
+test('the string between two callers hangs, swings and carries voices',async()=>{
+ const {towards,tremble,points}=await import('../web/callstring.mjs'),a={x:0,y:0},b={x:300,y:0}
+ for(const [phase,t] of [['live',1],['ringing',2],['lost',3],['weak',.4]]){
+  const p=points(a,b,{t,phase,sag:towards(phase,t),them:.4});assert.ok(Math.hypot(p[0].x,p[0].y)<1e-6&&Math.hypot(p.at(-1).x-300,p.at(-1).y)<1e-6,phase)
+ }
+ // Tight once connected, loose when the signal is weak, and looser still when it is gone.
+ assert.ok(towards('live',1)<towards('ringing',1)&&towards('live',1)<towards('weak',1)&&towards('weak',1)<towards('lost',1))
+ assert.equal(tremble('live',1,0,0),0);assert.ok(tremble('live',1,.3,0)>tremble('live',1,.1,0));assert.equal(tremble('ringing',2,0,0),0);assert.ok(tremble('ringing',.5,0,0)>5)
+ // Still: nothing trembles, whatever the voices do.
+ const flat=points(a,b,{t:1,phase:'live',sag:0,them:1,still:true});assert.ok(flat.every(q=>Math.abs(q.y)<1e-9))
 })

@@ -22,6 +22,14 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.41.0: a new call screen on both (23 Dec)
+
+- One design for the web (`web/callview.mjs`, `callstring.mjs`) and Android (`CallPaper.kt`, `CallString.kt`): two faces and a paper-cup string over the flat Living Sky. The string's numbers are the same in both and tested in both.
+- Phases: ringing, connecting, live, weak, lost. The string's sag and tremble follow them; Android reads the other side's voice level about once a second, the web about eight times.
+- Video fills the screen, your own picture sits in a corner, and the buttons step aside after 5.5 s.
+- Web: the call is a modal dialog of its own. Before, a call that came in while a sheet was open could not be answered.
+- Not tested: real phones, a call over the lock screen, group calls with three real people.
+
 ## v0.40.0: the 3D sky on Android, Whity on the web (23 Dec)
 
 - `core/designsystem/.../scene/` draws the web's 3D sky with OpenGL ES 3 behind every screen: `SkyScene` (the port of `web/garden.mjs`), `SkyRenderer` (its thread, how far it turns itself down, and a guard that falls back to the flat sky if a driver ends the app twice), `SkyShade` (what throws shadows) and `SkyBackdrop` (the page behind the app).

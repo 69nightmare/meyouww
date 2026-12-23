@@ -21,7 +21,7 @@ let timer
 export function note(s){
  let el=$('#toast')
  if(!el)return
- const parent=$('dialog[open]:last-of-type')||$('dialog[open]')||document.body
+ const parent=$('#call[open]')||$('dialog[open]:last-of-type')||$('dialog[open]')||document.body
  parent.append(el);el.textContent=s;el.hidden=false
  clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,4800)
 }

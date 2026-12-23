@@ -197,7 +197,22 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.40.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.41.0 ]]; then
+            cat > notes.md <<'NOTES'
+          ### What's new: calls on a string
+
+          - A new call screen, the same on the web. Your faces hold a paper-cup phone in your Living Sky. The string swings while it rings, pulls tight when you connect, trembles with your voices and sags when the signal is weak.
+          - Video fills the screen, with your own picture in a corner. Drag it wherever you like.
+          - The buttons sit by your thumb, each with its name: sound, mute, camera, switch, more and end. Over a video they step aside; tap to bring them back.
+          - Big **Answer** and **Decline** buttons. A video call can still be answered with the camera off.
+          - While a video call rings, you see yourself first.
+
+          Back up your chats and install **meyouww-v0.41.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.41.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.41.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.40.0 ]]; then
           cat > notes.md <<'NOTES'
           ### What's new: a living 3D sky and garden
 

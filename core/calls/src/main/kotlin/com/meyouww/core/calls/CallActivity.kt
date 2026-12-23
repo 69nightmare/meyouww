@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.meyouww.core.data.profile.AvatarRepository
+import com.meyouww.core.data.profile.ProfileRepository
 import com.meyouww.core.designsystem.component.*
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -61,6 +62,7 @@ import javax.inject.Inject
 class CallActivity:ComponentActivity() {
     @Inject lateinit var calls:CallManager
     @Inject lateinit var avatars:AvatarRepository
+    @Inject lateinit var profiles:ProfileRepository
     private var pip by mutableStateOf(false)
     private var room by mutableStateOf("")
     private var answer by mutableStateOf(false)
@@ -100,6 +102,7 @@ class CallActivity:ComponentActivity() {
         val loader=AvatarLoader { path->avatars.bytes(path)?.let { BitmapFactory.decodeByteArray(it,0,it.size)?.asImageBitmap() } }
         setContent { MeyouwwTheme { CompositionLocalProvider(LocalAvatarLoader provides loader) {
             val s by calls.ui.collectAsState()
+            val mine by profiles.profile.collectAsState()
             if(room==s.id && room.isNotEmpty()) {
                 val permit=permissionGate()
                 val accept:(Boolean)->Unit={ camera->
@@ -126,7 +129,7 @@ class CallActivity:ComponentActivity() {
                     else permit(true) { if(calls.ui.value.id==s.id) calls.camera(true) }
                 },{
                     capture.launch(getSystemService(MediaProjectionManager::class.java)!!.createScreenCaptureIntent())
-                })
+                },Self(mine?.displayName.orEmpty(),mine?.avatarPath))
             } else if(s.active && room!=s.id) LaunchedEffect(s.id) { finish() }
         } } }
     }

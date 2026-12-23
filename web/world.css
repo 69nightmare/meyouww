@@ -650,7 +650,7 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 
 /* Calls */
 .cosmos{position:relative;isolation:isolate;overflow:hidden;color:#fff}
-#page section.cosmos,.oncall{background:radial-gradient(ellipse at 94% 10%,#f0a5d9ae,transparent 52%),radial-gradient(ellipse at 10% 100%,#a1b9ff8c,transparent 50%),linear-gradient(145deg,#383277 5%,#7852aa 62%,#bb76b5)}
+#page section.cosmos{background:radial-gradient(ellipse at 94% 10%,#f0a5d9ae,transparent 52%),radial-gradient(ellipse at 10% 100%,#a1b9ff8c,transparent 50%),linear-gradient(145deg,#383277 5%,#7852aa 62%,#bb76b5)}
 .callpost{min-height:340px}
 .cosmos small{color:#f6efff}
 .nebula,.nebula:before,.nebula:after{position:absolute;inset:0;z-index:-1;pointer-events:none}
@@ -671,21 +671,6 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 .callbtns .hang:hover{background:#c92342}
 .callbtns .answer{background:#23805f;border-color:#8fe0c2}
 .callbtns .answer:hover{background:#1c6b4f}
-#call{position:fixed;inset:0;z-index:12;overflow:auto;background:var(--white);padding:clamp(8px,2vw,28px)}
-.oncall{width:100%;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px 12px;border-radius:30px;text-align:center}
-.oncall h1{font-size:clamp(32px,4vw,50px)}
-.oncall .kind{font-size:16px}
-.seconds{font-size:21px;letter-spacing:.05em}
-.wave{display:flex;align-items:center;justify-content:center;gap:4px;height:30px}
-.wave i{width:3px;height:var(--w);border-radius:6px;background:#fff;animation:meter .7s ease-in-out calc(-.22s*var(--i)) infinite alternate}
-.oncall:not(.live) .wave,.isvideo .wave{display:none}
-.streams{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;width:100%}
-.streams:empty{display:none}
-.streams video{max-width:min(720px,96%);max-height:56svh;border-radius:20px;background:#231a3f}
-.streams .selfie{width:clamp(110px,18vw,220px);transform:scaleX(-1)}
-.isvideo.live.pictured .orbit{display:none}
-.streams video.dark{display:none}
-.isvideo.live .selfie{position:absolute;top:4%;right:4%;border:2px solid #ffffff80;z-index:1}
 
 /* Sign in */
 #pet{position:absolute;left:12%;bottom:5%;width:76%;height:56%;padding:0;border:0;background:none;transform:rotate(-4deg);transition:transform .34s var(--spring)}
@@ -709,7 +694,6 @@ dialog[open]{display:grid;gap:16px;animation:show .2s var(--ease)}
 @keyframes arrive{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 @keyframes twinkle{from{opacity:.35;transform:scale(.85)}to{opacity:1;transform:scale(1.08)}}
 @keyframes ripple{0%{opacity:.68;transform:scale(1)}95%,100%{opacity:0;transform:scale(1.95)}}
-@keyframes meter{from{transform:scaleY(.28)}to{transform:scaleY(1)}}
 
 @media(max-width:1080px){
  #workspace{grid-template-columns:92px minmax(0,1fr)}
