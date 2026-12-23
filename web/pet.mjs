@@ -128,10 +128,11 @@ export function whityPet(host,{chatty=false,next,idle,corner=true,label=''}={}){
   self.setAttribute('aria-label','Pet Whity. '+rules.moods[rules.level(s.mood)][0].replace(/ \S+$/,'')+(label?'. '+label:''))
   if(!playing&&resting!==rest())show(rest(),true)
  }}
- function end(){homes.delete(home);clearTimeout(after);clearTimeout(quiet);clearTimeout(held);turn++;if(url)URL.revokeObjectURL(url);url=null}
+ function end(){homes.delete(home);clearTimeout(after);clearTimeout(quiet);clearTimeout(held);clearTimeout(first);turn++;if(url)URL.revokeObjectURL(url);url=null}
  for(const h of [...homes])if(!h.host.isConnected)h.sync()
  homes.add(home);update()
- if(chatty)setTimeout(()=>{if(alive()&&say.hidden&&!document.hidden)talk()},1500)
+ // Only where she can be seen: not in a corner that was closed again, or while she is hidden.
+ if(chatty)first=setTimeout(()=>{if(host.getClientRects().length&&say.hidden&&!document.hidden)talk()},1500)
  return {react:name=>show(name),talk,speak,end,idle(name){idle=name;if(!playing&&resting!==rest())show(rest(),true)}}
 }
 setInterval(()=>{if(homes.size&&!document.hidden)update()},60000)

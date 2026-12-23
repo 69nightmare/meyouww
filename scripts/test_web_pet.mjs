@@ -64,7 +64,8 @@ try{
   assert.equal(await corner.locator('.wardrobe button:not([disabled])').count(),3);await corner.locator('[data-act="wear:party_hat"]').click();assert.equal((await state()).outfit,'party_hat')
   await p.waitForFunction(()=>[...document.querySelectorAll('.wear')].every(i=>!i.hidden&&i.naturalWidth&&i.src.endsWith('wear_party_hat.webp')))
   if(shots){await p.waitForTimeout(900);await p.locator('#sheet').screenshot({path:shots+'/pet-corner.png'})}
-  await p.keyboard.press('Escape')
+  // Closed again before she says something: she keeps it for later.
+  await p.keyboard.press('Escape');await p.waitForSelector('#sheet:not([open])',{state:'attached'});await p.evaluate(u=>{const k='mw-pet:'+u,s=JSON.parse(localStorage[k]);s.talkedAt=0;localStorage[k]=JSON.stringify(s)},me.id);await p.waitForTimeout(1700);assert.equal((await state()).talkedAt,0,'nothing is said where nobody sees it')
   // The keyboard reaches her too.
   await p.waitForSelector('#sheet:not([open])',{state:'attached'});await pet.focus();const was=(await state()).totalPets;await p.keyboard.press('Enter');await p.waitForFunction(([u,n])=>JSON.parse(localStorage['mw-pet:'+u]).totalPets===n+1,[me.id,was])
   console.log('Petting, treats and outfits passed')
