@@ -465,6 +465,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                         onBack = { back() },
                         onOpenDeliverySetup = { nav.navigate(DeliverySetupRoute) },
                         onOpenLicenses = { nav.navigate(LicensesRoute) },
+                        updates = { SelfUpdateCard(updates) },
                     )
                 }
                 composable<DeliverySetupRoute> { DeliverySetupScreen(onBack = { back() }) }

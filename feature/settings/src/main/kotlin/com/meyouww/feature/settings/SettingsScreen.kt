@@ -326,6 +326,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDeliverySetup: () -> Unit,
     onOpenLicenses: () -> Unit,
+    /** The app's own card about updates. */
+    updates: @Composable () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
 ) {
@@ -360,6 +362,7 @@ fun SettingsScreen(
     CrayonScreen(title = stringResource(R.string.settings_title), onBack = onBack) {
         com.meyouww.core.calls.CallSettings()
         WebLinkSettings()
+        updates()
         if (crayon.living) {
             // You, on the sky: your coin, name and ID, and Edit.
             profile?.let {

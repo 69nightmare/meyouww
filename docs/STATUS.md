@@ -22,6 +22,14 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.43.0: meyouww updates itself (24 Dec)
+
+- `SelfUpdate.kt`: a worker every 6 hours on Wi-Fi fetches the newest GitHub release, checks its SHA-256, package name, signing key and version, and installs it with `PackageInstaller`. Android 14 and later pick a moment when the app isn't in use; before that the app does.
+- The switch is Android's own "Install unknown apps". While it is off, nothing runs and updates go through the browser.
+- v0.17 to v0.19 did this for everyone with a public test key and drew a Play Protect warning. The key is private now, but a warning is still possible: `REQUEST_INSTALL_PACKAGES` is in the manifest for everyone.
+- Google plans to require verified developers for apps installed outside Play, worldwide from 2027. That concerns every way of updating.
+- `smoke_test.sh` has the app install itself over itself on Android 15, once at once and once after it has left the screen.
+
 ## v0.42.0: more Whity stickers (24 Dec)
 
 - The owner's Whity_Stickers.zip: packs 23 (On the phone, 21) and 24 (Desi memes, 16). Packs may now hold any number.

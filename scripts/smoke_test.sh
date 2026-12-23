@@ -211,6 +211,27 @@ done
 adb logcat -d -s SkyScene | tail -8
 adb logcat -d -s SkyScene | grep -q "stays bare" && { echo "The garden is missing"; exit 1; }
 [ "$(flat)" = "$before" ] || { echo "The 3D sky wasn't drawn:"; adb logcat -d -s SkyScene; exit 1; }
+# meyouww updates itself: without a question, keeping its data, and at a quiet moment once it isn't on the screen.
+adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
+since() { adb shell dumpsys package "$PKG" | grep -m1 "$1=" | tr -d '\r '; }
+born=$(since firstInstallTime)
+for how in now gently; do
+  was=$(since lastUpdateTime)
+  adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es selfupdate "$how" >/dev/null
+  if [ "$how" = gently ]; then
+    sleep 8
+    [ "$(since lastUpdateTime)" = "$was" ] || { echo "It updated while someone was using it"; exit 1; }
+    adb shell input keyevent 3
+  fi
+  for i in $(seq 40); do [ "$(since lastUpdateTime)" != "$was" ] && break; sleep 3; done
+  adb logcat -d -s SelfUpdate | tail -4
+  [ "$(since lastUpdateTime)" != "$was" ] || { shot "29_self_update_$how"; echo "It did not update itself ($how)"; exit 1; }
+  [ "$(since firstInstallTime)" = "$born" ] || { echo "The update was not in place"; exit 1; }
+  echo "updated itself: $how"
+  sleep 3
+done
+adb shell am start -W -n "$PKG/.MainActivity" >/dev/null; sleep 5
+adb shell pidof "$PKG" >/dev/null || { echo "It does not start after updating itself"; exit 1; }
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION" -A20 "$OUT/logcat.txt" | grep -q "$PKG"; then
   echo "The app crashed:"; grep -E "FATAL EXCEPTION" -A30 "$OUT/logcat.txt"

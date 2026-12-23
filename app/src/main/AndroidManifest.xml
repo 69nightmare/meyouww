@@ -18,6 +18,9 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Lets the first-launch "Allow all" step show Android's one-tap battery dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- meyouww's own updates, only for people who turn on Android's switch for it (see SelfUpdate). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- No advertising ID: meyouww has no ads or ad SDKs. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
 
@@ -95,6 +98,9 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/whity_widget_info" />
         </receiver>
+
+        <!-- Android's answers about an update meyouww is installing. -->
+        <receiver android:name=".SelfUpdateReceiver" android:exported="false" />
 
         <!-- Shares exported doodles (cache/shared only) with other apps. -->
         <provider

@@ -16,6 +16,16 @@
     <string name="update_whats_new">What\'s new</string>
     <string name="update_now">Update now</string>
     <string name="update_later">Later</string>
+    <string name="self_update_title">Update by itself</string>
+    <string name="self_update_on">New versions install while you aren\'t using meyouww, on Wi-Fi. Now and then Android may still ask.</string>
+    <string name="self_update_off">Turn on “Allow from this source” for meyouww on the page that opens. It only installs meyouww\'s own updates.</string>
+    <string name="self_update_allow">Let meyouww update itself from now on</string>
+    <string name="self_update_get">Get meyouww %1$s now</string>
+    <string name="self_update_fetching">Downloading… %1$d%%</string>
+    <string name="self_update_installing">Installing. meyouww closes for a moment; open it again after.</string>
+    <string name="self_update_failed">That didn\'t work this time. Tap Update now to get it through your browser.</string>
+    <string name="update_ready">An update is ready</string>
+    <string name="update_ready_tap">Tap to install it. Your chats stay.</string>
     <string name="whats_new_title">What\'s new in meyouww %1$s</string>
     <string name="whats_new_ok">Nice!</string>
     <string name="update_opened">Your browser is downloading it. When it has finished, tap the file (in the notification or in Downloads) and choose Install.</string>

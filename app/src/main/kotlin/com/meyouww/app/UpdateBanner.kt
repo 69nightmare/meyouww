@@ -29,12 +29,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.meyouww.core.designsystem.component.ButtonKind
 import com.meyouww.core.designsystem.component.CrayonButton
 import com.meyouww.core.designsystem.component.CrayonCard
 import com.meyouww.core.designsystem.component.Sticker
+import com.meyouww.core.designsystem.component.SwitchRow
 import com.meyouww.core.designsystem.component.WhitySticker
 import com.meyouww.core.designsystem.pet.WhityPetStore
 import com.meyouww.core.designsystem.pet.WhityUpdate
@@ -47,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -152,21 +155,23 @@ internal fun newestRelease(releases: JsonArray, installed: String): NewVersion? 
     )
 }
 
-/** Where the update is: nothing yet, or handed to the browser to download. */
-enum class UpdateStep { Idle, Opened }
+/** Where the update is: nothing yet, handed to the browser, or on its way through [SelfUpdate]. */
+enum class UpdateStep { Idle, Opened, Fetching, Installing }
 
 /**
  * meyouww is installed from GitHub releases, so an old copy on one phone is easy to miss
  * (and makes new features look broken). Checks once per start; Whity tells about it, and a tap on
  * her bubble opens what is new with a button that hands the download to the phone's browser.
  *
- * meyouww does not install the update itself and holds no permission to install apps: an
- * app that downloads and installs APKs is what Google Play Protect blocks as harmful.
+ * Where its person allows it, meyouww installs updates itself ([SelfUpdate]) and nobody needs to be told. Versions 0.17
+ * to 0.19 did that for everyone, signed with a public test key, and Google Play Protect warned about them. Now it is
+ * asked for, the key is private, and the browser is always there instead.
  */
 @HiltViewModel
 class UpdateViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val prefs: AppPreferences,
+    private val self: SelfUpdate,
 ) : ViewModel() {
     private val _newer = MutableStateFlow<NewVersion?>(null)
     val newer: StateFlow<NewVersion?> = _newer.asStateFlow()
@@ -185,7 +190,29 @@ class UpdateViewModel @Inject constructor(
     val whatsNew: StateFlow<List<ReleaseNotes>?> = _whatsNew.asStateFlow()
     private var installed: String? = null
 
+    private val _selfUpdating = MutableStateFlow(self.allowed())
+
+    /** meyouww may install its updates itself: Android's switch is on. */
+    val selfUpdating: StateFlow<Boolean> = _selfUpdating.asStateFlow()
+
+    private val _progress = MutableStateFlow(0f)
+    val progress: StateFlow<Float> = _progress.asStateFlow()
+
+    private val _failed = MutableStateFlow(false)
+
+    /** Updating by itself didn't work this time; the browser still does. */
+    val failed: StateFlow<Boolean> = _failed.asStateFlow()
+
     init {
+        self.schedule()
+        viewModelScope.launch {
+            SelfUpdate.refused.drop(1).collect {
+                if (_step.value == UpdateStep.Installing) {
+                    _step.value = UpdateStep.Idle
+                    _failed.value = true
+                }
+            }
+        }
         viewModelScope.launch {
             val releases = withContext(Dispatchers.IO) { runCatching { get(LIST)?.let { Json.parseToJsonElement(it).jsonArray } }.getOrNull() }
             val current = installedVersion() ?: return@launch
@@ -211,6 +238,11 @@ class UpdateViewModel @Inject constructor(
 
     /** Whity tells about it where she is, and reminds now and then. The pop-up opens only when her bubble is tapped. */
     private fun tellWhity() {
+        // It comes by itself: no need to ask anyone.
+        if (_selfUpdating.value) {
+            WhityUpdates.pending.value = null
+            return
+        }
         val version = _newer.value ?: return
         WhityUpdates.pending.value = WhityUpdate(version.version, _step.value == UpdateStep.Opened, ::show)
     }
@@ -241,9 +273,43 @@ class UpdateViewModel @Inject constructor(
      */
     fun update() {
         val version = _newer.value ?: return
+        if (_selfUpdating.value && !_failed.value) return updateItself(version)
         // Already downloading or downloaded: show it instead of downloading it again.
         if (_step.value == UpdateStep.Opened) return openDownloads()
         download(version)
+    }
+
+    private fun updateItself(version: NewVersion) {
+        if (_step.value == UpdateStep.Fetching || _step.value == UpdateStep.Installing) return
+        _progress.value = 0f
+        _step.value = UpdateStep.Fetching
+        viewModelScope.launch {
+            try {
+                val file = self.fetch(version) { _progress.value = it }
+                check(self.isOurs(file)) { "Not signed as meyouww" }
+                _step.value = UpdateStep.Installing
+                self.install(file, gently = false)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("SelfUpdate", "It didn't work: ${e.message}")
+                _step.value = UpdateStep.Idle
+                _failed.value = true
+            }
+        }
+    }
+
+    /** Opens Android's switch that lets meyouww install its own updates. */
+    fun openSwitch(from: Context) = self.openSwitch(from)
+
+    /** Back from Android's settings, perhaps. */
+    fun checkSwitch() {
+        val on = self.allowed()
+        if (on == _selfUpdating.value) return
+        _selfUpdating.value = on
+        _failed.value = false
+        self.schedule()
+        tellWhity()
     }
 
     /** Only when asked for in so many words (the first download failed or was deleted). */
@@ -333,7 +399,8 @@ fun WhatsNewPrompt(viewModel: UpdateViewModel) {
 fun UpdateBanner(viewModel: UpdateViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val pet by remember(context) { WhityPetStore.state(context) }.collectAsStateWithLifecycle()
-    if (pet.shown && pet.roams) return
+    val byItself by viewModel.selfUpdating.collectAsStateWithLifecycle()
+    if (byItself || (pet.shown && pet.roams)) return
     val newer by viewModel.newer.collectAsStateWithLifecycle()
     val version = newer ?: return
     val step by viewModel.step.collectAsStateWithLifecycle()
@@ -355,6 +422,29 @@ fun UpdateBanner(viewModel: UpdateViewModel, modifier: Modifier = Modifier) {
     }
 }
 
+/** In Settings: whether meyouww updates itself, and the update that is waiting. */
+@Composable
+fun SelfUpdateCard(viewModel: UpdateViewModel) {
+    val context = LocalContext.current
+    val on by viewModel.selfUpdating.collectAsStateWithLifecycle()
+    val newer by viewModel.newer.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.checkSwitch()
+        onPauseOrDispose { }
+    }
+    CrayonCard(modifier = Modifier.fillMaxWidth(), seed = 31) {
+        SwitchRow(
+            title = stringResource(R.string.self_update_title),
+            detail = stringResource(if (on) R.string.self_update_on else R.string.self_update_off),
+            checked = on,
+            onCheckedChange = { viewModel.openSwitch(context) },
+        )
+        newer?.let {
+            CrayonButton(stringResource(R.string.self_update_get, it.version), onClick = viewModel::show, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
 /** The pop-up: Whity, what the update brings, and one button that updates the app. */
 @Composable
 fun UpdatePrompt(viewModel: UpdateViewModel) {
@@ -363,6 +453,14 @@ fun UpdatePrompt(viewModel: UpdateViewModel) {
     val step by viewModel.step.collectAsStateWithLifecycle()
     val version = newer ?: return
     if (!show) return
+    val context = LocalContext.current
+    val byItself by viewModel.selfUpdating.collectAsStateWithLifecycle()
+    val failed by viewModel.failed.collectAsStateWithLifecycle()
+    val busy = step == UpdateStep.Fetching || step == UpdateStep.Installing
+    LifecycleResumeEffect(viewModel) {
+        viewModel.checkSwitch()
+        onPauseOrDispose { }
+    }
     Dialog(onDismissRequest = viewModel::later) {
         CrayonCard(modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(), seed = 2026) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -397,11 +495,30 @@ fun UpdatePrompt(viewModel: UpdateViewModel) {
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
+            if (busy || failed) {
+                val progress by viewModel.progress.collectAsStateWithLifecycle()
+                Text(
+                    when {
+                        failed -> stringResource(R.string.self_update_failed)
+                        step == UpdateStep.Installing -> stringResource(R.string.self_update_installing)
+                        else -> stringResource(R.string.self_update_fetching, (progress * 100).toInt())
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MeyouwwTheme.crayon.textSoft,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            if (!byItself) {
+                TextButton(onClick = { viewModel.openSwitch(context) }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.self_update_allow))
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 CrayonButton(stringResource(R.string.update_later), onClick = viewModel::later, kind = ButtonKind.Quiet, modifier = Modifier.weight(1f))
                 CrayonButton(
                     stringResource(if (step == UpdateStep.Opened) R.string.update_open_downloads else R.string.update_now),
                     onClick = viewModel::update,
+                    loading = busy,
                     modifier = Modifier.weight(1f),
                 )
             }

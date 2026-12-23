@@ -35,6 +35,7 @@ import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.RelationshipLevel
 import com.meyouww.feature.chat.ChatDesignSample
 import java.io.File
+import kotlinx.coroutines.launch
 
 /**
  * Debug only. Shows screens with made-up data so CI can screenshot them:
@@ -48,6 +49,13 @@ class DesignPreviewActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
+        // --es selfupdate now|gently: installs this very app over itself, as an update would be.
+        intent.getStringExtra("selfupdate")?.let { how ->
+            val self = SelfUpdate(applicationContext)
+            val file = File(applicationInfo.sourceDir)
+            check(self.allowed() && self.isOurs(file, newer = false) && !self.isOurs(file))
+            kotlinx.coroutines.MainScope().launch { self.install(file, gently = how == "gently") }
+        }
         val level = RelationshipLevel.fromWire(intent.getStringExtra("level") ?: "partner")
         val wallpaper = sampleWallpaper()
         // --es sky Night: that hour's sky, in 3D even on an emulator without a graphics chip.
