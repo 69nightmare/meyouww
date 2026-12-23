@@ -5,6 +5,7 @@ import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch,stickerAt} from './ink.mjs'
 import {dragStickers} from './stick.mjs'
 import {swipeToReply} from './swipe.mjs'
+import {onHold} from './hold.mjs'
 import {setAlarm} from './planner.mjs'
 import {anchored} from './marks.mjs'
 import {phoneName} from './whity.mjs'
@@ -14,6 +15,15 @@ import {recorder} from './voice.mjs'
 import {whityPet,earn} from './pet.mjs'
 import {looking,typing,presence,lastSeen,markOnline} from './presence.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
+/** Chats pinned to the top, at most three as in the app. The phone keeps its own, and so does this browser. */
+const pinPlace=()=>'mw-pins:'+me.id
+const pinned=()=>{try{const l=JSON.parse(localStorage.getItem(pinPlace()));return Array.isArray(l)?l.filter(x=>typeof x==='string').slice(0,3):[]}catch{return []}}
+/** `known` are the chats there are now: someone who left takes no pin. */
+function pinChat(id,on,known){
+ const now=pinned().filter(x=>x!==id&&known.has(x))
+ if(on&&now.length>=3)throw Error('You can pin up to 3 chats. Unpin one first.')
+ try{localStorage.setItem(pinPlace(),JSON.stringify(on?[...now,id]:now))}catch{throw Error('This browser can’t remember pins. Allow site storage first.')}
+}
 // Chats opened since the page loaded, so opening one again shows it at once.
 const recalled=new Map()
 export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,restoreChats,friends,groups,alive}){
@@ -31,7 +41,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   '<label class="room-search">'+icon('search')+'<input type="search" placeholder="Search your people" aria-label="Search chats"></label>'+
   '<div class="coins" aria-label="Online now">'+friends.map((p,i)=>'<button type="button" data-act="room:'+p.id+'" data-person="'+p.id+'" style="--i:'+i%5+'">'+avatar(p)+'<span>'+esc(p.display_name)+'</span></button>').join('')+'</div>'+
   '<div class="filters" role="group" aria-label="Filter chats">'+btn('filter:all','All')+btn('filter:unread','Unread')+btn('filter:groups','Groups')+'</div>'+
-  '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong>'+bondPill(p)+'<time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':'')).replace('<button ','<button data-person="'+p.id+'" ')).join('')+'</div>'+
+  '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong>'+bondPill(p)+'<i class="pin-mark" hidden>'+icon('pin')+'</i><time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':'')).replace('<button ','<button data-person="'+p.id+'" ')).join('')+'</div>'+
   '<div class="no-rooms" hidden><p role="status"></p>'+btn('reset','Show all chats','plain')+'</div>'+
   '<p class="offline" role="status" hidden>Couldn’t refresh messages. Reconnecting…</p></section>'
  const threaded=()=>'<section class="thread"><header class="row" data-person="'+peer.id+'">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><div class="named"><h2>'+esc(name)+'</h2>'+(self?'':bondPill(peer))+'</div><small>'+esc(subtitle(peer))+'</small></div>'+
@@ -94,9 +104,14 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  }
  const list=$('.roomlist',page)
  const offline=$('.offline',page)
+ if(!list.held){
+  // Once for a list that stays while chats open and close; it always asks the chat that is open now.
+  list.held=true;onHold(list,t=>t.closest('.contact'),el=>list.menu(el.dataset.person))
+ }
+ list.menu=id=>chatMenu(id)
  const lastSync=Number(localStorage.getItem('mw-sync:'+me.id))
  const people=new Map(all.map(p=>[p.id,p]))
- const seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
+ const stamps=list.stamps??={},seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
  filterRooms()
  function preview(person,row){
   if(!alive()||!person)return
@@ -111,8 +126,26 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    t.textContent=today?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'})
    $('small',el).textContent=(row.by===me.id&&person.id!==me.id?'You · ':'')+(row.content?brief(row.content):'Attachment')
   }
-  el.style.order=row?-Math.floor(+d/1000):0
+  stamps[person.id]=row?+d:0;place(person.id)
   if(roomFilter.query)filterRooms()
+ }
+ /** Pinned chats first, then the newest. */
+ function place(id){
+  const el=contacts.get(id),up=pinned().includes(id),at=stamps[id]||0
+  if(!el)return
+  el.style.order=up?-2e9-(at?Math.floor((at/1000-17e8)/10):0):-Math.floor(at/1000)
+  el.classList.toggle('pinned',up);$('.pin-mark',el).hidden=!up
+ }
+ for(const id of contacts.keys())place(id)
+ /** Holding a chat in the list. */
+ function chatMenu(id){
+  const p=people.get(id),mine=id===me.id,up=pinned().includes(id);if(!p)return
+  modal(mine?'My notes':p.display_name,'<div class="held-menu">'+btn('pin',icon('pin')+(up?' Unpin chat':' Pin chat to the top'),'primary')+btn('open',icon('chat')+' Open chat')+
+   (mine?'':'<div class="row">'+btn('call',icon('calls')+' Call')+btn('video',icon('video')+' Video call')+'</div>')+'</div>',a=>{
+   if(a==='pin'){pinChat(id,!up,contacts);place(id);sheet.close();$('.roomlist',page).scrollTop=0;return note(up?'Unpinned':'Pinned to the top on this browser')}
+   sheet.close()
+   return a==='open'?go('chat',id):startCall(p,a==='video')
+  })
  }
  async function previews(){
   const items=await rpc('chat_previews',{p_device:key.device})
@@ -259,6 +292,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   clear();reply=brief(row.content);replyId=row.id
   showBar('Replying to '+(row.by===me.id?'yourself':who(row.by)),reply)
  }
+ // Holding a message opens its menu, with the pin first.
+ onHold(timeline,t=>painting||recording||t.closest('audio,a,input,textarea')?null:t.closest('.bubble')?.closest('.line[data-id]')&&t.closest('.bubble'),el=>{const row=cache.get(el.closest('.line').dataset.id);if(row)options(row)})
  swipeToReply(timeline,id=>{const row=rows.find(r=>r.id===id);if(row&&!painting&&!recording)answer(row)},calm)
  const clear=()=>{reply=null;replyId=null;edit=null;bar.hidden=true}
  async function send(content,editing){
@@ -315,7 +350,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const own=row.by===me.id
   const actions=row.archive?'<p>Restored history. Pins and removals here apply to this browser.</p>':'<div class="row">'+['❤️','😂','👍','😮','🥹'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'light':'')).join('')+'</div>'
   modal(row.content.art||row.content.drawing?'Drawing':'Message',actions+
-   '<div class="row">'+btn('pin',row.pinned?'Unpin':'Pin for me')+btn('reply','Reply')+(row.content.text?btn('copy','Copy text'):'')+
+   '<div class="row">'+btn('pin',icon('pin')+(row.pinned?' Unpin':' Pin for me'),'primary')+btn('reply','Reply')+(row.content.text?btn('copy','Copy text'):'')+
    (!row.content.art&&!row.content.drawing?btn('draw','Draw here'):'')+(!row.archive&&own&&row.content.text?btn('edit','Edit'):'')+
    btn('hide',row.archive?'Remove copy':'Delete for me')+(!row.archive&&own?btn('delete','Delete for everyone','plain'):'')+'</div>'+(over.length?'<h3>On this message</h3>'+layerButtons(over):''),
    async(a,param,el)=>{
@@ -332,7 +367,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
     if(a==='copy'){await navigator.clipboard.writeText(row.content.text);sheet.close();return note('Copied')}
     if(a==='draw'){sheet.close();draw(row.id);return}
     if(['hide','delete'].includes(a)&&!confirm(a==='delete'?'Delete for everyone?':'Hide this message from your account?'))return
-    return refresh(a,{id:row.id,...(a==='pin'?{on:!row.pinned}:a==='react'?{emoji:row.reactions[me.id]===param?'':param}:{})})
+    const was=row.pinned
+    return refresh(a,{id:row.id,...(a==='pin'?{on:!row.pinned}:a==='react'?{emoji:row.reactions[me.id]===param?'':param}:{})}).then(()=>{if(a==='pin')note(was?'Unpinned':'Pinned for you. It’s at the top of this chat.')})
    })
  }
  async function record(){

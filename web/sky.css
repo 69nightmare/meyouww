@@ -562,3 +562,15 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .invited .coin svg{width:22px;height:22px}
 .invited a.pill{flex:none;background:#fff;color:#3a2a32;box-shadow:0 3px 0 var(--pink-deep);padding-inline:14px}
 @media(max-width:480px){.invited{flex-wrap:wrap}.invited .grow{flex:1 1 60%}.invited a.pill{flex:1 1 100%}}
+
+/* Holding a chat or a message (hold.mjs) */
+.roomlist .contact,.timeline .bubble{-webkit-touch-callout:none}
+.roomlist .contact{user-select:none;-webkit-user-select:none}
+@media(pointer:coarse){.timeline .bubble{user-select:none;-webkit-user-select:none}}
+.held{transition:scale .45s ease;scale:.97}
+.held-menu{display:grid;gap:12px;min-width:min(320px,76vw)}
+.held-menu .row>*{flex:1}
+.pin-mark{flex:none;width:17px;height:17px;color:var(--accent);rotate:35deg}
+.pin-mark svg{width:17px;height:17px;display:block;fill:currentColor}
+.chosen .pin-mark{color:var(--berry)}
+.chats .threads .contact.pinned:not(.chosen){background:color-mix(in srgb,var(--pink) 34%,var(--card));box-shadow:0 3px 0 color-mix(in srgb,var(--pink-deep) 45%,var(--card-edge))}

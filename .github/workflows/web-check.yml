@@ -9,7 +9,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,5 +31,6 @@ jobs:
           node scripts/test_web_pet.mjs
           node scripts/test_web_google.mjs
           node scripts/test_web_invite.mjs
+          node scripts/test_web_pin.mjs
           sudo -E env "PATH=$PATH" NET=1 node scripts/test_web_calls.mjs
           wait $main
