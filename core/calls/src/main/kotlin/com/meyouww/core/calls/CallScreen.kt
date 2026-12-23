@@ -156,7 +156,7 @@ private val glass=Color(0xd0382b50)
         // Above everything but the menus: it can be dragged over the words, never under them.
         if(local!=null&&!mirrored) {
             val flipped=swap && !s.group && remote!=null
-            FloatingFeed(if(flipped)remote!!.feed else local,!flipped&&s.front,{controls=true},{ swap=!swap })
+            FloatingFeed(if(flipped)remote.feed else local,!flipped&&s.front,{controls=true},{ swap=!swap })
         }
         if(s.reaction.isNotBlank() && time-s.stamp<2600) {
             Box(Modifier.align(Alignment.Center).offset(y=(-((time-s.stamp).coerceAtLeast(0)/22)).toInt().dp)) {

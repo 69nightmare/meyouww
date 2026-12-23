@@ -17,6 +17,7 @@ import androidx.datastore.preferences.core.*
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.meyouww.core.designsystem.component.kasukabeBackdrop
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,13 +59,15 @@ class IncomingTest {
             scenario.onActivity { activity->
                 activity.setContent {
                     MeyouwwTheme {
-                        Box(Modifier.fillMaxSize()) {
-                            CallPaper()
-                            CallPortrait(invite,invite.status) {}
-                            Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom=14.dp),
-                                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                IncomingKeys(invite,{},{})
+                        Column(Modifier.fillMaxSize().kasukabeBackdrop(garden=true).safeDrawingPadding(),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            CallHead(invite,"","",over=false,beside=false) {}
+                            Box(Modifier.fillMaxWidth().weight(1f)) {
+                                Strung(invite,Self("Sam"))
+                                WhityWaits(invite)
                             }
+                            IncomingKeys(invite,{},{})
+                            Spacer(Modifier.height(14.dp))
                         }
                     }
                 }
