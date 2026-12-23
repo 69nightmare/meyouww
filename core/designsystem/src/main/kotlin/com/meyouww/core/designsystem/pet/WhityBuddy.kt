@@ -119,6 +119,7 @@ fun WhityBuddy(
     var bubble by remember { mutableStateOf<WhityLine?>(null) }
     val taps = remember { ArrayDeque<Long>() }
     val upcoming by rememberUpdatedState(next)
+    val news by WhityUpdates.pending.collectAsState()
     fun play(reaction: WhityReaction) {
         playing = reaction
         playKey++
@@ -133,9 +134,10 @@ fun WhityBuddy(
         }
     }
     if (chatty) {
-        LaunchedEffect(Unit) {
+        // Again when an update turns up: the app only knows a moment after it opened.
+        LaunchedEffect(news?.version) {
             delay(CHAT_AFTER_MS)
-            if (bubble == null) WhityPetStore.talk(context, upcoming)?.let { bubble = it }
+            if (bubble == null || news != null) WhityPetStore.talk(context, upcoming)?.let { bubble = it }
         }
     }
 
@@ -152,7 +154,7 @@ fun WhityBuddy(
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             val after = WhityPetStore.update(context) { WhityRules.pet(it, WhityPetState.TAP_LIFT) }
             if (bubble == null) {
-                if (corner && onHold == null && after.hints < WhityPetState.HINT_TIMES) {
+                if (corner && onHold == null && news == null && after.hints < WhityPetState.HINT_TIMES) {
                     WhityPetStore.update(context) { it.copy(hints = it.hints + 1) }
                     bubble = WhityLine.HoldHint
                 } else if (chatty) {
@@ -249,18 +251,28 @@ fun WhityBuddy(
         bubble?.let { line ->
             val words = line.words()
             LaunchedEffect(line) {
-                delay(bubbleMs(words))
+                delay(line.staysMs(words))
                 bubble = null
             }
             // Living Sky: the bubble sits above her ears and its arrow comes down onto the top of her head.
             val living = MeyouwwTheme.crayon.living
             Popup(popupPositionProvider = remember(living) { Above(if (living) HEAD_TOP else 0.2f) }, properties = PopupProperties(focusable = false)) {
-                WhityBubble(words, onClick = { bubble = null }, tail = if (living) width / WHITY_ASPECT * (HEAD_TOP - EAR_TIPS) + 8.dp else 10.dp)
+                WhityBubble(words, onClick = { bubble = null; line.follow() }, tail = if (living) width / WHITY_ASPECT * (HEAD_TOP - EAR_TIPS) + 8.dp else 10.dp)
             }
         }
     }
     if (showCorner) WhityCorner(onDismiss = { showCorner = false })
 }
+
+/** What tapping a bubble does besides closing it: an update opens. */
+internal fun WhityLine.follow() {
+    if (this is WhityLine.Update) WhityUpdates.pending.value?.open?.invoke()
+}
+
+/** How long this bubble stays: longer when there is something to tap. */
+internal fun WhityLine.staysMs(words: String): Long = if (this is WhityLine.Update) UPDATE_STAYS_MS else bubbleMs(words)
+
+private const val UPDATE_STAYS_MS = 14_000L
 
 /** How long a bubble with [words] stays up: long enough to read, never for long. */
 internal fun bubbleMs(words: String): Long = (2_400L + words.length * 55L).coerceAtMost(7_000L)

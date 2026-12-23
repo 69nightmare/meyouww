@@ -51,6 +51,9 @@ data class WhityPetState(
     val greetedDay: Long = -1L,
     /** Which of her silly facts she tells next. */
     val factIndex: Int = 0,
+    /** The app update she last told you about, and when (epoch ms), so she reminds you but doesn't nag. */
+    val updateTold: String = "",
+    val updateToldAt: Long = 0L,
 ) {
     val level: WhityMood get() = WhityMood.of(mood)
 
@@ -317,10 +320,11 @@ object WhityPetStore {
         update(context) { state ->
             val now = System.currentTimeMillis()
             val date = LocalDate.now()
-            if (!force && !WhityTalk.mayTalk(state, now, date)) {
+            val update = WhityUpdates.pending.value
+            if (!force && !WhityTalk.mayTalk(state, now, date, update)) {
                 state
             } else {
-                val (said, after) = WhityTalk.pick(state, now, date, java.time.LocalTime.now().hour, next)
+                val (said, after) = WhityTalk.pick(state, now, date, java.time.LocalTime.now().hour, next, update, force)
                 line = said
                 after
             }
@@ -360,6 +364,8 @@ object WhityPetStore {
             talksToday = p.getInt("talks_today", fresh.talksToday),
             greetedDay = p.getLong("greeted_day", fresh.greetedDay),
             factIndex = p.getInt("fact_index", fresh.factIndex),
+            updateTold = p.getString("update_told", null) ?: fresh.updateTold,
+            updateToldAt = p.getLong("update_told_at", fresh.updateToldAt),
         )
     }
 
@@ -388,6 +394,8 @@ object WhityPetStore {
             .putInt("talks_today", s.talksToday)
             .putLong("greeted_day", s.greetedDay)
             .putInt("fact_index", s.factIndex)
+            .putString("update_told", s.updateTold)
+            .putLong("update_told_at", s.updateToldAt)
             .apply()
     }
 }

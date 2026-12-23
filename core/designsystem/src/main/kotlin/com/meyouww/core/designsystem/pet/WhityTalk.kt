@@ -1,6 +1,7 @@
 package com.meyouww.core.designsystem.pet
 
 import com.meyouww.core.model.IndianHolidays
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
 
 /** Something Whity says in her speech bubble; the screen puts it into words. */
@@ -37,8 +38,19 @@ sealed interface WhityLine {
     /** One of her silly facts (taking turns, so [index] keeps counting up). */
     data class Fact(val index: Int) : WhityLine
 
+    /** A newer meyouww is out ([ready]: already downloaded, only to be installed). Tapping this bubble opens it. */
+    data class Update(val version: String, val ready: Boolean) : WhityLine
+
     /** "Hold me for my corner", for the first few taps. */
     data object HoldHint : WhityLine
+}
+
+/** A newer version of the app, for Whity to tell you about. [open] shows what it brings and installs it. */
+class WhityUpdate(val version: String, val ready: Boolean, val open: () -> Unit)
+
+/** What the app has for Whity to tell you: she says it instead of a pop-up over whatever you were doing. */
+object WhityUpdates {
+    val pending = MutableStateFlow<WhityUpdate?>(null)
 }
 
 /** When Whity talks and what she says, kept free of Android so it is easy to test. */
@@ -52,9 +64,17 @@ object WhityTalk {
     /** News (a treat earned, a new outfit, a festival) can't wait half an hour: just this long. */
     const val NEWS_GAP_MS = 60L * 1000L
 
+    /** She reminds you of the same update this often, until it is installed. */
+    const val UPDATE_GAP_MS = 6L * 60L * 60L * 1000L
+
+    /** Whether it is time to tell you about [update]: at once when it is new, and then now and then. */
+    fun updateDue(state: WhityPetState, nowMs: Long, update: WhityUpdate?): Boolean =
+        update != null && (update.version != state.updateTold || nowMs < state.updateToldAt || nowMs - state.updateToldAt >= UPDATE_GAP_MS)
+
     /** Whether she may say something by herself now (tapping her always works). */
-    fun mayTalk(state: WhityPetState, nowMs: Long, date: LocalDate): Boolean {
+    fun mayTalk(state: WhityPetState, nowMs: Long, date: LocalDate, update: WhityUpdate? = null): Boolean {
         if (!state.shown || !state.roams) return false
+        if (updateDue(state, nowMs, update)) return true
         val gap = nowMs - state.talkedAt
         if (gap < 0) return true // the clock went back
         val urgent = state.news != null || (WhityFestivals.on(date) != null && state.greetedDay != date.toEpochDay())
@@ -66,8 +86,20 @@ object WhityTalk {
      * (once a day), then, taking turns, what's [next] on the screen she's on, something about
      * you (your streak, your week, the time of day) and her silly facts.
      */
-    fun pick(state: WhityPetState, nowMs: Long, date: LocalDate, hour: Int, next: String?): Pair<WhityLine, WhityPetState> {
+    fun pick(
+        state: WhityPetState,
+        nowMs: Long,
+        date: LocalDate,
+        hour: Int,
+        next: String?,
+        update: WhityUpdate? = null,
+        /** You tapped her: while an update waits, every other tap is about it, so it is easy to get back to. */
+        asked: Boolean = false,
+    ): Pair<WhityLine, WhityPetState> {
         val said = state.copy(talkedAt = nowMs, talksToday = state.talksToday + 1)
+        if (update != null && (updateDue(state, nowMs, update) || asked && state.talksToday % 2 == 0)) {
+            return WhityLine.Update(update.version, update.ready) to said.copy(updateTold = update.version, updateToldAt = nowMs)
+        }
         when (state.news) {
             WhityNews.EarnedMessage -> return WhityLine.Earned(WhityEarn.Message) to said.copy(news = null)
             WhityNews.EarnedDoodle -> return WhityLine.Earned(WhityEarn.Doodle) to said.copy(news = null)

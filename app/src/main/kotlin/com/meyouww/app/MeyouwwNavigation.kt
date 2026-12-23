@@ -259,7 +259,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
     }
     val chatBadge: ChatBadgeViewModel = hiltViewModel()
     val unreadChats by chatBadge.unread.collectAsStateWithLifecycle()
-    // A newer version on GitHub: a pop-up once per start, and a card on Home after "Later".
+    // A newer version on GitHub: Whity tells about it, and a tap on her bubble opens the pop-up.
     val updates: UpdateViewModel = hiltViewModel()
     UpdatePrompt(updates)
     WhatsNewPrompt(updates)

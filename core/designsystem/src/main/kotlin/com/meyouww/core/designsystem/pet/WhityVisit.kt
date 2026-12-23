@@ -63,11 +63,11 @@ fun WhityVisit(spot: Any?, modifier: Modifier = Modifier) {
         val said = line ?: return@AnimatedVisibility
         val words = said.words()
         LaunchedEffect(said) {
-            delay(bubbleMs(words) + VISIT_LINGER_MS)
+            delay(said.staysMs(words) + VISIT_LINGER_MS)
             visible = false
         }
         Column(horizontalAlignment = Alignment.Start) {
-            WhityBubble(words, modifier = Modifier.padding(start = 6.dp), onClick = { visible = false })
+            WhityBubble(words, modifier = Modifier.padding(start = 6.dp), onClick = { visible = false; said.follow() })
             WhityBuddy(
                 width = 108.dp,
                 onHold = {

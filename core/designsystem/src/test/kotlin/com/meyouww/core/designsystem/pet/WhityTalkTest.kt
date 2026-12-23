@@ -53,6 +53,33 @@ class WhityTalkTest {
     }
 
     @Test
+    fun `she tells about an update at once, and reminds every six hours until it is installed`() {
+        val update = WhityUpdate("0.41.0", ready = false) {}
+        // Even right after she said something else, and before any other news.
+        val busy = WhityPetState(talkedAt = now - 1_000, talksToday = 20, news = WhityNews.EarnedMessage)
+        assertThat(WhityTalk.mayTalk(busy, now, ordinary, update)).isTrue()
+        val (line, told) = WhityTalk.pick(busy, now, ordinary, 12, next = "x", update = update)
+        assertThat(line).isEqualTo(WhityLine.Update("0.41.0", ready = false))
+        assertThat(told.news).isEqualTo(WhityNews.EarnedMessage)
+        val quiet = told.copy(news = null)
+        assertThat(WhityTalk.mayTalk(quiet, now + 5 * 60 * minute, ordinary, update)).isFalse()
+        assertThat(WhityTalk.mayTalk(quiet, now + 6 * 60 * minute, ordinary, update)).isTrue()
+        // An even newer one can't wait. Hidden or told not to talk, she says nothing: Home shows a card then.
+        assertThat(WhityTalk.mayTalk(quiet, now + minute, ordinary, WhityUpdate("0.42.0", false) {})).isTrue()
+        assertThat(WhityTalk.mayTalk(busy.copy(roams = false), now, ordinary, update)).isFalse()
+        assertThat(WhityTalk.mayTalk(busy.copy(shown = false), now, ordinary, update)).isFalse()
+    }
+
+    @Test
+    fun `while an update waits, every other tap is about it`() {
+        val update = WhityUpdate("0.41.0", ready = true) {}
+        var s = WhityPetState(updateTold = "0.41.0", updateToldAt = now, talksToday = 1)
+        val lines = List(4) { WhityTalk.pick(s, now + minute, ordinary, 12, null, update, asked = true).also { s = it.second }.first }
+        assertThat(lines.map { it is WhityLine.Update }).containsExactly(false, true, false, true).inOrder()
+        assertThat(WhityTalk.pick(s, now, ordinary, 12, null, null, asked = true).first).isNotInstanceOf(WhityLine.Update::class.java)
+    }
+
+    @Test
     fun `a new outfit is announced with its streak`() {
         val s = WhityPetState(bestStreak = 7, streak = 7, news = WhityNews.Unlocked)
         assertThat(WhityTalk.pick(s, now, ordinary, 12, null).first).isEqualTo(WhityLine.Unlocked(7, WhityOutfit.FlowerCrown))

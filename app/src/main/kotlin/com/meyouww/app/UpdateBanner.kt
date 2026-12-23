@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,6 +36,9 @@ import com.meyouww.core.designsystem.component.CrayonButton
 import com.meyouww.core.designsystem.component.CrayonCard
 import com.meyouww.core.designsystem.component.Sticker
 import com.meyouww.core.designsystem.component.WhitySticker
+import com.meyouww.core.designsystem.pet.WhityPetStore
+import com.meyouww.core.designsystem.pet.WhityUpdate
+import com.meyouww.core.designsystem.pet.WhityUpdates
 import com.meyouww.core.data.prefs.AppPreferences
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -152,8 +157,8 @@ enum class UpdateStep { Idle, Opened }
 
 /**
  * meyouww is installed from GitHub releases, so an old copy on one phone is easy to miss
- * (and makes new features look broken). Checks once per start; offers a pop-up with what
- * is new and a button that hands the download to the phone's browser.
+ * (and makes new features look broken). Checks once per start; Whity tells about it, and a tap on
+ * her bubble opens what is new with a button that hands the download to the phone's browser.
  *
  * meyouww does not install the update itself and holds no permission to install apps: an
  * app that downloads and installs APKs is what Google Play Protect blocks as harmful.
@@ -168,7 +173,7 @@ class UpdateViewModel @Inject constructor(
 
     private val _prompt = MutableStateFlow(false)
 
-    /** The pop-up: shown once per app start when there is something newer. */
+    /** The pop-up with what is new: opened from Whity's bubble or Home's card. */
     val prompt: StateFlow<Boolean> = _prompt.asStateFlow()
 
     private val _step = MutableStateFlow(UpdateStep.Idle)
@@ -189,13 +194,9 @@ class UpdateViewModel @Inject constructor(
             val newest = newestRelease(releases, current)
             _newer.value = newest
             if (newest != null) {
-                // Its download was already started: no pop-up every time the app opens (each tap
-                // used to start another full download). Home's card says where the file is.
-                if (prefs.updateDownloadStarted() == newest.version) {
-                    _step.value = UpdateStep.Opened
-                } else {
-                    _prompt.value = true
-                }
+                // Its download was already started: she says where the file is, so nobody downloads it twice.
+                if (prefs.updateDownloadStarted() == newest.version) _step.value = UpdateStep.Opened
+                tellWhity()
                 return@launch
             }
             // First start of a new version: show what changed since the one before.
@@ -206,6 +207,16 @@ class UpdateViewModel @Inject constructor(
                 if (notes.isEmpty()) prefs.setLastSeenVersion(current) else _whatsNew.value = notes
             }
         }
+    }
+
+    /** Whity tells about it where she is, and reminds now and then. The pop-up opens only when her bubble is tapped. */
+    private fun tellWhity() {
+        val version = _newer.value ?: return
+        WhityUpdates.pending.value = WhityUpdate(version.version, _step.value == UpdateStep.Opened, ::show)
+    }
+
+    override fun onCleared() {
+        WhityUpdates.pending.value = null
     }
 
     fun whatsNewSeen() {
@@ -244,6 +255,7 @@ class UpdateViewModel @Inject constructor(
         openPage(version.apkUrl ?: version.url)
         _step.value = UpdateStep.Opened
         _prompt.value = false
+        tellWhity()
         viewModelScope.launch { prefs.setUpdateDownloadStarted(version.version) }
     }
 
@@ -316,9 +328,12 @@ fun WhatsNewPrompt(viewModel: UpdateViewModel) {
     }
 }
 
-/** The small card on Home while a newer version exists (after "Later" on the pop-up). */
+/** The small card on Home while a newer version exists, for people who hid Whity or asked her not to talk. */
 @Composable
 fun UpdateBanner(viewModel: UpdateViewModel, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val pet by remember(context) { WhityPetStore.state(context) }.collectAsStateWithLifecycle()
+    if (pet.shown && pet.roams) return
     val newer by viewModel.newer.collectAsStateWithLifecycle()
     val version = newer ?: return
     val step by viewModel.step.collectAsStateWithLifecycle()

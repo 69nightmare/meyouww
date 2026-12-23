@@ -317,6 +317,8 @@
         <item quantity="one">%d reminder set this week. Nothing gets missed! ⏰</item>
         <item quantity="other">%d reminders set this week. Nothing gets missed! ⏰</item>
     </plurals>
+    <string name="whity_say_update">Psst… meyouww %1$s is here! Tap this to see what\'s new 🎁</string>
+    <string name="whity_say_update_ready">Your update %1$s is waiting in Downloads. Tap this to install it 📦</string>
     <string name="whity_say_hungry">Psst… I can smell a treat in my jar 🍪</string>
     <string name="whity_say_morning">Good morning! ☀️</string>
     <string name="whity_say_evening">How was your day? 🌇</string>

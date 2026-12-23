@@ -83,5 +83,6 @@ internal fun WhityLine.words(): String = when (this) {
     WhityLine.Evening -> stringResource(R.string.whity_say_evening)
     WhityLine.Night -> stringResource(R.string.whity_say_night)
     is WhityLine.Fact -> stringArrayResource(R.array.whity_facts).let { it[Math.floorMod(index, it.size)] }
+    is WhityLine.Update -> stringResource(if (ready) R.string.whity_say_update_ready else R.string.whity_say_update, version)
     WhityLine.HoldHint -> stringResource(R.string.whity_hint_hold)
 }
