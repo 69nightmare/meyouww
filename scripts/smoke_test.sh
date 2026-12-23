@@ -162,7 +162,9 @@ print((l+r)//2, (t+b)//2)'
     adb shell input swipe "$sx" "$sy" "$((sx + sw / 4))" "$sy" 450
     end=$(draft_center) || exit 1
     read -r ex ey <<< "$end"
-    (( ex - sx > sw / 5 && ex - sx < sw / 3 )) || { echo "Draft sticker failed to move after retouch ($start to $end)"; exit 1; }
+    # The finger goes a quarter of the width. The first 18 dp of a drag are the system's touch slop (47 px here), and
+    # a busy emulator drops an event or two more: at most 223 of 270 px arrive.
+    (( ex - sx > sw / 6 && ex - sx < sw / 4 )) || { echo "Draft sticker failed to move after retouch ($start to $end)"; exit 1; }
     shot 27_drawing_sticker_retouch 1
   fi
   tap_text "Cancel" exact || exit 1
