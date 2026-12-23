@@ -189,6 +189,8 @@ test('Living Sky has the app’s colours, hours and moon',async()=>{
  }
  assert.deepEqual([0,299,300,480,960,1110,1200].map(sky.phaseAt),['night','night','dawn','day','gold','dusk','night'])
  assert.deepEqual(sky.layers(735),[0,1,0,0,0])
+ // Black from ten until the first light.
+ assert.deepEqual([735,1199,1200,1260,1320,1439,0,250,275,300].map(sky.deepAt),[0,0,0,.5,1,1,1,1,.5,0])
  // New, first quarter, full: from the almanac for December 2026.
  for(const [at,lit,waxing] of [['2026-12-09T00:51Z',0,null],['2026-12-17T05:42Z',.5,true],['2026-12-24T01:28Z',1,null],['2026-12-30T19:00Z',.5,false]]){
   const m=sky.moonAt(Date.parse(at));assert.ok(Math.abs(m.lit-lit)<.02,at+' '+m.lit);if(waxing!==null)assert.equal(m.waxing,waxing)

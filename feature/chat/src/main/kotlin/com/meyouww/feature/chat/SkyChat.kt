@@ -37,6 +37,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -200,10 +206,11 @@ internal fun SkyDayChip(text: String, icon: ImageVector? = null, onClick: (() ->
 @Composable
 internal fun Modifier.skyBubble(mine: Boolean, first: Boolean = true): Modifier {
     val crayon = MeyouwwTheme.crayon
-    val fill = if (mine) SkyTone.Pink.fill() else crayon.card
-    val edge = if (mine) crayon.pressShadowFor(fill) else crayon.hardShadow
+    val night = crayon.isDark
+    val fill = if (!mine) crayon.card else if (night) NightBubble.face else SkyTone.Pink.fill()
+    val edge = if (!mine) crayon.hardShadow else if (night) NightBubble.edge else crayon.pressShadowFor(fill)
     val tight = 6.dp
-    return this.skySurface(
+    return this.then(if (night) Modifier.moonRim() else Modifier).skySurface(
         fill = fill,
         edge = edge,
         shadow = crayon.shadow.copy(alpha = crayon.shadow.alpha * 0.6f),
@@ -212,7 +219,7 @@ internal fun Modifier.skyBubble(mine: Boolean, first: Boolean = true): Modifier 
         depth = 2.dp,
         lift = 3.dp,
         blur = 6.dp,
-        belly = false,
+        belly = night,
         bottomStart = if (!mine) tight else null,
         bottomEnd = if (mine) tight else null,
         topStart = if (!mine && !first) tight else null,
@@ -220,28 +227,48 @@ internal fun Modifier.skyBubble(mine: Boolean, first: Boolean = true): Modifier 
     )
 }
 
+/** Your message box at night: berry, with light words. The web's are the same (--mine-a in web/sky.css). */
+private object NightBubble {
+    val face = Color(0xFF7D294F)
+    val edge = Color(0xFF3A0F25)
+    val ink = Color(0xFFFFEEF4)
+    val soft = Color(0xFFF0BFD0)
+}
+
+/** The moon stands above the messages: their upper edge catches its light. */
+private fun Modifier.moonRim(): Modifier = drawWithContent {
+    drawContent()
+    val line = 1.2.dp.toPx()
+    drawRoundRect(
+        Brush.verticalGradient(0f to Color(0x8CCDD8FF), 0.45f to Color(0x14CDD8FF), 1f to Color.Transparent),
+        topLeft = Offset(line / 2, line / 2), size = Size(size.width - line, size.height - line),
+        cornerRadius = CornerRadius(19.dp.toPx()), style = Stroke(line),
+    )
+}
+
 /** Text colours in a bubble: on your pink, the pastel ink; on theirs, the card's. */
 @Composable
-internal fun skyBubbleInk(mine: Boolean): Color = if (mine) SkyInk.onPastel else MaterialTheme.colorScheme.onSurface
+internal fun skyBubbleInk(mine: Boolean): Color = if (mine) (if (MeyouwwTheme.crayon.isDark) NightBubble.ink else SkyInk.onPastel) else MaterialTheme.colorScheme.onSurface
 
 /** The meta line's colour (.mt): the board's soft cocoa on your pink, the card's soft text on theirs. */
 @Composable
-internal fun skyMetaInk(mine: Boolean): Color = if (mine) Color(0xFF6B5560) else MeyouwwTheme.crayon.textSoft
+internal fun skyMetaInk(mine: Boolean): Color = if (mine) (if (MeyouwwTheme.crayon.isDark) NightBubble.soft else Color(0xFF6B5560)) else MeyouwwTheme.crayon.textSoft
 
 /** A quoted message inside a bubble (.qt): a berry bar on the left, who wrote it in bold, and what it said. */
 @Composable
 internal fun SkyQuote(who: String, text: String, ink: Color) {
+    val onBerry = ink == NightBubble.ink
     Row(
         Modifier
             .padding(bottom = 6.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(Color.White.copy(alpha = 0.5f))
+            .background(Color.White.copy(alpha = if (onBerry) 0.14f else 0.5f))
             .height(IntrinsicSize.Min),
     ) {
-        Box(Modifier.width(3.dp).fillMaxHeight().background(SkyInk.berryOnPink))
+        Box(Modifier.width(3.dp).fillMaxHeight().background(if (onBerry) NightBubble.soft else SkyInk.berryOnPink))
         Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
-            Text(who, style = SkyType.pill.copy(lineHeight = 16.sp), color = SkyInk.berryOnPink, maxLines = 1)
-            Text(text, style = SkyType.body.copy(fontSize = 14.sp, lineHeight = 19.sp), color = if (ink == SkyInk.onPastel) ink else Color(0xFF33263A), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(who, style = SkyType.pill.copy(lineHeight = 16.sp), color = if (onBerry) NightBubble.soft else SkyInk.berryOnPink, maxLines = 1)
+            Text(text, style = SkyType.body.copy(fontSize = 14.sp, lineHeight = 19.sp), color = if (onBerry || ink == SkyInk.onPastel) ink else Color(0xFF33263A), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -375,7 +402,7 @@ internal fun SkyComposerBar(
             stringResource(R.string.chat_attach),
             onPlus,
             size = SkyIconSize.Small,
-            tone = com.meyouww.core.designsystem.component.SkyIconTone.Pink,
+            tone = if (crayon.isDark) com.meyouww.core.designsystem.component.SkyIconTone.Berry else com.meyouww.core.designsystem.component.SkyIconTone.Pink,
             modifier = Modifier.graphicsLayer { rotationZ = if (trayOpen) 45f else 0f },
         )
         SkyField(

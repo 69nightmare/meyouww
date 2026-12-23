@@ -275,7 +275,7 @@ fun SkyButton(
 enum class SkyIconSize(val size: Dp) { Small(44.dp), Normal(52.dp), Large(62.dp) }
 
 /** The face of a round icon button: the card, the accent, or a pastel. */
-enum class SkyIconTone { Card, Accent, Pink, Mint, Glass }
+enum class SkyIconTone { Card, Accent, Pink, Mint, Glass, Berry }
 
 /** The board's round 3D icon button (.i3), with an optional count badge in its corner. */
 @Composable
@@ -297,6 +297,8 @@ fun SkyIconButton(
         SkyIconTone.Accent -> Triple(crayon.red, crayon.berryDeep, crayon.onRed)
         SkyIconTone.Pink -> Triple(crayon.bubblegum, crayon.pressShadowFor(crayon.bubblegum), SkyInk.onPastel)
         SkyIconTone.Mint -> Triple(crayon.green, crayon.pressShadowFor(crayon.green), SkyInk.onPastel)
+        // The quiet button of a dark bar.
+        SkyIconTone.Berry -> Triple(Color(0xFF451530), Color(0xFF1C0812), Color(0xFFFFEEF4))
     }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()

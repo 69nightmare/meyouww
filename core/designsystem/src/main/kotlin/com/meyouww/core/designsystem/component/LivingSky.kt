@@ -224,6 +224,10 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState, scene: Boolean = false, g
         SkyMath.layers(minute, weights)
         for (i in 0 until 5) if (weights[i] > 0.003f) drawRect(brushes[i], alpha = weights[i])
 
+        // Towards ten the sky goes black.
+        val deep = SkyMath.deep(minute)
+        if (deep > 0.01f) drawRect(Color.Black, alpha = deep)
+
         // Stars: faint at dusk, bright at night, twinkling.
         val daylight = maxOf(weights[0], weights[1], weights[2])
         val nightish = if (weights[0] + weights[1] + weights[2] + weights[3] == 0f) 1f else weights[4]
@@ -232,6 +236,14 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState, scene: Boolean = false, g
             SKY_STARS.forEachIndexed { i, (at, r, gold) ->
                 val twinkle = 0.55f + 0.45f * pingPong(ms, 2_800L + (i % 5) * 400L, i * 377L)
                 drawCircle(if (gold) Color(0xFFFFE3A3) else Color.White, r.dp.toPx(), Offset(at.x * w, at.y * h), alpha = (starAlpha * twinkle).coerceIn(0f, 1f))
+            }
+        }
+
+        if (deep > 0.01f) {
+            for (i in 0 until 90) {
+                val twinkle = 0.5f + 0.5f * pingPong(ms, 2_600L + (i % 7) * 370L, i * 291L)
+                val at = Offset((i * 0.7548777f + 0.21f) % 1f * w, (i * 0.5698403f + 0.07f) % 1f * h * 0.72f)
+                drawCircle(if (i % 6 == 0) Color(0xFFBFD4FF) else Color.White, (if (i % 9 == 0) 1.1f else 0.65f).dp.toPx(), at, alpha = deep * twinkle * 0.85f)
             }
         }
 
@@ -265,6 +277,7 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState, scene: Boolean = false, g
                 drawLine(blade, Offset(x * u, y + 4f * u), Offset((x + lean) * u, y - top * u), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
                 x += 9f
             }
+            if (deep > 0.01f) drawRect(Color.Black, Offset(0f, h - 110f * u), Size(w, 110f * u), alpha = 0.62f * deep)
         }
         }
 

@@ -67,6 +67,16 @@ class AuthRepository @Inject constructor(
 
     fun currentUserId(): String? = supabase.clientOrNull()?.auth?.currentUserOrNull()?.id
 
+    /**
+     * False only once [userId] is really not signed in here any more: signed out, or someone else is. Not knowing for a
+     * moment (the session is being loaded or refreshed) must not end anything that is running, such as a call.
+     */
+    fun isStillSignedInAs(userId: String): Boolean {
+        val auth = supabase.clientOrNull()?.auth ?: return false
+        if (auth.sessionStatus.value is SessionStatus.NotAuthenticated) return false
+        return auth.currentUserOrNull()?.id?.let { it == userId } ?: true
+    }
+
     fun currentEmail(): String? = supabase.clientOrNull()?.auth?.currentUserOrNull()?.email
 
     suspend fun sendCode(email: String): Outcome<Unit> = outcomeOf(classify = ::classifySend) {

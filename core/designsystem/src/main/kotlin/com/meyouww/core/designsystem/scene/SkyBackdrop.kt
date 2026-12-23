@@ -202,6 +202,7 @@ private fun BoxScope.SceneView(sky: SkyState, shade: SkyShade, touched: LongArra
                     width = w, height = h, seconds = seconds, on = on, phase = state.phase,
                     sun = SkyOrb(sun.x, sun.y, sunAt.alpha), moon = SkyOrb(moon.x, moon.y, moonAt.alpha),
                     shape = state.moon, day = System.currentTimeMillis() / 86_400_000.0,
+                    deep = SkyMath.deep(minute),
                 )
                 if (draws.draw(frame, changed)) shown = key else shade.forget()
                 drawn = SystemClock.uptimeMillis()

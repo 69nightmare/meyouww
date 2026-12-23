@@ -188,7 +188,7 @@ internal class CallMesh(
             withTimeoutOrNull(interval) { wake.receive() }
             var pause=600L
             while(true) {
-                if(repo.auth.currentUserId()!=me) { ended("unavailable");return }
+                if(!repo.auth.isStillSignedInAs(me)) { ended("unavailable");return }
                 val next=runCatching { repo.rpc("poll",room,arg=buildJsonObject { put("cursor",cursor) }) }.getOrNull()
                 if(next!=null) { reply=next;lastSync=elapsedRealtime();break }
                 currentCoroutineContext().ensureActive()

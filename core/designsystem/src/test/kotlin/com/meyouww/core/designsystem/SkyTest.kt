@@ -25,6 +25,13 @@ class SkyTest {
     }
 
     @Test
+    fun `the night goes black by ten and stays so until the first light`() {
+        val at = listOf(735f, 1199f, 1200f, 1260f, 1320f, 1439f, 0f, 250f, 275f, 300f)
+        assertThat(at.map(SkyMath::deep)).containsExactly(0f, 0f, 0f, 0.5f, 1f, 1f, 1f, 1f, 0.5f, 0f).inOrder()
+        assertThat(listOf(SkyPalette.deep.top, SkyPalette.deep.middle, SkyPalette.deep.bottom).toSet()).containsExactly(0xFF000000)
+    }
+
+    @Test
     fun `the sky blends one phase into the next`() {
         assertThat(SkyMath.layers(735f).toList()).containsExactly(0f, 1f, 0f, 0f, 0f).inOrder()
         assertThat(SkyMath.layers(120f).sum()).isEqualTo(0f) // the night sky underneath
@@ -74,8 +81,7 @@ class SkyTest {
 
     @Test
     fun `text is readable on the sky and on cards in every phase`() {
-        SkyPhase.entries.forEach { phase ->
-            val c = SkyPalette.of(phase)
+        (SkyPhase.entries.map { it.name to SkyPalette.of(it) } + ("Deep night" to SkyPalette.deep)).forEach { (phase, c) ->
             listOf(c.top, c.middle, c.bottom).forEach { sky ->
                 assertAtLeast("$phase text on the sky", c.onSky, sky, 4.5)
                 assertAtLeast("$phase soft text on the sky", c.soft, sky, 4.5)

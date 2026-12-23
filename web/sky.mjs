@@ -57,7 +57,7 @@ function paint(){
   root.style.setProperty('--card-soft',c.cardSoft||c.soft);root.style.setProperty('--card-link',c.cardLink||c.link);root.style.setProperty('--sunx',c.sunX+'px')
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',c.top)
  }
- const deep=deepAt(minute());root.style.setProperty('--deep',deep.toFixed(3));root.classList.toggle('deep',deep>.01)
+ const deep=deepAt(minute());root.style.setProperty('--deep',deep.toFixed(3));root.classList.toggle('deep',deep>.01);if(phase==='night')document.querySelector('meta[name=theme-color]')?.setAttribute('content',deep>.5?'#000000':palettes.night.top)
  restart()
 }
 const wave=(ms,period,offset=0)=>(1-Math.cos(2*Math.PI*((ms+offset)%period)/period))/2
@@ -136,12 +136,12 @@ function drawScene(ms){
  scene.draw({w,h:innerHeight,dpr:Math.min(devicePixelRatio||1,w<700?2:1.5),ms,on:layers(m),phases,colours:palettes,phase:phaseAt(m),faces,sun:beside(sun(m)),moon:beside(moon(m)),shape:moonAt(now),unit:scale(w),day:now/864e5,deep:deepAt(m)})
  light(w,m)
 }
-/** The page is lit from where the sun or moon stands: each thing gets the way the light comes to it. */
+/** The page is lit from where the moon stands: each thing gets the way the light comes to it. */
 let litAt=0
 function light(w,m){
- if(performance.now()-litAt<300)return
+ if(!deepAt(m)||performance.now()-litAt<400)return
  litAt=performance.now()
- const day=layers(m),o=1-Math.max(day[0],day[1],day[2])>.5?beside(moon(m)):beside(sun(m)),x=o.x*w,y=o.y*390*scale(w)
+ const o=beside(moon(m)),x=o.x*w,y=o.y*390*scale(w)
  for(const el of document.querySelectorAll('.bubble,.contact,.composer,.day-label span,.thread header,#page section,.morning h1,.morning em,.coins .avatar,#rail,.heading h1')){
   const b=el.getBoundingClientRect();if(!b.width||b.bottom<0||b.top>innerHeight)continue
   const dx=b.left+b.width/2-x,dy=b.top+b.height/2-y,l=Math.hypot(dx,dy)||1,near=Math.exp(-l/(innerHeight*.55))
@@ -160,10 +160,11 @@ function paintAir(ms){
  wash(palettes.night)
  const on=layers(m)
  phases.forEach((p,i)=>{if(on[i]>.003){g.globalAlpha=on[i];wash(palettes[p])}})
+ const deep=deepAt(m);if(deep>.01){g.globalAlpha=deep;g.fillStyle='#000';g.fillRect(0,0,w,h)}
  const daylight=Math.max(on[0],on[1],on[2]),nightish=on[0]+on[1]+on[2]+on[3]===0?1:on[4],starry=(1-daylight)*(.3+.45*nightish)
- if(starry>.02)for(let i=0,n=Math.round(34*Math.min(2.6,Math.max(1,w/390)));i<n;i++){
+ if(starry>.02)for(let i=0,n=Math.round((34+90*deep)*Math.min(2.6,Math.max(1,w/390)));i<n;i++){
   g.globalAlpha=Math.min(1,starry*(.55+.45*wave(ms,2800+i%5*400,i*377)));g.fillStyle=i%4===1?'#ffe3a3':'#fff'
-  g.beginPath();g.arc((i*.618034+.11)%1*w,(i*.381966+.05*(i%4))%.55*h,i%5?1.1:1.9,0,7);g.fill()
+  g.beginPath();g.arc((i*.618034+.11)%1*w,(i*.381966+.05*(i%4))%.55*h,(i%5?1.1:1.9)*(i<34?1:.55),0,7);g.fill()
  }
  const orb=(o,r,glow,reach)=>{
   const x=o.x*w,y=o.y*390*u,s=g.createRadialGradient(x,y,0,x,y,reach);s.addColorStop(0,glow);s.addColorStop(1,glow.slice(0,7)+'00')
@@ -181,6 +182,7 @@ function paintAir(ms){
   g.save();g.translate(x,y);g.fillStyle='#fff0c9';g.fill(lit(r,moonAt(Date.now())));g.restore()
  }
  flatGarden(w,h,u,ms,daylight<.5)
+ if(deep>.01){g.globalAlpha=.62*deep;g.fillStyle='#000';g.fillRect(0,h-110*u,w,110*u)}
  }
  for(const [left,top,width,period,back,strength] of w>900?[...clouds,...wider]:clouds){
   if(top*u>h*.62)continue

@@ -91,6 +91,13 @@ object SkyMath {
         return out
     }
 
+    /** How far the night has gone: the sky is black from ten until the first light. As deepAt in web/sky.mjs. */
+    fun deep(minute: Float): Float = when {
+        minute >= 1200f -> ramp(minute, 1200f, 1320f)
+        minute < 300f -> 1f - ramp(minute, 250f, 300f)
+        else -> 0f
+    }
+
     /** A point on the arc across the sky, [progress] 0 at one edge and 1 at the other. */
     private fun arc(progress: Float): SkyOrb {
         val q = progress.coerceIn(-0.06f, 1.06f)
@@ -202,6 +209,16 @@ object SkyPalette {
         accent = 0xFFFF8FB1, accentDeep = 0xFFB85A7C, onAccent = 0xFF3A2A32,
         shadow = 0x80000000, sunX = 0f,
         cloud = 0xFF3B3468, cloudBelly = 0xFF2B2550, heart = 0xFFFF8FB1, field = 0xFF1F1A38,
+    )
+
+    /** The night at ten: black, so an OLED screen's pixels are off, with cards just above it. */
+    val deep = SkyColors(
+        top = 0xFF000000, middle = 0xFF000000, bottom = 0xFF000000,
+        onSky = 0xFFFFF3EC, soft = 0xFFD5C8D6, link = 0xFFFF8FB1,
+        card = 0xFF0E0C1A, cardEdge = 0xFF000000, ink = 0xFFFFF3EC, edge = 0xFF9C90B4, line = 0xFF2A2540,
+        accent = 0xFFFF8FB1, accentDeep = 0xFFB85A7C, onAccent = 0xFF3A2A32,
+        shadow = 0xB3000000, sunX = 0f,
+        cloud = 0xFF100E22, cloudBelly = 0xFF0A0917, heart = 0xFFFF8FB1, field = 0xFF07060F,
     )
 
     fun of(phase: SkyPhase): SkyColors = when (phase) {

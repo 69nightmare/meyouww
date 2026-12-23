@@ -668,14 +668,11 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 /* Deep night: black, and lit by the moon alone (sky.mjs, light()) */
 .deep{--card:color-mix(in srgb,#2b2547,#0e0c1a calc(var(--deep)*100%))!important;--card-edge:color-mix(in srgb,#1a1533,#000 calc(var(--deep)*100%))!important;--field:color-mix(in srgb,#1f1a38,#07060f calc(var(--deep)*100%))!important;--middle:color-mix(in srgb,#2a2063,#000 calc(var(--deep)*100%))!important;background:#000!important}
 .deep :is(.bubble,.contact,.composer,.thread header,#page section,#rail,.day-label span){--rim:color-mix(in srgb,#cdd8ff calc(var(--deep)*(18% + 62%*var(--near,.3))),transparent);
- box-shadow:inset calc(var(--dx,0)*-1.6px) calc(var(--dy,1)*-1.6px) 1.5px var(--rim),inset calc(var(--dx,0)*-7px) calc(var(--dy,1)*-7px) 14px -8px var(--rim),calc(var(--dx,0)*12px) calc(var(--dy,1)*12px) 18px -2px #000c!important}
-.deep .mine .words{text-shadow:calc(var(--dx,0)*1px) calc(var(--dy,1)*1px) 1px #7a305038}
+ box-shadow:inset calc(var(--dx,0)*1.6px) calc(var(--dy,1)*1.6px) 1.5px var(--rim),inset calc(var(--dx,0)*7px) calc(var(--dy,1)*7px) 14px -8px var(--rim),calc(var(--dx,0)*12px) calc(var(--dy,1)*12px) 18px -2px #000c!important}
 .deep :is(.morning h1,.morning em,.heading h1,.bubble:not(.mine) .words){text-shadow:calc(var(--dx,0)*-.6px) calc(var(--dy,1)*-.6px) .5px #eef2ffb0,calc(var(--dx,0)*3px) calc(var(--dy,1)*3px) 3px #000d!important}
 
-/* Night colours of the message boxes. DRAFT: three to choose from (data-tint). */
+/* The message boxes at night: berry for yours, nearly black for theirs */
 :root[data-sky=night]{--mine-a:#8f2f5a;--mine-b:#5c1c3c;--mine-edge:#3a0f25;--mine-ink:#ffeef4;--mine-soft:#f0bfd0;--theirs:#1c1928;--send:#d9568a;--send-deep:#8a2c54}
-:root[data-sky=night][data-tint=blue]{--mine-a:#2f5196;--mine-b:#1b3268;--mine-edge:#0f1d40;--mine-ink:#eef4ff;--mine-soft:#b9cdf5;--theirs:#151a29;--send:#6c96ee;--send-deep:#34559c}
-:root[data-sky=night][data-tint=violet]{--mine-a:#5d49a6;--mine-b:#3a2c75;--mine-edge:#211846;--mine-ink:#f5f0ff;--mine-soft:#cfc3f2;--theirs:#1a172b;--send:#a48cf0;--send-deep:#5f4aa8}
 :root[data-sky=night] .chats .bubble.mine:not(:has(> .sticker)){background:linear-gradient(var(--mine-a),var(--mine-b));color:var(--mine-ink)}
 :root[data-sky=night] .chats .bubble:not(.mine,:has(> .sticker)){background:var(--theirs)}
 :root[data-sky=night] .chats .mine:not(:has(> .sticker)) .stamp :is(small,.icon),:root[data-sky=night] .mine .author{color:var(--mine-soft)}

@@ -107,7 +107,7 @@ void main(){
   // The Milky Way: a band across the sky, with its dark lanes. Around it the screen stays off.
   vec2 q=(px-size*vec2(.55,.33))/size.x;float across=dot(q,normalize(vec2(.62,.78))),along=dot(q,normalize(vec2(.78,-.62)));
   float cloudy=textureLod(map,vec2(along*.55,across*.8)+.1,0.).b,fine=textureLod(map,vec2(along*1.7,across*2.1)+.4,0.).a,band=exp(-across*across*13.),low=smoothstep(.8,.45,y);
-  float milk=band*smoothstep(.32,.78,cloudy)*(.55+.6*fine),lane=smoothstep(.05,.0,abs(across+.03-.09*(cloudy-.5)))*.75;milk*=1.-lane;
+  float milk=band*smoothstep(.32,.78,cloudy)*(.55+.6*fine),lane=smoothstep(.13,.0,abs(across+.03-.16*(cloudy-.5)))*.5;milk*=1.-lane;
   c+=deep*low*smoothstep(.06,.7,milk)*mix(vec3(.15,.14,.33),vec3(.42,.30,.44),smoothstep(.45,.85,cloudy))*.6;
   vec3 field=stars(px,41.,.62,1.25,0.)+stars(px,23.,.66-.2*band,.8,31.)*.8+stars(px,12.,.76-.34*band,.52,77.)*.55;
   c+=deep*field*smoothstep(.83,.5,y);
@@ -199,12 +199,12 @@ void main(){
  for(float i=0.;i<steps;i++){vec2 q=uv+stride*(i+jitter);open+=weight*(1.-blocked(q));all+=weight;weight*=.975;}
  float clear=open/all;vec2 way=normalize(to*size+1e-4);
  // Streaks are read around a circle, so they have no beginning and no end.
- float streak=textureLod(map,way*.31+time*.004,1.).b*textureLod(map,way*.83+vec2(.4,-time*.006),2.).b;
- // A phone is narrow: its rays reach further and stand out more, or they fade before they have spread.
- float tall=clamp(size.y/size.x-1.,0.,1.),fine=textureLod(map,way*.6+vec2(.13,time*.005),2.5).b*textureLod(map,way*1.1+vec2(-time*.004,.6),3.).b;
- float shaft=smoothstep(.02,.5,streak*.5+fine*.6),beams=mix(.5+2.2*streak,.3+.8*shaft,tall);beams=mix(beams,.02+1.25*smoothstep(.3,.95,shaft),deep);
- float reach=exp(-far/(length(size)*mix(.42,.66,tall))),dust=.85+.3*textureLod(map,uv*vec2(1.6,.9)+time*.004,0.).b;
- o=vec4(min(.24,clear*beams*reach*dust*power),min(1.,(1.-clear)*exp(-far/(length(size)*.8))+tall*(1.-shaft)*reach*.14),(1.-clear)*exp(-far/(length(size)*1.3)),1.);
+ float beams=.5+1.*textureLod(map,way*.31+time*.004,0.).b*textureLod(map,way*.83+vec2(.4,-time*.006),0.).b*2.2;
+ // On the black of the night only the streaks are left, or the whole sky would glow.
+ beams=mix(beams,(beams-.5)*1.25,deep);
+ float reach=exp(-far/(length(size)*.42)),dust=.85+.3*textureLod(map,uv*vec2(1.6,.9)+time*.004,0.).b;
+ // B: how much stands between here and the light, for the ground.
+ o=vec4(clear*beams*reach*dust*power,(1.-clear)*exp(-far/(length(size)*.8)),(1.-clear)*exp(-far/(length(size)*1.3)),1.);
 }`],
  finish:[flatQuad,head+tone+`in vec2 at;out vec4 o;uniform sampler2D plants,closed,depth,shafts;uniform vec3 beam;uniform vec2 texel;uniform float strip,occluded,veil,deep,pool;
 void main(){
@@ -216,9 +216,9 @@ void main(){
  vec3 base=c.rgb/c.a,bounce=max(vec3(open),((open*2.04-.33)*base-(4.79*open-.64))*base*0.+vec3(open)*(1.+.35*base*(1.-open)));
  vec3 lit=film(base*bounce);vec3 ray=texture(shafts,vec2(at.x,at.y*strip)).rgb;
  // By night the moon is the only lamp: what stands between it and the grass throws its shadow there, and the open patches shine.
- float open2=1.-smoothstep(.05,.42,ray.b),near=exp(-pow((at.x-pool)*1.7,2.));
- lit*=mix(1.,(.035+.44*open2)*(.3+1.*near)*(.5+.6*(1.-at.y)),deep);
- lit=lit*(1.-veil*ray.g*(1.-deep))+beam*ray.r*mix(.5,.35,deep);
+ float clear=1.-smoothstep(.05,.42,ray.b),near=exp(-pow((at.x-pool)*1.7,2.));
+ lit*=mix(1.,(.035+.44*clear)*(.3+1.*near)*(.5+.6*(1.-at.y)),deep);
+ lit=lit*(1.-veil*ray.g*(1.-deep))+beam*ray.r*mix(.7,.35,deep);
  o=vec4(lit*c.a,c.a);
 }`]
 }
@@ -369,7 +369,7 @@ export function createScene(canvas,force){
     const near=.1,far=40;bind(5,depth);gl.bindFramebuffer(gl.FRAMEBUFFER,shut);gl.viewport(0,0,GW>>1,GH>>1)
     use('gtao',{lens,texel:[1/GW,1/GH],reach:[(far+near)/(near-far),2*far*near/(near-far)],slices:3},{depth:5});fill()
    }
-   const origin=[from.x,from.y*390*unit/h],beam=blend(p=>rgb(({dawn:'#fff0dc',day:h>w*1.2?'#fff3cc':'#ffffff',gold:'#fff0c4',dusk:'#ffd9ec',night:'#cfd8ff'})[p])),narrow=Math.max(0,Math.min(1,h/w-1)),power=from.alpha*(1+(lunar?.15:phase==='day'?.45:0)*narrow)*(lunar?.05+.2*shape.lit:({dawn:.2,day:.17,gold:.24,dusk:.18,night:.1})[phase]),veil=from.alpha*(lunar?.1+.34*shape.lit:.2)
+   const origin=[from.x,from.y*390*unit/h],beam=blend(p=>rgb(({dawn:'#fff0dc',day:'#ffffff',gold:'#fff0c4',dusk:'#ffd9ec',night:'#cfd8ff'})[p])),power=from.alpha*(lunar?.05+.2*shape.lit:({dawn:.2,day:.17,gold:.24,dusk:.18,night:.1})[phase]),veil=from.alpha*(lunar?.1+.34*shape.lit:.2)
    bind(6,plants);gl.bindFramebuffer(gl.FRAMEBUFFER,air);gl.viewport(0,0,RW,RH)
    // The lowest quality keeps its rays, with fewer steps and without what stands in their way.
    if(!level){bind(2,mask);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))}

@@ -34,6 +34,10 @@ class SupabaseProvider @Inject constructor(
                     sessionManager = this@SupabaseProvider.sessionManager
                     autoLoadFromStorage = true
                     alwaysAutoRefresh = true
+                    // Otherwise the library forgets who is signed in while no screen of ours is showing: a call was
+                    // dropped the moment its person opened another app, and work in the background waited for the
+                    // app to be opened again.
+                    enableLifecycleCallbacks = false
                 }
                 install(Postgrest)
                 install(Functions)

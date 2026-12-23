@@ -23,12 +23,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import java.time.LocalTime
+import kotlin.math.roundToInt
 
 /**
  * What the Living Sky look shows right now. [phase] changes a few times a day; [minute] and
@@ -160,15 +162,19 @@ internal fun rememberSkyLook(systemReducedMotion: Boolean, fixed: SkyPhase? = nu
     val minuteState: State<Float> = if (settings.followTime) live else held
     // Only the phase recomposes the theme; the minute is read while drawing.
     var phase by remember { mutableStateOf(SkyMath.phaseAt(minuteState.value.toInt())) }
+    // The night darkens in a few steps, ten minutes apart.
+    fun deepStep() = (SkyMath.deep(minuteState.value) * DEEP_STEPS).roundToInt()
+    var deep by remember { mutableIntStateOf(deepStep()) }
     LaunchedEffect(settings.followTime, settings.held) {
         while (true) {
             phase = SkyMath.phaseAt(minuteState.value.toInt())
+            deep = deepStep()
             delay(5_000)
         }
     }
 
     // Blend into the new phase's colours.
-    val target = SkyPalette.of(phase)
+    val target = remember(phase, deep) { SkyPalette.of(phase).let { if (deep == 0) it else it.towards(SkyPalette.deep, deep.toFloat() / DEEP_STEPS) } }
     var from by remember { mutableStateOf(target) }
     var to by remember { mutableStateOf(target) }
     val blend = remember { Animatable(1f) }
@@ -209,6 +215,8 @@ internal fun rememberSkyLook(systemReducedMotion: Boolean, fixed: SkyPhase? = nu
     val state = remember(phase, colors, ambient, minuteState, moon) { SkyState(phase, colors, minuteState, clock, ambient, moon) }
     return SkyLook(state, skyCrayon(colors, dark), skyScheme(colors, dark), reducedMotion)
 }
+
+private const val DEEP_STEPS = 12
 
 private fun isDarkColors(c: SkyColors): Boolean = Palette.luminance(c.card) < 0.2
 
