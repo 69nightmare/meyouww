@@ -478,10 +478,10 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .peek .say{bottom:52px;left:auto;right:0;transform:none;animation-name:say-side}
 .peek .say:after{left:auto;right:32px}
 /* My newest message stays readable beside her */
-.timeline:has(~.peek[data-here=here]){padding-bottom:58px}.timeline:has(~.peek:is([data-here=web],[data-here=phone])){padding-bottom:92px}
+.timeline:has(~.peek[data-here=here]){padding-bottom:58px}.timeline:has(~.peek:is([data-here=web],[data-here=phone])){padding-bottom:110px}
 .typist{position:absolute;right:0;bottom:-5px;width:max-content;display:flex;align-items:flex-end;gap:6px;animation:peek-up .3s cubic-bezier(.2,.9,.3,1.2)}
 .typist img{display:block;flex:none;height:84px;width:auto;max-width:none;filter:drop-shadow(0 3px 5px var(--shade));transform-origin:50% 100%}
-.typist.web img{height:80px}
+.typist.phone img{height:104px}.typist.web img{height:80px}
 :root[data-motion=full] .typist img{animation:type-along .62s ease-in-out infinite}
 @keyframes type-along{0%,100%{transform:none}30%{transform:translateY(-2px) rotate(-1.2deg)}65%{transform:translateY(-1px) rotate(1deg)}}
 .typist .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

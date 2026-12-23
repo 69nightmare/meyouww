@@ -2644,7 +2644,7 @@ internal fun TypingRow(name: String, onWeb: Boolean) {
             androidx.compose.ui.res.painterResource(if (onWeb) com.meyouww.core.designsystem.R.drawable.whity_type_laptop else com.meyouww.core.designsystem.R.drawable.whity_type_phone),
             contentDescription = null,
             modifier = Modifier
-                .height(if (onWeb) 78.dp else 84.dp)
+                .height(if (onWeb) 78.dp else 102.dp)
                 .graphicsLayer {
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                     val t = beat?.value ?: return@graphicsLayer
