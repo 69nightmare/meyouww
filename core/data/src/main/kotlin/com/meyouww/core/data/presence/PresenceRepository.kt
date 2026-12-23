@@ -22,6 +22,8 @@ data class Presence(
     /** They have your chat open on their screen. */
     val inChat: Boolean,
     val typing: Boolean,
+    /** They type in a browser; otherwise in the app on their phone. */
+    val typingOnWeb: Boolean = false,
 )
 
 /**
@@ -40,6 +42,7 @@ class PresenceRepository @Inject constructor(
         @SerialName("last_seen") val lastSeen: String? = null,
         @SerialName("in_chat") val inChat: Boolean = false,
         val typing: Boolean = false,
+        @SerialName("typing_on") val typingOn: String? = null,
     )
 
     /** [openChat]: the conversation on screen, if any; [typing]: they are typing in it. */
@@ -64,6 +67,7 @@ class PresenceRepository @Inject constructor(
                 lastSeen = parseInstant(reply.lastSeen),
                 inChat = reply.inChat,
                 typing = reply.typing,
+                typingOnWeb = reply.typingOn == "web",
             )
         }
     }

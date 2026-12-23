@@ -572,6 +572,8 @@ fun ChatScreen(
                         onSave = viewModel::toggleSaved,
                         disappearing = disappearing,
                         peerTyping = peerPresence?.typing == true,
+                        peerOnWeb = peerPresence?.typingOnWeb == true,
+                        peerHere = peerPresence?.inChat == true,
                         group = isGroup,
                         senderNames = remember(members) { members.associate { it.userId to it.name } },
                         myId = myId,
@@ -614,7 +616,7 @@ fun ChatScreen(
                         visible = here,
                         enter = if (LocalReducedMotion.current) fadeIn() else fadeIn() + slideInVertically { it },
                         exit = if (LocalReducedMotion.current) fadeOut() else fadeOut() + slideOutVertically { it },
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp),
                     ) {
                         WhityBuddy(width = 72.dp, cue = whityCue, description = peekLabel)
                     }
@@ -756,6 +758,10 @@ internal fun ChatTimeline(
     disappearing: Boolean = false,
     /** The other person is typing: a little Whity at the bottom says so. */
     peerTyping: Boolean = false,
+    /** They type in a browser: Whity takes the laptop, otherwise the phone. */
+    peerOnWeb: Boolean = false,
+    /** Whity peeks from the right corner: the newest message keeps clear of her. */
+    peerHere: Boolean = false,
     /** A group: each member's name over their bubbles, and polls to vote in. */
     group: Boolean = false,
     senderNames: Map<String, String> = emptyMap(),
@@ -971,7 +977,9 @@ internal fun ChatTimeline(
                 }
             }
             if (peerTyping) {
-                item(key = "typing", contentType = "typing") { TypingRow(name) }
+                item(key = "typing", contentType = "typing") { TypingRow(name, peerOnWeb) }
+            } else if (peerHere) {
+                item(key = "peek", contentType = "peek") { Box(Modifier.height(46.dp)) }
             }
         }
         ChatArtLayer(marks, pending, ink, width, anchorKeys, remember(rows) { listOf("e2ee") + rows.map { it.key } }, onStroke, listState, artTool, onArt, onChooseSticker, onEditSticker, stickerDrag, onDropSticker)
@@ -2591,30 +2599,59 @@ private fun presenceText(presence: Presence?): String? {
     }
 }
 
-/** The other person is typing: a small Whity at the laptop, bobbing gently. */
+/** The other person is typing: Whity does too, in the right corner, on the laptop or the phone they use. */
 @Composable
-private fun TypingRow(name: String) {
-    val reducedMotion = LocalReducedMotion.current
-    val bob = if (reducedMotion) {
-        0f
+internal fun TypingRow(name: String, onWeb: Boolean) {
+    val crayon = MeyouwwTheme.crayon
+    val beat = if (LocalReducedMotion.current) {
+        null
     } else {
-        val transition = rememberInfiniteTransition(label = "typing")
-        transition.animateFloat(0f, -4f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "bob").value
+        rememberInfiniteTransition(label = "typing").animateFloat(0f, 1f, infiniteRepeatable(tween(1000, easing = androidx.compose.animation.core.LinearEasing)), label = "beat")
     }
-    val label = stringResource(R.string.chat_peer_typing, name)
+    val label = stringResource(if (onWeb) R.string.chat_peer_typing_web else R.string.chat_peer_typing_phone, name)
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
         modifier = Modifier
-            .padding(start = TAIL_WIDTH, top = 6.dp)
-            .semantics(mergeDescendants = true) { contentDescription = label },
+            .fillMaxWidth()
+            .padding(end = 10.dp, top = 6.dp)
+            .clearAndSetSemantics {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            },
     ) {
-        Sticker(WhitySticker.Typing, size = 56.dp, decorative = true, modifier = Modifier.graphicsLayer { translationY = bob.dp.toPx() })
-        Text(
-            stringResource(R.string.chat_status_typing),
-            style = MaterialTheme.typography.labelMedium.copy(shadow = skyHalo()),
-            // Living Sky: the words sit on the sky, so they take the sky's soft colour.
-            color = if (MeyouwwTheme.crayon.living) SkyInk.onSkySoft else MeyouwwTheme.crayon.textSoft,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier
+                .padding(bottom = 28.dp)
+                .skySurface(crayon.card, crayon.hardShadow, crayon.shadow, crayon.sunX, cornerRadius = 18.dp, depth = 3.dp, lift = 6.dp, blur = 10.dp, bottomEnd = 6.dp)
+                .padding(horizontal = 13.dp, vertical = 11.dp),
+        ) {
+            repeat(3) { i ->
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .graphicsLayer {
+                            val hop = beat?.let { kotlin.math.sin(2 * Math.PI * (it.value - i * 0.16)).toFloat().coerceAtLeast(0f) } ?: 0f
+                            translationY = -5.dp.toPx() * hop
+                            alpha = if (beat == null) 1f else 0.55f + 0.45f * hop
+                        }
+                        .background(crayon.red, CircleShape),
+                )
+            }
+        }
+        Image(
+            androidx.compose.ui.res.painterResource(if (onWeb) com.meyouww.core.designsystem.R.drawable.whity_type_laptop else com.meyouww.core.designsystem.R.drawable.whity_type_phone),
+            contentDescription = null,
+            modifier = Modifier
+                .height(if (onWeb) 78.dp else 84.dp)
+                .graphicsLayer {
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                    val t = beat?.value ?: return@graphicsLayer
+                    val sway = kotlin.math.sin(4 * Math.PI * t).toFloat()
+                    rotationZ = sway * 1.1f
+                    translationY = -1.dp.toPx() * (1 + sway)
+                },
         )
     }
 }

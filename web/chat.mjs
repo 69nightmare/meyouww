@@ -12,7 +12,7 @@ import {phoneName} from './whity.mjs'
 import {wallpaperPictures} from './walls.mjs'
 import {startCall} from './calls.mjs'
 import {recorder} from './voice.mjs'
-import {whityPet,earn} from './pet.mjs'
+import {whityPet,earn,petState} from './pet.mjs'
 import {looking,typing,presence,lastSeen,markOnline} from './presence.mjs'
 const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
 /** Chats pinned to the top, at most three as in the app. The phone keeps its own, and so does this browser. */
@@ -449,12 +449,16 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   for(const {peer:id,row} of items)if(row&&id!==peer.id&&!(seen.get(id)>=Date.parse(row.at)))preview(people.get(id),row)
  }).catch(()=>{})
  previews().catch(()=>{})
- /** Whity peeks over the message box while they have this chat open. */
+ /** Whity sits in the corner over the message box while they have this chat open, and only then: '', 'here', 'web' or 'phone'. */
  function peek(here){
   const box=$('.peek',page)
-  if(here===!!peeking||!box)return
-  if(here)peeking=whityPet(box,{label:name+' has this chat open'})
-  else{peeking.end();peeking=null;box.replaceChildren()}
+  if(here===(box?.dataset.here||'')||!box)return
+  box.dataset.here=here;peeking?.end();peeking=null
+  if(here==='here'){peeking=whityPet(box,{label:name+' has this chat open'});return}
+  box.classList.remove('pet-home')
+  // They type: Whity does too, on what they use.
+  const said=esc(name)+(here==='web'?' is typing on the web':' is typing on their phone')
+  box.innerHTML=here?'<div class="typist '+here+'" role="status"><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>'+(petState().shown?'<img src="assets/type_'+(here==='web'?'laptop':'phone')+'.webp" alt="'+said+'">':'<span class="sr-only">'+said+'</span>')+'</div>':''
  }
  // Heart eyes while a chat has something new.
  const perch=$('.perch',page)
@@ -467,7 +471,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const r=await presence(peer.id)
   if(!alive()||!r)return
   $('.thread header',page).classList.toggle('is-online',!!r.online)
-  peek(!!r.in_chat&&!r.typing)
+  peek(r.typing?r.typing_on==='web'?'web':'phone':r.in_chat?'here':'')
   line.textContent=r.typing?'typing…':r.in_chat?'In this chat now':r.online?'Online':lastSeen(r.last_seen)||subtitle(peer)
  }
  if(direct&&id){
@@ -488,6 +492,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const circle=setInterval(online,45000)
  const update=()=>{if(!document.hidden){read().catch(()=>{});status();swoon()}}
  const timer=setInterval(update,4500)
+ // While they are here, look more often: typing comes and goes quickly.
+ const close=setInterval(()=>{if($('.peek',page)?.dataset.here)status()},1800)
  document.addEventListener('visibilitychange',update)
  addEventListener('online',update)
  const undrag=dragStickers(sheet,{
@@ -497,7 +503,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    // Found before the tools open: they make the chat shorter, which moves the messages.
    const mark=stickerAt(ink,name,x,y);draw();painting?.stick(mark)
   }})
- const dispose=()=>{peeking?.end();undrag();sized.disconnect();clearInterval(timer);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
+ const dispose=()=>{peeking?.end();undrag();sized.disconnect();clearInterval(timer);clearInterval(close);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
  dispose.filter=filterRooms
  dispose.previews=()=>previews().catch(()=>{})
  return dispose

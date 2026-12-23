@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 const shots=process.env.SHOTS,b=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome'}),site='http://127.0.0.1:4173',id=n=>String(n).repeat(8)+'-1111-4111-8111-'+String(n).repeat(12)
 const me={id:id(1),display_name:'Sample',username:'sample',is_adult:true,gender:'female',avatar_path:null},mira={id:id(2),display_name:'Mira',username:'mira',level:'partner'}
+let there={online:true,in_chat:true,typing:false}
 const errors=[],day=new Date('2026-12-10T12:00:00Z')
 async function open({width=1280,height=860,at=day,sky='day',motion='',load,touch}={}){
  const context=await b.newContext({viewport:{width,height},locale:'en-US',timezoneId:'UTC',hasTouch:!!touch}),p=await context.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>errors.push(e.message))
@@ -19,7 +20,7 @@ async function open({width=1280,height=860,at=day,sky='day',motion='',load,touch
   if(['web_inbox','wallpaper_feedback'].includes(name))json={}
   if(name==='unread_activity_count')json=0
   if(name==='set_presence'||/^create_/.test(name))json={status:'ok'}
-  if(name==='peer_presence')json={status:'ok',online:true,in_chat:true,typing:false}
+  if(name==='peer_presence')json={status:'ok',...there}
   if(name==='open_conversation')json={conversation_id:id(7)}
   if(name==='web_chat')json=a.op==='enroll'?{ok:true}:a.op==='read'?{rows:[],stamp:1,removed:[]}:[]
   if(name==='call_command')json={state:'unavailable',items:[]}
@@ -72,6 +73,12 @@ try{
   // She sits in Chats, and peeks over the message box while they have the chat open.
   await go('chat');await p.waitForSelector('.perch .pet');await p.locator('.roomlist [data-act="room:'+mira.id+'"]').click();await p.waitForSelector('.peek .pet');assert.match(await p.locator('.peek .pet').getAttribute('aria-label'),/Mira has this chat open/)
   if(shots){await p.waitForTimeout(900);await p.screenshot({path:shots+'/pet-chat.png'})}
+  // In the right corner, above the message box. She types on what they use, and is gone when they are.
+  const corner2=()=>p.evaluate(()=>{const r=q=>document.querySelector(q)?.getBoundingClientRect(),t=r('.timeline'),c=r('.composer'),w=r('.peek .pet, .peek .typist img');return w&&{right:t.right-w.right,over:w.bottom-c.top,left:w.left-t.left,w:t.width}})
+  let at=await corner2();assert.ok(at.right<60&&at.left>at.w/2&&at.over<20,'right corner '+JSON.stringify(at))
+  there={online:true,in_chat:true,typing:true,typing_on:'web'};await p.waitForSelector('.typist.web img[src*=laptop][alt="Mira is typing on the web"]');await p.waitForFunction(()=>document.querySelector('.typist img').naturalWidth);at=await corner2();assert.ok(at.right<60&&at.left>at.w/2);assert.equal(await p.locator('.peek .pet').count(),0);if(shots){await p.waitForTimeout(500);await p.screenshot({path:shots+'/type-web.png'})}
+  there={online:true,in_chat:true,typing:true,typing_on:'phone'};await p.waitForSelector('.typist.phone img[src*=phone][alt="Mira is typing on their phone"]');if(shots){await p.waitForTimeout(500);await p.screenshot({path:shots+'/type-phone.png'})}
+  there={online:true,in_chat:false,typing:false};await p.waitForFunction(()=>!document.querySelector('.peek').childElementCount);there={online:true,in_chat:true,typing:false};await p.waitForSelector('.peek .pet',{timeout:9000})
   // Hidden in Profile, she is gone everywhere until she is brought back.
   await go('settings');await p.locator('.switch:has([name=petted])').click();assert.equal((await state()).shown,false);await go('home');await p.waitForSelector('.morning');assert.equal(await p.locator('#page .stage .pet').isVisible(),false)
   await go('settings');await p.locator('.switch:has([name=petted])').click()
