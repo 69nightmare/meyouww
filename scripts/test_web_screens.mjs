@@ -70,6 +70,8 @@ await p.waitForSelector('#call .kind:has-text("Ringing…")')
 assert.equal(last('call_command').op==='start'||calls.some(c=>c[1].op==='start'&&c[1].peer===mira.id),true)
 await click('#call [data-act=mic]');await p.waitForSelector('#call [data-act=mic][aria-pressed=true]')
 await click('#call [data-act=speaker]');await p.waitForSelector('#call [data-act=speaker][aria-pressed=true]')
+// Your own camera fills the screen while it rings, with their picture, the words and the buttons in front of it.
+for(const q of ['.them .avatar','.callhead h1','.dock .hang'])assert.equal(await p.evaluate(q=>{const el=document.querySelector(q),b=el.getBoundingClientRect(),was=[...document.querySelectorAll('.callhead')];was.forEach(x=>x.style.pointerEvents='auto');const top=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2);was.forEach(x=>x.style.pointerEvents='');return b.width>0&&(el===top||el.contains(top))},q),true,q+' is behind the camera')
 await shot('call-out')
 await click('#call .hang');await p.waitForSelector('#call',{state:'hidden'})
 // Being called
