@@ -211,25 +211,29 @@ done
 adb logcat -d -s SkyScene | tail -8
 adb logcat -d -s SkyScene | grep -q "stays bare" && { echo "The garden is missing"; exit 1; }
 [ "$(flat)" = "$before" ] || { echo "The 3D sky wasn't drawn:"; adb logcat -d -s SkyScene; exit 1; }
-# meyouww updates itself: without a question, keeping its data, and at a quiet moment once it isn't on the screen.
+# meyouww updates itself: without a question, keeping its data, and not while it is on the screen.
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow
 since() { adb shell dumpsys package "$PKG" | grep -m1 "$1=" | tr -d '\r '; }
 born=$(since firstInstallTime)
-for how in now gently; do
+for how in now away; do
   was=$(since lastUpdateTime)
   adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es selfupdate "$how" >/dev/null
-  if [ "$how" = gently ]; then
-    sleep 8
+  if [ "$how" = away ]; then
+    sleep 12
     [ "$(since lastUpdateTime)" = "$was" ] || { echo "It updated while someone was using it"; exit 1; }
     adb shell input keyevent 3
   fi
-  for i in $(seq 40); do [ "$(since lastUpdateTime)" != "$was" ] && break; sleep 3; done
-  adb logcat -d -s SelfUpdate | tail -4
-  [ "$(since lastUpdateTime)" != "$was" ] || { shot "29_self_update_$how"; echo "It did not update itself ($how)"; exit 1; }
+  for i in $(seq 30); do [ "$(since lastUpdateTime)" != "$was" ] && break; sleep 3; done
+  adb logcat -d -s SelfUpdate | tail -3
+  [ "$(since lastUpdateTime)" != "$was" ] || { shot "29_self_update_$how"; adb logcat -d | grep -iE "PackageInstaller|$PKG" | tail -20; echo "It did not update itself ($how)"; exit 1; }
   [ "$(since firstInstallTime)" = "$born" ] || { echo "The update was not in place"; exit 1; }
   echo "updated itself: $how"
   sleep 3
 done
+# A real release is fetched and checked, and refused by this test build, which has another key.
+adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es selfupdate fetch >/dev/null
+for i in $(seq 40); do adb logcat -d -s SelfUpdate | grep -q "refused it" && break; sleep 3; done
+adb logcat -d -s SelfUpdate | grep "refused it" || { echo "No release was fetched and refused"; adb logcat -d -b crash | tail -20; exit 1; }
 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null; sleep 5
 adb shell pidof "$PKG" >/dev/null || { echo "It does not start after updating itself"; exit 1; }
 adb logcat -d > "$OUT/logcat.txt"

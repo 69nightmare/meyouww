@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -151,13 +152,17 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
             (!newer || theirs.longVersionCode > ours.longVersionCode)
     }
 
-    /** Nobody would notice the app closing for a moment: it isn't on the screen, and there is no call. */
-    internal fun unused(): Boolean =
-        !ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+    /**
+     * Nobody would notice the app closing for a moment: it has been off the screen for [away], so its person isn't just
+     * fetching a picture from another app, and there is no call. Android's own install constraints are no help here:
+     * they only work for apps that this app installed itself, which a copy from the browser isn't.
+     */
+    internal fun unused(away: Duration = Duration.ofMinutes(5)): Boolean =
+        (leftAt == 0L || SystemClock.elapsedRealtime() - leftAt >= away.toMillis()) && !ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
             context.getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_NORMAL
 
-    /** Hands [file] to Android. With [gently], Android 14 and later wait for a moment when the app isn't in use. */
-    internal suspend fun install(file: File, gently: Boolean) = withContext(Dispatchers.IO) {
+    /** Hands [file] to Android, which closes this app and replaces it. */
+    internal suspend fun install(file: File) = withContext(Dispatchers.IO) {
         val installer = packages.packageInstaller
         // One at a time: an earlier try that is still waiting makes room.
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
@@ -173,12 +178,7 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
                     file.inputStream().use { it.copyTo(to) }
                     session.fsync(to)
                 }
-                if (!gently || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) session.commit(answerTo(id))
-            }
-            if (gently && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                installer.commitSessionAfterInstallConstraintsAreMet(
-                    id, answerTo(id), PackageInstaller.InstallConstraints.GENTLE_UPDATE, Duration.ofHours(5).toMillis(),
-                )
+                session.commit(answerTo(id))
             }
         } catch (e: Exception) {
             runCatching { installer.abandonSession(id) }
@@ -225,6 +225,8 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
 
         /** Counts the times Android did not install an update, for the screen that is waiting for it. */
         internal val refused = MutableStateFlow(0)
+        /** When the app last left the screen (SystemClock.elapsedRealtime), 0 if it hasn't since it started. */
+        @Volatile internal var leftAt = 0L
         private const val MOST_BYTES = 300L * 1024 * 1024
     }
 }
@@ -246,9 +248,9 @@ class SelfUpdateWorker @AssistedInject constructor(
                 file.delete()
                 return Result.success()
             }
-            // Before Android 14 the app has to pick the moment itself.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !updates.unused()) return Result.retry()
-            updates.install(file, gently = true)
+            // In use: look again in a while, for some hours, and then at the next round.
+            if (!updates.unused()) return if (runAttemptCount < 10) Result.retry() else Result.success()
+            updates.install(file)
             Result.success()
         } catch (e: CancellationException) {
             throw e

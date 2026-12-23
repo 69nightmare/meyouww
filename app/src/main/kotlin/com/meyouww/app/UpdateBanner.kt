@@ -288,7 +288,7 @@ class UpdateViewModel @Inject constructor(
                 val file = self.fetch(version) { _progress.value = it }
                 check(self.isOurs(file)) { "Not signed as meyouww" }
                 _step.value = UpdateStep.Installing
-                self.install(file, gently = false)
+                self.install(file)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

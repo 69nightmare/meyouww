@@ -1,7 +1,11 @@
 package com.meyouww.app
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.hilt.work.HiltWorkerFactory
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.Configuration
 import com.meyouww.core.data.common.CrashLog
 import com.meyouww.core.notifications.channels.MeyouwwChannels
@@ -27,5 +31,9 @@ class MeyouwwApplication : Application(), Configuration.Provider {
         CrashLog.install(this)
         MeyouwwChannels.createAll(this)
         FirebaseBootstrap.initialize(this)
+        // An update waits until the app has been left for a while.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) SelfUpdate.leftAt = SystemClock.elapsedRealtime() },
+        )
     }
 }

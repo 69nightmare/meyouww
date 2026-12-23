@@ -24,11 +24,11 @@ _Updated 22 December 2026._
 
 ## v0.43.0: meyouww updates itself (24 Dec)
 
-- `SelfUpdate.kt`: a worker every 6 hours on Wi-Fi fetches the newest GitHub release, checks its SHA-256, package name, signing key and version, and installs it with `PackageInstaller`. Android 14 and later pick a moment when the app isn't in use; before that the app does.
+- `SelfUpdate.kt`: a worker every 6 hours on Wi-Fi fetches the newest GitHub release, checks its SHA-256, package name, signing key and version, and installs it with `PackageInstaller`. It waits until the app has been off the screen for five minutes and no call is on. Android's `InstallConstraints` don't fit: they need this app to be its own installer of record, which a copy from the browser isn't.
 - The switch is Android's own "Install unknown apps". While it is off, nothing runs and updates go through the browser.
 - v0.17 to v0.19 did this for everyone with a public test key and drew a Play Protect warning. The key is private now, but a warning is still possible: `REQUEST_INSTALL_PACKAGES` is in the manifest for everyone.
 - Google plans to require verified developers for apps installed outside Play, worldwide from 2027. That concerns every way of updating.
-- `smoke_test.sh` has the app install itself over itself on Android 15, once at once and once after it has left the screen.
+- `smoke_test.sh` has the app install itself over itself on Android 15, once at once and once after it has left the screen, and fetch a real release that it must refuse.
 
 ## v0.42.0: more Whity stickers (24 Dec)
 

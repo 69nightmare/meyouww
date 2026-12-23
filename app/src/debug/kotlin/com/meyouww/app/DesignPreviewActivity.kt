@@ -49,12 +49,23 @@ class DesignPreviewActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
-        // --es selfupdate now|gently: installs this very app over itself, as an update would be.
+        // --es selfupdate now|away|fetch: installs this very app over itself, at once or when it has been left, as an
+        // update would be; or fetches a real release, which must be refused here: it has another key.
         intent.getStringExtra("selfupdate")?.let { how ->
             val self = SelfUpdate(applicationContext)
             val file = File(applicationInfo.sourceDir)
             check(self.allowed() && self.isOurs(file, newer = false) && !self.isOurs(file))
-            kotlinx.coroutines.MainScope().launch { self.install(file, gently = how == "gently") }
+            kotlinx.coroutines.MainScope().launch {
+                if (how == "fetch") {
+                    val release = checkNotNull(newestRelease(checkNotNull(self.releases()), "0.0.1"))
+                    val fetched = self.fetch(release)
+                    check(fetched.length() > 1_000_000 && !self.isOurs(fetched, newer = false))
+                    android.util.Log.i("SelfUpdate", "Fetched ${release.version} and refused it")
+                    return@launch
+                }
+                while (how == "away" && !self.unused(java.time.Duration.ofSeconds(3))) kotlinx.coroutines.delay(500)
+                self.install(file)
+            }
         }
         val level = RelationshipLevel.fromWire(intent.getStringExtra("level") ?: "partner")
         val wallpaper = sampleWallpaper()
