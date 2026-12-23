@@ -15,6 +15,7 @@ import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.auth.user.UserSession
 import io.github.jan.supabase.createSupabaseClient
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.*
 import org.junit.runner.RunWith
 
@@ -51,17 +52,21 @@ class SignedInTest {
             check(auth.currentUserId()==me) { "Signed out while $at" }
             check(auth.isStillSignedInAs(me))
             check(!auth.isStillSignedInAs("22222222-2222-4222-8222-222222222222"))
+            // A push that arrives now asks this first: it must not wait for the app to be opened.
+            check(runBlocking { withTimeoutOrNull(1000) { auth.ensureFreshSession() } }==true) { "No answer while $at" }
         }
-        // Waiting for the sign-in must not wait for the app to be opened.
-        runBlocking { check(auth.ensureFreshSession()) }
     }
 
     /** The habit itself. If this fails, the library has changed and `enableLifecycleCallbacks = false` may not be needed. */
     @Test fun theLibraryForgetsByItself() {
         val client=createSupabaseClient(BackendConfig.supabaseUrl,BackendConfig.supabasePublishableKey) { install(Auth) { sessionManager=manager } }
         runBlocking { client.auth.awaitInitialization() }
-        var forgot=false
-        whileAway { at-> if(at=="away" && client.auth.currentUserOrNull()==null) forgot=true }
-        check(forgot)
+        var forgot=false;var waits=false
+        whileAway { at->
+            if(at!="away" || client.auth.currentUserOrNull()!=null) return@whileAway
+            forgot=true
+            if(!waits) waits=runBlocking { withTimeoutOrNull(1000) { client.auth.awaitInitialization();true } }==null
+        }
+        check(forgot && waits) { "forgot $forgot, waits $waits" }
     }
 }
