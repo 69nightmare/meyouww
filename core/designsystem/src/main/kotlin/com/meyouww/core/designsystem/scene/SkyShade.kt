@@ -18,7 +18,9 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
@@ -137,13 +139,20 @@ internal class SkyShade {
         override fun hashCode() = (corner.hashCode() * 31 + picture) * 31 + System.identityHashCode(paint)
     }
 
-    private class Node(val caster: Caster) : Modifier.Node(), LayoutAwareModifierNode, CompositionLocalConsumerModifierNode {
+    private class Node(val caster: Caster) : Modifier.Node(), LayoutAwareModifierNode, CompositionLocalConsumerModifierNode, ObserverModifierNode {
         private var shade: SkyShade? = null
-        override fun onAttach() {
-            shade = currentValueOf(LocalSkyShade)
-            shade?.add(caster)
+        override fun onAttach() = onObservedReadsChanged()
+
+        /** The 3D sky came or went: sign up with the one there is now. */
+        override fun onObservedReadsChanged() {
+            var now: SkyShade? = null
+            observeReads { now = currentValueOf(LocalSkyShade) }
+            if (now === shade) return
+            shade?.drop(caster)
+            shade = now
+            now?.add(caster)
         }
-        override fun onPlaced(coordinates: LayoutCoordinates) { if (shade != null) caster.at = coordinates }
+        override fun onPlaced(coordinates: LayoutCoordinates) { caster.at = coordinates }
         override fun onDetach() {
             shade?.drop(caster)
             shade = null

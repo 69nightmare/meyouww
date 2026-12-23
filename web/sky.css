@@ -515,3 +515,40 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .corner .counts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;justify-self:stretch}
 .corner .counts div{padding:10px 6px;border-radius:20px;background:color-mix(in srgb,var(--ink) 5%,var(--card));color:var(--card-soft);font:750 13px/1.3 Nunito,system-ui}
 .corner .counts b{display:block;color:var(--ink);font:600 24px/1.2 Fredoka,system-ui}
+
+/* Continue with Google: our own pill, with Google's real button unseen on top of it (world.mjs) */
+#google{position:relative;justify-self:center;width:min(400px,100%);margin-inline:auto;min-height:58px;padding-bottom:6px;overflow:visible}
+.gpill{position:relative;display:flex;align-items:center;width:100%;height:52px;padding:0 52px 0 6px;border-radius:99px;overflow:hidden;color:#fff;background:linear-gradient(100deg,#d6336c,#9b3fd1 52%,#4a5fe0) 0 0/150% 100%;box-shadow:0 5px 0 #57268f,0 13px 20px -6px #57268f80,inset 0 1.5px 0 #ffffff59;font:750 17px/1.2 Nunito,system-ui;transition:background-position .5s ease,transform .16s ease,box-shadow .16s ease}
+.gpill:before{content:"";position:absolute;inset:0;background:linear-gradient(#ffffff38,#fff0 48%)}
+.gpill>i{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#fff}
+.gpill svg{width:22px;height:22px}
+.gpill>span{position:relative;flex:1;display:grid;justify-items:center}
+#google .real{position:absolute;inset:0 0 6px;display:grid;place-items:center;border-radius:99px;overflow:hidden;opacity:0;cursor:pointer}
+#google .real>*{transform:scaleY(1.4)}
+#google.ready:hover .gpill{background-position:100% 0;transform:translateY(-1px)}
+#google.ready:active .gpill{transform:translateY(4px);box-shadow:0 1px 0 #57268f,0 5px 9px -4px #57268f80,inset 0 1.5px 0 #ffffff59}
+#google.ready:focus-within .gpill{outline:3px solid var(--accent);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.gpill{transition:none}}
+:root[data-motion=off] .gpill{transition:none}
+
+/* On a phone the menu floats over the page: everything scrolls on behind it, down to the very edge and up behind
+   the clock. --bar is how much room the last thing on a page needs to come out from under it. */
+@media(max-width:800px){
+ #workspace{--top:env(safe-area-inset-top,0px);--bar:calc(84px + max(10px,env(safe-area-inset-bottom,0px)));grid-template-rows:minmax(0,1fr);padding-top:0!important}
+ #page,#rail{grid-area:1/1}
+ #rail{align-self:end;z-index:5;backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);background:color-mix(in srgb,var(--card) 78%,transparent)}
+ #page:not(.chats){padding-top:calc(16px + var(--top));padding-bottom:calc(var(--bar) + 18px);scroll-padding-bottom:var(--bar)}
+ /* Counted from the page's own padding, which is --bar and a little more. */
+ .fab{bottom:-4px}
+ .stage.pet-home{padding-top:64px}
+ .morning .stage .say{bottom:calc(100% - 72px);max-width:min(250px,64vw);font-size:16px;padding:6px 12px}
+ #page.chats .threads{padding-top:calc(16px + var(--top));overflow:hidden}
+ .chats .threads .roomlist{padding-bottom:var(--bar)}
+ .threads .offline{margin-bottom:var(--bar)}
+ .chats .thread header{margin-top:calc(10px + var(--top))}
+ #workspace:not(:has(.chats.opened))~#toast{bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+}
+
+/* The back camera is seen as it is, not as in a mirror. */
+.streams .selfie.back{transform:none}
+@media(max-width:480px){.callbtns{gap:12px}.callbtns button{width:52px;height:52px}}

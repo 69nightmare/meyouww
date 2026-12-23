@@ -369,15 +369,7 @@ fun SignInScreen(
                         }
                     }
                     if (crayon.living) Text(stringResource(R.string.signin_sky_body), style = SkyType.body, color = crayon.textSoft)
-                    CrayonButton(
-                        text = stringResource(R.string.signin_google),
-                        kind = if (crayon.living) ButtonKind.Quiet else ButtonKind.Primary,
-                        onClick = { startGoogle(false) },
-                        enabled = !state.anyBusy,
-                        loading = state.googleBusy,
-                        loadingDescription = stringResource(R.string.signin_google_busy),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    GoogleButton(onClick = { startGoogle(false) }, enabled = !state.anyBusy, loading = state.googleBusy)
                     ErrorLine(state.error)
                     state.googleMessage?.let {
                         Row(

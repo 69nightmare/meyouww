@@ -52,7 +52,7 @@ async function open({agent,app,phone}={}){
 try{
 // What browsers read before they offer to install.
 const manifest=JSON.parse(readFileSync(new URL('../web/manifest.webmanifest',import.meta.url)))
-assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'/');assert.ok(manifest.icons.some(i=>i.purpose==='maskable'))
+assert.equal(manifest.display,'fullscreen');assert.equal(manifest.start_url,'/');assert.ok(manifest.icons.some(i=>i.purpose==='maskable'))
 for(const i of manifest.icons){
  const png=readFileSync(new URL('../web'+i.src,import.meta.url));assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),i.sizes,i.src)
 }

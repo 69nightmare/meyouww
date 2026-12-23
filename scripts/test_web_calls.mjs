@@ -47,6 +47,16 @@ async function join(me){
  })
  await p.addInitScript(u=>{
   localStorage.setItem('mw-web-1',JSON.stringify({access_token:'x',refresh_token:'y',expires_at:9e9,user:{id:u}}));localStorage.setItem('mw-auto-sync:'+u,'1')
+  // A phone: a front and a back camera, one open at a time. The browser's own second pretend camera can't feed a call.
+  const cams=navigator.mediaDevices,gum=cams.getUserMedia.bind(cams),list=cams.enumerateDevices.bind(cams);window.open=0
+  cams.enumerateDevices=async()=>{const all=await list(),one=all.find(d=>d.kind==='videoinput');return [...all,{...one?.toJSON(),kind:'videoinput',deviceId:'back'}]}
+  cams.getUserMedia=async o=>{
+   const way=o.video?.facingMode?.exact
+   if(o.video&&(window.open||window.broken===way&&way))throw new DOMException('busy','NotReadableError')
+   const got=await gum({...o,video:o.video&&{width:o.video.width,height:o.video.height,frameRate:o.video.frameRate}}),t=got.getVideoTracks()[0]
+   if(t){const was=t.getSettings.bind(t),end=t.stop.bind(t),face=way||window.facing||'user';window.facing=face;window.open++;t.getSettings=()=>({...was(),facingMode:face});t.stop=()=>{if(t.readyState==='live')window.open--;end()}}
+   return got
+  }
   const Real=RTCPeerConnection;window.links=[];window.RTCPeerConnection=function(...a){const pc=new Real(...a);window.links.push(pc);return pc};window.RTCPeerConnection.prototype=Real.prototype
  },me)
  await p.goto('http://127.0.0.1:4173/');await p.waitForSelector('.morning')
@@ -75,6 +85,19 @@ try{
  await a.waitForFunction(()=>document.querySelector('.streams video:not(.selfie)').classList.contains('dark'))
  await b.locator('#call [data-act=video]').click()
  await a.waitForFunction(()=>!document.querySelector('.streams video:not(.selfie)').classList.contains('dark'))
+
+ // Switching camera: a new picture in the same call, seen the right way round, and the front camera comes back.
+ const mine=()=>a.evaluate(()=>{const v=document.querySelector('.selfie'),t=v.srcObject.getVideoTracks();return [t.length,t[0].id,t[0].readyState,v.classList.contains('back'),window.links.at(-1).getSenders().find(s=>s.track?.kind==='video').track.id===t[0].id]})
+ const front=await mine(),offers=sent.length;await a.locator('#call [data-act=flip]').click();await a.waitForFunction(id=>document.querySelector('.selfie').srcObject.getVideoTracks()[0]?.id!==id,front[1])
+ await a.waitForSelector('.selfie.back');const back=await mine();assert.deepEqual([back[0],back[2],back[3],back[4]],[1,'live',true,true]);await moving(b);assert.equal(sent.length,offers,'the call itself is not set up again')
+ await a.locator('#call [data-act=flip]').click();await a.waitForSelector('.selfie:not(.back)');await moving(b)
+ // A camera that can't be opened: the one before stays, and it says so.
+ await a.evaluate(()=>{window.broken='environment'});await a.locator('#call [data-act=flip]').click();await a.waitForSelector('#toast:has-text("other camera")')
+ const kept=await mine();assert.deepEqual([kept[0],...kept.slice(2)],[1,'live',false,true]);await moving(b);await a.evaluate(()=>{window.broken=null})
+ // Off stays off after switching.
+ await a.locator('#call [data-act=video]').click();await a.locator('#call [data-act=flip]').click();await a.waitForSelector('.selfie.back');assert.equal(await a.evaluate(()=>document.querySelector('.selfie').srcObject.getVideoTracks()[0].enabled),false)
+ await a.locator('#call [data-act=video]').click();await moving(b);if(process.env.SHOTS){await a.setViewportSize({width:393,height:852});await a.waitForTimeout(400);await a.screenshot({path:process.env.SHOTS+'/flip.png'});await a.setViewportSize({width:1000,height:720})}
+ console.log('Switching camera passed')
  await hang();console.log('Camera on and off reaches the other side, and hanging up ends both')
 
  // The first answer never arrives. Before, both sides waited for each other until the call died.

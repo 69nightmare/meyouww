@@ -201,11 +201,13 @@ jobs:
           cat > notes.md <<'NOTES'
           ### A living 3D sky and garden
 
-          - The Living Sky is now 3D, as on the web: a glowing sun, a cratered moon in tonight's real shape, and a garden with grass and flowers that sway in the wind.
+          - The Living Sky is now 3D, as on the web: a cratered moon in tonight's real shape, and a garden with grass and flowers that sway in the wind.
           - The sun and moon throw rays of light. Your bubbles, cards, stickers and drawings cast shadows through them.
           - The app turns the 3D sky down by itself on a phone that finds it hard, and uses the flat sky, now with a garden too, where it can't be drawn. It rests in Battery Saver, when the phone is warm, and after two minutes without a touch.
           - Prefer it still? Choose **Settings → Look → Motion → Calm**.
           - Two loading screens take turns: Whity's cards, and the name rolling its letters.
+          - Video calls have a button to switch between the front and back camera, on the web too.
+          - **Continue with Google** is a colourful pill.
           - Whity can now be petted, fed and dressed on [Meyouww on the web](https://meyouww.vercel.app/) too.
 
           Back up your chats and install **meyouww-v0.40.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.

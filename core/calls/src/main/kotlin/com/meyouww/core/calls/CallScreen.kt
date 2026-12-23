@@ -153,6 +153,10 @@ private val glass=Color(0xd0382b50)
                 } else if(s.finished) Button(minimize){Text("Back to chat")}
                 else {
                     if(s.sharing) Button(calls::stopShare){Text("Stop sharing")}
+                    // Front and back camera, within reach of the thumb. The row below has no room for a seventh on a small phone.
+                    if(s.camera&&!s.sharing) Row(Modifier.fillMaxWidth().padding(end=18.dp),horizontalArrangement=Arrangement.End) {
+                        Key(SkyIcons.FlipCamera,"Switch camera",action=calls::flip)
+                    }
                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         Key(SkyIcons.Down,"Minimize",action=minimize)
                         Key(SkyIcons.Mic,if(s.muted)"Unmute" else "Mute",if(s.muted)berry else paper,calls::mute)
@@ -178,7 +182,6 @@ private val glass=Color(0xd0382b50)
                     Button({menu="";share()}) { Text("Choose what to share") }
                 }
                 else->{
-                    if(s.camera) TextButton({calls.flip();menu=""}) { Text("Switch camera") }
                     if(s.since>0) {
                         if(s.video&&!s.sharing) TextButton({menu="Share your screen?"}) { Text("Share screen") }
                         if(!s.video&&!s.asking&&!s.group) TextButton({calls.requestVideo();menu=""}) {Text("Request video")}

@@ -88,6 +88,9 @@ try{
   assert.match(await p.locator('#page .stage .react').getAttribute('src'),/sleepy_still/);assert.equal(await p.locator('#page .stage .pose').evaluate(e=>e.getAnimations().length),0)
   if(shots)await p.screenshot({path:shots+'/pet-phone.png'})
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);await p.locator('#page .stage .pet').tap();await doing('tap');assert.equal((await state()).totalPets,1);await doing('sleepy')
+  // The menu floats over the page. What is last on it still comes out from under it, and so does the button for a plan.
+  const under=await p.evaluate(()=>{const page=document.querySelector('#page'),menu=document.querySelector('#rail').getBoundingClientRect(),plan=document.querySelector('.fab').getBoundingClientRect();page.scrollTop=1e6;const last=document.querySelector('.recent-list').closest('section').getBoundingClientRect();return [page.getBoundingClientRect().bottom,innerHeight-menu.bottom>=8,plan.bottom<=menu.top,last.bottom<=menu.top]})
+  assert.deepEqual(under,[844,true,true,true])
   await go('chat');await p.waitForSelector('.perch .pet');if(shots){await p.waitForTimeout(400);await p.screenshot({path:shots+'/pet-phone-chats.png'})}
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);await context.close()
   console.log('Phone, festival and motion off passed')

@@ -77,7 +77,7 @@ internal fun parseShaders(text: String): Map<String, Pair<String, String>> {
 }
 
 /**
- * The 3D part of the Living Sky, in OpenGL ES 3: the sky and a boiling sun, a textured moon in
+ * The 3D part of the Living Sky, in OpenGL ES 3: the sky, a textured moon in
  * tonight's real shape, and a little garden along the bottom. It is web/garden.mjs with the same shaders:
  * displaced meshes with one map projected from three sides, instanced grass and flowers in the wind, light
  * from the hour's sky and a filmic curve, soft shadows, ambient occlusion (GTAO), and shafts of light that

@@ -28,7 +28,8 @@ _Updated 22 December 2026._
 - The shaders are shared. After changing them in `web/garden.mjs`, run `node scripts/sky_shaders.mjs`. A web test fails while the two differ.
 - Emulators and phones without OpenGL ES 3 get the flat sky, with a flat garden. The smoke test forces the 3D one through the debug preview (`--es sky Night`).
 - The website has Whity to pet (`web/pet.mjs`, `web/pet-rules.mjs`). Her rules follow `WhityPetState.kt` and `WhityTalk.kt`; her pictures, movements, lines and festivals are copied by `node scripts/web_pet.mjs`. What she remembers stays in that browser, as the phone's stays on the phone.
-- Both apps open with one of two loading screens at random.
+- Both apps open with one of two loading screens at random, sign in with the same pill, and have a button to switch camera in a video call.
+- The installed web app asks for the whole screen (`display: fullscreen`): Chrome paints the clock's strip itself in `standalone`, so the sky couldn't reach it. On phones the menu floats over the page.
 
 ## v0.39.0: the web's look, wallpapers in the backup, and safer browsers (22 Dec)
 

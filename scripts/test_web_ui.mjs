@@ -210,7 +210,10 @@ await p.waitForSelector('#auth [type=email]')
 // Kept unless someone turns it off, as on a shared computer.
 assert.equal(await p.locator('#auth [name=stay]').isChecked(),true)
 await click('#auth .switch')
-await click('#google:text-is("Continue with Google")')
+// Our pill is what is seen; Google's own button lies over all of it and takes the click.
+assert.equal(await p.locator('#google .gpill').textContent(),'Continue with Google')
+assert.deepEqual(await p.evaluate(()=>{const g=document.querySelector('.gpill').getBoundingClientRect();return [[.03,.5],[.5,.1],[.5,.9],[.97,.5]].map(([x,y])=>!!document.elementFromPoint(g.x+g.width*x,g.y+g.height*y).closest('.real'))}),[true,true,true,true])
+await click('#google .real:text-is("Continue with Google")')
 await p.waitForSelector('.morning')
 assert.equal(await p.evaluate(()=>localStorage.getItem('mw-brief')),'1')
 // A second tab is signed in too, and signing out there would reach this one.
@@ -286,7 +289,7 @@ await click('.roomlist [data-act="room:'+pal+'"]');await p.waitForSelector('#mdr
 console.log('Chats sync after sign-in without a question, also when the first popup is blocked')
 // Signing in again where the chats already are: Google's second window stays shut.
 await click('#rail [data-act=settings]');await click('[data-act=logout]');await p.waitForSelector('#auth [type=email]')
-const windows=await p.evaluate(()=>window.asked);await click('#google:text-is("Continue with Google")');await p.waitForSelector('.morning');await p.waitForTimeout(400)
+const windows=await p.evaluate(()=>window.asked);await click('#google .real:text-is("Continue with Google")');await p.waitForSelector('.morning');await p.waitForTimeout(400)
 assert.equal(await p.locator('.history-actions').count(),0)
 await click('#rail [data-act=calendar]');await p.waitForTimeout(200);assert.equal(await p.evaluate(()=>window.asked),windows,'one window, not two')
 await click('#rail [data-act=chat]');await click('.roomlist [data-act="room:'+pal+'"]');await p.waitForSelector('#mdrive-122')

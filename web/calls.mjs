@@ -7,9 +7,32 @@ const panel=$('#call')
 const command=(op,room_id=null,arg={},peer=null)=>rpc('call_command',{op,room_id,peer,arg},AbortSignal.timeout(7500))
 const live=['incoming','ringing','calling','accepted']
 let active,starting,busy,known=()=>null
+const picture={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}
 async function media(video){
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Calls need microphone access.')
- return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}:false})
+ return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?picture:false})
+}
+const cameras=async()=>(await navigator.mediaDevices.enumerateDevices().catch(()=>[])).filter(d=>d.kind==='videoinput')
+/** From the front camera to the back one and back again. Computers with two cameras take the next one. */
+async function flip(c){
+ const old=c.local.getVideoTracks()[0],now=old?.getSettings()||{},on=old?.enabled??true,many=await cameras()
+ if(active!==c||many.length<2)return
+ const at=many.findIndex(d=>d.deviceId===now.deviceId),back=now.facingMode?now.facingMode!=='environment':!c.back
+ const open=async want=>(await navigator.mediaDevices.getUserMedia({video:{...picture,...want}})).getVideoTracks()[0]
+ // Phones open one camera at a time, so the first is let go before the other is asked for.
+ old?.stop()
+ let fresh,failed
+ try{fresh=await open(now.facingMode?{facingMode:{exact:back?'environment':'user'}}:{deviceId:{exact:many[(at+1)%many.length].deviceId}})}
+ catch{failed=true;fresh=await open(now.deviceId?{deviceId:{exact:now.deviceId}}:{}).catch(()=>null)}
+ if(active!==c){fresh?.stop();return}
+ if(old)c.local.removeTrack(old)
+ if(!fresh){flags(c);throw Error('The camera couldn’t be opened. End the call and try again.')}
+ fresh.enabled=on;fresh.contentHint='motion';c.local.addTrack(fresh)
+ // The other side keeps watching the same call: only the picture inside it changes.
+ for(const l of c.links.values())for(const t of l.pc.getTransceivers())if(t.sender.track===old||t.sender.track===null&&t.receiver.track?.kind==='video')await t.sender.replaceTrack(fresh).catch(()=>{})
+ if(!failed)c.back=fresh.getSettings().facingMode?fresh.getSettings().facingMode==='environment':back
+ const v=$('.selfie',panel);if(v){v.srcObject=c.local;v.classList.toggle('back',!!c.back)}
+ if(failed)throw Error('The other camera couldn’t be opened.')
 }
 const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
 function close(c){
@@ -53,13 +76,17 @@ function mount(r,local,peer=known(r.peer)){
   $('.callbtns',panel).innerHTML=c.local?
    round('speaker',c.deaf?'soundOff':'sound',c.deaf?'Turn sound on':'Turn sound off','',!!c.deaf)+
    round('mic',mic?'mic':'mute',mic?'Mute microphone':'Unmute microphone','',!mic)+round('end','end','Hang up','hang')+
-   (c.video?round('video',cam?'video':'camoff',cam?'Turn camera off':'Turn camera on','',!cam):''):
+   (c.video?round('video',cam?'video':'camoff',cam?'Turn camera off':'Turn camera on','',!cam)+(c.cameras>1?round('flip','flip','Switch camera'):''):''):
    round('end','end','Decline','hang')+round('accept',c.video?'video':'calls','Answer','answer')
  }
  function render(){
   buttons();c.label()
   $('.streams',panel).innerHTML=c.local&&c.video?'<video class="selfie" muted playsinline autoplay></video>':''
-  if(c.local&&c.video){const v=$('.selfie',panel);v.muted=true;v.srcObject=c.local}
+  if(c.local&&c.video){
+   const v=$('.selfie',panel);v.muted=true;v.srcObject=c.local;v.classList.toggle('back',!!c.back)
+   // Browsers name every camera only after one was allowed.
+   cameras().then(list=>{if(active===c&&c.cameras!==list.length){c.cameras=list.length;buttons()}})
+  }
  }
  render()
  handle(panel,async a=>{
@@ -78,12 +105,18 @@ function mount(r,local,peer=known(r.peer)){
   if(a==='speaker'){
    c.deaf=!c.deaf
    for(const l of c.links.values())l.video.muted=c.deaf
+  }else if(a==='flip'){
+   if(c.flipping)return
+   c.flipping=true
+   try{await flip(c)}finally{c.flipping=false;if(active===c)buttons()}
+   flags(c)
   }else{
    const track=(a==='mic'?c.local.getAudioTracks():c.local.getVideoTracks())[0]
    track.enabled=!track.enabled
    flags(c)
   }
-  buttons();$('[data-act='+a+']',panel).focus()
+  if(active!==c)return
+  buttons();$('[data-act='+a+']',panel)?.focus()
  })
 }
 export async function startCall(peer,video){
