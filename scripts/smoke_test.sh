@@ -187,6 +187,19 @@ before=$(flat)
 for sky in Gold Night; do
   adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es level partner --es look Sky --es sky "$sky" >/dev/null
   shot "28_scene_${sky}" 14
+  # Small copies in the log, for looking at a run without downloading it.
+  python3 -c 'import PIL' 2>/dev/null || python3 -m pip install -q Pillow
+  python3 - "$OUT/28_scene_${sky}.png" "$sky" <<'PY'
+import base64, io, sys
+from PIL import Image
+small = Image.open(sys.argv[1]).convert("RGB")
+small.thumbnail((420, 940))
+out = io.BytesIO()
+small.save(out, "JPEG", quality=62)
+text = base64.b64encode(out.getvalue()).decode()
+for i in range(0, len(text), 4000):
+    print("PICTURE", sys.argv[2], text[i:i + 4000])
+PY
 done
 [ "$(flat)" = "$before" ] || { echo "The 3D sky wasn't drawn:"; adb logcat -d -s SkyScene; exit 1; }
 adb logcat -d > "$OUT/logcat.txt"
