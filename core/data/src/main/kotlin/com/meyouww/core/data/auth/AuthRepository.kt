@@ -15,6 +15,8 @@ import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import javax.inject.Inject
@@ -32,6 +34,8 @@ sealed interface SessionState {
 class AuthRepository @Inject constructor(
     private val supabase: SupabaseProvider,
 ) {
+    private val refreshing = Mutex()
+
     val sessionState: Flow<SessionState>
         get() {
             val client = supabase.clientOrNull() ?: return flowOf(SessionState.NotConfigured)
@@ -117,11 +121,12 @@ class AuthRepository @Inject constructor(
 
     /**
      * Makes sure a usable access token exists, refreshing it if it expires
-     * within a minute. Safe to call from background workers with no UI.
+     * within a minute. Safe to call from background workers with no UI. One at a time:
+     * a refresh token is good for one use.
      */
-    suspend fun ensureFreshSession(): Boolean {
+    suspend fun ensureFreshSession(): Boolean = refreshing.withLock {
         val client = supabase.clientOrNull() ?: return false
-        return try {
+        try {
             client.auth.awaitInitialization()
             if (client.auth.sessionStatus.value is SessionStatus.RefreshFailure) {
                 // The last refresh failed, so requests would go out without a sign-in. The saved

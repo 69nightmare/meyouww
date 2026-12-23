@@ -108,7 +108,11 @@ class AppViewModel @Inject constructor(
     /** Coming back to the app: still this account's phone? */
     fun checkThisPhone() {
         if (phase.value != AppPhase.Ready) return
-        viewModelScope.launch { if (!account.stillThisPhone()) account.signOutReplaced() }
+        viewModelScope.launch {
+            // A phone that slept for hours comes back with an old sign-in: renew it once, before every screen asks.
+            auth.ensureFreshSession()
+            if (!account.stillThisPhone()) account.signOutReplaced()
+        }
     }
 
     /** Called after the age gate or profile setup completes. */
