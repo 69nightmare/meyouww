@@ -1,7 +1,6 @@
 package com.meyouww.core.calls
 
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,13 +34,12 @@ class SignedInTest {
     }
     @After fun signOut() = runBlocking { manager.deleteSession() }
 
-    private fun whileAway(check:(String)->Unit) = ActivityScenario.launch(ComponentActivity::class.java).use { scenario->
+    private fun whileAway(check:(String)->Unit) = ActivityScenario.launch(ComponentActivity::class.java).use {
         Thread.sleep(500)
         check("open")
-        scenario.moveToState(Lifecycle.State.CREATED)
-        // The app as a whole counts as left a moment after its last screen.
+        Leaving.home()
         repeat(6) { Thread.sleep(500);check("away") }
-        scenario.moveToState(Lifecycle.State.RESUMED)
+        Leaving.back()
         Thread.sleep(500)
         check("back")
     }

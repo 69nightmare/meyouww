@@ -46,5 +46,6 @@ dependencies {
     androidTestImplementation("androidx.test:rules:1.7.0")
     androidTestImplementation(platform(libs.supabase.bom))
     androidTestImplementation(libs.supabase.auth)
+    androidTestImplementation(libs.androidx.lifecycle.process)
     testImplementation(libs.truth)
 }

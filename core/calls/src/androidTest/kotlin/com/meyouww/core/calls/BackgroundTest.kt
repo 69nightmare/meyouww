@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -58,11 +57,11 @@ class BackgroundTest {
                 // From the call to the chat and straight out of the app, as quickly as a person does it.
                 device.runOnMainSync { full=round%2==0 }
                 Thread.sleep(if(round<2)2600 else 350)
-                scenario.moveToState(Lifecycle.State.CREATED)
+                Leaving.home()
                 val before=frames.get()
                 Thread.sleep(1500)
                 if(round==0) until("The call's picture stopped in the background",8000) { frames.get()>before }
-                scenario.moveToState(Lifecycle.State.RESUMED)
+                Leaving.back()
                 until("No picture after coming back, round $round") { frames.get()>before+3 }
             }
         }
