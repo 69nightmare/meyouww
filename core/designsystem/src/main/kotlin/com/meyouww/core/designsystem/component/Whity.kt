@@ -1,6 +1,7 @@
 package com.meyouww.core.designsystem.component
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.RawRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -37,9 +38,9 @@ import com.meyouww.core.designsystem.theme.LocalSky
 /**
  * Every Whity sticker. [pack] groups them in the picker: 0 is the original set, the rest
  * are the owner's sheets. The entry NAME is what travels in a message ("whity:NAME"), so
- * names never change once released.
+ * names never change once released. [live] is the same picture moving, where the owner made one.
  */
-enum class WhitySticker(@param:DrawableRes val drawable: Int, @param:StringRes val label: Int, val pack: Int = 0) {
+enum class WhitySticker(@param:DrawableRes val drawable: Int, @param:StringRes val label: Int, val pack: Int = 0, @param:RawRes val live: Int? = null) {
     Hi(R.drawable.whity_hi, R.string.whity_hi),
     Love(R.drawable.whity_love, R.string.whity_love),
     LoveYou(R.drawable.whity_love_you, R.string.whity_love_you),
@@ -229,6 +230,44 @@ enum class WhitySticker(@param:DrawableRes val drawable: Int, @param:StringRes v
     DesiKyaTakleefHai(R.drawable.whity_p22_06, R.string.whity_p22_06, pack = 22),
     DesiHappyKusurimas(R.drawable.whity_p22_07, R.string.whity_p22_07, pack = 22),
     DesiJaiDiwali(R.drawable.whity_p22_08, R.string.whity_p22_08, pack = 22),
+    // The owner's Whity_Stickers.zip: on the phone, then desi memes. [live] ones move by themselves.
+    PhoneTyping(R.drawable.whity_p23_01, R.string.whity_p23_01, pack = 23, live = R.raw.whity_live_p23_01),
+    PhoneHasi(R.drawable.whity_p23_02, R.string.whity_p23_02, pack = 23, live = R.raw.whity_live_p23_02),
+    PhoneShock(R.drawable.whity_p23_03, R.string.whity_p23_03, pack = 23),
+    PhoneRona(R.drawable.whity_p23_04, R.string.whity_p23_04, pack = 23),
+    PhonePyaar(R.drawable.whity_p23_05, R.string.whity_p23_05, pack = 23),
+    PhoneGussa(R.drawable.whity_p23_06, R.string.whity_p23_06, pack = 23, live = R.raw.whity_live_p23_06),
+    PhoneHmm(R.drawable.whity_p23_07, R.string.whity_p23_07, pack = 23),
+    PhoneCool(R.drawable.whity_p23_08, R.string.whity_p23_08, pack = 23),
+    PhoneShaitani(R.drawable.whity_p23_09, R.string.whity_p23_09, pack = 23),
+    PhonePeek(R.drawable.whity_p23_10, R.string.whity_p23_10, pack = 23, live = R.raw.whity_live_p23_10),
+    PhoneGoodMorningJi(R.drawable.whity_p23_11, R.string.whity_p23_11, pack = 23),
+    PhoneRaatKe3Baje(R.drawable.whity_p23_12, R.string.whity_p23_12, pack = 23),
+    PhoneRasteMeinHoon(R.drawable.whity_p23_13, R.string.whity_p23_13, pack = 23),
+    PhoneMummyMissedCalls(R.drawable.whity_p23_14, R.string.whity_p23_14, pack = 23),
+    PhoneReplyKaWait(R.drawable.whity_p23_15, R.string.whity_p23_15, pack = 23),
+    PhoneSeenKarkeIgnore(R.drawable.whity_p23_16, R.string.whity_p23_16, pack = 23),
+    PhoneAwaazNahiAaRahi(R.drawable.whity_p23_17, R.string.whity_p23_17, pack = 23),
+    PhoneMirrorSelfie(R.drawable.whity_p23_18, R.string.whity_p23_18, pack = 23),
+    PhoneHahaha(R.drawable.whity_p23_19, R.string.whity_p23_19, pack = 23),
+    PhoneSePyaar(R.drawable.whity_p23_20, R.string.whity_p23_20, pack = 23),
+    PhoneBattery1Percent(R.drawable.whity_p23_21, R.string.whity_p23_21, pack = 23),
+    MemeNamaste(R.drawable.whity_p24_01, R.string.whity_p24_01, pack = 24),
+    MemeChaiTime(R.drawable.whity_p24_02, R.string.whity_p24_02, pack = 24),
+    MemeChappalAaRahiHai(R.drawable.whity_p24_03, R.string.whity_p24_03, pack = 24, live = R.raw.whity_live_p24_03),
+    MemeSabMohMayaHai(R.drawable.whity_p24_04, R.string.whity_p24_04, pack = 24),
+    MemeBhaiSwag(R.drawable.whity_p24_05, R.string.whity_p24_05, pack = 24),
+    MemeThakurWhity(R.drawable.whity_p24_06, R.string.whity_p24_06, pack = 24),
+    MemeHappyHoli(R.drawable.whity_p24_07, R.string.whity_p24_07, pack = 24),
+    MemeKuchTohGadbadHai(R.drawable.whity_p24_08, R.string.whity_p24_08, pack = 24),
+    MemeYeDukhKaahe(R.drawable.whity_p24_09, R.string.whity_p24_09, pack = 24),
+    MemeHeyBhagwan(R.drawable.whity_p24_10, R.string.whity_p24_10, pack = 24),
+    MemePaisaHiPaisa(R.drawable.whity_p24_11, R.string.whity_p24_11, pack = 24),
+    MemeSamosaLove(R.drawable.whity_p24_12, R.string.whity_p24_12, pack = 24),
+    MemeNazarNaLage(R.drawable.whity_p24_13, R.string.whity_p24_13, pack = 24),
+    MemeMujheKyaPata(R.drawable.whity_p24_14, R.string.whity_p24_14, pack = 24),
+    MemeLookingLikeAWow(R.drawable.whity_p24_15, R.string.whity_p24_15, pack = 24),
+    MemeTensionMatLe(R.drawable.whity_p24_16, R.string.whity_p24_16, pack = 24),
     // /Sticker packs
 
 }
@@ -281,6 +320,8 @@ object WhityPacks {
         20 -> R.string.whity_pack_20
         21 -> R.string.whity_pack_21
         22 -> R.string.whity_pack_22
+        23 -> R.string.whity_pack_23
+        24 -> R.string.whity_pack_24
         else -> R.string.whity_pack_00
     }
 }

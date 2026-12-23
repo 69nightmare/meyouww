@@ -8,7 +8,7 @@ import {swipeToReply} from './swipe.mjs'
 import {onHold} from './hold.mjs'
 import {setAlarm} from './planner.mjs'
 import {anchored} from './marks.mjs'
-import {phoneName} from './whity.mjs'
+import {phoneName,pictureOf} from './whity.mjs'
 import {wallpaperPictures} from './walls.mjs'
 import {startCall} from './calls.mjs'
 import {recorder} from './voice.mjs'
@@ -167,7 +167,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   return '<article class="bubble '+(simple?'simple ':'')+(row.by===me.id?'mine ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
    ((!joined||row.pinned)?'<small class="author'+(row.pinned?' pinned':'')+'">'+esc(who(row.by))+(row.pinned?' · Pinned':'')+'</small>':'')+
    (o.reply?'<blockquote>'+esc(o.reply)+'</blockquote>':'')+(o.text?'<div class="words">'+esc(o.text)+'</div>':'')+
-   (o.sticker?whity(o.sticker):'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+ib('actions:'+row.id,'more','Message actions')+'</div></article>'
+   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+ib('actions:'+row.id,'more','Message actions')+'</div></article>'
  }
  /** Replaces only the rows that changed, and keeps the row being read in place. */
  function paint(parts){
@@ -458,7 +458,9 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   box.classList.remove('pet-home')
   // They type: Whity does too, on what they use.
   const said=esc(name)+(here==='web'?' is typing on the web':' is typing on their phone')
-  box.innerHTML=here?'<div class="typist '+here+'" role="status"><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>'+(petState().shown?'<img src="assets/type_'+(here==='web'?'laptop':'phone')+'.webp" alt="'+said+'">':'<span class="sr-only">'+said+'</span>')+'</div>':''
+  // On a phone she has her own bubble with the dots.
+  const shown=petState().shown,dots=shown&&here!=='web'?'':'<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>',art=here==='web'?'type_laptop':'phone_typing'+(document.documentElement.dataset.motion==='full'&&!calm()?'':'_still')
+  box.innerHTML=here?'<div class="typist '+here+'" role="status">'+dots+(shown?'<img src="assets/'+art+'.webp" alt="'+said+'">':'<span class="sr-only">'+said+'</span>')+'</div>':''
  }
  // Heart eyes while a chat has something new.
  const perch=$('.perch',page)

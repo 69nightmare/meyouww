@@ -25,6 +25,7 @@ await p.route('http://127.0.0.1:4173/',async route=>{
 })
 // Vercel serves these from the Android pictures.
 const pictures=new Set()
+await p.route('**/stickers/live/*.webp',r=>r.fulfill({contentType:'image/webp',body:readFileSync(new URL('../core/designsystem/src/main/res/raw/whity_live_'+new URL(r.request().url()).pathname.split('/').pop(),import.meta.url))}))
 await p.route('**/stickers/*.webp',r=>{
  const name=new URL(r.request().url()).pathname.split('/').pop();pictures.add(name)
  return r.fulfill({contentType:'image/webp',body:readFileSync(new URL('../core/designsystem/src/main/res/drawable-nodpi/whity_'+name,import.meta.url))})
@@ -165,7 +166,7 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
  assert.equal(await p.locator('[data-act=retry]').count(),0,name+' failed')
  if(name==='cycle'){await click('[data-role=top] [data-today] .toc-hit');await click('.toc-ghost');await p.waitForSelector('[data-role=top] [data-today] .toc-sticky');await click('[data-toc=close]');await p.waitForSelector('[data-role=top]:not(.locked) .logged')}
  if(name==='people')assert.equal(await p.locator('.friendsGrid section').count(),3)
- if(name==='stickers'){await click('[data-act="turn:1"]');await p.waitForSelector('.deckctrl b:text-is("2 / 19")')}
+ if(name==='stickers'){await click('.packs button:has-text("On the phone")');await p.waitForFunction(()=>{const i=document.querySelector('.p0 img');return /\/stickers\/live\/p23_01/.test(i.src)&&i.naturalWidth>200});await click('.packs button:has-text("Classic")');await click('[data-act="turn:1"]');await p.waitForSelector('.deckctrl b:text-is("2 / 19")')}
  if(name==='chat'){
   await click('[data-act="filter:groups"]')
   assert.equal(await p.locator('.roomlist .contact:visible').count(),1)
@@ -367,7 +368,10 @@ await stampAt(820);await stampAt(600)
 assert.ok(pictures.has('p06_01.webp')&&pictures.has('love_you.webp'),'the phone’s own stickers')
 if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/stickers.png'})
 await click('.composer [data-act=stickers]')
-assert.deepEqual([await p.locator('#sheet .packs button').count(),await p.locator('#sheet .pack button:visible').count()],[18,19])
+assert.deepEqual([await p.locator('#sheet .packs button').count(),await p.locator('#sheet .pack button:visible').count()],[20,19])
+// The owner's newer ones: small they hold still, sent they move.
+await click('#sheet .packs button:has-text("On the phone")');assert.equal(await p.locator('#sheet .pack button:visible').count(),21)
+assert.match(await p.locator('#sheet .pack button:visible img').first().getAttribute('src'),/^\/stickers\/p23_01/)
 await click('#sheet .packs button:has-text("Moods")')
 assert.equal(await p.locator('#sheet .pack button:visible').count(),10)
 if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/packs.png'})

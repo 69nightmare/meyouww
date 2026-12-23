@@ -214,6 +214,11 @@ fun LivingSticker(
     val cornerAllowed = LocalWhityCorner.current
     var corner by remember { mutableStateOf(false) }
     val label = if (decorative) null else stringResource(sticker.label)
+    // Small ones, as in the picker, hold still: a page of them moving at once would be a lot.
+    if (sticker.live != null && !touch && size >= 100.dp) {
+        LivePicture(sticker.live, sticker.drawable, modifier.size(size).skyCaster(sticker.drawable).semantics { label?.let { contentDescription = it } })
+        return
+    }
     val petLabel = stringResource(R.string.whity_pet_action)
     val cornerLabel = stringResource(R.string.whity_corner_open)
     val interaction = remember { MutableInteractionSource() }

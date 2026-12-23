@@ -5,7 +5,7 @@ let pack=0,index=0
 export function collection(ctx){
  const {friends,groups,go}=ctx,names=sets[pack][1]
  const at=n=>names[(index+n)%names.length]
- const cards=()=>[2,1,0].map(n=>'<div class="print p'+n+'">'+whity(at(n))+'</div>').join('')
+ const cards=()=>[2,1,0].map(n=>'<div class="print p'+n+'">'+whity(at(n),!n)+'</div>').join('')
  page.innerHTML=title('Whity stickers')+
   '<div class="split"><section class="largeDeck"><div class="cardwall" id="swipe"><i class="shine">✦</i><i class="shine">✦</i><i class="shine">✧</i><div class="deck">'+cards()+'</div></div>'+
   '<div class="deckctrl">'+ib('turn:-1','back','Previous sticker')+'<b role="status">'+(index+1)+' / '+names.length+'</b>'+ib('turn:1','next','Next sticker')+'</div>'+

@@ -22,6 +22,14 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.42.0: more Whity stickers (24 Dec)
+
+- The owner's Whity_Stickers.zip: packs 23 (On the phone, 21) and 24 (Desi memes, 16). Packs may now hold any number.
+- Five are `live`: `res/raw/whity_live_*.webp` plays in the chat (`LivePicture`) and at `/stickers/live/` on the web, and holds still when small or with motion off.
+- The phone typing indicator is the owner's own moving sticker; it brings its own dots.
+- The web takes sticker pictures from the commit pinned in `web/vercel.json`: move the pin whenever pictures are added.
+- A sticker this version doesn't know says so. Versions up to v0.41.0 show an empty bubble.
+
 ## v0.41.0: a new call screen on both (23 Dec)
 
 - One design for the web (`web/callview.mjs`, `callstring.mjs`) and Android (`CallPaper.kt`, `CallString.kt`): two faces and a paper-cup string over the flat Living Sky. The string's numbers are the same in both and tested in both.

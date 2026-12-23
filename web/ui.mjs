@@ -1,4 +1,4 @@
-import {sets,pictureOf,phoneName} from './whity.mjs'
+import {sets,pictureOf,phoneName,live} from './whity.mjs'
 import {glyph,toneOf} from './chat-art.mjs'
 export const $=(q,root=document)=>root.querySelector(q)
 export const $$=(q,root=document)=>[...root.querySelectorAll(q)]
@@ -81,9 +81,10 @@ export function burst(el){
 export const stars=()=>'<div class="nebula" aria-hidden="true">'+Array.from({length:27},(_,i)=>'<i style="left:'+(i*41+7)%97+'%;top:'+(i*73+4)%92+'%;--i:'+i+'">'+(i%4?'·':'✦')+'</i>').join('')+'</div>'
 export const orbit=p=>'<div class="orbit"><i></i><i></i><i></i>'+face(p)+'</div>'
 const local=['hi','love','cool','burrito','frog','hoodie','cheeks','bear','flowers']
-export const whity=(s='hi')=>{
- const file=pictureOf(s)||'hi',here=local.includes(file)
- return '<img class="sticker" '+(here?'':'loading="lazy" ')+'src="'+(here?'assets/whity_'+file:'/stickers/'+file)+'.webp" alt="Whity '+esc(phoneName(s).replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase())+'">'
+/** [moving]: the big ones move, if the owner made them so. */
+export const whity=(s='hi',moving=false)=>{
+ const file=pictureOf(s)||'hi',here=local.includes(file),dir=moving&&live.has(file)&&!calm()?'/stickers/live/':'/stickers/'
+ return '<img class="sticker" '+(here?'':'loading="lazy" ')+'src="'+(here?'assets/whity_'+file:dir+file)+'.webp" alt="Whity '+esc(phoneName(s).replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase())+'">'
 }
 /** One button per pack with its first sticker, like the picker in the app. */
 export const packTabs=(on,attr)=>'<div class="packs" role="group" aria-label="Sticker packs">'+sets.map(([name,list],i)=>'<button type="button" '+attr(i)+' aria-pressed="'+(i===on)+'">'+whity(list[0]).replace(/alt="[^"]*"/,'alt=""')+esc(name)+'</button>').join('')+'</div>'

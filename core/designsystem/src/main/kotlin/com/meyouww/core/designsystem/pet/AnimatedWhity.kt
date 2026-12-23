@@ -231,6 +231,30 @@ private fun PlayingWhity(
 private fun decode(context: Context, @RawRes id: Int): Drawable =
     ImageDecoder.decodeDrawable(ImageDecoder.createSource(context.resources, id))
 
+/**
+ * A picture that moves by itself, over and over: a live sticker, or Whity typing. [still] stands in while it loads and
+ * wherever things should hold still.
+ */
+@Composable
+fun LivePicture(@RawRes moving: Int, @DrawableRes still: Int, modifier: Modifier = Modifier) {
+    var shown by remember(moving) { mutableStateOf<DrawablePainter?>(null) }
+    if (!LocalReducedMotion.current && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val context = LocalContext.current
+        LaunchedEffect(moving) {
+            val drawable = withContext(Dispatchers.IO) { runCatching { decode(context, moving) }.getOrNull() } as? AnimatedImageDrawable ?: return@LaunchedEffect
+            drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+            shown = DrawablePainter(drawable)
+            drawable.start()
+            try {
+                awaitCancellation()
+            } finally {
+                drawable.stop()
+            }
+        }
+    }
+    Image(shown ?: painterResource(still), contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier)
+}
+
 /** Draws an Android drawable in Compose and redraws whenever it moves to its next frame. */
 private class DrawablePainter(private val drawable: Drawable) : Painter() {
     private var frame by mutableIntStateOf(0)

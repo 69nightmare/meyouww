@@ -1479,6 +1479,9 @@ private fun MessageRow(
                     }
                     if (message.deleted) {
                         Text(stringResource(R.string.chat_deleted), fontStyle = FontStyle.Italic, style = MaterialTheme.typography.bodyMedium, color = ink)
+                    } else if (message.sticker != null) {
+                        // Sent by a newer version, which has more of them.
+                        Text(stringResource(R.string.chat_new_sticker), fontStyle = FontStyle.Italic, style = MaterialTheme.typography.bodyMedium, color = ink)
                     } else if (attachment != null) {
                         FileContent(attachment, ink, maxBubble, message.id)
                     } else if (message.poll != null) {
@@ -1496,7 +1499,7 @@ private fun MessageRow(
                             group = group, people = people, ring = if (!crayon.living) fill else skyBubbleFace(mine), onInfo = onInfo,
                         )
                     }
-                    val plainText = !message.deleted && attachment == null && message.poll == null && message.reminder == null
+                    val plainText = !message.deleted && attachment == null && message.poll == null && message.reminder == null && message.sticker == null
                     if (group && !mine && myId != null && myId in message.mentions.users.values) {
                         Text(stringResource(R.string.chat_mentioned_you), color = ink, style = MaterialTheme.typography.labelSmall)
                     }
@@ -2620,39 +2623,44 @@ internal fun TypingRow(name: String, onWeb: Boolean) {
                 liveRegion = LiveRegionMode.Polite
             },
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            modifier = Modifier
-                .padding(bottom = 28.dp)
-                .skySurface(crayon.card, crayon.hardShadow, crayon.shadow, crayon.sunX, cornerRadius = 18.dp, depth = 3.dp, lift = 6.dp, blur = 10.dp, bottomEnd = 6.dp)
-                .padding(horizontal = 13.dp, vertical = 11.dp),
-        ) {
-            repeat(3) { i ->
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .graphicsLayer {
-                            val hop = beat?.let { kotlin.math.sin(2 * Math.PI * (it.value - i * 0.16)).toFloat().coerceAtLeast(0f) } ?: 0f
-                            translationY = -5.dp.toPx() * hop
-                            alpha = if (beat == null) 1f else 0.55f + 0.45f * hop
-                        }
-                        .background(crayon.red, CircleShape),
-                )
+        if (onWeb) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .padding(bottom = 28.dp)
+                    .skySurface(crayon.card, crayon.hardShadow, crayon.shadow, crayon.sunX, cornerRadius = 18.dp, depth = 3.dp, lift = 6.dp, blur = 10.dp, bottomEnd = 6.dp)
+                    .padding(horizontal = 13.dp, vertical = 11.dp),
+            ) {
+                repeat(3) { i ->
+                    Box(
+                        Modifier
+                            .size(8.dp)
+                            .graphicsLayer {
+                                val hop = beat?.let { kotlin.math.sin(2 * Math.PI * (it.value - i * 0.16)).toFloat().coerceAtLeast(0f) } ?: 0f
+                                translationY = -5.dp.toPx() * hop
+                                alpha = if (beat == null) 1f else 0.55f + 0.45f * hop
+                            }
+                            .background(crayon.red, CircleShape),
+                    )
+                }
             }
+            Image(
+                androidx.compose.ui.res.painterResource(com.meyouww.core.designsystem.R.drawable.whity_type_laptop),
+                contentDescription = null,
+                modifier = Modifier
+                    .height(78.dp)
+                    .graphicsLayer {
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                        val t = beat?.value ?: return@graphicsLayer
+                        val sway = kotlin.math.sin(4 * Math.PI * t).toFloat()
+                        rotationZ = sway * 1.1f
+                        translationY = -1.dp.toPx() * (1 + sway)
+                    },
+            )
+        } else {
+            // On a phone she has her own bubble with the dots, and taps away by herself.
+            com.meyouww.core.designsystem.pet.LivePicture(WhitySticker.PhoneTyping.live!!, WhitySticker.PhoneTyping.drawable, Modifier.size(96.dp))
         }
-        Image(
-            androidx.compose.ui.res.painterResource(if (onWeb) com.meyouww.core.designsystem.R.drawable.whity_type_laptop else com.meyouww.core.designsystem.R.drawable.whity_type_phone),
-            contentDescription = null,
-            modifier = Modifier
-                .height(if (onWeb) 78.dp else 84.dp)
-                .graphicsLayer {
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                    val t = beat?.value ?: return@graphicsLayer
-                    val sway = kotlin.math.sin(4 * Math.PI * t).toFloat()
-                    rotationZ = sway * 1.1f
-                    translationY = -1.dp.toPx() * (1 + sway)
-                },
-        )
     }
 }
 

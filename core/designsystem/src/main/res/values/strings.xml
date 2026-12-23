@@ -48,6 +48,8 @@
     <string name="whity_pack_20">Toon party</string>
     <string name="whity_pack_21">Toon grumpy</string>
     <string name="whity_pack_22">Desi &amp; festive</string>
+    <string name="whity_pack_23">On the phone</string>
+    <string name="whity_pack_24">Desi memes</string>
     <string name="whity_p06_01">Whity: Wave</string>
     <string name="whity_p06_02">Whity: Cozy</string>
     <string name="whity_p06_03">Whity: Laughing</string>
@@ -216,6 +218,43 @@
     <string name="whity_p22_06">Whity: Iss sajjan ko kya takleef hai bhai</string>
     <string name="whity_p22_07">Whity: Happy Kusurimas</string>
     <string name="whity_p22_08">Whity: Jai Diwali</string>
+    <string name="whity_p23_01">Whity: Typing on a phone</string>
+    <string name="whity_p23_02">Whity: Laughing while typing</string>
+    <string name="whity_p23_03">Whity: Shocked while typing</string>
+    <string name="whity_p23_04">Whity: Crying while typing</string>
+    <string name="whity_p23_05">Whity: Typing with love</string>
+    <string name="whity_p23_06">Whity: Angry typing</string>
+    <string name="whity_p23_07">Whity: Typing a dry hmm</string>
+    <string name="whity_p23_08">Whity: Typing in star sunglasses</string>
+    <string name="whity_p23_09">Whity: Typing with a naughty smirk</string>
+    <string name="whity_p23_10">Whity: Peeking over a typing bubble</string>
+    <string name="whity_p23_11">Whity: In uncle glasses sending a good morning forward (“Good Morning ji”)</string>
+    <string name="whity_p23_12">Whity: On the phone at 3 AM (“3:00 AM”)</string>
+    <string name="whity_p23_13">Whity: In a blanket typing that she is on the way (“Bas raste mein hoon!”)</string>
+    <string name="whity_p23_14">Whity: Shocked at 27 missed calls from Mummy</string>
+    <string name="whity_p23_15">Whity: Waiting for a reply</string>
+    <string name="whity_p23_16">Whity: Angry about being left on seen</string>
+    <string name="whity_p23_17">Whity: On a bad phone call (“Hello? Awaaz nahi aa rahi!”)</string>
+    <string name="whity_p23_18">Whity: Winking for a mirror selfie</string>
+    <string name="whity_p23_19">Whity: Laughing on a call (“HA HA HA”)</string>
+    <string name="whity_p23_20">Whity: Hugging a phone</string>
+    <string name="whity_p23_21">Whity: Flat on the floor next to a phone at 1 percent</string>
+    <string name="whity_p24_01">Whity: Doing namaste with a marigold garland</string>
+    <string name="whity_p24_02">Whity: Drinking kulhad chai with biscuits</string>
+    <string name="whity_p24_03">Whity: Hiding from a flying chappal</string>
+    <string name="whity_p24_04">Whity: As a baba (“Sab moh maya hai”)</string>
+    <string name="whity_p24_05">Whity: In black sunglasses and a gold chain</string>
+    <string name="whity_p24_06">Whity: With a turban and big moustache</string>
+    <string name="whity_p24_07">Whity: Covered in Holi colours</string>
+    <string name="whity_p24_08">Whity: As a detective (“Kuch toh gadbad hai”)</string>
+    <string name="whity_p24_09">Whity: Crying (“Ye dukh kaahe khatam nahi hota”)</string>
+    <string name="whity_p24_10">Whity: Facepalming (“Hey Bhagwan!”)</string>
+    <string name="whity_p24_11">Whity: In a rain of paw notes</string>
+    <string name="whity_p24_12">Whity: Biting a samosa</string>
+    <string name="whity_p24_13">Whity: With a nimbu mirchi</string>
+    <string name="whity_p24_14">Whity: Shrugging (“Mujhe kya pata?”)</string>
+    <string name="whity_p24_15">Whity: In star sunglasses (“Just looking like a WOW!”)</string>
+    <string name="whity_p24_16">Whity: Giving a thumbs up (“Tension mat le!”)</string>
     <!-- /Sticker packs -->
 
     <!-- Whity the pet -->

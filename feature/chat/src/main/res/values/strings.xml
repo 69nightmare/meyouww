@@ -74,6 +74,7 @@
     <string name="chat_edit">Edit</string>
     <string name="chat_delete">Delete for everyone</string>
     <string name="chat_deleted">This message was deleted</string>
+    <string name="chat_new_sticker">A new Whity sticker. Update meyouww to see it.</string>
     <string name="chat_edited">edited</string>
     <string name="chat_sticker">🐶 Sticker</string>
     <string name="chat_status_sending">sending…</string>
