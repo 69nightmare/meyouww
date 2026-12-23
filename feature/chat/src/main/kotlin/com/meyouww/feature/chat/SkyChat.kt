@@ -207,7 +207,7 @@ internal fun SkyDayChip(text: String, icon: ImageVector? = null, onClick: (() ->
 internal fun Modifier.skyBubble(mine: Boolean, first: Boolean = true): Modifier {
     val crayon = MeyouwwTheme.crayon
     val night = crayon.isDark
-    val fill = if (!mine) crayon.card else if (night) NightBubble.face else SkyTone.Pink.fill()
+    val fill = skyBubbleFace(mine)
     val edge = if (!mine) crayon.hardShadow else if (night) NightBubble.edge else crayon.pressShadowFor(fill)
     val tight = 6.dp
     return this.then(if (night) Modifier.moonRim() else Modifier).skySurface(
@@ -244,6 +244,13 @@ private fun Modifier.moonRim(): Modifier = drawWithContent {
         topLeft = Offset(line / 2, line / 2), size = Size(size.width - line, size.height - line),
         cornerRadius = CornerRadius(19.dp.toPx()), style = Stroke(line),
     )
+}
+
+/** What a bubble is filled with. */
+@Composable
+internal fun skyBubbleFace(mine: Boolean): Color {
+    val crayon = MeyouwwTheme.crayon
+    return if (!mine) crayon.card else if (crayon.isDark) NightBubble.face else SkyTone.Pink.fill()
 }
 
 /** Text colours in a bubble: on your pink, the pastel ink; on theirs, the card's. */

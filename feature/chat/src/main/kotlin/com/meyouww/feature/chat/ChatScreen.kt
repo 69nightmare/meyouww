@@ -1493,7 +1493,7 @@ private fun MessageRow(
                     val meta: @Composable () -> Unit = {
                         MetaLine(
                             message, peerName, showStatus, metaInk, showSaved = disappearing,
-                            group = group, people = people, ring = if (!crayon.living) fill else if (mine) SkyTone.Pink.fill() else crayon.card, onInfo = onInfo,
+                            group = group, people = people, ring = if (!crayon.living) fill else skyBubbleFace(mine), onInfo = onInfo,
                         )
                     }
                     val plainText = !message.deleted && attachment == null && message.poll == null && message.reminder == null
