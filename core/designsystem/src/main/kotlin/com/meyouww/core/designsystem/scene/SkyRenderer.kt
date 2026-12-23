@@ -149,7 +149,10 @@ internal class SkyRenderer(
         // Waits until the graphics chip is really done, to know how long that takes.
         GLES30.glClientWaitSync(fence, GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 400_000_000L)
         GLES30.glDeleteSync(fence)
-        if (++drawn == 1) main.post(ready)
+        if (++drawn == 1) {
+            Log.i("SkyScene", "Drawing the garden " + scene.how)
+            main.post(ready)
+        }
         if (drawn == 3 && !forced) memory.started()
         if (!forced && pace.took((System.nanoTime() - began) / 1_000_000f)) {
             memory.level = pace.level

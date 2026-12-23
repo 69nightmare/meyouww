@@ -201,6 +201,8 @@ for i in range(0, len(text), 4000):
     print("PICTURE", sys.argv[2], text[i:i + 4000])
 PY
 done
+adb logcat -d -s SkyScene | tail -8
+adb logcat -d -s SkyScene | grep -q "stays bare" && { echo "The garden is missing"; exit 1; }
 [ "$(flat)" = "$before" ] || { echo "The 3D sky wasn't drawn:"; adb logcat -d -s SkyScene; exit 1; }
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION" -A20 "$OUT/logcat.txt" | grep -q "$PKG"; then

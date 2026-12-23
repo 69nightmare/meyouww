@@ -85,7 +85,7 @@ internal fun parseShaders(text: String): Map<String, Pair<String, String>> {
  *
  * Every call needs the thread with the GL context. Throws [SkySceneException] when the phone can't draw it.
  */
-internal class SkyScene(shaders: Map<String, Pair<String, String>>) {
+internal class SkyScene(shaders: Map<String, Pair<String, String>>, private var way: Int = 0) {
     private class Program(val id: Int) {
         private val where = HashMap<String, Int>()
         private fun at(name: String) = where.getOrPut(name) { GL.glGetUniformLocation(id, name) }
@@ -102,8 +102,23 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>) {
     private class Shape(val vao: Int, val count: Int)
 
     private val programs = shaders.mapValues { (name, text) -> build(name, text.first, text.second) }
-    private val halfFloat: Boolean = GL.glGetString(GL.GL_EXTENSIONS).orEmpty().let { "EXT_color_buffer_float" in it || "EXT_color_buffer_half_float" in it }
-    private var hdr = halfFloat
+
+    /** One way of drawing the garden: with colours brighter than white, and with smooth edges. */
+    private class Way(val hdr: Boolean, val smoothEdges: Boolean)
+
+    // The best first. Graphics drivers differ, and some leave the garden empty without saying anything is wrong.
+    private val ways: List<Way> = GL.glGetString(GL.GL_EXTENSIONS).orEmpty().let { can ->
+        val half = "EXT_color_buffer_float" in can || "EXT_color_buffer_half_float" in can
+        listOf(Way(true, true), Way(false, true), Way(true, false), Way(false, false)).filter { half || !it.hdr }
+    }
+    private var proven = false
+
+    /** No way of drawing it left anything in the garden. */
+    var bare = false
+        private set
+
+    /** Whether the garden's depth can be read, which the shade between the blades needs. */
+    private var deep = true
 
     private val map = texture(GL.GL_LINEAR, GL.GL_REPEAT).also { image(GL.GL_RGBA, MATERIAL_SIZE, MATERIAL_SIZE, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, bytes(skyMaterial())) }
     private val around = texture(GL.GL_LINEAR, GL.GL_CLAMP_TO_EDGE).also {
@@ -246,32 +261,55 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>) {
             lit("flower", casts)
             instances(flowers, 4, blooms)
         }
-        GL.glDisable(GL.GL_BLEND)
-        GL.glDisable(GL.GL_CULL_FACE)
-        GL.glEnable(GL.GL_DEPTH_TEST)
-        GL.glDepthMask(true)
-        GL.glClearDepthf(1f)
-        bind(3, 0)
-        bind(4, mask)
-        if (soft > 0f) {
-            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, casting)
-            GL.glViewport(0, 0, SHADE_W, SHADE_H)
-            GL.glClear(GL.GL_DEPTH_BUFFER_BIT)
-            plantsPass(true)
+        /** Draws the garden and says whether anything came of it. */
+        fun grow(): Boolean {
+            GL.glDisable(GL.GL_BLEND)
+            GL.glDisable(GL.GL_CULL_FACE)
+            GL.glEnable(GL.GL_DEPTH_TEST)
+            GL.glDepthMask(true)
+            GL.glClearDepthf(1f)
+            bind(3, 0)
+            bind(4, mask)
+            if (soft > 0f) {
+                GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, casting)
+                GL.glViewport(0, 0, SHADE_W, SHADE_H)
+                GL.glClear(GL.GL_DEPTH_BUFFER_BIT)
+                plantsPass(true)
+            }
+            bind(3, shade)
+            GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, garden)
+            GL.glViewport(0, 0, fullW, gardenH)
+            GL.glClearColor(0f, 0f, 0f, 0f)
+            GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
+            plantsPass(false)
+            if (garden != smooth) {
+                if (!proven) errors()
+                GL.glBindFramebuffer(GL.GL_READ_FRAMEBUFFER, garden)
+                GL.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER, smooth)
+                // One at a time: where the depth can't be copied, the colours still are.
+                GL.glBlitFramebuffer(0, 0, fullW, gardenH, 0, 0, fullW, gardenH, GL.GL_COLOR_BUFFER_BIT, GL.GL_NEAREST)
+                if (!proven) errors()
+                if (deep) GL.glBlitFramebuffer(0, 0, fullW, gardenH, 0, 0, fullW, gardenH, GL.GL_DEPTH_BUFFER_BIT, GL.GL_NEAREST)
+                if (!proven && errors() > 0) deep = false
+                // Phones draw in tiles: this one's samples need not be written out.
+                GL.glInvalidateFramebuffer(GL.GL_READ_FRAMEBUFFER, 2, intArrayOf(GL.GL_COLOR_ATTACHMENT0, GL.GL_DEPTH_ATTACHMENT), 0)
+            }
+            return proven || planted()
         }
-        bind(3, shade)
-        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, garden)
-        GL.glViewport(0, 0, fullW, gardenH)
-        GL.glClearColor(0f, 0f, 0f, 0f)
-        GL.glClear(GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT)
-        plantsPass(false)
-        GL.glBindFramebuffer(GL.GL_READ_FRAMEBUFFER, garden)
-        GL.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER, smooth)
-        GL.glBlitFramebuffer(0, 0, fullW, gardenH, 0, 0, fullW, gardenH, GL.GL_COLOR_BUFFER_BIT or GL.GL_DEPTH_BUFFER_BIT, GL.GL_NEAREST)
-        // Phones draw in tiles: this one's samples need not be written out.
-        GL.glInvalidateFramebuffer(GL.GL_READ_FRAMEBUFFER, 2, intArrayOf(GL.GL_COLOR_ATTACHMENT0, GL.GL_DEPTH_ATTACHMENT), 0)
+        while (!grow()) {
+            // The last way is kept even if it is bare: the sky and moon are still worth having.
+            if (way >= ways.lastIndex) {
+                bare = true
+                break
+            }
+            way++
+            deep = true
+            build()
+        }
+        proven = true
+        val shaded = level > 2 && deep
         GL.glDisable(GL.GL_DEPTH_TEST)
-        if (level > 2) {
+        if (shaded) {
             bind(5, depth)
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, shut)
             GL.glViewport(0, 0, fullW / 2, gardenH / 2)
@@ -356,7 +394,7 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>) {
             set("beam", beam)
             set("strip", strip)
             set("veil", veil)
-            set("occluded", if (level > 2) 1f else 0f)
+            set("occluded", if (shaded) 1f else 0f)
             set("texel", vec(2f / fullW, 2f / gardenH))
         }
         fill()
@@ -368,22 +406,53 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>) {
         fullW = w
         fullH = h
         gardenH = tall
-        drop()
-        if (hdr && !make(GL.GL_RGBA16F, GL.GL_HALF_FLOAT)) {
-            // Some phones offer the brighter kind of picture and then refuse it.
+        build()
+    }
+
+    /** Makes the pictures for the current [way], or the next one this phone accepts. */
+    private fun build() {
+        while (true) {
             drop()
-            hdr = false
+            if (make(ways[way])) return
+            if (way >= ways.lastIndex) throw SkySceneException("no framebuffer for $fullW x $fullH")
+            way++
         }
-        if (!hdr && !make(GL.GL_RGBA8, GL.GL_UNSIGNED_BYTE)) throw SkySceneException("no framebuffer for $w x $h")
+    }
+
+    /** Which way the garden is drawn, for the log. */
+    val how: String get() = "way ${way + 1}: " + (if (ways[way].hdr) "bright colours" else "plain colours") + (if (ways[way].smoothEdges) ", smooth edges" else "") + (if (deep) ", depth" else "") + (if (bare) ", but it stays bare" else "")
+
+    /** Whether the ground is in the finished picture: it always reaches the bottom edge. */
+    private fun planted(): Boolean {
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, smooth)
+        val spot = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder())
+        return listOf(0.2f, 0.5f, 0.8f).any { x ->
+            spot.clear()
+            if (ways[way].hdr) {
+                GL.glReadPixels((fullW * x).toInt(), 1, 1, 1, GL.GL_RGBA, GL.GL_FLOAT, spot)
+                spot.asFloatBuffer().get(3) > 0.5f
+            } else {
+                GL.glReadPixels((fullW * x).toInt(), 1, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, spot)
+                (spot.get(3).toInt() and 0xFF) > 127
+            }
+        }
+    }
+
+    private fun errors(): Int {
+        var n = 0
+        while (n < 8 && GL.glGetError() != GL.GL_NO_ERROR) n++
+        return n
     }
 
     private fun drop() {
         GL.glDeleteTextures(4, intArrayOf(plants, depth, closed, shafts), 0)
-        GL.glDeleteFramebuffers(4, intArrayOf(garden, smooth, shut, air), 0)
+        GL.glDeleteFramebuffers(4, intArrayOf(if (garden == smooth) 0 else garden, smooth, shut, air), 0)
         GL.glDeleteRenderbuffers(2, intArrayOf(colourBuffer, depthBuffer), 0)
     }
 
-    private fun make(kind: Int, type: Int): Boolean {
+    private fun make(way: Way): Boolean {
+        val kind = if (way.hdr) GL.GL_RGBA16F else GL.GL_RGBA8
+        val type = if (way.hdr) GL.GL_HALF_FLOAT else GL.GL_UNSIGNED_BYTE
         plants = texture(GL.GL_LINEAR, GL.GL_CLAMP_TO_EDGE)
         image(kind, fullW, gardenH, GL.GL_RGBA, type, null)
         depth = texture(GL.GL_NEAREST, GL.GL_CLAMP_TO_EDGE)
@@ -398,6 +467,12 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>) {
         whole = complete() && whole
         air = target(GL.GL_COLOR_ATTACHMENT0 to shafts)
         whole = complete() && whole
+        colourBuffer = 0
+        depthBuffer = 0
+        if (!way.smoothEdges) {
+            garden = smooth
+            return errors() == 0 && whole
+        }
         val most = IntArray(1).also { GL.glGetIntegerv(GL.GL_MAX_SAMPLES, it, 0) }[0]
         garden = one { GL.glGenFramebuffers(1, it, 0) }
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, garden)
@@ -411,8 +486,7 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>) {
         colourBuffer = store(kind, GL.GL_COLOR_ATTACHMENT0)
         depthBuffer = store(GL.GL_DEPTH_COMPONENT24, GL.GL_DEPTH_ATTACHMENT)
         whole = complete() && whole
-        while (GL.glGetError() != GL.GL_NO_ERROR) whole = false
-        return whole
+        return errors() == 0 && whole
     }
 
     private fun use(name: String): Program = programs.getValue(name).also {
