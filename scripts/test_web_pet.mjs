@@ -63,6 +63,25 @@ try{
   await context.close()
  }
  console.log('Snow passed')
+ // It lies on cards, rooms and bars. A swipe sweeps it off there and nowhere else, buttons work under it, and it gathers again.
+ {
+  const {p,context,signIn,go}=await open({at:new Date('2026-12-25T09:00:00Z'),width:393,height:852,touch:true});await signIn();await p.waitForSelector('#page section>.pile')
+  const cards=()=>p.evaluate(()=>[...document.querySelectorAll('#page :is(section,.tile)')].filter(s=>s.querySelector(':scope>.pile')).map(s=>{const c=s.querySelector(':scope>.pile'),r=c.getBoundingClientRect(),h=s.getBoundingClientRect(),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,cols=[0,0,0,0];for(let i=3;i<d.length;i+=4)if(d[i]>200)cols[Math.min(3,Math.floor((i>>2)%c.width/c.width*4))]++;return {cols,x:h.left,y:h.top,w:h.width,on:Math.abs(r.left-h.left)<2&&r.top<h.top&&r.bottom>h.top}}))
+  const was=await cards();assert.ok(was.length>=3&&was.every(c=>c.on&&c.cols.every(n=>n>60)),JSON.stringify(was));if(shots)await p.screenshot({path:shots+'/pile-web-1.png'})
+  const c=await context.newCDPSession(p),q=was[0],touch=(type,x,y)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]})
+  await touch('touchStart',q.x+6,q.y+4);for(let i=1;i<=14;i++){await touch('touchMove',q.x+6+i*q.w*.45/14,q.y+4);await p.waitForTimeout(12)}
+  assert.ok(await p.locator('#snow .puff').count(),'some of it flies');if(shots)await p.screenshot({path:shots+'/pile-web-2.png'});await touch('touchEnd')
+  const now=await cards();assert.ok(now[0].cols[0]<was[0].cols[0]*.15&&now[0].cols[3]>was[0].cols[3]*.9&&now[1].cols.every((n,i)=>n>was[1].cols[i]*.9),JSON.stringify([was,now]))
+  // Drawn again, the page remembers what was swept.
+  await go('calendar');await p.waitForSelector('.morning',{state:'detached'});await go('home');await p.waitForSelector('#page section>.pile');assert.ok((await cards())[0].cols[0]<was[0].cols[0]*.3,'swept stays swept')
+  await p.waitForFunction(()=>!document.querySelector('.puff'));await p.waitForTimeout(4000);assert.ok((await cards())[0].cols[0]>now[0].cols[0],'it gathers again')
+  await go('chat');await p.waitForSelector('.roomlist>.contact>.pile');if(shots)await p.screenshot({path:shots+'/pile-web-3.png'})
+  assert.ok(await p.evaluate(()=>{const r=document.querySelector('#rail').getBoundingClientRect();return [...document.querySelectorAll('#snow>.pile')].some(c=>{const b=c.getBoundingClientRect();return Math.abs(b.left-r.left)<2&&b.top<r.top&&b.bottom>r.top})}),'on the menu bar')
+  await p.locator('.roomlist>.contact').last().tap();await p.waitForSelector('.thread .composer');await p.waitForFunction(()=>document.querySelectorAll('#snow>.pile:not([hidden])').length>=2);await p.waitForTimeout(700);assert.ok(await p.evaluate(()=>['.thread header','.thread .composer'].every(q=>{const r=document.querySelector(q).getBoundingClientRect();return [...document.querySelectorAll('#snow>.pile:not([hidden])')].some(c=>{const b=c.getBoundingClientRect();return Math.abs(b.left-r.left)<1.5&&Math.abs(b.top+13-r.top)<1.5})})),'snow stays on the bars');if(shots)await p.screenshot({path:shots+'/pile-web-4.png'})
+  await p.locator('.composer textarea').tap();assert.equal(await p.evaluate(()=>document.activeElement.tagName),'TEXTAREA')
+  await p.evaluate(()=>{document.documentElement.dataset.motion='off'});assert.equal(await p.locator('.pile:visible').count(),0);await context.close()
+ }
+ console.log('Snow piles passed')
  assert.ok(waits[0]>2500&&waits[0]<4500&&waits[1]>2500&&waits[1]<4500&&waits[2]<2500,waits.join());console.log('Christmas greeting passed',waits)
  {
   const {p,context,signIn,state,doing,go}=await open();await signIn();await doing('watch')

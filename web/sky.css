@@ -31,11 +31,14 @@ body{min-height:100svh}
 /* Google's button takes no clicks while anything at all is drawn over it, so there the snow falls behind the page. */
 :root:has(#landing:not([hidden]),#google) #snow{z-index:-1}
 #snow i{position:absolute;top:-12px;animation:snow-fall var(--t) var(--d) linear infinite}
-#snow b{display:block;width:var(--r);height:var(--r);border-radius:50%;background:#fff;opacity:var(--o);box-shadow:0 0 0 .7px #5b86c480;animation:snow-sway var(--w) var(--d) ease-in-out infinite alternate}
+#snow i>b{display:block;width:var(--r);height:var(--r);border-radius:50%;background:#fff;opacity:var(--o);box-shadow:0 0 0 .7px #5b86c480;animation:snow-sway var(--w) var(--d) ease-in-out infinite alternate}
 @keyframes snow-fall{to{transform:translateY(calc(100vh + 24px))}}
 @keyframes snow-sway{0%{transform:translateX(calc(var(--s)*-1))}to{transform:translateX(var(--s))}}
-:root[data-motion=calm] #snow,:root[data-motion=off] #snow,.covered #snow{display:none}
-@media(prefers-reduced-motion:reduce){#snow{display:none}}
+/* What lies on the cards (snow.mjs) */
+.pile{position:absolute;z-index:1;display:block;max-width:none;margin:0;pointer-events:none}.pile[hidden]{display:none}
+#snow .puff{position:absolute;left:0;top:0;border-radius:50%;background:#fff;box-shadow:0 0 0 .7px #5b86c480}
+:root[data-motion=calm] :is(#snow,.pile),:root[data-motion=off] :is(#snow,.pile),.covered #snow{display:none}
+@media(prefers-reduced-motion:reduce){#snow,.pile{display:none}}
 .brand{font-family:Mochiy,Fredoka,system-ui;font-weight:400;letter-spacing:0!important}
 .brand img{border-radius:14px}
 svg{width:22px;height:22px}
