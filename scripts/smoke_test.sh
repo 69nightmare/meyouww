@@ -44,10 +44,14 @@ PY
 
 # Taps the centre of the first on-screen node whose text or content description contains $1.
 tap_text() {
-  dismiss_system_dialogs
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-  local xy
+  local xy again
+  # Another program's "not responding" dialog can come up again between closing it and looking: then look once more.
+  for again in 1 2 3 4; do
+    dismiss_system_dialogs
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    grep -q "t responding" /tmp/ui.xml 2>/dev/null || break
+  done
   xy=$(python3 - "$1" "${2:-contains}" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 needle = sys.argv[1].lower()

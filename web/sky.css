@@ -28,6 +28,8 @@ body{min-height:100svh}
 #garden{z-index:-2}
 /* Snow over every page in its season (sky.mjs). It takes no touches; the faint blue edge shows it over white cards. */
 #snow{position:fixed;inset:0;z-index:10;overflow:hidden;pointer-events:none;contain:strict}
+/* Google's button takes no clicks while anything at all is drawn over it, so there the snow falls behind the page. */
+:root:has(#landing:not([hidden]),#google) #snow{z-index:-1}
 #snow i{position:absolute;top:-12px;animation:snow-fall var(--t) var(--d) linear infinite}
 #snow b{display:block;width:var(--r);height:var(--r);border-radius:50%;background:#fff;opacity:var(--o);box-shadow:0 0 0 .7px #5b86c480;animation:snow-sway var(--w) var(--d) ease-in-out infinite alternate}
 @keyframes snow-fall{to{transform:translateY(calc(100vh + 24px))}}
