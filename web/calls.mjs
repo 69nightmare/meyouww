@@ -51,7 +51,9 @@ async function end(c){
  c.links.forEach(l=>l.say('bye'))
  // Let the goodbye leave before the connection closes.
  if(c.links.size)await new Promise(ok=>setTimeout(ok,60))
- close(c);await command('end',c.id)
+ // A no while it rings must not end it for another device of yours that has just answered.
+ const op=c.state==='incoming'?'decline':'end'
+ close(c);await command(op,c.id)
 }
 const spell=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
 const round=(name,i,label,cls='',on)=>'<button type="button" class="'+cls+'" data-act="'+name+'" title="'+label+'" aria-label="'+label+'"'+(on==null?'':' aria-pressed="'+on+'"')+'>'+icon(i)+'</button>'

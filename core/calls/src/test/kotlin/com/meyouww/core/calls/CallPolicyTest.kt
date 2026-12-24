@@ -77,4 +77,13 @@ class CallPolicyTest {
         assertEquals(output,voiceSdp(output))
         assertEquals("a=fmtp:109 abc",voiceSdp("a=fmtp:109 abc"))
     }
+
+    @Test fun wholePicture() {
+        val phone=9f/20
+        // Upright on upright fills the screen, and so does sideways on sideways.
+        check(!showWhole(9f/16,phone));check(!showWhole(3f/4,phone));check(!showWhole(16f/9,20f/9))
+        // One of the two is turned: all of the picture is shown.
+        check(showWhole(16f/9,phone));check(showWhole(4f/3,phone));check(showWhole(9f/16,20f/9))
+        check(!showWhole(0f,phone))
+    }
 }

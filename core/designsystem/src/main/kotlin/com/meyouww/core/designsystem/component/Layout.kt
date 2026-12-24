@@ -279,6 +279,26 @@ private fun ScreenHeader(title: String, onBack: (() -> Unit)?, trailing: (@Compo
 /** Screens never stretch wider than this, so tablets and unfolded phones stay readable. */
 val MAX_CONTENT_WIDTH = 640.dp
 
+/** A tablet on its side, or a window as wide: room for two columns, or for the chats beside a chat. */
+val wideScreen: Boolean @Composable get() = LocalConfiguration.current.screenWidthDp >= 840
+
+/** How wide a page with two columns may be. */
+val contentWidth: Dp @Composable get() = if (wideScreen) 1120.dp else MAX_CONTENT_WIDTH
+
+/** [first] with [second] beside it where there is room, and below it on a phone. */
+@Composable
+fun ColumnScope.SideBySide(spacing: Dp = 14.dp, first: @Composable ColumnScope.() -> Unit, second: @Composable ColumnScope.() -> Unit) {
+    if (!wideScreen) {
+        first()
+        second()
+        return
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing), content = first)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing), content = second)
+    }
+}
+
 /** A section label inside a screen. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {

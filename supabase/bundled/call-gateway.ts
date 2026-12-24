@@ -50,6 +50,18 @@ async function verifiedUserId(req: Request): Promise<string | null> {
   return data.user.id;
 }
 
+/**
+ * One line of JSON for the logs, so a failure can be found. Only what happened and where: never a person, a message,
+ * a token or a web address.
+ */
+function logFailure(where: string, error: unknown, more: Record<string, string | number> = {}): void {
+  const e = error as { name?: unknown; code?: unknown; status?: unknown } | null;
+  const word = (v: unknown) => typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : undefined;
+  console.error(JSON.stringify({
+    level: "error", where, name: word(e?.name), code: word(e?.code), status: typeof e?.status === "number" ? e.status : undefined, ...more,
+  }));
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -147,6 +159,7 @@ async function accessToken(sa: ServiceAccount): Promise<string> {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+    signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error(`Google OAuth failed: ${response.status}`);
   const json = await response.json() as { access_token: string; expires_in: number };
@@ -212,11 +225,20 @@ async function sendMessage(
     };
   }
 
-  const response = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ message: { token, data, android } }),
-  });
+  // Google sometimes answers "try again", or not at all. Once more, then give up.
+  const attempt = () =>
+    fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { token, data, android } }),
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+  let response = await attempt();
+  if (!response || response.status >= 500) {
+    await response?.body?.cancel();
+    response = await attempt();
+  }
+  if (!response) return { ok: false, unregistered: false, status: 0, error: "NO_ANSWER" };
   if (response.ok) return { ok: true };
 
   const text = await response.text();
@@ -447,13 +469,15 @@ Deno.serve(async req => {
       const {data: tokens} = await db.from("push_tokens").select("device_id,token")
         .in("device_id",devices.map((d:{id:string})=>d.id));
       let sent = 0;
-      for (const row of tokens ?? []) {
-        const r = await sendDataMessage(row.token,{type:"call",room:id,event:input.event},
+      // All of someone's devices at the same time: the second must not wait for the first.
+      await Promise.all((tokens ?? []).map(async (row:{device_id:string;token:string}) => {
+        const r = await sendDataMessage(row.token,{type:"call",room:id,event:input.event as string},
           "high",input.event==="invite"?"45s":"60s");
         if (r.ok) sent++;
         else if (r.unregistered) await db.from("push_tokens").delete()
           .eq("device_id",row.device_id).eq("token",row.token);
-      }
+        else logFailure("call-gateway.push",r,{code:r.error});
+      }));
       return answerWith({sent,web:await rung});
     }
     // Use the caller JWT, never the admin client, for authorization and rate limiting.
@@ -478,5 +502,5 @@ Deno.serve(async req => {
     // Never hold up a call because the note failed: the pass still ends by itself.
     if (names.length) await Promise.resolve(adminClient().rpc("note_relay",{p_room:id,p_user:user,p_names:names})).catch(() => {});
     return answerWith({iceServers});
-  } catch { return answerWith({error:"unavailable"},503); }
+  } catch (e) { logFailure("call-gateway",e); return answerWith({error:"unavailable"},503); }
 });

@@ -65,6 +65,7 @@ async function accessToken(sa: ServiceAccount): Promise<string> {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+    signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error(`Google OAuth failed: ${response.status}`);
   const json = await response.json() as { access_token: string; expires_in: number };
@@ -130,11 +131,20 @@ export async function sendMessage(
     };
   }
 
-  const response = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ message: { token, data, android } }),
-  });
+  // Google sometimes answers "try again", or not at all. Once more, then give up.
+  const attempt = () =>
+    fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { token, data, android } }),
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+  let response = await attempt();
+  if (!response || response.status >= 500) {
+    await response?.body?.cancel();
+    response = await attempt();
+  }
+  if (!response) return { ok: false, unregistered: false, status: 0, error: "NO_ANSWER" };
   if (response.ok) return { ok: true };
 
   const text = await response.text();

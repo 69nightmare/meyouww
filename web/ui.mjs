@@ -43,6 +43,8 @@ export const empty=t=>'<p class="empty">'+esc(t)+'</p>'
 export const waiting=words=>'<span class="letters" role="status" aria-label="'+esc(words)+'">'+[...words].map((c,i)=>'<i aria-hidden="true" style="--i:'+i+'">'+esc(c)+'</i>').join('')+'</span>'
 /** A word whose letters keep rolling, for the moments something is still loading. */
 export const rolling=(text,label)=>'<div class="opening" role="status" aria-label="'+esc(label)+'"><span class="letters" aria-hidden="true">'+[...text].map((c,i)=>'<i style="--i:'+i+'">'+esc(c)+'</i>').join('')+'</span></div>'
+/** Where the cards of a page will be, so it doesn't open empty. */
+export const ghosts='<div class="ghosts" aria-hidden="true">'+'<section><i></i><i></i><i></i></section>'.repeat(4)+'</div>'
 export const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
 /** A round 3D coin with their photo or first letter, in the colour of your relationship. */
 export function avatar(p){

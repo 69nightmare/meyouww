@@ -1,6 +1,6 @@
 # Status
 
-_Updated 22 December 2026._
+_Updated 25 December 2026._
 
 | Phase | Scope | State |
 |---|---|---|
@@ -18,9 +18,21 @@ _Updated 22 December 2026._
 ## Known gaps
 
 - Wallpapers and doodles are stored privately (and deleted once delivered) but not end-to-end encrypted, and wallpaper commands are not signed yet.
-- Your own second phone doesn't receive copies of chat messages you send.
+- Your own second phone gets copies of what you send from v0.45.0 on, sealed with its device key rather than Signal (see `E2EE.md`).
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
+
+## v0.45.0: every device, and a cycle diary
+
+- Several phones per account (`20261225090000_many_devices.sql`): `claim_only_device` no longer retires the others (at most six; one unused for 90 days goes). `my_phones`, `sign_out_phone`. Your own phones get sealed copies of what you send. All ring; `decline` counts only while it still rings for you, so a late no can't end a call answered elsewhere.
+- A fresh phone restores the Google Drive backup by itself (`BackupRestorer`).
+- Delivery lights: `web_rooms.marks` keeps two times per person and chat (delivered, read). People who turned read receipts off aren't shown as having read.
+- Cycle diary (`20261225092000_cycle_diary.sql`, `CycleLog.kt`, `cycle.mjs`): predictions weigh recent cycles, leave out an odd one, say how sure they are, and use ovulation seen in tests or temperature. Phone and web are held to the same 60 worked cases (`scripts/cycle_cases.json`).
+- Calls: `Feed.shape` follows the picture as it turns; `showWhole` is the website's rule for not cutting it.
+- Wide screens (840 dp and more): `SideBySide`, and `ChatListScreen` beside `ChatScreen`.
+- Less work (`20261225093000_less_work.sql`): a profile only checks a time zone that changed (it took 0.3 s each time); `list_activity` looks at each person once; indexes on links between tables.
+- Web: requests end after 20 s (uploads 120 s) and say so; a message without an answer is sent once more under the same id; sent messages and hearts show at once; photos go out as WebP where the browser can write it.
+- Functions: call pushes go to all devices at the same time, time out and try once more; failures leave one line of JSON in the logs with no personal data.
 
 ## v0.44.0: floating reactions and a Christmas greeting (25 Dec)
 

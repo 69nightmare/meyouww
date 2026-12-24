@@ -1,5 +1,6 @@
 package com.meyouww.core.calls
 
+import androidx.compose.runtime.*
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjection
@@ -11,9 +12,18 @@ import org.webrtc.audio.JavaAudioDeviceModule
 /** Sink outlives attached views when moving between PiP, the call activity and the chat. */
 internal class Feed: VideoSink {
     private val outputs=mutableSetOf<VideoSink>()
+    /** Width by height of the picture as it is seen, so it turns when their phone does. 0 until the first one. */
+    var shape by mutableFloatStateOf(0f)
+        private set
     @Synchronized fun add(view:VideoSink) { outputs+=view }
     @Synchronized fun remove(view:VideoSink) { outputs-=view }
-    @Synchronized override fun onFrame(frame:VideoFrame) { outputs.forEach { it.onFrame(frame) } }
+    @Synchronized override fun onFrame(frame:VideoFrame) {
+        if(frame.rotatedHeight>0) {
+            val now=frame.rotatedWidth.toFloat()/frame.rotatedHeight
+            if(kotlin.math.abs(now-shape)>.01f) shape=now
+        }
+        outputs.forEach { it.onFrame(frame) }
+    }
 }
 
 internal class CallMedia(private val app:Context, private val options:Options,

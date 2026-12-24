@@ -1,5 +1,7 @@
 package com.meyouww.feature.home
 
+import com.meyouww.core.designsystem.component.contentWidth
+import com.meyouww.core.designsystem.component.SideBySide
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -73,7 +75,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.meyouww.core.designsystem.component.CardLevel
-import com.meyouww.core.designsystem.component.MAX_CONTENT_WIDTH
 import com.meyouww.core.designsystem.component.PadDay
 import com.meyouww.core.designsystem.component.PadNote
 import com.meyouww.core.designsystem.component.PadPaper
@@ -152,7 +153,7 @@ internal fun SkyHomeScreen(
             Modifier
                 .fillMaxSize()
                 .wrapContentWidth(Alignment.CenterHorizontally)
-                .widthIn(max = MAX_CONTENT_WIDTH)
+                .widthIn(max = contentWidth)
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 92.dp),
@@ -170,10 +171,17 @@ internal fun SkyHomeScreen(
                     Text(stringResource(R.string.home_delivery_fix), style = SkyType.sm.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
                 }
             }
-            SkyStage(state)
-            TodayCard(state, actions)
-            AlarmsTile(state.alarms, actions.onAlarms)
-            ComingUp(state, actions.onSelect)
+            SideBySide(
+                spacing = 0.dp,
+                first = {
+                    SkyStage(state)
+                    TodayCard(state, actions)
+                },
+                second = {
+                    AlarmsTile(state.alarms, actions.onAlarms)
+                    ComingUp(state, actions.onSelect)
+                },
+            )
         }
         SkyFab(stringResource(R.string.home_sky_add_plan), SkyIcons.Plus, onClick = { actions.onAddEvent(state.selected) })
     }

@@ -50,6 +50,18 @@ async function verifiedUserId(req: Request): Promise<string | null> {
   return data.user.id;
 }
 
+/**
+ * One line of JSON for the logs, so a failure can be found. Only what happened and where: never a person, a message,
+ * a token or a web address.
+ */
+function logFailure(where: string, error: unknown, more: Record<string, string | number> = {}): void {
+  const e = error as { name?: unknown; code?: unknown; status?: unknown } | null;
+  const word = (v: unknown) => typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : undefined;
+  console.error(JSON.stringify({
+    level: "error", where, name: word(e?.name), code: word(e?.code), status: typeof e?.status === "number" ? e.status : undefined, ...more,
+  }));
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -118,6 +130,7 @@ Deno.serve(async (req) => {
       method:"POST",redirect:"error",
       headers:{"Content-Type":"application/json","apikey":Deno.env.get("SUPABASE_ANON_KEY")!},
       body:JSON.stringify({type:"email",token_hash:link.properties.hashed_token}),
+      signal:AbortSignal.timeout(8000),
     });
     if (!verify.ok) return deny();
     const session = await verify.json();
@@ -126,5 +139,5 @@ Deno.serve(async (req) => {
       user:{id:grant.owner},access_token:session.access_token,refresh_token:session.refresh_token,
       expires_in:session.expires_in,expires_at:session.expires_at
     }),{headers});
-  } catch { return deny(); }
+  } catch (e) { logFailure("web-login",e); return deny(); }
 });

@@ -16,7 +16,16 @@ export const kept=()=>localStorage.getItem(brief)!=='1'
 export const signedInAs=uid=>session?.user?.id===uid&&me.id===uid&&!!uid
 export const driveHint=()=>session?.user?.email||''
 export const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,'0')).join('')
-async function request(path,body,token,method,signal){
+// Nothing waits for ever: a request that gets no answer ends, and says so. Pictures get longer.
+async function limited(ms,signal,work){
+  const stop=new AbortController(),end=()=>stop.abort(signal?.reason),timer=setTimeout(()=>stop.abort(new DOMException('late','TimeoutError')),ms)
+  if(signal?.aborted)end();else signal?.addEventListener('abort',end,{once:true})
+  try{return await work(stop.signal)}
+  catch(e){if(stop.signal.aborted&&!signal?.aborted)throw Object.assign(Error('That took too long. Check your connection and try again.'),{slow:true});throw e}
+  finally{clearTimeout(timer);signal?.removeEventListener('abort',end)}
+}
+async function request(path,body,token,method,signal){return limited(body instanceof Blob?120000:20000,signal,s=>ask(path,body,token,method,s))}
+async function ask(path,body,token,method,signal){
   const headers={apikey}
   if(token) headers.Authorization='Bearer '+token
   const upload=body instanceof Blob
@@ -92,9 +101,11 @@ export async function api(path,body,method,signal){
 export async function binary(path){
   if(!session)throw Error('Sign in to continue.')
   if(session.expires_at*1000<Date.now()+60000)await refresh()
-  const response=await fetch(base+'/'+path,{headers:{apikey,Authorization:'Bearer '+session.access_token},cache:'no-store'})
-  if(!response.ok)throw Error('Request failed ('+response.status+')')
-  return response.blob()
+  return limited(60000,undefined,async signal=>{
+    const response=await fetch(base+'/'+path,{headers:{apikey,Authorization:'Bearer '+session.access_token},cache:'no-store',signal})
+    if(!response.ok)throw Error('Request failed ('+response.status+')')
+    return response.blob()
+  })
 }
 export const rpc=(name,body={},signal)=>api('rest/v1/rpc/'+name,body,undefined,signal)
 export function check(r){

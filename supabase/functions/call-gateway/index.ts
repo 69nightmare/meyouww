@@ -1,4 +1,4 @@
-import { adminClient, json, readJson, verifiedUserId } from "../_shared/supabase.ts";
+import { adminClient, json, readJson, verifiedUserId, logFailure } from "../_shared/supabase.ts";
 import { sendDataMessage } from "../_shared/fcm.ts";
 
 import { type Browser, callAlert, newPushKeys, sendToBrowser } from "../_shared/webpush.ts";
@@ -78,13 +78,15 @@ Deno.serve(async req => {
       const {data: tokens} = await db.from("push_tokens").select("device_id,token")
         .in("device_id",devices.map((d:{id:string})=>d.id));
       let sent = 0;
-      for (const row of tokens ?? []) {
-        const r = await sendDataMessage(row.token,{type:"call",room:id,event:input.event},
+      // All of someone's devices at the same time: the second must not wait for the first.
+      await Promise.all((tokens ?? []).map(async (row:{device_id:string;token:string}) => {
+        const r = await sendDataMessage(row.token,{type:"call",room:id,event:input.event as string},
           "high",input.event==="invite"?"45s":"60s");
         if (r.ok) sent++;
         else if (r.unregistered) await db.from("push_tokens").delete()
           .eq("device_id",row.device_id).eq("token",row.token);
-      }
+        else logFailure("call-gateway.push",r,{code:r.error});
+      }));
       return answerWith({sent,web:await rung});
     }
     // Use the caller JWT, never the admin client, for authorization and rate limiting.
@@ -109,5 +111,5 @@ Deno.serve(async req => {
     // Never hold up a call because the note failed: the pass still ends by itself.
     if (names.length) await Promise.resolve(adminClient().rpc("note_relay",{p_room:id,p_user:user,p_names:names})).catch(() => {});
     return answerWith({iceServers});
-  } catch { return answerWith({error:"unavailable"},503); }
+  } catch (e) { logFailure("call-gateway",e); return answerWith({error:"unavailable"},503); }
 });

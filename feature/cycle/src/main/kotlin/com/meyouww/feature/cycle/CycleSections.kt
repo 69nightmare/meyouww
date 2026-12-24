@@ -1,5 +1,6 @@
 package com.meyouww.feature.cycle
 
+import com.meyouww.core.designsystem.component.SideBySide
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.Role
@@ -173,25 +174,37 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                     CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
                 }
             } else {
-                TodayCard(outlook)
-                if (diary != null) {
-                    PageCard(logs.firstOrNull { it.date == today }) { writing = today.toEpochDay() }
-                    DayCards(info, outlook, diary, today)
-                }
-                NextPeriodCard(outlook, title = stringResource(R.string.cycle_next), learnedPill = true)
-                CyclePad(info, outlook, ownerId = null, canEdit = true, actions = viewModel)
-                // Several days at once, or "started" and "ended today".
-                CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
-                RhythmCard(outlook, info)
-                if (diary != null) {
-                    val cycles = remember(info, logs, today) { CycleInsights.history(info.dates, logs, today) }
-                    val context = LocalContext.current
-                    HistoryCard(cycles, outlook, showFertile = diary.goal != "contraception") { runCatching { CycleReport.share(context, info, diary, outlook) } }
-                    PatternsCard(info, diary, outlook)
-                    ChartsCard(info, diary, today)
-                    SignsCard(remember(cycles, logs, today) { CycleInsights.signs(cycles, logs, outlook, today) })
-                }
-                if (!outlook.hormonal) PhaseCard(outlook)
+                SideBySide(
+                    first = {
+                        TodayCard(outlook)
+                        if (diary != null) {
+                            PageCard(logs.firstOrNull { it.date == today }) { writing = today.toEpochDay() }
+                            DayCards(info, outlook, diary, today)
+                        }
+                    },
+                    second = {
+                        NextPeriodCard(outlook, title = stringResource(R.string.cycle_next), learnedPill = true)
+                        CyclePad(info, outlook, ownerId = null, canEdit = true, actions = viewModel)
+                        // Several days at once, or "started" and "ended today".
+                        CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
+                    },
+                )
+                val cycles = remember(info, logs, today) { CycleInsights.history(info.dates, logs, today) }
+                val context = LocalContext.current
+                SideBySide(
+                    first = {
+                        RhythmCard(outlook, info)
+                        if (diary != null) HistoryCard(cycles, outlook, showFertile = diary.goal != "contraception") { runCatching { CycleReport.share(context, info, diary, outlook) } }
+                    },
+                    second = {
+                        if (diary != null) {
+                            PatternsCard(info, diary, outlook)
+                            ChartsCard(info, diary, today)
+                            SignsCard(remember(cycles, logs, today) { CycleInsights.signs(cycles, logs, outlook, today) })
+                        }
+                        if (!outlook.hormonal) PhaseCard(outlook)
+                    },
+                )
             }
             section.partner?.let { partner ->
                 val shared = info.sharedWith?.id == partner.id

@@ -1,5 +1,6 @@
 package com.meyouww.core.calls
 
+import android.content.pm.ActivityInfo
 import android.Manifest.permission.*
 import android.app.*
 import android.content.*
@@ -118,7 +119,7 @@ class CallActivity:ComponentActivity() {
                     updateWindow(s)
                     if(answer && s.incoming) { answer=false;accept(false) }
                 }
-                LaunchedEffect(s.video,s.since,s.finished,s.sharing,s.muted) {
+                LaunchedEffect(s.video,s.since,s.finished,s.sharing,s.muted,(s.members.firstOrNull { it.video }?.feed?.shape?:0f)>1f) {
                     if(s.finished) { if(!pip)delay(1800);finish() }
                     else {
                         if(packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
@@ -131,9 +132,14 @@ class CallActivity:ComponentActivity() {
                     else permit(true) { if(calls.ui.value.id==s.id) calls.camera(true) }
                 },{
                     capture.launch(getSystemService(MediaProjectionManager::class.java)!!.createScreenCaptureIntent())
-                },Self(mine?.displayName.orEmpty(),mine?.avatarPath))
+                },Self(mine?.displayName.orEmpty(),mine?.avatarPath),::turn)
             } else if(s.active && room!=s.id) LaunchedEffect(s.id) { finish() }
         } } }
+    }
+    /** For people who keep their phone from turning by itself. The next call starts as the phone is held again. */
+    private fun turn() {
+        val sideways=resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
+        requestedOrientation=if(sideways)ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
     private fun eligible():Boolean {
         val s=calls.ui.value
@@ -142,7 +148,7 @@ class CallActivity:ComponentActivity() {
     private fun params():PictureInPictureParams {
         val s=calls.ui.value
         fun button(icon:Int,event:String,title:String)=RemoteAction(Icon.createWithResource(this,icon),title,title,action(s.id,event))
-        return PictureInPictureParams.Builder().setAspectRatio(Rational(9,16))
+        return PictureInPictureParams.Builder().setAspectRatio(if((s.members.firstOrNull { it.video }?.feed?.shape?:0f)>1f)Rational(16,9) else Rational(9,16))
             .setActions(listOf(button(android.R.drawable.ic_lock_silent_mode,"mute",if(s.muted)"Unmute" else "Mute"),
                 button(android.R.drawable.sym_call_missed,"end","End call")))
             .apply { if(Build.VERSION.SDK_INT>=31)setAutoEnterEnabled(eligible()) }.build()

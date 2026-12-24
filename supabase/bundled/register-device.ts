@@ -50,6 +50,18 @@ async function verifiedUserId(req: Request): Promise<string | null> {
   return data.user.id;
 }
 
+/**
+ * One line of JSON for the logs, so a failure can be found. Only what happened and where: never a person, a message,
+ * a token or a web address.
+ */
+function logFailure(where: string, error: unknown, more: Record<string, string | number> = {}): void {
+  const e = error as { name?: unknown; code?: unknown; status?: unknown } | null;
+  const word = (v: unknown) => typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : undefined;
+  console.error(JSON.stringify({
+    level: "error", where, name: word(e?.name), code: word(e?.code), status: typeof e?.status === "number" ? e.status : undefined, ...more,
+  }));
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,

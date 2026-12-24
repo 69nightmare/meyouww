@@ -17,6 +17,7 @@ await p.addInitScript(()=>{localStorage['mw-motion']||='calm'})
 await p.route('https://accounts.google.com/**',r=>r.fulfill({contentType:'application/javascript',body:''}))
 // Pictures arrive late, as they do on a phone.
 await p.route('**/stickers/*.webp',async r=>{await new Promise(ok=>setTimeout(ok,700));r.fulfill({contentType:'image/webp',body:picture}).catch(()=>{})})
+let wait=null,drops=0,refuse=false,keep=false;const goes=[],reacted=[]
 await p.route('https://*.supabase.co/**',async r=>{
  const req=r.request(),name=new URL(req.url()).pathname.split('/').pop(),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'}
  if(req.method()==='OPTIONS')return r.fulfill({status:204,headers})
@@ -36,7 +37,13 @@ await p.route('https://*.supabase.co/**',async r=>{
    if(slow)await new Promise(ok=>setTimeout(ok,slow))
    const list=rows[a.peer]||[],stamp=String(list.length);json=a.arg.stamp===stamp?{same:true}:{rows:list,stamp}
   }
-  if(a.op==='send'){sentRows.push(a.arg);json={ok:true}}
+  if(a.op==='send'||a.op==='react'){
+   goes.push(a.arg.id);if(drops){drops--;return r.abort()}
+   if(wait)await wait
+   if(refuse)return r.fulfill({status:400,json:{message:'Not today'},headers})
+   json={ok:true};if(a.op==='react')reacted.push(a.arg.emoji)
+   else{sentRows.push(a.arg);if(keep){const y=a.arg.payload;rows[a.peer].push({id:a.arg.id,iv:y.iv,box:y.box,key:y.keys[ident.device],by:me.id,at:new Date().toISOString(),votes:{},reactions:{},pinned:false})}}
+  }
  }
  r.fulfill({json,headers}).catch(()=>{})
 })
@@ -97,6 +104,21 @@ assert.equal(await p.evaluate(()=>document.querySelector('.chats').classList.con
 if(shots)await p.screenshot({path:shots+'/chat-opening.png'})
 await p.waitForTimeout(500);assert.ok(await p.locator('.composer').isVisible());assert.ok(!await p.locator('.roomlist').isVisible())
 console.log('Chats open in place on a computer and slide on a phone')
+// What you write is on the page at once and the box is free again. It is sent in order, and only once.
+keep=true;let go;wait=new Promise(ok=>{go=ok})
+const write=async t=>{await p.fill('.composer textarea',t);await p.keyboard.press('Enter')},mine=t=>p.locator('.bubble.mine:has(.words:text-is("'+t+'"))')
+await p.locator('.composer textarea').focus();await write('One');await mine('One').waitFor({timeout:900});await write('Two');await mine('Two').waitFor({timeout:900})
+assert.equal(await p.locator('.bubble.sending').count(),2);assert.equal(await p.inputValue('.composer textarea'),'');assert.equal(sentRows.length,0);assert.ok(await gap()<3)
+go();wait=null;await until(async()=>await p.locator('.bubble.sending').count()===0,'sent');assert.equal(sentRows.length,2);assert.deepEqual(goes.slice(-2),sentRows.map(x=>x.id));assert.equal(await mine('One').count()+await mine('Two').count(),2)
+assert.deepEqual(await p.locator('.bubble.mine .words').allTextContents().then(a=>a.slice(-2)),['One','Two'])
+// The answer gets lost: the same message goes again, with the same id.
+drops=1;await write('Three');await until(async()=>sentRows.length===3,'sent again');assert.equal(goes.at(-1),goes.at(-2));await until(async()=>await p.locator('.bubble.sending').count()===0,'there');assert.equal(await mine('Three').count(),1)
+// The server says no: the words come back to the box.
+refuse=true;await write('Four');await until(async()=>await p.inputValue('.composer textarea')==='Four','back in the box');assert.equal(await mine('Four').count(),0);refuse=false;await p.fill('.composer textarea','')
+// A heart shows before the server has it, and goes if it can't.
+const heart=async()=>{await click('#m'+last+' [data-act^=actions]');await click('#sheet [data-act="react:❤️"]')},hearts=()=>p.locator('#m'+last+' .stamp:has-text("❤️")').count()
+wait=new Promise(ok=>{go=ok});await heart();await until(async()=>await hearts()===1,'at once');assert.equal(reacted.length,0);refuse=true;go();wait=null;await until(async()=>await hearts()===0,'taken back');refuse=false
+sentRows.length=0;keep=false;console.log('Sent messages and hearts show at once, in order, and never twice')
 // Low voices move the bars on the left, high ones on the right.
 const maths=await p.evaluate(async()=>{
  const {pitches,outline,clock}=await import('/voice.mjs')

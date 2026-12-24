@@ -193,9 +193,11 @@ class CallManager @Inject internal constructor(
     }
     internal suspend fun hangup(id:String) {
         if(id.isEmpty())return
+        // Saying no to a ringing call only says no to that: if another of your devices has answered, it goes on there.
+        val op=if(now.id==id && !now.incoming)"end" else "decline"
         if(now.id==id && now.active) finish("ended")
         app.alerts.cancel(id,INVITE)
-        runCatching { if(repo.auth.ensureFreshSession()) repo.rpc("end",id) }
+        runCatching { if(repo.auth.ensureFreshSession()) repo.rpc(op,id) }
     }
     internal fun end() { val id=now.id; scope.launch { hangup(id) } }
     private fun finish(reason:String,send:Boolean=false) {

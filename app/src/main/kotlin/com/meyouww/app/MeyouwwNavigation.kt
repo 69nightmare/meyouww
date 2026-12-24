@@ -1,5 +1,8 @@
 package com.meyouww.app
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
+import com.meyouww.core.designsystem.component.wideScreen
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
@@ -288,20 +291,23 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
             // Living Sky: short jobs (a new plan, adding a friend) rise from the bottom as sheets
             // while the screen behind fades back; everything else slides sideways as before.
             val living = MeyouwwTheme.crayon.living
+            // On a wide screen the chats stay beside the open one, so going from one to another moves nothing.
+            val wide = wideScreen
+            fun beside(from: NavBackStackEntry, to: NavBackStackEntry) = wide && from.destination.hasRoute<ChatRoute>() && to.destination.hasRoute<ChatRoute>()
             fun sheet(entry: NavBackStackEntry) = living && (entry.destination.hasRoute<AddEventRoute>() || entry.destination.hasRoute<AddFriendRoute>())
             NavHost(
                 navController = nav,
                 startDestination = TabsRoute,
                 enterTransition = {
                     when {
-                        reducedMotion || targetState.destination.hasRoute<StudioRoute>() -> EnterTransition.None
+                        reducedMotion || beside(initialState, targetState) || targetState.destination.hasRoute<StudioRoute>() -> EnterTransition.None
                         sheet(targetState) -> slideInVertically(sheetRise()) { it / 2 } + fadeIn(tween(180))
                         else -> slideInHorizontally(screenSlide()) { it }
                     }
                 },
                 exitTransition = {
                     when {
-                        reducedMotion || targetState.destination.hasRoute<StudioRoute>() -> ExitTransition.None
+                        reducedMotion || beside(initialState, targetState) || targetState.destination.hasRoute<StudioRoute>() -> ExitTransition.None
                         sheet(targetState) -> fadeOut(tween(220))
                         else -> slideOutHorizontally(screenSlide()) { -it }
                     }
@@ -398,17 +404,35 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                 }
                 composable<ChatRoute> { entry ->
                     val route = entry.toRoute<ChatRoute>()
-                    ChatScreen(
-                        conversationId = route.conversationId,
-                        peerId = route.peerId,
-                        onBack = { back() },
-                        onOpenSafety = { nav.navigate(SafetyRoute(it)) },
-                        onDraw = { sketch(StudioRoute(friendId = it)) },
-                        onSendPhoto = { sketch(StudioRoute(friendId = it, photo = true)) },
-                        onAlarm = { nav.navigate(SendAlarmRoute(it)) },
-                        onReminder = { nav.navigate(AddEventRoute(LocalDate.now().toString())) },
-                        onOpenFriend = { nav.navigate(FriendDetailRoute(it)) },
-                    )
+                    val chat = @Composable {
+                        ChatScreen(
+                            conversationId = route.conversationId,
+                            peerId = route.peerId,
+                            onBack = { back() },
+                            onOpenSafety = { nav.navigate(SafetyRoute(it)) },
+                            onDraw = { sketch(StudioRoute(friendId = it)) },
+                            onSendPhoto = { sketch(StudioRoute(friendId = it, photo = true)) },
+                            onAlarm = { nav.navigate(SendAlarmRoute(it)) },
+                            onReminder = { nav.navigate(AddEventRoute(LocalDate.now().toString())) },
+                            onOpenFriend = { nav.navigate(FriendDetailRoute(it)) },
+                        )
+                    }
+                    if (!wide) {
+                        chat()
+                    } else {
+                        fun swap(to: ChatRoute) = nav.navigate(to) { popUpTo<ChatRoute> { inclusive = true } }
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.width(380.dp)) {
+                                ChatListScreen(
+                                    onOpenChat = { if (it != route.conversationId) swap(ChatRoute(conversationId = it)) },
+                                    onStartChat = { if (it != route.peerId) swap(ChatRoute(peerId = it)) },
+                                    onAddFriend = { nav.navigate(AddFriendRoute()) },
+                                    onManageFriends = { nav.navigate(FriendsRoute) },
+                                )
+                            }
+                            Box(Modifier.weight(1f)) { chat() }
+                        }
+                    }
                 }
                 composable<AddEventRoute> { entry ->
                     AddEventScreen(

@@ -29,6 +29,8 @@ select pg_temp.login(1);
 select is(public.call_command('poll',pg_temp.u(7))->>'state','ringing','only after receiver ack');
 select pg_temp.login(2);
 select is(public.call_command('accept',pg_temp.u(7))->>'state','accepted','accept');
+select is(public.call_command('decline',pg_temp.u(7))->>'state','taken','a no from the other phone comes too late');
+select is(public.call_command('peek',pg_temp.u(7))->>'state','accepted','and the call goes on');
 select is(public.call_command('turn',pg_temp.u(7))->>'state','ok','joined participant may request TURN');
 select is(public.call_command('send',pg_temp.u(7),null,jsonb_build_object('to',pg_temp.u(1),'nonce',pg_temp.u(20),'body','{"kind":"answer"}'::jsonb))->>'state','ok','targeted signal');
 select pg_temp.login(1);

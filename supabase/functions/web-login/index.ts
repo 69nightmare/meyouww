@@ -1,4 +1,4 @@
-import { adminClient, readJson } from "../_shared/supabase.ts";
+import { adminClient, readJson, logFailure } from "../_shared/supabase.ts";
 
 // Only the phone can grant a ticket. The corresponding secret never leaves the
 // browser until redemption, and there is no caller-selected email or user ID.
@@ -38,6 +38,7 @@ Deno.serve(async (req) => {
       method:"POST",redirect:"error",
       headers:{"Content-Type":"application/json","apikey":Deno.env.get("SUPABASE_ANON_KEY")!},
       body:JSON.stringify({type:"email",token_hash:link.properties.hashed_token}),
+      signal:AbortSignal.timeout(8000),
     });
     if (!verify.ok) return deny();
     const session = await verify.json();
@@ -46,5 +47,5 @@ Deno.serve(async (req) => {
       user:{id:grant.owner},access_token:session.access_token,refresh_token:session.refresh_token,
       expires_in:session.expires_in,expires_at:session.expires_at
     }),{headers});
-  } catch { return deny(); }
+  } catch (e) { logFailure("web-login",e); return deny(); }
 });

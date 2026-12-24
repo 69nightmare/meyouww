@@ -1,5 +1,6 @@
 package com.meyouww.core.calls
 
+import android.content.res.Configuration
 import android.os.SystemClock.elapsedRealtime
 import android.view.TextureView
 import android.graphics.SurfaceTexture
@@ -28,22 +29,22 @@ import kotlinx.coroutines.delay
 import org.webrtc.*
 
 /** A TextureView can be clipped, moved and stacked by Compose, including while in PiP. */
+/**
+ * Does filling [box] cut most of a picture off: someone holding their phone sideways, seen on an upright one, or the
+ * other way round? Then all of it is shown. The same line as on the website.
+ */
+internal fun showWhole(picture:Float,box:Float)=picture>0f && box>0f && maxOf(picture,box)/minOf(picture,box)>1.75f
 @Composable internal fun Video(feed:Feed,mirror:Boolean,modifier:Modifier,fit:Boolean=false) {
-    var ratio by remember(feed) { mutableFloatStateOf(0f) }
     val egl=remember(feed) { EglRenderer("Meyouww") }
-    val sink=remember(feed) { VideoSink { frame->
-        if(fit && frame.rotatedHeight>0) {
-            val aspect=frame.rotatedWidth.toFloat()/frame.rotatedHeight
-            if(aspect!=ratio) ratio=aspect
-        }
-        egl.onFrame(frame)
-    } }
+    val sink=remember(feed) { VideoSink { egl.onFrame(it) } }
     DisposableEffect(feed) {
         egl.init(CallMedia.egl.eglBaseContext,EglBase.CONFIG_PLAIN,GlRectDrawer())
         feed.add(sink)
         onDispose { feed.remove(sink);egl.release() }
     }
-    Box(modifier.background(Color.Black),contentAlignment=Alignment.Center) {
+    BoxWithConstraints(modifier.background(Color.Black),contentAlignment=Alignment.Center) {
+        val ratio=feed.shape
+        val whole=ratio>0f && (fit || constraints.hasBoundedHeight && showWhole(ratio,constraints.maxWidth.toFloat()/constraints.maxHeight.coerceAtLeast(1)))
         key(feed) {
             AndroidView(factory={ context->
                 TextureView(context).apply {
@@ -60,15 +61,17 @@ import org.webrtc.*
                         }
                     }
                 }
-            },update={ egl.setMirror(mirror) },modifier=if(fit&&ratio>0)Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
+            },update={ egl.setMirror(mirror) },modifier=if(whole)Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
         }
     }
 }
 @Composable internal fun FloatingFeed(feed:Feed,mirror:Boolean,onTap:()->Unit,onDouble:()->Unit=onTap) {
     // It never covers the buttons at the bottom.
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(start=14.dp,end=14.dp,top=14.dp,bottom=126.dp)) {
-        val w=minOf(118.dp,maxWidth*0.34f)
-        val h=minOf(w*1.42f,maxHeight*0.47f)
+        // Upright like the phone, or lying down when it is turned.
+        val wide=feed.shape>1f
+        val w=if(wide)minOf(168.dp,maxWidth*0.44f) else minOf(118.dp,maxWidth*0.34f,maxHeight*0.36f)
+        val h=if(wide)w/feed.shape.coerceIn(1.2f,1.78f) else minOf(w*1.42f,maxHeight*0.52f)
         val right=with(LocalDensity.current) { (maxWidth-w).roundToPx() }
         val bottom=with(LocalDensity.current) { (maxHeight-h).roundToPx() }
         var pos by remember(right,bottom) { mutableStateOf(Offset(right.toFloat(),0f)) }
@@ -84,7 +87,7 @@ import org.webrtc.*
 }
 private val glass=Color(0xd0382b50)
 @Composable internal fun CallScreen(s:CallUi,calls:CallManager,pip:Boolean,accept:(Boolean)->Unit,minimize:()->Unit,
-    camera:()->Unit,share:()->Unit,self:Self=Self()) {
+    camera:()->Unit,share:()->Unit,self:Self=Self(),turn:()->Unit={}) {
     var menu by remember { mutableStateOf("") }
     var controls by remember { mutableStateOf(true) }
     var swap by remember { mutableStateOf(false) }
@@ -128,7 +131,7 @@ private val glass=Color(0xd0382b50)
         else if(pip) Box(Modifier.align(Alignment.Center)) { PersonAvatar(s.name.take(1),s.peer.hashCode(),photo=s.photo,size=72.dp) }
         if(pip) {
             // The small window over other apps: them, and you in its corner, away from the phone's own buttons at the top.
-            if(local!=null) Video(local,s.front,Modifier.align(Alignment.BottomEnd).padding(6.dp).fillMaxWidth(.34f).aspectRatio(.72f)
+            if(local!=null) Video(local,s.front,Modifier.align(Alignment.BottomEnd).padding(6.dp).fillMaxWidth(if(local.shape>1f).42f else .34f).aspectRatio(if(local.shape>1f)1.4f else .72f)
                 .clip(RoundedCornerShape(12.dp)).border(1.5.dp,Color.White.copy(.75f),RoundedCornerShape(12.dp)))
             Floating(s.reaction,s.stamp,Modifier.matchParentSize())
             return@Box
@@ -184,6 +187,7 @@ private val glass=Color(0xd0382b50)
                 }
                 else->{
                     if(s.since>0) {
+                        if(s.video&&!pip) TextButton({menu="";turn()}) { Text(if(LocalConfiguration.current.orientation==Configuration.ORIENTATION_LANDSCAPE)"Turn upright" else "Turn sideways") }
                         if(s.video&&!s.sharing) TextButton({menu="Share your screen?"}) { Text("Share screen") }
                         if(!s.video&&!s.asking&&!s.group) TextButton({calls.requestVideo();menu=""}) {Text("Request video")}
                         if(s.options.enabled("reactions")) Row(Modifier.horizontalScroll(rememberScrollState())) {

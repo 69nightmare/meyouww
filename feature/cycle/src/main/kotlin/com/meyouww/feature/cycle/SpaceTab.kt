@@ -1,5 +1,6 @@
 package com.meyouww.feature.cycle
 
+import com.meyouww.core.designsystem.component.contentWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -137,7 +138,9 @@ fun SpaceTab(
     } else {
         null
     }
-    SpaceScaffold(subtitle, switcher, trailing) {
+    // Two columns only where there is enough to fill them.
+    val full = section is CycleSection.Mine && section.info?.setUp == true && section.info.days.isNotEmpty() && state.diary?.pregnantSince == null
+    SpaceScaffold(subtitle, switcher, trailing, wide = full) {
         when (section) {
             is CycleSection.Mine -> MyCycle(section, state, viewModel)
             is CycleSection.Hers -> HerCycle(section, state, viewModel, onDoodleFor, onPlan)
@@ -257,7 +260,7 @@ internal fun SpaceSwitcher(labels: List<String>, selected: Int, onSelect: (Int) 
  * button, the switch, then the cards 16 dp in from the edges, 14 dp apart, above the dock.
  */
 @Composable
-internal fun SpaceScaffold(subtitle: String, switcher: @Composable () -> Unit, trailing: (@Composable () -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+internal fun SpaceScaffold(subtitle: String, switcher: @Composable () -> Unit, trailing: (@Composable () -> Unit)?, wide: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     if (!MeyouwwTheme.crayon.living) {
         CrayonScreen(title = stringResource(R.string.space_title), trailing = trailing) {
             switcher()
@@ -270,7 +273,7 @@ internal fun SpaceScaffold(subtitle: String, switcher: @Composable () -> Unit, t
             Modifier
                 .fillMaxSize()
                 .wrapContentWidth(Alignment.CenterHorizontally)
-                .widthIn(max = MAX_CONTENT_WIDTH)
+                .widthIn(max = if (wide) contentWidth else MAX_CONTENT_WIDTH)
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 112.dp),

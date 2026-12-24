@@ -87,8 +87,10 @@ in the private `chat-media` bucket.
 
 ## Known limits
 
-- Your **own** other phones don't get copies of messages you send (no linked-device sync
-  yet). Most people use one phone.
+- Your **own** other phones get copies of what you send, sealed with their device keys like
+  the copies for browsers. Those copies don't have Signal's forward secrecy.
+- The server knows when a chat last arrived at and was last read by each person (two times
+  per person and chat, for the delivery lights), never which words.
 - Group chats are not built yet.
 - Wallpapers and doodles sent to a friend's screen are **not** end-to-end encrypted yet.
   They are stored privately (only the sender and recipient can read them, over HTTPS), but

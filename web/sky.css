@@ -732,3 +732,9 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .pregnant strong{color:var(--cocoa)}.pregnant .size{font-size:52px;line-height:1}.pregnant .bar{width:100%;background:#ffffff90}
 #report{display:none}
 @media print{body>:not(#report){display:none!important}html,body{background:#fff!important}#report{display:block;color:#000;font:12pt/1.5 Nunito,sans-serif}#report table{width:100%;border-collapse:collapse}#report :is(td,th){padding:4px 8px;border-bottom:1px solid #ccc;text-align:left}}
+/* The shape of what is coming */
+.ghosts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px;animation:rec-show .3s .12s both}#page .ghosts section{display:grid;gap:12px;align-content:start;min-height:132px;margin:0;opacity:.6}.ghosts i{height:14px;border-radius:9px;background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 9%,transparent) 35%,color-mix(in srgb,var(--ink) 18%,transparent) 50%,color-mix(in srgb,var(--ink) 9%,transparent) 65%) 100%/300% 100%;animation:ghost 1.3s linear infinite}.ghosts i:first-child{width:45%;height:22px}.ghosts i:last-child{width:70%}.opening:has(+.ghosts){min-height:0;padding:22px 0}
+@keyframes ghost{to{background-position:0}}
+@media(prefers-reduced-motion:reduce){.ghosts i{animation:none}}:root[data-motion=calm] .ghosts i{animation:none}
+/* On its way */
+.bubble.sending{opacity:.72}

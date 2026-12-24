@@ -197,7 +197,25 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.44.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.45.0 ]]; then
+            cat > notes.md <<'NOTES'
+          ### What's new: every device, and a cycle diary
+
+          - **Several phones and tablets at once.** Messages and calls reach all of them, and answering on one stops the others. See and sign out your phones in Settings.
+          - A new phone **brings your chats back from Google by itself**, without asking.
+          - **Delivery lights**: red until your message arrives, yellow when it has, green when it was read. In chats and in the list.
+          - **Cycle diary**: flow, moods, symptoms, sleep, temperature and more, just for you. It learns your rhythm, shows patterns and charts, has modes for trying for a baby, birth control and pregnancy, gives gentle reminders and makes a report for your doctor. A partner you share dates with never sees the diary. Dates are estimates: don't use them as birth control.
+          - **Video calls turn with the camera**: a friend holding their phone sideways is shown whole. "Turn sideways" is under More.
+          - **Tablets**: two columns on Home and Cycle, and your chats beside the open one.
+          - Whity's days in a row and her outfits are the same on all your devices.
+          - Messages and lists load with less work, and a lost connection no longer leaves things hanging.
+
+          Back up your chats and install **meyouww-v0.45.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.45.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.45.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.44.0 ]]; then
             cat > notes.md <<'NOTES'
           ### What's new: reactions that float
 

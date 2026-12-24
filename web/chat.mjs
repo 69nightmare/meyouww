@@ -182,13 +182,13 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  function message(row,joined){
   const o=row.content
   const poll=Array.isArray(o.options)?'<b>'+esc(o.poll)+'</b>'+o.options.slice(0,8).map((s,i)=>btn('vote:'+row.id+':'+i,esc(s)+' · '+Object.values(row.votes).filter(v=>v===i).length,row.votes[me.id]===i?'light':'')).join(''):''
-  const picture=/^data:image\/(jpeg|png|webp);base64,/.test(o.photo)?'<img alt="Shared photo" src="'+esc(o.photo)+'">':''
+  const picture=/^data:image\/(jpeg|png|webp);base64,/.test(o.photo)?'<img alt="Shared photo" decoding="async" src="'+esc(o.photo)+'">':''
   const audio=/^data:audio\/(webm|ogg|mp4)[^,]*;base64,/.test(o.audio)?'<audio controls preload="metadata" src="'+esc(o.audio)+'"></audio>':''
   const simple=o.text&&!o.reply&&!picture&&!poll&&!audio&&!o.sticker
-  return '<article class="bubble '+(simple?'simple ':'')+(row.by===me.id?'mine ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
+  return '<article class="bubble '+(simple?'simple ':'')+(row.by===me.id?'mine ':'')+(row.sending?'sending ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
    ((!joined||row.pinned)?'<small class="author'+(row.pinned?' pinned':'')+'">'+esc(who(row.by))+(row.pinned?' · Pinned':'')+'</small>':'')+
    (o.reply?'<blockquote>'+esc(o.reply)+'</blockquote>':'')+(o.text?'<div class="words">'+esc(o.text)+'</div>':'')+
-   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+(row.by===me.id&&!self?light(stateOf(row,marks,answered)):'')+ib('actions:'+row.id,'more','Message actions')+'</div></article>'
+   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+(row.by===me.id&&!self?light(stateOf(row,marks,answered)):'')+(row.sending?'':ib('actions:'+row.id,'more','Message actions'))+'</div></article>'
  }
  /** Replaces only the rows that changed, and keeps the row being read in place. */
  function paint(parts){
@@ -211,14 +211,17 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   for(const n of kids())if(!want.has(n.dataset.part))n.remove()
   if(key){const n=kids().find(n=>n.dataset.part===key);if(n)timeline.scrollTop+=n.getBoundingClientRect().top-was}
  }
+ // What was just sent is on the page at once, a little paler until the server has it.
+ const sending=[];let lane=Promise.resolve()
  function show(){
   const bottom=stuck
+  for(let i=sending.length;i--;)if(cache.has(sending[i].id))sending.splice(i,1)
   answered=Date.parse(rows.findLast(r=>r.by!==me.id)?.at||0)||0
   const drawn=rows.filter(r=>anchored(r.content.drawing))
   const art=rows.filter(r=>!anchored(r.content.drawing)&&r.content.art&&/^data:image\/png;base64,/.test(r.content.art))
   const flat=r=>r.content.art||r.content.drawing
   const labels=rows.filter(inkLabel).length
-  const base=rows.filter(r=>!inkLabel(r)&&!anchored(r.content.drawing)&&(!r.content.art||!rows.some(t=>t.id===r.content.anchor&&!flat(t))))
+  const base=rows.filter(r=>!inkLabel(r)&&!anchored(r.content.drawing)&&(!r.content.art||!rows.some(t=>t.id===r.content.anchor&&!flat(t)))).concat(sending)
   // Ink over an earlier drawing belongs to the message under both.
   const roots=new Map(drawn.map(r=>['m:'+r.id,r.content.drawing.marks[0].anchor]))
   const root=key=>{const seen=new Set();while(roots.has(key)&&!seen.has(key)){seen.add(key);key=roots.get(key)}return seen.has(key)?'e2ee':key}
@@ -318,24 +321,37 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  onHold(timeline,t=>painting||recording||t.closest('audio,a,input,textarea')?null:t.closest('.bubble')?.closest('.line[data-id]')&&t.closest('.bubble'),el=>{const row=cache.get(el.closest('.line').dataset.id);if(row)options(row)})
  swipeToReply(timeline,id=>{const row=rows.find(r=>r.id===id);if(row&&!painting&&!recording)answer(row)},calm)
  const clear=()=>{reply=null;replyId=null;edit=null;bar.hidden=true}
- async function send(content,editing){
+ async function send(content,editing,id=editing||crypto.randomUUID()){
   if(content.sticker)content={...content,sticker:phoneName(content.sticker)}
   const targets=await action('keys')
   if(!targets.some(x=>x.device===key.device))throw Error('Reload this browser to refresh your chat key.')
   if(!self&&!targets.some(x=>x.owner!==me.id))throw Error('Your friend needs to open the updated Meyouww app once to receive encrypted messages.')
   if(peer.group&&peer.members.some(m=>!targets.some(x=>x.owner===m.user_id))&&!confirm('Some members haven’t set up encrypted chat yet. Send to the other members?'))return false
-  const id=editing||crypto.randomUUID()
-  const payload=await seal(content,id,me.id,targets)
-  if(!alive())return false
-  await action(editing?'edit':'send',{id,payload})
+  const payload=await seal(content,id,me.id,targets),go=()=>action(editing?'edit':'send',{id,payload})
+  // No answer: once more. The server knows the message by its id, so it can't arrive twice.
+  await go().catch(e=>{if(e.status)throw e;return go()})
+  if(!alive())return true
   if(!editing){earn('message');peeking?.react('tap')}
   down();await read().catch(()=>note('Sent. Refreshing the chat…'));return true
+ }
+ /** Words, shown first and sent after. They go out in the order they were written, and come back to the box if they can't. */
+ async function sendWords(content){
+  const row={id:crypto.randomUUID(),by:me.id,at:new Date().toISOString(),content,reactions:{},votes:{},sending:true}
+  const back=()=>{
+   const i=sending.indexOf(row);if(i<0||!alive())return
+   sending.splice(i,1);show();text.value=content.text+(text.value?'\n'+text.value:'')
+   if(content.reply&&!replyId){reply=content.reply;replyId=content.replyId;showBar('Replying',reply)}
+  }
+  sending.push(row);show();down()
+  const mine=lane.then(()=>send(content,null,row.id));lane=mine.catch(()=>{})
+  try{if(!await mine)back()}catch(e){back();throw e}
  }
  const refresh=async(op,arg)=>{await action(op,arg);sheet.close();await read()}
  const compose=$('.composer',page)
  form(compose,async()=>{
   const msg=text.value.trim()
   if(!msg||compose.dataset.busy)return
+  if(!edit){const words={text:msg,reply,replyId};text.value='';clear();return sendWords(words)}
   compose.dataset.busy='yes'
   try{if(await send({text:msg,reply,replyId},edit)){if(text.value.trim()===msg)text.value='';clear()}}finally{delete compose.dataset.busy}
  })
@@ -348,7 +364,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const image=await createImageBitmap(f)
   const c=document.createElement('canvas'),scale=Math.min(1,1400/Math.max(image.width,image.height))
   c.width=image.width*scale;c.height=image.height*scale;c.getContext('2d').drawImage(image,0,0,c.width,c.height);image.close()
-  await send({photo:c.toDataURL('image/jpeg',.78)})
+  const small=c.toDataURL('image/webp',.8)
+  await send({photo:small.startsWith('data:image/webp')?small:c.toDataURL('image/jpeg',.78)})
  })
  function draw(target){
   if(painting)return
@@ -390,7 +407,14 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
     if(a==='draw'){sheet.close();draw(row.id);return}
     if(['hide','delete'].includes(a)&&!confirm(a==='delete'?'Delete for everyone?':'Hide this message from your account?'))return
     const was=row.pinned
-    return refresh(a,{id:row.id,...(a==='pin'?{on:!row.pinned}:a==='react'?{emoji:row.reactions[me.id]===param?'':param}:{})}).then(()=>{if(a==='pin')note(was?'Unpinned':'Pinned for you. It’s at the top of this chat.')})
+    if(a==='react'){
+     // Yours shows at once. If the server says no, it goes away again.
+     const before=row.reactions,emoji=before[me.id]===param?'':param
+     row.reactions={...before,[me.id]:emoji};if(!emoji)delete row.reactions[me.id]
+     sheet.close();show()
+     return action('react',{id:row.id,emoji}).then(read,e=>{row.reactions=before;if(alive())show();throw e})
+    }
+    return refresh(a,{id:row.id,...(a==='pin'?{on:!row.pinned}:{})}).then(()=>{if(a==='pin')note(was?'Unpinned':'Pinned for you. It’s at the top of this chat.')})
    })
  }
  async function record(){

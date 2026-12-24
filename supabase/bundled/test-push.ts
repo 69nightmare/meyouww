@@ -50,6 +50,18 @@ async function verifiedUserId(req: Request): Promise<string | null> {
   return data.user.id;
 }
 
+/**
+ * One line of JSON for the logs, so a failure can be found. Only what happened and where: never a person, a message,
+ * a token or a web address.
+ */
+function logFailure(where: string, error: unknown, more: Record<string, string | number> = {}): void {
+  const e = error as { name?: unknown; code?: unknown; status?: unknown } | null;
+  const word = (v: unknown) => typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : undefined;
+  console.error(JSON.stringify({
+    level: "error", where, name: word(e?.name), code: word(e?.code), status: typeof e?.status === "number" ? e.status : undefined, ...more,
+  }));
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -186,6 +198,7 @@ async function accessToken(sa: ServiceAccount): Promise<string> {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+    signal: AbortSignal.timeout(6000),
   });
   if (!response.ok) throw new Error(`Google OAuth failed: ${response.status}`);
   const json = await response.json() as { access_token: string; expires_in: number };
@@ -251,11 +264,20 @@ async function sendMessage(
     };
   }
 
-  const response = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ message: { token, data, android } }),
-  });
+  // Google sometimes answers "try again", or not at all. Once more, then give up.
+  const attempt = () =>
+    fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { token, data, android } }),
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+  let response = await attempt();
+  if (!response || response.status >= 500) {
+    await response?.body?.cancel();
+    response = await attempt();
+  }
+  if (!response) return { ok: false, unregistered: false, status: 0, error: "NO_ANSWER" };
   if (response.ok) return { ok: true };
 
   const text = await response.text();
