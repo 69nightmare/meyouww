@@ -197,13 +197,23 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.43.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.44.0 ]]; then
             cat > notes.md <<'NOTES'
-          ### What's new: reactions that float, and meyouww updates itself
+          ### What's new: reactions that float
 
           - **Reactions in calls**: tap one and many of them float up, on your screen and on theirs, as smoothly as your phone's screen allows. The web has them too.
           - **You're in the small call window** as well, when you use other apps during a video call.
           - Whity has a surprise for whoever opens meyouww on Christmas Day.
+
+          Back up your chats and install **meyouww-v0.44.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.44.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.44.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.43.0 ]]; then
+            cat > notes.md <<'NOTES'
+          ### What's new: meyouww updates itself
+
           - Turn on **Update by itself** in Settings, and new versions install while you aren't using meyouww, on Wi-Fi. Nothing is lost and nobody has to download files.
           - It is off until you allow it on Android's own page, and it only ever installs meyouww, signed with meyouww's key. Never during a call.
           - Android 12 and later can do it without asking; now and then Android may still ask. Older phones ask each time.

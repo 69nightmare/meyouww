@@ -22,11 +22,14 @@ _Updated 22 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
-## v0.43.0: floating reactions, a Christmas greeting, and meyouww updates itself (25 Dec)
+## v0.44.0: floating reactions and a Christmas greeting (25 Dec)
 
 - Call reactions: before, only the other side saw one, and it moved once a second. Now `CallManager.react` shows yours too, and `Floating.kt` sends 18 copies up, drawn from one picture each in the draw phase. The call screen asks for the display's fastest rate (`fastestScreen`) only while they fly. The web sends and shows them as well (`callview.mjs`, same numbers).
 - The small window over other apps shows your own camera in its corner.
 - Christmas Day (the phone's own date): `KusurimasGreeting` takes the place of the loading screen for three seconds, and shows once when the app comes back after being left open overnight. A tapped notification or a share still goes straight there. The web has the same in `index.html`, chosen by `early.js`.
+
+## v0.43.0: meyouww updates itself (24 Dec)
+
 - `SelfUpdate.kt`: a worker every 6 hours on Wi-Fi fetches the newest GitHub release, checks its SHA-256, package name, signing key and version, and installs it with `PackageInstaller`. It waits until the app has been off the screen for five minutes and no call is on. Android's `InstallConstraints` don't fit: they need this app to be its own installer of record, which a copy from the browser isn't.
 - The switch is Android's own "Install unknown apps". While it is off, nothing runs and updates go through the browser.
 - v0.17 to v0.19 did this for everyone with a public test key and drew a Play Protect warning. The key is private now, but a warning is still possible: `REQUEST_INSTALL_PACKAGES` is in the manifest for everyone.
