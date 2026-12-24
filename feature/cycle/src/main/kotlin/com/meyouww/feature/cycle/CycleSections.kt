@@ -141,7 +141,7 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
             val today = LocalDate.now()
             val diary = state.diary
             val logs = diary?.logs.orEmpty()
-            val outlook = remember(info, logs, today) { CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today, logs) }
+            val outlook = remember(info, diary, today) { CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today, logs)?.let { if (diary?.goal == "contraception") it.hormonal(today) else it } }
             var writing by rememberSaveable { mutableStateOf<Long?>(null) }
             val pregnant = diary?.pregnantSince
             if (diary != null) {
@@ -191,7 +191,7 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                     ChartsCard(info, diary, today)
                     SignsCard(remember(cycles, logs, today) { CycleInsights.signs(cycles, logs, outlook, today) })
                 }
-                PhaseCard(outlook)
+                if (!outlook.hormonal) PhaseCard(outlook)
             }
             section.partner?.let { partner ->
                 val shared = info.sharedWith?.id == partner.id
@@ -395,7 +395,7 @@ private fun ColumnScope.RingWithDetails(outlook: CycleOutlook, forecast: Annotat
         selected = segment,
         onSelect = { phase -> picked = if (phase == picked) null else phase },
     )
-    Legend(segments.map { it.phase }.distinct(), picked) { phase -> picked = if (phase == picked) null else phase }
+    Legend(segments.map { it.phase }.distinct(), picked, outlook.hormonal) { phase -> picked = if (phase == picked) null else phase }
     if (segment != null) {
         PhaseDetails(outlook, segment)
     } else {
@@ -418,16 +418,20 @@ internal data class RingSegment(val phase: CyclePhase, val fromDay: Int, val toD
 
 /** The ring's phases, the same days it draws (the period, the days after it, the fertile window to ovulation, the rest, and any late days). */
 internal fun ringSegments(outlook: CycleOutlook): List<RingSegment> {
-    val total = maxOf(outlook.cycleDays, outlook.day)
+    val total = maxOf(outlook.thisCycle, outlook.day)
     val period = outlook.periodDays.coerceIn(1, total)
     val fertileFrom = outlook.fertileFromDay.coerceIn(period + 1, maxOf(period + 1, total))
     val ovulation = outlook.ovulationDay.coerceIn(fertileFrom, maxOf(fertileFrom, total))
+    if (outlook.hormonal) {
+        return listOf(RingSegment(CyclePhase.Period, 1, period), RingSegment(CyclePhase.Follicular, period + 1, outlook.thisCycle), RingSegment(CyclePhase.Late, outlook.thisCycle + 1, total))
+            .filter { it.toDay >= it.fromDay && it.fromDay <= total }
+    }
     return listOf(
         RingSegment(CyclePhase.Period, 1, period),
         RingSegment(CyclePhase.Follicular, period + 1, fertileFrom - 1),
         RingSegment(CyclePhase.Fertile, fertileFrom, ovulation),
-        RingSegment(CyclePhase.Luteal, ovulation + 1, outlook.cycleDays),
-        RingSegment(CyclePhase.Late, outlook.cycleDays + 1, total),
+        RingSegment(CyclePhase.Luteal, ovulation + 1, outlook.thisCycle),
+        RingSegment(CyclePhase.Late, outlook.thisCycle + 1, total),
     ).filter { it.toDay >= it.fromDay && it.fromDay <= total }
 }
 
@@ -463,7 +467,7 @@ private fun PhaseDetails(outlook: CycleOutlook, segment: RingSegment) {
     ) {
         Box(Modifier.padding(top = 4.dp).size(14.dp).background(color, CircleShape))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.cycle_phase_title, phaseName(segment.phase)), style = CycleType.item)
+            Text(stringResource(R.string.cycle_phase_title, phaseName(segment.phase, outlook.hormonal)), style = CycleType.item)
             Text(
                 (if (from == to) shortDate(from) else dateRange(from, to)) + " · " + whenText,
                 style = CycleType.body.copy(fontWeight = FontWeight.Bold),
@@ -486,7 +490,7 @@ internal fun phaseColor(phase: CyclePhase): Color = when (phase) {
 private fun forecast(outlook: CycleOutlook): AnnotatedString {
     val today = LocalDate.now()
     val target: LocalDate? = when (outlook.phase) {
-        CyclePhase.Follicular -> outlook.fertileFrom
+        CyclePhase.Follicular -> if (outlook.hormonal) outlook.nextStart else outlook.fertileFrom
         CyclePhase.Fertile -> outlook.ovulation
         CyclePhase.Luteal -> outlook.nextStart
         else -> null
@@ -499,7 +503,7 @@ private fun forecast(outlook: CycleOutlook): AnnotatedString {
     }
     val (template, bold) = when (outlook.phase) {
         CyclePhase.Period -> stringResource(R.string.cycle_fc_period) to pluralStringResource(R.plurals.cycle_fc_period_day, outlook.day, outlook.day)
-        CyclePhase.Follicular -> stringResource(R.string.cycle_fc_fertile) to soon
+        CyclePhase.Follicular -> stringResource(if (outlook.hormonal) R.string.cycle_fc_next else R.string.cycle_fc_fertile) to soon
         CyclePhase.Fertile -> stringResource(R.string.cycle_fc_ovulation) to soon
         CyclePhase.Luteal -> stringResource(R.string.cycle_fc_next) to soon
         CyclePhase.Late -> stringResource(R.string.cycle_fc_late) to pluralStringResource(R.plurals.cycle_late_by, outlook.lateBy, outlook.lateBy)
@@ -520,7 +524,7 @@ private fun forecast(outlook: CycleOutlook): AnnotatedString {
 /** What the ring's colours mean; each one is also a button that shows that phase's dates. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Legend(phases: List<CyclePhase>, picked: CyclePhase?, onPick: (CyclePhase) -> Unit) {
+private fun Legend(phases: List<CyclePhase>, picked: CyclePhase?, hormonal: Boolean, onPick: (CyclePhase) -> Unit) {
     val crayon = MeyouwwTheme.crayon
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -539,7 +543,7 @@ private fun Legend(phases: List<CyclePhase>, picked: CyclePhase?, onPick: (Cycle
                     .padding(horizontal = 8.dp),
             ) {
                 Box(Modifier.size(12.dp).background(phaseColor(phase), CircleShape))
-                Text(phaseName(phase), style = CycleType.tiny.copy(fontWeight = FontWeight.ExtraBold), color = if (on) MaterialTheme.colorScheme.onSurface else crayon.textSoft)
+                Text(phaseName(phase, hormonal), style = CycleType.tiny.copy(fontWeight = FontWeight.ExtraBold), color = if (on) MaterialTheme.colorScheme.onSurface else crayon.textSoft)
             }
         }
     }
@@ -561,9 +565,9 @@ internal fun CycleRing(
     val crayon = MeyouwwTheme.crayon
     val track = crayon.line
     val knob = crayon.red
-    val total = maxOf(outlook.cycleDays, outlook.day)
-    val phase = phaseName(outlook.phase)
-    val description = stringResource(R.string.cycle_ring_desc, outlook.day, outlook.cycleDays, phase)
+    val total = maxOf(outlook.thisCycle, outlook.day)
+    val phase = phaseName(outlook.phase, outlook.hormonal)
+    val description = stringResource(R.string.cycle_ring_desc, outlook.day, outlook.thisCycle, phase)
     val card = MaterialTheme.colorScheme.surface
     val segments = remember(outlook) { ringSegments(outlook) }
     val tap = if (onSelect == null) {
@@ -617,8 +621,10 @@ internal fun CycleRing(
                 val a = Math.toRadians((-90f + (day - 0.5f) * perDay).toDouble())
                 return Offset(c.x + r * Math.cos(a).toFloat(), c.y + r * Math.sin(a).toFloat())
             }
-            drawCircle(Color.White, 6f * unit, at(ovulation))
-            drawCircle(CycleColors.ovulation, 6f * unit, at(ovulation), style = Stroke(3f * unit))
+            if (!outlook.hormonal) {
+                drawCircle(Color.White, 6f * unit, at(ovulation))
+                drawCircle(CycleColors.ovulation, 6f * unit, at(ovulation), style = Stroke(3f * unit))
+            }
             val todayAt = at(outlook.day.coerceIn(1, total))
             drawCircle(Color(0x40965023), 16f * unit, todayAt + Offset(0f, 3f * unit))
             drawCircle(Color.White, 16f * unit, todayAt)
@@ -640,7 +646,7 @@ internal fun CycleRing(
         ) {
             if (selected != null) {
                 // The picked phase: its name and dates in the middle.
-                SkyPill(phaseName(selected.phase), tone = phaseTone(selected.phase))
+                SkyPill(phaseName(selected.phase, outlook.hormonal), tone = phaseTone(selected.phase))
                 val from = selected.from(outlook)
                 val to = selected.to(outlook)
                 Text(
@@ -655,7 +661,7 @@ internal fun CycleRing(
                 Text(stringResource(R.string.cycle_day), style = CycleType.label, color = crayon.textSoft)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(outlook.day.toString(), style = CycleType.huge)
-                    Text(stringResource(R.string.cycle_of, outlook.cycleDays), style = CycleType.label.copy(fontSize = 14.sp), color = crayon.textSoft, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+                    Text(stringResource(R.string.cycle_of, outlook.thisCycle), style = CycleType.label.copy(fontSize = 14.sp), color = crayon.textSoft, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
                 }
                 SkyPill(phase, tone = phaseTone(outlook.phase))
             }
@@ -721,10 +727,10 @@ private fun RhythmCard(outlook: CycleOutlook, info: CycleInfo) {
             if (outlook.learned) SkyPill(stringResource(R.string.cycle_personal), tone = SkyTone.Mint)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(IntrinsicSize.Max)) {
-            listOf(
+            listOfNotNull(
                 outlook.cycleDays.toString() to stringResource(R.string.cycle_days_apart),
                 outlook.periodDays.toString() to stringResource(R.string.cycle_days_long),
-                shortDate(outlook.ovulation) to stringResource(R.string.cycle_ovulation),
+                (shortDate(outlook.ovulation) to stringResource(R.string.cycle_ovulation)).takeIf { !outlook.hormonal },
             ).forEach { (big, small) ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -821,8 +827,8 @@ private fun phaseIcon(phase: CyclePhase): ImageVector = when (phase) {
 }
 
 @Composable
-internal fun phaseName(phase: CyclePhase): String = stringResource(
-    when (phase) {
+internal fun phaseName(phase: CyclePhase, hormonal: Boolean = false): String = stringResource(
+    if (hormonal && phase == CyclePhase.Follicular) R.string.cycle_phase_between else when (phase) {
         CyclePhase.Period -> R.string.cycle_phase_period
         CyclePhase.Follicular -> R.string.cycle_phase_follicular
         CyclePhase.Fertile -> R.string.cycle_phase_fertile

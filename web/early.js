@@ -14,7 +14,7 @@
  }
  if(motion==='calm'||motion==='off')root.dataset.motion=motion
  // Without this each file is only discovered after the one that asks for it. scripts/test_web.mjs keeps the list right.
- if(signedIn)'backup boxes callpolicy calls callstring callview chat cycle desk draw drive hold ink lights marks pad pet pet-data pet-rules photos planner presence restore signin link spill stick stickers swipe transfer voice walls'.split(' ').forEach(function(n){
+ if(signedIn)'backup boxes callpolicy calls callstring callview chat cycle cycle-log desk diary draw drive hold ink lights marks pad pet pet-data pet-rules photos planner presence restore signin link spill stick stickers swipe transfer voice walls'.split(' ').forEach(function(n){
   var l=document.createElement('link');l.rel='modulepreload';l.href=n+'.mjs';document.head.appendChild(l)
  })
  function say(words,again){

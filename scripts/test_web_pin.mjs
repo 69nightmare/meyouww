@@ -86,15 +86,15 @@ try{
   // The app's little traffic light on your own messages, in the chat and in the list of chats.
   boxed=null;version=9;mineLast=true;calls.length=0
   rows=[{id:id(7),by:id(2),at:'2026-12-26T08:00:00Z',content:{text:'Dinner at 8?'},pinned:false},{id:id(8),by:me.id,at:'2026-12-26T09:00:00Z',content:{text:'Yes! See you there'},pinned:false}]
-  const {p,context,go}=await open({width:1280,height:840}),lit=q=>p.waitForFunction(([q,want])=>document.querySelector(q+' .light')?.dataset.on===want,q),mine='#m'+rows[1].id
+  const {p,context,go}=await open({width:1280,height:840}),lit=q=>p.waitForFunction(([q,want])=>document.querySelector(q+' .signal')?.dataset.on===want,q),mine='#m'+rows[1].id
   marks={[people[1].id]:[{by:people[1].id,delivered:'2026-12-26T10:00:00Z',read:null}]};await go('chat')
   await lit([room(1),'delivered']);await lit([room(3),'sent']);await p.locator(room(0)).click();await lit([mine,'sent'])
-  assert.equal(await p.locator('#m'+rows[0].id+' .light').count(),0,'only on your own');assert.equal(await p.locator(mine+' .light').getAttribute('aria-label'),'Not delivered yet')
+  assert.equal(await p.locator('#m'+rows[0].id+' .signal').count(),0,'only on your own');assert.equal(await p.locator(mine+' .signal').getAttribute('aria-label'),'Not delivered yet')
   await p.waitForFunction(()=>true);assert.ok(calls.some(c=>c.op==='mark'&&c.arg.read===true&&c.peer===people[0].id),'and theirs is reported as read')
   const theirs=(delivered,read)=>{marks={...marks,[people[0].id]:[{by:people[0].id,delivered,read,of:1}]}}
   theirs('2026-12-26T09:00:01Z',null);await lit([mine,'delivered']);if(shots)await p.screenshot({path:shots+'/lights.png'})
   theirs('2026-12-26T09:00:01Z','2026-12-26T09:05:00Z');await lit([mine,'read']);await lit([room(0),'read'])
-  const lamp=await p.locator(mine+' .light').boundingBox();assert.ok(lamp.width>20&&lamp.width<40&&lamp.height<16,JSON.stringify(lamp))
+  const lamp=await p.locator(mine+' .signal').boundingBox();assert.ok(lamp.width>20&&lamp.width<40&&lamp.height<16,JSON.stringify(lamp))
   await context.close();console.log('Delivery lights passed')
  }
 }finally{await b.close()}

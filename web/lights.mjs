@@ -13,4 +13,4 @@ export function stateOf(row,marks=[],answered=0){
  if(have('delivered'))return 'delivered'
  return row.native||row.archive||!(at>=SINCE)?'':'sent'
 }
-export const light=state=>state?'<span class="light" data-on="'+state+'" role="img" aria-label="'+words[state]+'" title="'+words[state]+'"><i></i><i></i><i></i></span>':''
+export const light=state=>state?'<span class="signal" data-on="'+state+'" role="img" aria-label="'+words[state]+'" title="'+words[state]+'"><i></i><i></i><i></i></span>':''

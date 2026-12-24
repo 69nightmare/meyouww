@@ -2,6 +2,7 @@ import {earn} from './pet.mjs'
 import {me,rpc,run} from './api.mjs'
 import {outlook} from './cycle.mjs'
 import {tearOff} from './pad.mjs'
+import * as diaries from './diary.mjs'
 import {$,btn,ib,icon,choices,esc,empty,form,guard,handle,modal,note,opt,page,sheet,title,toggle,when,whity} from './ui.mjs'
 const pad=n=>String(n).padStart(2,'0')
 const date=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
@@ -60,15 +61,15 @@ export async function week(){
 }
 const phases={period:'Period',follicular:'Follicular phase',fertile:'Fertile window',luteal:'Luteal phase',late:'Late'}
 const short=s=>local(s).toLocaleDateString([],{day:'numeric',month:'short'})
-function ring(info,today){
- const o=info.set_up===false?null:outlook(info.days.map(x=>x.day),info.cycle_days,info.period_days,today)
+function ring(info,today,diary){
+ const o=info.set_up===false?null:outlook(info.days.map(x=>x.day),info.cycle_days,info.period_days,today,diary?.logs),quiet=diary?.goal==='contraception'
  if(!o)return {html:'<div class="cycleRing" style="--pct:0deg"><div><small>Cycle day</small><b>–</b><small>'+(info.mine?'Save your settings and mark a day':'Nothing marked yet')+'</small></div></div>',text:''}
- const part=n=>Math.min(1,Math.max(0,n)/o.cycleDays)*360+'deg'
+ const whole=Math.round((local(o.nextStart)-local(o.lastStart))/86400000),part=n=>Math.min(1,Math.max(0,n)/whole)*360+'deg'
  const from=local(o.fertileFrom)-local(o.lastStart),to=local(o.fertileTo)-local(o.lastStart)
  const until=o.lateBy?o.lateBy+(o.lateBy===1?' day late':' days late'):o.daysUntil===0?'Expected today':'In '+o.daysUntil+(o.daysUntil===1?' day':' days')
- return {o,html:'<div class="cycleRing" style="--pct:'+part(o.day)+';--f1:'+part(Math.round(from/86400000))+';--f2:'+part(Math.round(to/86400000)+1)+'"><div><small>Cycle day</small><b>'+o.day+'</b><small>of '+o.cycleDays+'</small></div></div>',
-  text:'<strong class="phase">'+phases[o.phase]+'</strong><p>Next period <strong>'+short(o.nextStart)+' – '+short(o.nextEnd)+'</strong><br>'+until+'</p>'+
-   '<p>Fertile window '+short(o.fertileFrom)+' – '+short(o.fertileTo)+'</p><small>'+(o.learned?'Learned from your last '+o.recentCycles.length+' cycles. ':'Based on your settings until 3 cycles are marked. ')+'Estimates can vary.</small>'}
+ return {o,html:'<div class="cycleRing" style="--pct:'+part(o.day)+(quiet?'':';--f1:'+part(Math.round(from/86400000))+';--f2:'+part(Math.round(to/86400000)+1))+'"><div><small>Cycle day</small><b>'+o.day+'</b><small>of '+whole+'</small></div></div>',
+  text:'<strong class="phase">'+(quiet&&['fertile','follicular','luteal'].includes(o.phase)?'Between periods':phases[o.phase])+'</strong><p>Next period <strong>'+short(o.nextStart)+' – '+short(o.nextEnd)+'</strong><br>'+until+(o.lateBy?'':' · give or take '+(o.spread===1?'a day':o.spread+' days'))+'</p>'+
+   (quiet?'':'<p>Fertile window '+short(o.fertileFrom)+' – '+short(o.fertileTo)+'</p>')+'<small>'+(o.learned?'Learned from your last '+o.recentCycles.length+' cycles. ':'Based on your settings until 3 cycles are marked. ')+'Estimates can vary.</small>'}
 }
 const monthOf=key=>key.slice(0,7),after=(ym,n)=>{const d=local(ym+'-01');d.setMonth(d.getMonth()+n);return date(d).slice(0,7)}
 // A note pinned on the web is an all-day event of your own. Its emoji carries the colour, so it looks the same everywhere.
@@ -127,19 +128,30 @@ async function events({friends,alive,remind},day){
 }
 async function tracker({friends,alive}){
  const today=date(new Date())
- let owner=null,settled=false,info,shared,now,marked,pad
+ let owner=null,settled=false,info,shared,now,marked,pad,diary=null,all=false,chart=''
  async function load(){
-  const [i,list]=await Promise.all([rpc('cycle_get',{p_owner:owner}),rpc('cycle_shared_with_me')])
+  const [i,list,d]=await Promise.all([rpc('cycle_get',{p_owner:owner}),rpc('cycle_shared_with_me'),owner?null:rpc('cycle_diary').catch(()=>null)])
   if(!alive())return false
   if(i.status==='not_shared'){owner=null;return load()}
   // As in the app: someone who doesn't track their own cycle lands on the one shared with them.
   if(!settled){settled=true;if(me.gender!=='female'&&!i.days.length&&list.length){owner=list[0].owner.id;return load()}}
-  info=i;shared=list;marked=new Set(i.days.map(x=>x.day));now=ring(i,today);return true
+  info=i;shared=list;marked=new Set(i.days.map(x=>x.day));diary=i.mine&&Array.isArray(d?.logs)?d:null;now=ring(i,today,diary);return true
  }
- const can=()=>info.mine||info.partner_edits
- const state=s=>marked.has(s)?'logged':now.o&&s>today&&now.o.expectedOn(s)?'expected':now.o?.phaseOn(s)==='fertile'?'fertile':''
+ const can=()=>info.mine||info.partner_edits,expecting=()=>diary?.goal==='pregnant'&&diary.since
+ const state=s=>marked.has(s)?'logged':now.o&&s>today&&now.o.expectedOn(s)?'expected':diary?.goal!=='contraception'&&now.o?.phaseOn(s)==='fertile'?'fertile':''
  const says={logged:'Period',expected:'Period expected',fertile:'Fertile window'}
+ /** Everything the diary adds, drawn again after each change. */
+ function extras(){
+  if(!diary)return
+  const d=info.days.map(x=>x.day),o=now.o,put=(q,h)=>{const e=$(q,page);if(e)e.innerHTML=h}
+  put('.x-week',diaries.week(o,marked,diary,today))
+  put('.x-today',diaries.pageCard(diary.logs.find(l=>l.day===today),today)+(o&&!expecting()?diaries.dayCards(o,d,diary,today):''))
+  put('.x-left',o&&!expecting()?diaries.historyCard(o,d,diary,today,all)+diaries.signCard(o,d,diary,today):'')
+  put('.x-right',(o&&!expecting()?diaries.patternCard(o,d,diary):'')+diaries.chartCard(d,diary,today,chart))
+ }
  function details(){
+  extras()
+  if(expecting()){$('.petals',page).outerHTML=diaries.pregnancyCard(diary.since,today);return}
   $('.petals',page).innerHTML=now.html+'<h2>'+esc(info.mine?'My cycle':info.owner.display_name)+'</h2>'+now.text+(can()?'<div class="row quick">'+btn('begin','Started today')+btn('finish','Ended today')+'</div>':'')+
    '<small class="toc-key"><i class="logged"></i>Logged <i class="expected"></i>Expected <i class="fertile"></i>Fertile</small>'
  }
@@ -150,24 +162,35 @@ async function tracker({friends,alive}){
  async function show(){
   if(!await load())return
   page.innerHTML=title('Cycle tracker')+(shared.length?'<select aria-label="Choose cycle" id="owner">'+opt('','My cycle',!owner)+shared.map(i=>opt(i.owner.id,i.owner.display_name,owner===i.owner.id)).join('')+'</select>':'')+
-   '<div class="pad-host"></div><div class="split"><section class="petals"></section>'+
-   (info.mine?'<div class="col"><section><h2>Cycle settings</h2><form><label>Cycle length in days<input name="cycle" type="number" required min="18" max="60" value="'+info.cycle_days+'"></label><label>Period length in days<input name="period" type="number" min="1" max="14" required value="'+info.period_days+'"></label><button class="primary">Save</button></form></section>'+
-    '<section class="stack"><h2>Sharing</h2><p>'+esc(info.shared_with?'Shared with '+info.shared_with.display_name+(info.partner_edits?' · Can edit':' · View only'):'Only you can see this.')+'</p>'+btn('share',icon('people')+' Change sharing')+btn('erase',icon('trash')+' Delete cycle data','plain')+'</section></div>':'')+'</div>'
+   (diary?'<div class="x-week"></div><div class="split"><section class="petals"></section><div class="col x-today"></div></div><div class="pad-host"></div><div class="split"><div class="col x-left"></div><div class="col x-right"></div></div><div class="split">':'<div class="pad-host"></div><div class="split"><section class="petals"></section>')+
+   (info.mine?'<div class="col"><section><h2>Cycle settings</h2><form><label>Cycle length in days<input name="cycle" type="number" required min="18" max="60" value="'+info.cycle_days+'"></label><label>Period length in days<input name="period" type="number" min="1" max="14" required value="'+info.period_days+'"></label><button class="primary">Save</button></form></section>'+(diary?'<section class="stack goals"><h2>What do you track for?</h2>'+Object.entries(diaries.goals).filter(([k])=>k!=='pregnant'||now.o).map(([k,n])=>'<button type="button" data-act="goal:'+k+'" aria-pressed="'+(k===diary.goal)+'">'+n+'</button>').join('')+'</section>':'')+
+    (diary?'</div><div class="col">':'')+'<section class="stack"><h2>Sharing</h2><p>'+esc(info.shared_with?'Shared with '+info.shared_with.display_name+(info.partner_edits?' · Can edit':' · View only'):'Only you can see this.')+'</p>'+btn('share',icon('people')+' Change sharing')+btn('erase',icon('trash')+' Delete cycle data','plain')+'</section></div>':'')+'</div>'
   details()
   pad=tearOff($('.pad-host',page),{accent:'#c7386b',today,picked:today,cell:state,say:s=>says[state(s)]||'',
    notes:s=>marked.has(s)?[{id:s,text:'Period',color:'pink',remove:can()&&s<=today&&s>=shift(today,-730)}]:[],
    can:s=>can()&&!marked.has(s)&&s<=today&&s>=shift(today,-730),
    panel(ym){
     const o=now.o,n=[...marked].filter(s=>monthOf(s)===ym).length
-    return {title:o?phases[o.phase]:'Your cycle',count:n?n+(n===1?' day logged':' days logged'):'',empty:info.mine?'Save your settings and log a day to see what comes next.':'Nothing logged yet.',
-     rows:o?[{color:'pink',text:'Next period '+short(o.nextStart)+' – '+short(o.nextEnd)},{color:'#e6dcff',text:'Fertile '+short(o.fertileFrom)+' – '+short(o.fertileTo)}]:[]}
+    return {title:o?diary?.goal==='contraception'&&!['period','late'].includes(o.phase)?'Between periods':phases[o.phase]:'Your cycle',count:n?n+(n===1?' day logged':' days logged'):'',empty:info.mine?'Save your settings and log a day to see what comes next.':'Nothing logged yet.',
+     rows:o?[{color:'pink',text:'Next period '+short(o.nextStart)+' – '+short(o.nextEnd)},...(diary?.goal==='contraception'?[]:[{color:'#e6dcff',text:'Fertile '+short(o.fertileFrom)+' – '+short(o.fertileTo)}])]:[]}
    },
    pinWords:{ghost:'Log period',button:s=>'Log period on the '+ +s.slice(8)},
    pin:s=>mark([s],true),drop:s=>mark([s],false)})
   if($('#owner'))$('#owner').onchange=e=>{owner=e.target.value||null;guard(show)}
   const apply=async(n,args)=>{await run(n,args);if(!alive())return;sheet.close();await show()}
   form(page,async f=>{await apply('cycle_setup',{p_cycle_days:+f.get('cycle'),p_period_days:+f.get('period')});note('Saved')})
-  handle(page,async a=>{
+  handle(page,async(a,id)=>{
+   if(a==='page'){
+    const before=diary.logs.filter(l=>l.day<=id),latest=k=>before.findLast(l=>l[k]!=null)?.[k]
+    return diaries.writePage(diary.logs.find(l=>l.day===id)||{day:id,...(marked.has(id)?{flow:'medium'}:{})},{temperature:latest('temperature'),weight:latest('weight')},diary.goal==='contraception',async words=>{
+     await run('cycle_write',{p_day:id,p_data:words});if(!alive())return
+     sheet.close();if(await load()){details();pad.refresh()}note('Saved')
+    })
+   }
+   if(a==='goal'){await run('cycle_goal',{p_goal:id,p_since:id==='pregnant'?now.o.lastStart:null});if(alive())await show();return}
+   if(a==='allcycles'){all=!all;return extras()}
+   if(a==='chart'){chart=id;return extras()}
+   if(a==='report')return diaries.report(now.o,info.days.map(x=>x.day),diary,today)
    if(a==='begin'||a==='finish'){
     // "Ended today" fills any gap back to the day this period started.
     let list=[today]
@@ -175,8 +198,8 @@ async function tracker({friends,alive}){
     if(a==='finish'&&(!now.o||list.length===14&&list.at(-1)>now.o.lastStart))throw Error('Mark the day this period started first.')
     return mark(list,true)
    }
-   if(a==='share')return modal('Cycle sharing','<form><p>A partner you choose can see your cycle history. You can stop sharing here.</p><label>Who can see it<select name="partner">'+opt('','Only me')+friends.filter(p=>p.level==='partner').map(p=>opt(p.id,p.display_name,info.shared_with?.id===p.id)).join('')+'</select></label>'+toggle('edit','Allow this partner to edit',info.partner_edits)+'<button class="primary">Save sharing</button></form>',null,f=>apply('cycle_share_access',{p_partner:f.get('partner')||null,p_allow_edit:!!f.get('edit')}))
-   if(a==='erase'&&confirm('Permanently delete all your cycle history and settings on every device?'))return apply('cycle_forget',{})
+   if(a==='share')return modal('Cycle sharing','<form><p>A partner you choose can see your period dates, never your diary. You can stop sharing here.</p><label>Who can see it<select name="partner">'+opt('','Only me')+friends.filter(p=>p.level==='partner').map(p=>opt(p.id,p.display_name,info.shared_with?.id===p.id)).join('')+'</select></label>'+toggle('edit','Allow this partner to edit',info.partner_edits)+'<button class="primary">Save sharing</button></form>',null,f=>apply('cycle_share_access',{p_partner:f.get('partner')||null,p_allow_edit:!!f.get('edit')}))
+   if(a==='erase'&&confirm('Permanently delete all your cycle dates, your diary and your settings on every device?'))return apply('cycle_forget',{})
   })
  }
  await show()

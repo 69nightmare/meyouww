@@ -71,9 +71,13 @@ data class CycleOutlook(
     val ovulationSeen: Boolean = false,
     /** Days from ovulation to the period: hers where it is known, else the usual 14. */
     val luteal: Int = CycleMath.LUTEAL,
+    /** On hormonal birth control there is usually no ovulation: only bleeding, and the days between. */
+    val hormonal: Boolean = false,
 ) {
     /** Day of the cycle on which the fertile window starts and ovulation falls (for the ring). */
     val fertileFromDay: Int get() = ChronoUnit.DAYS.between(lastStart, fertileFrom).toInt() + 1
+    /** How long this cycle is expected to be. Not always [cycleDays]: ovulation seen early or late moves its end. */
+    val thisCycle: Int get() = ChronoUnit.DAYS.between(lastStart, nextStart).toInt()
     val ovulationDay: Int get() = ChronoUnit.DAYS.between(lastStart, ovulation).toInt() + 1
 
     /** Where [date] falls in this cycle (before [lastStart] counts as unknown: null). */
@@ -82,12 +86,16 @@ data class CycleOutlook(
         val k = ChronoUnit.DAYS.between(lastStart, date).toInt() + 1
         return when {
             k <= periodDays -> CyclePhase.Period
+            hormonal -> if (date.isBefore(nextStart)) CyclePhase.Follicular else CyclePhase.Late
             !date.isBefore(fertileFrom) && !date.isAfter(fertileTo) -> CyclePhase.Fertile
             date.isBefore(fertileFrom) -> CyclePhase.Follicular
             date.isBefore(nextStart) -> CyclePhase.Luteal
             else -> CyclePhase.Late
         }
     }
+
+    /** The same dates for someone on hormonal birth control. */
+    fun hormonal(today: LocalDate): CycleOutlook = copy(hormonal = true).let { it.copy(phase = if (phase == CyclePhase.Period) phase else it.phaseOn(today) ?: phase) }
 
     /** Is [date] one of the days the next period is expected (this cycle's or the one after)? */
     fun expectedOn(date: LocalDate): Boolean {

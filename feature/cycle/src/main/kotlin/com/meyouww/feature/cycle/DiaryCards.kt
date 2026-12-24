@@ -179,7 +179,7 @@ internal fun DayCards(info: CycleInfo, outlook: CycleOutlook, diary: CycleDiary,
                 stringResource(R.string.cycle_feels_note, feels.first().times, feels.first().of),
             )
         }
-        DayCard(SkyTone.Mint, "💡", stringResource(R.string.cycle_tip), stringResource(tip), null)
+        if (!outlook.hormonal) DayCard(SkyTone.Mint, "💡", stringResource(R.string.cycle_tip), stringResource(tip), null)
     }
 }
 
