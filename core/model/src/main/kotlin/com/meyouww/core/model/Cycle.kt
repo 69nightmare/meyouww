@@ -65,6 +65,12 @@ data class CycleOutlook(
     val ovulation: LocalDate,
     val fertileFrom: LocalDate,
     val fertileTo: LocalDate,
+    /** The next period may come this many days earlier or later than [nextStart]. */
+    val spread: Int = 3,
+    /** Ovulation was seen this cycle, in a test or the temperature: the dates after it follow from that. */
+    val ovulationSeen: Boolean = false,
+    /** Days from ovulation to the period: hers where it is known, else the usual 14. */
+    val luteal: Int = CycleMath.LUTEAL,
 ) {
     /** Day of the cycle on which the fertile window starts and ovulation falls (for the ring). */
     val fertileFromDay: Int get() = ChronoUnit.DAYS.between(lastStart, fertileFrom).toInt() + 1
@@ -78,7 +84,7 @@ data class CycleOutlook(
             k <= periodDays -> CyclePhase.Period
             !date.isBefore(fertileFrom) && !date.isAfter(fertileTo) -> CyclePhase.Fertile
             date.isBefore(fertileFrom) -> CyclePhase.Follicular
-            k <= cycleDays -> CyclePhase.Luteal
+            date.isBefore(nextStart) -> CyclePhase.Luteal
             else -> CyclePhase.Late
         }
     }
@@ -114,8 +120,8 @@ object CycleMath {
     const val HISTORY = 6
 
     /** Ovulation is about this many days before the next period; the fertile window is the 5 days before it and the day itself. */
-    private const val LUTEAL = 14
-    private const val FERTILE_BEFORE = 5
+    const val LUTEAL = 14
+    const val FERTILE_BEFORE = 5
 
     /**
      * Marked days as periods: runs of days, where a single unmarked day inside a run (a day
@@ -140,8 +146,17 @@ object CycleMath {
         return runs
     }
 
-    /** What [days] say as of [today], with [setupCycle] and [setupPeriod] until there's enough of her own. Null with no days. */
-    fun outlook(days: Collection<LocalDate>, setupCycle: Int, setupPeriod: Int, today: LocalDate): CycleOutlook? {
+    /** The newer a cycle, the more it says about the next one. */
+    private fun recent(lengths: List<Int>): Int {
+        val weights = lengths.indices.sumOf { it + 1 }
+        return Math.floor(lengths.withIndex().sumOf { (i, n) -> n * (i + 1) }.toDouble() / weights + 0.5).toInt()
+    }
+
+    /**
+     * What [days] say as of [today], with [setupCycle] and [setupPeriod] until there's enough of her own. [logs]: a
+     * positive ovulation test or a temperature rise in them moves the dates. Null with no days.
+     */
+    fun outlook(days: Collection<LocalDate>, setupCycle: Int, setupPeriod: Int, today: LocalDate, logs: List<CycleLog> = emptyList()): CycleOutlook? {
         val runs = periods(days.filter { !it.isAfter(today.plusDays(1)) })
         if (runs.isEmpty()) return null
         val starts = runs.map { it.start }
@@ -153,19 +168,31 @@ object CycleMath {
         val lengths = runs.dropLast(1).map { ChronoUnit.DAYS.between(it.start, it.endInclusive).toInt() + 1 }
             .filter { it in MIN_PERIOD..MAX_PERIOD }
             .takeLast(HISTORY)
-        val cycleDays = (if (learned) cycles.average().roundToInt() else setupCycle).coerceIn(MIN_CYCLE, MAX_CYCLE)
+        val cycleDays = (if (learned) recent(CycleInsights.usual(cycles)) else setupCycle).coerceIn(MIN_CYCLE, MAX_CYCLE)
         val periodDays = (if (lengths.size >= LEARN_AFTER) lengths.average().roundToInt() else setupPeriod).coerceIn(MIN_PERIOD, MAX_PERIOD)
 
         val lastStart = starts.last()
         val day = ChronoUnit.DAYS.between(lastStart, today).toInt() + 1
-        val nextStart = lastStart.plusDays(cycleDays.toLong())
+        // Never before the period has ended, however short the cycle.
+        val earliest = lastStart.plusDays(periodDays.toLong())
+        // How long after ovulation the period came, where both are known.
+        val after = starts.zipWithNext { a, b -> CycleInsights.seenOvulation(logs, a, b)?.let { ChronoUnit.DAYS.between(it, b).toInt() } ?: 0 }
+            .filter { it in 9..17 }.takeLast(HISTORY)
+        val luteal = if (after.isEmpty()) LUTEAL else after.average().roundToInt()
+        val seen = CycleInsights.seenOvulation(logs, lastStart, today.plusDays(1))?.takeIf { !it.isBefore(earliest) }
+        // Seen this time: the period follows it, whatever the calendar says.
+        val nextStart = seen?.plusDays(luteal.toLong()) ?: lastStart.plusDays(cycleDays.toLong())
         val nextEnd = nextStart.plusDays((periodDays - 1).toLong())
         val daysUntil = ChronoUnit.DAYS.between(today, nextStart).toInt()
         val lateBy = (-daysUntil).coerceAtLeast(0)
-        // Never before the period has ended, however short the cycle.
-        val earliest = lastStart.plusDays(periodDays.toLong())
-        val ovulation = maxOf(nextStart.minusDays(LUTEAL.toLong()), earliest)
+        val ovulation = seen ?: maxOf(nextStart.minusDays(luteal.toLong()), earliest)
         val fertileFrom = maxOf(ovulation.minusDays(FERTILE_BEFORE.toLong()), earliest)
+        // How far off it may be: what her cycles usually differ by, at least a day; less once ovulation was seen.
+        val spread = when {
+            seen != null -> 1
+            learned -> CycleInsights.usual(cycles).let { (it.max() - it.min() + 1) / 2 }.coerceIn(1, 7)
+            else -> 3
+        }
         val outlook = CycleOutlook(
             lastStart = lastStart,
             cycleDays = cycleDays,
@@ -181,6 +208,9 @@ object CycleMath {
             ovulation = ovulation,
             fertileFrom = fertileFrom,
             fertileTo = ovulation,
+            spread = spread,
+            ovulationSeen = seen != null,
+            luteal = luteal,
         )
         // Today's phase: a period still being marked counts as the period.
         val inLatestRun = !today.isAfter(runs.last().endInclusive)

@@ -316,8 +316,17 @@ test('Drive fetch restricts scope, never follows redirects and rejects oversized
 })
 
 // Same cases as core/model CycleMathTest, so the phone and the web can't disagree about a date.
-import {outlook,periods} from '../web/cycle.mjs'
+import {outlook,periods,history,chance,expected,patterns,signs,pregnancy} from '../web/cycle.mjs'
 const run=(start,n)=>Array.from({length:n},(_,i)=>new Date(Date.parse(start+'T00:00:00Z')+i*864e5).toISOString().slice(0,10))
+test('cycles, logs and what they say: the cases the app is checked against',()=>{
+ const {cases,weeks}=JSON.parse(readFileSync(new URL('./cycle_cases.json',import.meta.url),'utf8'))
+ assert.ok(cases.length>=60&&cases.filter(c=>c.says.ovulationSeen).length>=8&&cases.filter(c=>c.says.learned).length>=25)
+ for(const [i,c] of cases.entries()){
+  const o=outlook(c.days,...c.setup,c.today,c.logs),h=history(c.days,c.logs,c.today)
+  assert.deepEqual({...JSON.parse(JSON.stringify(o)),history:h,signs:signs(h,c.logs,o,c.today),patterns:patterns(c.days,c.logs,o),days:c.says.days.map(({day})=>({day,phase:o.phaseOn(day),expected:o.expectedOn(day),chance:chance(o,day),feels:expected(c.days,c.logs,o,day)}))},c.says,'case '+i)
+ }
+ for(const {since,today,...w} of weeks)assert.deepEqual(pregnancy(since,today),w)
+})
 test('cycle dates follow the Android calculations',()=>{
  assert.equal(outlook([],28,5,'2026-12-08'),null)
  let o=outlook(run('2026-11-30',5),28,5,'2026-12-08')
