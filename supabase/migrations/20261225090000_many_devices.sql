@@ -176,6 +176,11 @@ declare
      where k.owner_id=u and k.session_id=s.id and d.revoked_at is null)));
    return jsonb_build_object('ok',true,'ended',ended_count);
  end if;
+ if op='marks' and peer is null then
+   return coalesce((select jsonb_agg(jsonb_build_object('by',m.member,'delivered',m.delivered,'read',m.read)) from public.friendships f
+     join web_rooms.marks m on m.room='p:'||f.user_a||':'||f.user_b and m.member<>u
+     where u in (f.user_a,f.user_b) and not private.blocked_between(f.user_a,f.user_b)),'[]');
+ end if;
  if peer is null or is_group is null then raise exception 'No conversation'; end if;
  if is_group then
    if not private.is_group_member(peer,u) then raise exception 'No group access';end if;
@@ -188,12 +193,13 @@ declare
  end if;
  if op='mark' then
    -- How far this person's devices have received and read this room. It only moves forward.
-   insert into web_rooms.marks(room,member,delivered,read) values(channel,u,now(),case when coalesce((arg->>'read')::boolean,false)
-     and not exists(select from web_rooms.quiet where member=u) then now() end)
+   insert into web_rooms.marks(room,member,delivered,read) values(channel,u,clock_timestamp(),case when coalesce((arg->>'read')::boolean,false)
+     and not exists(select from web_rooms.quiet where member=u) then clock_timestamp() end)
    on conflict(room,member) do update set delivered=excluded.delivered,read=coalesce(excluded.read,web_rooms.marks.read);
    return '{"ok":true}';
  elsif op='marks' then
-   return coalesce((select jsonb_agg(jsonb_build_object('by',m.member,'delivered',m.delivered,'read',m.read)) from web_rooms.marks m
+   -- `of`: how many others there are, so a group's message counts once everyone has it.
+   return coalesce((select jsonb_agg(jsonb_build_object('by',m.member,'delivered',m.delivered,'read',m.read,'of',cardinality(people)-1)) from web_rooms.marks m
      where m.room=channel and m.member<>u and m.member=any(people)),'[]');
  elsif op='keys' then
    return coalesce((select jsonb_agg(jsonb_build_object('device',k.device,'pub',k.pub,'owner',k.owner_id,'android',k.android_device is not null))
@@ -204,6 +210,10 @@ declare
    if not exists(select 1 from web_rooms.keys where owner_id=u and device=target) then raise exception 'Browser unlinked';end if;
    select k.android_device is not null into is_phone from web_rooms.keys k where k.device=target;
    if is_phone and not exists(select from web_rooms.keys k join public.devices d on d.id=k.android_device where k.device=target and d.revoked_at is null) then raise exception 'Device unlinked';end if;
+   if exists(select from web_rooms.messages m where m.room=channel and m.sender<>u and m.payload->'keys' ? target::text
+      and m.created>coalesce((select delivered from web_rooms.marks where room=channel and member=u),'-infinity')) then
+     insert into web_rooms.marks(room,member,delivered) values(channel,u,clock_timestamp()) on conflict(room,member) do update set delivered=excluded.delivered;
+   end if;
    select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'by',r.sender) order by r.id),'[]') into removals from web_rooms.removed r
      where r.room=channel and r.devices ? target::text and r.at>now()-interval '30 days';
    -- Only envelopes addressed to this browser can be returned. Newly added group members cannot read history.

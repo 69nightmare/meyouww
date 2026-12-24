@@ -97,7 +97,6 @@ internal fun WebLinkSettings(viewModel: WebLinkViewModel = hiltViewModel()) {
         signedOut?.let { result ->
             val text = when (result) {
                 BrowserSignOut.Done -> R.string.web_signed_out
-                BrowserSignOut.WithinTheHour -> R.string.web_signed_out_later
                 BrowserSignOut.Failed -> R.string.web_sign_out_failed
             }
             Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)

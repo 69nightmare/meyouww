@@ -361,6 +361,7 @@ fun SettingsScreen(
 
     CrayonScreen(title = stringResource(R.string.settings_title), onBack = onBack) {
         com.meyouww.core.calls.CallSettings()
+        PhonesSettings()
         WebLinkSettings()
         updates()
         if (crayon.living) {

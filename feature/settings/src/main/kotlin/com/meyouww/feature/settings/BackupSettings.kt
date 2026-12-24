@@ -98,18 +98,25 @@ class BackupViewModel @Inject constructor(
     val consent: StateFlow<PendingIntent?> = _consent.asStateFlow()
     private var waiting: Action? = null
 
-    private val _offerRestore = MutableStateFlow(false)
+    /** How bringing the chats back by itself went, to say so once. */
+    private val _broughtBack = MutableStateFlow<BackupMessage?>(null)
+    val broughtBack: StateFlow<BackupMessage?> = _broughtBack.asStateFlow()
+    private var byItself = false
 
-    /** True once on a phone with no chats: offer to restore them. */
-    val offerRestore: StateFlow<Boolean> = _offerRestore.asStateFlow()
-
-    init {
-        viewModelScope.launch { _offerRestore.value = backup.shouldOfferRestore() }
+    /**
+     * On a phone with no chats yet (a new one, or a fresh install) they come back from Google Drive without a question.
+     * Only Google itself may ask, the first time this phone uses Drive.
+     */
+    fun bringBack() {
+        viewModelScope.launch {
+            if (!backup.shouldOfferRestore()) return@launch
+            byItself = true
+            start(Action.Restore)
+        }
     }
 
-    fun restoreOffered() {
-        backup.restoreOffered()
-        _offerRestore.value = false
+    fun broughtBackShown() {
+        _broughtBack.value = null
     }
 
     fun look() = start(Action.Look)
@@ -160,11 +167,25 @@ class BackupViewModel @Inject constructor(
         val action = waiting
         waiting = null
         val token = DriveAccess.tokenFrom(context, data)
+        if (token == null && byItself) {
+            // They said no to Google. Settings still has the button.
+            byItself = false
+            backup.restoreOffered()
+        }
         if (action == null || token == null) {
             _ui.update { it.copy(busy = false, message = BackupMessage(R.string.backup_declined, error = true)) }
         } else {
             viewModelScope.launch { perform(action, token) }
         }
+    }
+
+    /** Without a network, or when Drive didn't answer, it tries again the next time the app starts. */
+    private fun settled(result: RestoreResult) {
+        if (!byItself) return
+        byItself = false
+        if (result == RestoreResult.Offline || result == RestoreResult.Failed) return
+        backup.restoreOffered()
+        if (result is RestoreResult.Done && result.messages > 0) _broughtBack.value = BackupMessage(R.string.restore_done, listOf(result.messages))
     }
 
     private suspend fun perform(action: Action, token: String) {
@@ -190,7 +211,7 @@ class BackupViewModel @Inject constructor(
                 BackupResult.Offline -> BackupMessage(R.string.backup_offline, error = true)
                 BackupResult.Failed -> BackupMessage(R.string.backup_failed, error = true)
             }
-            Action.Restore -> when (val result = backup.restore(token)) {
+            Action.Restore -> when (val result = backup.restore(token).also(::settled)) {
                 is RestoreResult.Done -> {
                     // Group names and members, and the files, follow in the background.
                     chat.refreshGroups()
@@ -325,24 +346,16 @@ internal fun BackupCard(viewModel: BackupViewModel) {
     }
 }
 
-/**
- * On a phone with no chats yet (a new phone, or a fresh install): asks once whether to bring
- * them back from Google Drive, and opens Settings where the restore button is.
- */
+/** On a new phone, brings the chats back from Google Drive by itself and says so when it is done. */
 @Composable
-fun BackupRestorePrompt(onOpenSettings: () -> Unit, viewModel: BackupViewModel = hiltViewModel()) {
-    val offer by viewModel.offerRestore.collectAsStateWithLifecycle()
-    if (!offer) return
-    AlertDialog(
-        onDismissRequest = viewModel::restoreOffered,
-        title = { Text(stringResource(R.string.restore_prompt_title)) },
-        text = { Text(stringResource(R.string.restore_prompt_body)) },
-        confirmButton = {
-            TextButton(onClick = {
-                viewModel.restoreOffered()
-                onOpenSettings()
-            }) { Text(stringResource(R.string.restore_prompt_yes)) }
-        },
-        dismissButton = { TextButton(onClick = viewModel::restoreOffered) { Text(stringResource(R.string.restore_prompt_no)) } },
-    )
+fun BackupRestorer(viewModel: BackupViewModel = hiltViewModel()) {
+    val context = LocalContext.current
+    DriveConsent(viewModel)
+    LaunchedEffect(viewModel) { viewModel.bringBack() }
+    val done by viewModel.broughtBack.collectAsStateWithLifecycle()
+    LaunchedEffect(done) {
+        val message = done ?: return@LaunchedEffect
+        android.widget.Toast.makeText(context, context.getString(message.res, *message.args.toTypedArray()), android.widget.Toast.LENGTH_LONG).show()
+        viewModel.broughtBackShown()
+    }
 }

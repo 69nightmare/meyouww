@@ -585,6 +585,12 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .invited a.pill{flex:none;background:#fff;color:#3a2a32;box-shadow:0 3px 0 var(--pink-deep);padding-inline:14px}
 @media(max-width:480px){.invited{flex-wrap:wrap}.invited .grow{flex:1 1 60%}.invited a.pill{flex:1 1 100%}}
 
+/* How far your message has come (lights.mjs): the app's little traffic light */
+.light{display:inline-flex;align-items:center;gap:2px;flex:none;height:13px;padding:0 3px;border:1px solid #ffffff38;border-radius:6px;background:#231b1e;vertical-align:-2px}
+.light i{width:6px;height:6px;border-radius:50%;background:var(--lamp);opacity:.24}
+.light i:nth-child(1){--lamp:#e23d2d}.light i:nth-child(2){--lamp:#ffc72c}.light i:nth-child(3){--lamp:#3db24a}
+.light[data-on=sent] i:nth-child(1),.light[data-on=delivered] i:nth-child(2),.light[data-on=read] i:nth-child(3){width:8px;height:8px;opacity:1;box-shadow:0 0 5px var(--lamp)}
+.threads .contact small .light{margin-right:6px}
 /* Holding a chat or a message (hold.mjs) */
 .roomlist .contact,.timeline .bubble{-webkit-touch-callout:none}
 .roomlist .contact{user-select:none;-webkit-user-select:none}

@@ -7,7 +7,8 @@ import com.meyouww.core.designsystem.component.SkyTone
 import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkyIcons
 import com.meyouww.core.designsystem.component.SkyChip
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
 import com.meyouww.core.designsystem.component.skyCloudSeat
 import com.meyouww.core.designsystem.theme.MeyouwwTextStyles
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -116,6 +117,19 @@ fun WelcomeScreen(onGetStarted: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
             ) {
+                if (crayon.living && index == 0) {
+                    // The board's three things meyouww is for, floating over her head: never across her face, however
+                    // small the phone or large the letters.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(top = 10.dp).widthIn(max = 300.dp).clearAndSetSemantics { },
+                    ) {
+                        SkyChip(stringResource(R.string.welcome_sky_chat), tone = SkyTone.Pink, icon = SkyIcons.Chat, modifier = Modifier.skyBob(0))
+                        SkyChip(stringResource(R.string.welcome_sky_doodles), tone = SkyTone.Butter, icon = SkyIcons.Pencil, modifier = Modifier.skyBob(1))
+                        SkyChip(stringResource(R.string.welcome_sky_wallpapers), tone = SkyTone.Blue, icon = SkyIcons.Wallpaper, modifier = Modifier.skyBob(2))
+                    }
+                }
                 // Whity on a soft pastel circle, a different colour on each page.
                 val blob = listOf(crayon.bubblegum, crayon.lilac, crayon.yellow)[index % 3]
                 Box(
@@ -131,14 +145,6 @@ fun WelcomeScreen(onGetStarted: () -> Unit) {
                         .then(if (crayon.living) Modifier.skyCloudSeat() else Modifier.background(blob, CircleShape)),
                 ) {
                     Sticker(sticker = page.sticker, decorative = true, size = 210.dp)
-                    if (crayon.living && index == 0) {
-                        // The board's three things meyouww is for, floating round her.
-                        Box(Modifier.matchParentSize().clearAndSetSemantics { }) {
-                            SkyChip(stringResource(R.string.welcome_sky_chat), tone = SkyTone.Pink, icon = SkyIcons.Chat, modifier = Modifier.align(Alignment.TopStart).offset(x = (-30).dp, y = (-6).dp).skyBob(0))
-                            SkyChip(stringResource(R.string.welcome_sky_doodles), tone = SkyTone.Butter, icon = SkyIcons.Pencil, modifier = Modifier.align(Alignment.TopEnd).offset(x = 30.dp, y = 24.dp).skyBob(1))
-                            SkyChip(stringResource(R.string.welcome_sky_wallpapers), tone = SkyTone.Blue, icon = SkyIcons.Wallpaper, modifier = Modifier.align(Alignment.CenterStart).offset(x = (-24).dp, y = (-24).dp).skyBob(2))
-                        }
-                    }
                 }
                 Text(
                     stringResource(page.title),

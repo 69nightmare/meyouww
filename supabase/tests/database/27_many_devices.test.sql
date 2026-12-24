@@ -1,7 +1,7 @@
 -- What you send from one phone reaches your other phones, delivery marks, and signing browsers out without the phones.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(20);
 
 create temp table t (k text primary key, v uuid default gen_random_uuid());
 insert into t(k) values ('a'), ('b'), ('phone1'), ('phone2'), ('browser'), ('friend'), ('s1'), ('s2'), ('s3'), ('s4'), ('m1'), ('m2'), ('stranger');
@@ -61,6 +61,18 @@ select is(public.web_chat('receipts') ->> 'on', 'true', 'they are on for everyon
 select pg_temp.be('stranger');
 select throws_ok(format('select public.web_chat(''marks'', %L)', pg_temp.id('b')), 'Friends only', 'nobody else can look');
 select throws_ok(format('select public.web_chat(''mark'', %L)', pg_temp.id('b')), 'Friends only', 'or mark');
+
+-- Fetching a room is receiving what is in it: phones with an older app count too.
+reset role;
+delete from web_rooms.marks;
+select pg_temp.be('a', 's3');
+select public.web_chat('send', pg_temp.id('b'), false, jsonb_build_object('id', pg_temp.id('m2'), 'payload', pg_temp.sealed('browser', 'phone1', 'friend')));
+select is(public.web_chat('marks', pg_temp.id('b')), '[]'::jsonb, 'just sent: nobody has it');
+select pg_temp.be('b');
+select public.web_chat('read', pg_temp.id('a'), false, jsonb_build_object('device', pg_temp.id('friend')));
+select pg_temp.be('a', 's3');
+select is(public.web_chat('marks') #>> '{0,by}', pg_temp.id('b')::text, 'fetched: it arrived, and the list of chats knows');
+select is(public.web_chat('marks', pg_temp.id('b')) #>> '{0,of}', '1', 'one other person');
 
 -- Signing the browsers out from phone one.
 select pg_temp.be('a', 's1');

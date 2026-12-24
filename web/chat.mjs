@@ -4,6 +4,7 @@ import {seal,openBox} from './boxes.mjs'
 import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch,stickerAt} from './ink.mjs'
 import {dragStickers} from './stick.mjs'
+import {stateOf,light} from './lights.mjs'
 import {swipeToReply} from './swipe.mjs'
 import {onHold} from './hold.mjs'
 import {setAlarm} from './planner.mjs'
@@ -113,6 +114,8 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const people=new Map(all.map(p=>[p.id,p]))
  const stamps=list.stamps??={},seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
  filterRooms()
+ // How far your messages have come: in every chat for the list, and in this one for each message.
+ const reached=new Map(),last=new Map();let marks=[],toldRead=0
  function preview(person,row){
   if(!alive()||!person)return
   const el=contacts.get(person.id)
@@ -124,7 +127,9 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    seen.set(person.id,+d)
    const today=d.toDateString()===new Date().toDateString()
    t.textContent=today?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'})
-   $('small',el).textContent=(row.by===me.id&&person.id!==me.id?'You · ':'')+(row.content?brief(row.content):'Attachment')
+   const mine=row.by===me.id&&person.id!==me.id
+   $('small',el).innerHTML=(mine&&!person.group?light(stateOf(row,reached.get(person.id)||[])):'')+esc((mine?'You · ':'')+(row.content?brief(row.content):'Attachment'))
+   last.set(person.id,row)
   }
   stamps[person.id]=row?+d:0;place(person.id)
   if(roomFilter.query)filterRooms()
@@ -147,6 +152,21 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    return a==='open'?go('chat',id):startCall(p,a==='video')
   })
  }
+ async function arrivals(){
+  const all=await rpc('web_chat',{op:'marks'}).catch(()=>[])
+  if(!alive()||!Array.isArray(all))return
+  for(const m of all){const was=reached.get(m.by)?.[0];reached.set(m.by,[m]);if(last.has(m.by)&&(was?.read!==m.read||was?.delivered!==m.delivered))preview(people.get(m.by),last.get(m.by))}
+ }
+ /** Looks how far your messages here have come, and says how far you have read theirs. */
+ async function lights(){
+  if(self||!alive()||document.hidden)return
+  const theirs=rows.findLast(r=>r.by!==me.id),at=theirs?Date.parse(theirs.at):0
+  if(at>toldRead){toldRead=at;action('mark',{read:true}).catch(()=>{toldRead=0})}
+  if(!rows.some(r=>r.by===me.id&&stateOf(r,marks,at)!=='read'))return
+  const next=await action('marks',{}).catch(()=>null)
+  if(!alive()||!Array.isArray(next)||JSON.stringify(next)===JSON.stringify(marks)||painting)return
+  marks=next;if(direct)reached.set(peer.id,marks);show()
+ }
  async function previews(){
   const items=await rpc('chat_previews',{p_device:key.device})
   for(const row of items){
@@ -158,6 +178,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  }
  const clock=new Intl.DateTimeFormat([],{hour:'numeric',minute:'2-digit'})
  const dayLabel=new Intl.DateTimeFormat([],{weekday:'short',day:'numeric',month:'short',year:'numeric'})
+ let answered=0
  function message(row,joined){
   const o=row.content
   const poll=Array.isArray(o.options)?'<b>'+esc(o.poll)+'</b>'+o.options.slice(0,8).map((s,i)=>btn('vote:'+row.id+':'+i,esc(s)+' · '+Object.values(row.votes).filter(v=>v===i).length,row.votes[me.id]===i?'light':'')).join(''):''
@@ -167,7 +188,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   return '<article class="bubble '+(simple?'simple ':'')+(row.by===me.id?'mine ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
    ((!joined||row.pinned)?'<small class="author'+(row.pinned?' pinned':'')+'">'+esc(who(row.by))+(row.pinned?' · Pinned':'')+'</small>':'')+
    (o.reply?'<blockquote>'+esc(o.reply)+'</blockquote>':'')+(o.text?'<div class="words">'+esc(o.text)+'</div>':'')+
-   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+ib('actions:'+row.id,'more','Message actions')+'</div></article>'
+   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+(row.by===me.id&&!self?light(stateOf(row,marks,answered)):'')+ib('actions:'+row.id,'more','Message actions')+'</div></article>'
  }
  /** Replaces only the rows that changed, and keeps the row being read in place. */
  function paint(parts){
@@ -192,6 +213,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  }
  function show(){
   const bottom=stuck
+  answered=Date.parse(rows.findLast(r=>r.by!==me.id)?.at||0)||0
   const drawn=rows.filter(r=>anchored(r.content.drawing))
   const art=rows.filter(r=>!anchored(r.content.drawing)&&r.content.art&&/^data:image\/png;base64,/.test(r.content.art))
   const flat=r=>r.content.art||r.content.drawing
@@ -266,7 +288,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    }
    offline.hidden=true
    if(!alive())return
-   if(r.same){opened(peer.id,rows);return}
+   if(r.same){opened(peer.id,rows);lights();return}
    const next=new Map()
    await history
    const merged=combine(archive,r.rows,r.removed)
@@ -284,7 +306,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    }
    if(alive()&&!painting){
     const last=merged.at(-1);if(stamp&&last&&last.by!==me.id&&!cache.has(last.id))peeking?.react('love')
-    rows=merged;cache=next;stamp=r.stamp;show();opened(peer.id,rows)}
+    rows=merged;cache=next;stamp=r.stamp;show();opened(peer.id,rows);lights()}
   }finally{busy=false;if(again){again=false;guard(read)}}
  }
  const showBar=(label,words)=>{bar.hidden=false;bar.innerHTML='<div class="grow"><strong>'+esc(label)+'</strong><span>'+esc(words)+'</span></div>'+ib('clear','close','Cancel');text.focus()}
@@ -448,7 +470,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  recentPreviews(me.id).then(items=>{
   for(const {peer:id,row} of items)if(row&&id!==peer.id&&!(seen.get(id)>=Date.parse(row.at)))preview(people.get(id),row)
  }).catch(()=>{})
- previews().catch(()=>{})
+ arrivals().then(previews).catch(()=>{})
  /** Whity sits in the corner over the message box while they have this chat open, and only then: '', 'here', 'web' or 'phone'. */
  function peek(here){
   const box=$('.peek',page)

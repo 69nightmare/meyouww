@@ -167,6 +167,15 @@ test('A message under a recent drawing is kept, however old',async()=>{
  rows[149].content={drawing:{marks:[{anchor:'m:r120'},{anchor:'m:r3'}]}};rows[3].content={drawing:{marks:[{anchor:'m:r1'}]}}
  assert.deepEqual(combine(rows,[]).slice(0,3).map(r=>r.id),['r1','r3','r50'])
 })
+test('a message’s light: not there yet, arrived, read',async()=>{
+ const {stateOf}=await import('../web/lights.mjs'),at='2026-12-26T09:00:00Z',before='2026-12-26T08:00:00Z',after='2026-12-26T10:00:00Z',row={at}
+ assert.equal(stateOf(row),'sent');assert.equal(stateOf(row,[{delivered:before,read:null,of:1}]),'sent');assert.equal(stateOf(row,[{delivered:after,read:before,of:1}]),'delivered');assert.equal(stateOf(row,[{delivered:after,read:after,of:1}]),'read')
+ // Whoever answers has read it. In a group everyone has to.
+ assert.equal(stateOf(row,[],Date.parse(after)),'read');assert.equal(stateOf(row,[],Date.parse(before)),'sent')
+ assert.equal(stateOf(row,[{delivered:after,read:after,of:2}],Date.parse(after)),'sent');assert.equal(stateOf(row,[{delivered:after,read:after,of:2},{delivered:after,read:null,of:2}]),'delivered')
+ // Nothing is claimed about what the phone sent itself, or about messages from before there were lights.
+ assert.equal(stateOf({at,native:true}),'');assert.equal(stateOf({at,native:true},[{delivered:after,read:null,of:1}]),'delivered');assert.equal(stateOf({at:'2026-12-20T09:00:00Z'}),'')
+})
 test('pages load their files side by side, and keep what does not change',()=>{
  const read=f=>readFileSync(new URL('../web/'+f,import.meta.url),'utf8')
  const reach=(names,seen=new Set())=>{for(const n of names)if(!seen.has(n)){seen.add(n);reach([...read(n+'.mjs').matchAll(/^import .*from '\.\/([\w-]+)\.mjs'/gm)].map(m=>m[1]),seen)}return seen}

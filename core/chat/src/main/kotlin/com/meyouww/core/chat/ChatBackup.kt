@@ -133,7 +133,9 @@ class ChatBackup @Inject constructor(
     /** True once, on a phone with no chats yet: a good moment to offer bringing them back. */
     suspend fun shouldOfferRestore(): Boolean = withContext(Dispatchers.IO) {
         if (prefs.getBoolean(K_OFFERED, false)) return@withContext false
-        dao.conversationCount() == 0
+        // Once new, it stays so until the chats are back: a message may arrive before Drive could be asked.
+        if (!prefs.getBoolean(K_NEW_PHONE, false) && dao.conversationCount() == 0) prefs.edit().putBoolean(K_NEW_PHONE, true).apply()
+        prefs.getBoolean(K_NEW_PHONE, false)
     }
 
     fun restoreOffered() {
@@ -432,5 +434,6 @@ class ChatBackup @Inject constructor(
         const val K_WIFI = "wifi_only"
         const val K_LAST = "last_at"
         const val K_OFFERED = "restore_offered"
+        const val K_NEW_PHONE = "new_phone"
     }
 }

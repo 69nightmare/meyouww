@@ -19,9 +19,11 @@ async function open({touch,width=393,height=852}={}){
   if(['web_inbox','wallpaper_feedback'].includes(name))json={}
   if(name==='unread_activity_count')json=0
   if(name==='set_presence'||name==='peer_presence')json={status:'ok'}
-  if(name==='chat_previews')json=people.map((x,i)=>({peer:x.id,by:x.id,at:at(i+1)}))
+  if(name==='chat_previews')json=people.map((x,i)=>({peer:x.id,by:mineLast?me.id:x.id,at:mineLast?'2026-12-26T09:00:00Z':at(i+1)}))
   if(name==='web_chat'){
    calls.push(a);json=[]
+   if(a.op==='marks')json=a.peer?(marks[a.peer]||[]):Object.entries(marks).flatMap(([,l])=>l)
+   if(a.op==='mark')json={ok:true}
    if(a.op==='enroll'){sealed=a.arg;json={ok:true}}
    if(a.op==='pin'){for(const m of rows)if(m.id===a.arg.id)m.pinned=a.arg.on;version++;json={ok:true}}
    if(a.op==='read'){
@@ -41,8 +43,8 @@ async function open({touch,width=393,height=852}={}){
  const hold=async(q,ms=700,by=0)=>{await p.locator(q).first().evaluate(e=>e.scrollIntoView({block:'center'}));await p.waitForTimeout(120);const box=await p.locator(q).first().boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2,point=(dx=0,dy=0)=>[{x:x+dx,y:y+dy}];await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:point()});if(by)for(let i=1;i<6;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:point(0,by*i/5)});await p.waitForTimeout(20)};await p.waitForTimeout(ms);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(150)}
  return {p,context,names,hold,go:t=>p.evaluate(t=>document.querySelector('#rail [data-act='+t+']').click(),t)}
 }
-let version=1,boxed
-const rows=[{id:id(7),by:id(2),at:at(3),content:{text:'Dinner at 8?'},pinned:false},{id:id(8),by:me.id,at:at(2),content:{text:'Yes! See you there'},pinned:false}]
+let mineLast=false,version=1,boxed,marks={}
+let rows=[{id:id(7),by:id(2),at:at(3),content:{text:'Dinner at 8?'},pinned:false},{id:id(8),by:me.id,at:at(2),content:{text:'Yes! See you there'},pinned:false}]
 const room=n=>'.roomlist [data-act="room:'+people[n].id+'"]',shut=p=>p.waitForFunction(()=>!document.querySelector('#sheet').open)
 try{
  {
@@ -80,4 +82,19 @@ try{
   console.log('Right click passed')
  }
  assert.deepEqual(errors,[])
+{
+  // The app's little traffic light on your own messages, in the chat and in the list of chats.
+  boxed=null;version=9;mineLast=true;calls.length=0
+  rows=[{id:id(7),by:id(2),at:'2026-12-26T08:00:00Z',content:{text:'Dinner at 8?'},pinned:false},{id:id(8),by:me.id,at:'2026-12-26T09:00:00Z',content:{text:'Yes! See you there'},pinned:false}]
+  const {p,context,go}=await open({width:1280,height:840}),lit=q=>p.waitForFunction(([q,want])=>document.querySelector(q+' .light')?.dataset.on===want,q),mine='#m'+rows[1].id
+  marks={[people[1].id]:[{by:people[1].id,delivered:'2026-12-26T10:00:00Z',read:null}]};await go('chat')
+  await lit([room(1),'delivered']);await lit([room(3),'sent']);await p.locator(room(0)).click();await lit([mine,'sent'])
+  assert.equal(await p.locator('#m'+rows[0].id+' .light').count(),0,'only on your own');assert.equal(await p.locator(mine+' .light').getAttribute('aria-label'),'Not delivered yet')
+  await p.waitForFunction(()=>true);assert.ok(calls.some(c=>c.op==='mark'&&c.arg.read===true&&c.peer===people[0].id),'and theirs is reported as read')
+  const theirs=(delivered,read)=>{marks={...marks,[people[0].id]:[{by:people[0].id,delivered,read,of:1}]}}
+  theirs('2026-12-26T09:00:01Z',null);await lit([mine,'delivered']);if(shots)await p.screenshot({path:shots+'/lights.png'})
+  theirs('2026-12-26T09:00:01Z','2026-12-26T09:05:00Z');await lit([mine,'read']);await lit([room(0),'read'])
+  const lamp=await p.locator(mine+' .light').boundingBox();assert.ok(lamp.width>20&&lamp.width<40&&lamp.height<16,JSON.stringify(lamp))
+  await context.close();console.log('Delivery lights passed')
+ }
 }finally{await b.close()}

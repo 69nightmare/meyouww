@@ -52,7 +52,7 @@ sealed interface WebState {
     data object Failed : WebState
 }
 
-enum class BrowserSignOut { Done, WithinTheHour, Failed }
+enum class BrowserSignOut { Done, Failed }
 
 /** A web2 approval signs in a separate device. The web1 companion still ends on disconnect. */
 @Singleton
