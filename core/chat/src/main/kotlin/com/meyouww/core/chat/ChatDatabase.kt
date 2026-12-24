@@ -339,6 +339,13 @@ interface MessageDao {
     suspend fun advanceStatus(conversationId: String, ids: List<String>, status: String)
 
     /** They answered from a browser at [at]: they have seen what I sent before that. */
+    @Query("SELECT COUNT(*) FROM messages WHERE conversationId = :conversationId AND fromMe = 1 AND deleted = 0 AND status IN (:first, :second)")
+    suspend fun unconfirmed(conversationId: String, first: String, second: String): Int
+
+    /** My messages up to [at] have come this far. */
+    @Query("UPDATE messages SET status = :status WHERE conversationId = :conversationId AND fromMe = 1 AND sentAt <= :at AND status IN (:from)")
+    suspend fun confirmUpTo(conversationId: String, at: Long, status: String, from: List<String>)
+
     @Query("UPDATE messages SET status = 'read' WHERE conversationId = :conversationId AND fromMe = 1 AND deleted = 0 AND sentAt <= :at AND status IN ('sent', 'delivered')")
     suspend fun readUpTo(conversationId: String, at: Long)
 

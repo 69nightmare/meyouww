@@ -204,4 +204,26 @@ class WhityRulesTest {
         assertThat(WhityMood.of(85)).isEqualTo(WhityMood.OverTheMoon)
         assertThat(WhityMood.of(WhityPetState.START_MOOD)).isEqualTo(WhityMood.Happy)
     }
+
+    @Test
+    fun `her days and outfits come together from two devices`() {
+        val here = WhityPetState(day = 100, streak = 1, bestStreak = 1)
+        val both = WhityRules.join(here, day = 100, streak = 6, best = 9, outfit = WhityOutfit.FlowerCrown, asked = null)
+        assertThat(both.streak).isEqualTo(6)
+        assertThat(both.unlocked).containsExactly(WhityOutfit.Bow, WhityOutfit.PartyHat, WhityOutfit.FlowerCrown)
+        assertThat(both.outfit).isEqualTo(WhityOutfit.FlowerCrown)
+        // It isn't news here: she told it on the other device.
+        assertThat(both.news).isNull()
+    }
+
+    @Test
+    fun `an old answer takes nothing away`() {
+        val here = WhityPetState(day = 101, streak = 7, bestStreak = 12, outfit = WhityOutfit.Bow)
+        val after = WhityRules.join(here, day = 100, streak = 3, best = 3, outfit = null, asked = null)
+        assertThat(after.streak).isEqualTo(7)
+        assertThat(after.bestStreak).isEqualTo(12)
+        // Put on while the answer was on its way: it stays, and still counts as a choice.
+        assertThat(after.outfit).isEqualTo(WhityOutfit.Bow)
+        assertThat(after.agreedOutfit).isNull()
+    }
 }

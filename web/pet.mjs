@@ -1,6 +1,6 @@
 // Whity to pet, as on the phone: tap her for a happy hop, stroke her and she shuts her eyes, tap a lot and she gets
 // dizzy, hold her (or right-click) for her corner with the treat jar and her outfits. She naps at night.
-import {me} from './api.mjs'
+import {me,rpc} from './api.mjs'
 import {$,esc,btn,icon,modal,sheet,calm} from './ui.mjs'
 import {phaseAt,minute} from './sky.mjs'
 import {tracks,lasts} from './pet-data.mjs'
@@ -16,6 +16,13 @@ export function update(change=s=>s){
  return next
 }
 export const petState=()=>rules.settle(read(),new Date())
+let told=0,telling
+/** Days in a row and outfits, put together with the person's other devices. Quietly: she is fine without it. */
+export function together(now){
+ if(telling||!now&&Date.now()-told<18e5)return telling
+ const s=update(s=>({...s,asked:s.outfit}))
+ return telling=rpc('sync_whity',rules.share(s)).then(r=>{told=Date.now();if(r&&typeof r.best==='number')update(s=>rules.join(s,r))}).catch(()=>{}).finally(()=>{telling=null})
+}
 export const earn=kind=>{update(s=>rules.earn(s,kind))}
 export const setShown=on=>{update(s=>({...s,shown:on}))}
 export const setRoams=on=>{update(s=>({...s,roams:on}))}
@@ -130,12 +137,12 @@ export function whityPet(host,{chatty=false,next,idle,corner=true,label=''}={}){
  }}
  function end(){homes.delete(home);clearTimeout(after);clearTimeout(quiet);clearTimeout(held);clearTimeout(first);turn++;if(url)URL.revokeObjectURL(url);url=null}
  for(const h of [...homes])if(!h.host.isConnected)h.sync()
- homes.add(home);update()
+ homes.add(home);update();together()
  // Only where she can be seen: not in a corner that was closed again, or while she is hidden.
  if(chatty)first=setTimeout(()=>{if(host.getClientRects().length&&say.hidden&&!document.hidden)talk()},1500)
  return {react:name=>show(name),talk,speak,end,idle(name){idle=name;if(!playing&&resting!==rest())show(rest(),true)}}
 }
-setInterval(()=>{if(homes.size&&!document.hidden)update()},60000)
+setInterval(()=>{if(homes.size&&!document.hidden){update();together()}},60000)
 /** Whity's corner: her mood, the treat jar, her outfits and how often she has been petted. */
 export function whityCorner(){
  const now=new Date(),treat=rules.treatOn(now),n=(x,one,many)=>x+' '+(x===1?one:many)
@@ -144,7 +151,7 @@ export function whityCorner(){
   '<section><h3>Outfits</h3><p class="dressed"></p><div class="wardrobe"></div><small></small></section>'+
   '<div class="counts"></div>'+btn('hide','Hide Whity from my screens','plain')+'<small>You can bring her back in Profile.</small></div>',async(a,o)=>{
    if(a==='treat'){let fed;update(s=>{const f=rules.feed(s);fed=!!f;return f||s});if(fed){buzz(20);whity.react('treat')}return draw()}
-   if(a==='wear'){update(s=>rules.wear(s,o));whity.react('tap');return draw()}
+   if(a==='wear'){update(s=>rules.wear(s,o));whity.react('tap');together(true);return draw()}
    if(a==='hide'){setShown(false);sheet.close()}
   })
  const root=$('.corner',sheet),whity=whityPet($('.stage',root),{corner:false,chatty:true})

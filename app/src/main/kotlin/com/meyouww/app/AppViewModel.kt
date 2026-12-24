@@ -16,9 +16,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -45,6 +47,7 @@ class AppViewModel @Inject constructor(
     private val account: AccountSession,
     private val catchUp: CatchUp,
     private val prefs: AppPreferences,
+    whity: WhityTogether,
 ) : ViewModel() {
 
     private val network = context.getSystemService(android.net.ConnectivityManager::class.java)
@@ -68,6 +71,10 @@ class AppViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppPhase.Loading)
 
+    init {
+        viewModelScope.launch { phase.map { it == AppPhase.Ready }.distinctUntilChanged().collectLatest { if (it) whity.keep() } }
+    }
+
     private suspend fun resolveSignedIn(): AppPhase {
         if (network?.getNetworkCapabilities(network.activeNetwork)
                 ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true) {
@@ -75,7 +82,7 @@ class AppViewModel @Inject constructor(
             return withPermissions(phaseFor(profiles.profile.value, loadFailed = true))
         }
         auth.awaitInitialization()
-        // One phone at a time: if the account signed in on another phone since, sign out here.
+        // Signed out from another device since? Then sign out here.
         if (!account.stillThisPhone()) {
             account.signOutReplaced()
             return AppPhase.SignedOut

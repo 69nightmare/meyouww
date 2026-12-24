@@ -303,7 +303,10 @@ class ChatViewModel @Inject constructor(
                 (presence.peer(peerId) as? Outcome.Success)?.value?.let { _peerPresence.value = it }
                 // Pushes can be late: while my messages here aren't seen yet, look for receipts
                 // directly so the light goes red → yellow → green as it happens.
-                if (awaitingReceipts()) runCatching { inbox.fetch() }
+                if (awaitingReceipts()) {
+                    runCatching { inbox.fetch() }
+                    runCatching { chat.refreshWebMarks(conversationId) }
+                }
                 delay(PRESENCE_POLL_MS)
                 // Keep "online" and "has the chat open" alive on the other side.
                 if (++beats % HEARTBEAT_EVERY == 0) presence.heartbeat(conversationId)

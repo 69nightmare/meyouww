@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
         chatVisibility.foreground = true
         // Everything is on screen now: clear meyouww's notifications from the shade.
         NotificationShade.clearOnOpen(this)
-        // One phone at a time: signed in on another phone since? Then sign out here.
+        // Signed out from another device since? Then sign out here.
         appViewModel.checkThisPhone()
     }
 

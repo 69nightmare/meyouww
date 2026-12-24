@@ -108,7 +108,7 @@ class WebLink @Inject constructor(
         status.value = WebState.Idle
     }
 
-    /** Ends every browser's sign-in. This phone, the account's only one, stays signed in. */
+    /** Ends every browser's sign-in. The account's phones stay signed in. */
     suspend fun signOutBrowsers(): BrowserSignOut {
         disconnect()
         // The server drops their keys and refuses their open sessions straight away.
@@ -122,12 +122,8 @@ class WebLink @Inject constructor(
         } catch (_: Exception) {
             false
         }
-        val refreshEnded = auth.signOutOthers() is Outcome.Success
-        return when {
-            atOnce -> BrowserSignOut.Done
-            refreshEnded -> BrowserSignOut.WithinTheHour
-            else -> BrowserSignOut.Failed
-        }
+        // Ending every other sign-in the plain way would end the person's other phones too.
+        return if (atOnce) BrowserSignOut.Done else BrowserSignOut.Failed
     }
 
     private suspend fun session(owner: String, pair: WebPairing, approval: CompletableDeferred<Boolean>) = coroutineScope {

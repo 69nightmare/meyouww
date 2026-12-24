@@ -1,9 +1,9 @@
 // The rules of Whity's day, as on the phone (WhityPetState.kt and WhityTalk.kt): her mood, the treat jar, days in
-// a row, what they unlock, and what she says. Kept in this browser only, as the phone keeps its own.
+// a row, what they unlock, and what she says. Her days in a row and outfits are the same on all of a person's devices.
 import {festivals,facts} from './pet-data.mjs'
 const HOUR=3600000
 export const MAX=100,JAR=6,DAILY=3
-export const fresh={mood:70,moodAt:0,treats:DAILY,day:-1,petsToday:0,totalPets:0,totalTreats:0,hints:0,shown:true,streak:0,bestStreak:0,earned:{},week:-1,weekly:{message:0,doodle:0,reminder:0},news:'',outfit:'',roams:true,talkedAt:0,talksToday:0,greetedDay:-1,fact:0}
+export const fresh={mood:70,moodAt:0,treats:DAILY,day:-1,petsToday:0,totalPets:0,totalTreats:0,hints:0,shown:true,streak:0,bestStreak:0,earned:{},week:-1,weekly:{message:0,doodle:0,reminder:0},news:'',outfit:'',roams:true,talkedAt:0,talksToday:0,greetedDay:-1,fact:0,agreed:''}
 /** Days in a row that unlock each outfit. Festival clothes she puts on by herself. */
 export const outfits={bow:2,party_hat:4,flower_crown:7,cool_shades:14,beanie:30}
 export const outfitNames={bow:'Bow',party_hat:'Party hat',flower_crown:'Flower crown',cool_shades:'Cool shades',beanie:'Cosy beanie',santa_hat:'Santa hat',diyas:'Diwali diyas',holi:'Holi colours',kite:'Kite'}
@@ -41,6 +41,14 @@ export function earn(s,kind){
  return {...s,treats:s.treats+1,earned:{...s.earned,[kind]:true},news:s.news==='unlocked'?s.news:kind}
 }
 export const wear=(s,o)=>s.outfit===o?{...s,outfit:''}:unlocked(s).includes(o)?{...s,outfit:o}:s
+/** What this device tells the account about her. Something put on here since the last time counts as a choice. */
+export const share=s=>({p_day:s.day,p_streak:s.streak,p_best:s.bestStreak,p_outfit:s.outfit,p_chosen:s.outfit!==s.agreed})
+/** What the account says about her, with everything from the other devices. */
+export function join(s,r){
+ const outfit=r.outfit in outfits?r.outfit:''
+ // Changed here while the answer was on its way: that stays, and is told next time.
+ return {...s,streak:r.day===s.day?Math.max(s.streak,r.streak):s.streak,bestStreak:Math.max(s.bestStreak,r.best),outfit:s.outfit===(s.asked??s.outfit)?outfit:s.outfit,agreed:outfit,asked:undefined}
+}
 export const festival=date=>festivals[keyOf(date)]
 export const outfitOn=(s,date)=>festival(date)?.[1]||(unlocked(s).includes(s.outfit)?s.outfit:'')
 export const treatOn=date=>festival(date)?.[2]||['cookie','momo','ice_cream','bone'][((dayOf(date)%4)+4)%4]

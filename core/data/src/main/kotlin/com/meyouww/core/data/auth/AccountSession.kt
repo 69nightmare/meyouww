@@ -75,25 +75,24 @@ class AccountSession @Inject constructor(
     }
 
     /**
-     * One phone at a time: register this phone now, retire the account's other phones and
-     * end their sessions. Kept pending (tried again on the next start) if offline.
+     * This phone joins the account's others: messages and calls reach all of them.
+     * Kept pending (tried again on the next start) if offline.
      */
     private suspend fun claimThisPhone() {
         devices.register(runCatching { tokens.currentToken() }.getOrNull())
         val claimed = (devices.claimOnly() as? Outcome.Success)?.value == true
         if (claimed) {
-            auth.signOutOthers()
             prefs.setClaimDevicePending(false)
         }
     }
 
-    /** False when the account signed in on another phone since (true when unsure, e.g. offline). */
+    /** False when this phone was signed out from another device (true when unsure, e.g. offline). */
     suspend fun stillThisPhone(): Boolean {
         if (prefs.claimDevicePending()) return true
         return (devices.stillThisPhone() as? Outcome.Success)?.value ?: true
     }
 
-    /** Another phone took over: sign out here only, and say why on the sign-in screen. */
+    /** Signed out from another device: sign out here only, and say why on the sign-in screen. */
     suspend fun signOutReplaced() {
         prefs.setReplacedElsewhere(true)
         runCatching { tokens.deleteToken() }

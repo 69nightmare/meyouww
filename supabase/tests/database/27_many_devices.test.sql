@@ -1,7 +1,7 @@
 -- What you send from one phone reaches your other phones, delivery marks, and signing browsers out without the phones.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(17);
 
 create temp table t (k text primary key, v uuid default gen_random_uuid());
 insert into t(k) values ('a'), ('b'), ('phone1'), ('phone2'), ('browser'), ('friend'), ('s1'), ('s2'), ('s3'), ('s4'), ('m1'), ('m2'), ('stranger');
@@ -52,6 +52,12 @@ select public.web_chat('mark', pg_temp.id('a'), false, '{}');
 select pg_temp.be('a', 's3');
 select ok((public.web_chat('marks', pg_temp.id('b')) #>> '{0,read}') is not null, 'read stays read');
 select is(jsonb_array_length(public.web_chat('marks', pg_temp.id('b'))), 1, 'one''s own marks aren''t in the way');
+select pg_temp.be('b');
+select is(public.web_chat('receipts', null, false, '{"on":false}') ->> 'on', 'false', 'read receipts can be turned off');
+select public.web_chat('mark', pg_temp.id('a'), false, '{"read":true}');
+select pg_temp.be('a', 's3');
+select ok((public.web_chat('marks', pg_temp.id('b')) #>> '{0,read}') is null and (public.web_chat('marks', pg_temp.id('b')) #>> '{0,delivered}') is not null, 'then only the arrival shows');
+select is(public.web_chat('receipts') ->> 'on', 'true', 'they are on for everyone else');
 select pg_temp.be('stranger');
 select throws_ok(format('select public.web_chat(''marks'', %L)', pg_temp.id('b')), 'Friends only', 'nobody else can look');
 select throws_ok(format('select public.web_chat(''mark'', %L)', pg_temp.id('b')), 'Friends only', 'or mark');

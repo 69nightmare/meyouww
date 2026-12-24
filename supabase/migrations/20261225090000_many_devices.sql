@@ -90,6 +90,10 @@ create table web_rooms.marks (
 );
 alter table web_rooms.marks enable row level security;
 revoke all on web_rooms.marks from public, anon, authenticated;
+-- People who keep to themselves what they have read. Their phone's setting and the website's are one.
+create table web_rooms.quiet (member uuid primary key references auth.users on delete cascade);
+alter table web_rooms.quiet enable row level security;
+revoke all on web_rooms.quiet from public, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION web_rooms.command(op text, peer uuid, is_group boolean, arg jsonb)
  RETURNS jsonb
@@ -148,6 +152,12 @@ declare
    -- A new browser can read new messages: always say so on the person's other devices.
    if fresh then perform private.add_activity(u,null,'security_new_browser',null); end if;
    return '{"ok":true}';
+ elsif op='receipts' then
+   if arg ? 'on' then
+     if (arg->>'on')::boolean then delete from web_rooms.quiet where member=u;
+     else insert into web_rooms.quiet values(u) on conflict do nothing; update web_rooms.marks set read=null where member=u; end if;
+   end if;
+   return jsonb_build_object('on',not exists(select from web_rooms.quiet where member=u));
  elsif op='devices' then
    return coalesce((select jsonb_agg(jsonb_build_object('device',device,'seen',seen,'can_end',session_id is not null) order by seen desc) from web_rooms.keys where owner_id=u and android_device is null),'[]');
  elsif op='unlink' then
@@ -178,7 +188,8 @@ declare
  end if;
  if op='mark' then
    -- How far this person's devices have received and read this room. It only moves forward.
-   insert into web_rooms.marks(room,member,delivered,read) values(channel,u,now(),case when coalesce((arg->>'read')::boolean,false) then now() end)
+   insert into web_rooms.marks(room,member,delivered,read) values(channel,u,now(),case when coalesce((arg->>'read')::boolean,false)
+     and not exists(select from web_rooms.quiet where member=u) then now() end)
    on conflict(room,member) do update set delivered=excluded.delivered,read=coalesce(excluded.read,web_rooms.marks.read);
    return '{"ok":true}';
  elsif op='marks' then

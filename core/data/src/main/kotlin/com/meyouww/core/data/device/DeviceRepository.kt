@@ -7,6 +7,7 @@ import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.common.RpcJson
 import com.meyouww.core.data.common.outcomeOf
 import com.meyouww.core.data.common.rpcBody
+import com.meyouww.core.data.common.statusOf
 import com.meyouww.core.data.di.SupabaseProvider
 import com.meyouww.core.data.prefs.AppPreferences
 import com.meyouww.core.model.DeviceStateReport
@@ -73,6 +74,27 @@ class DeviceRepository @Inject constructor(
         )
         supabase.client().functions.invoke("register-device", body = json.encodeToJsonElement(request))
         Unit
+    }
+
+    /** The account's phones, this one first. */
+    suspend fun phones(): Outcome<List<MyPhone>> = outcomeOf {
+        RpcJson.decodeFromString<List<MyPhone>>(supabase.rpcBody("my_phones", buildJsonObject { put("p_installation_id", prefs.installationId()) }))
+    }
+
+    /** Signs another of the account's phones out: nothing more reaches it. */
+    suspend fun signOutPhone(id: String): Outcome<Boolean> = outcomeOf {
+        statusOf(supabase.rpcBody("sign_out_phone", buildJsonObject { put("p_id", id) })) == "ok"
+    }
+
+    /** Tells the account how Whity is doing here, and learns how she is with the other devices' days added. */
+    suspend fun syncWhity(day: Long, streak: Int, best: Int, outfit: String, chosen: Boolean): Outcome<SharedWhity> = outcomeOf {
+        RpcJson.decodeFromString<SharedWhity>(supabase.rpcBody("sync_whity", buildJsonObject {
+            put("p_day", day)
+            put("p_streak", streak)
+            put("p_best", best)
+            put("p_outfit", outfit)
+            put("p_chosen", chosen)
+        }))
     }
 
     /** Called at logout: the server deletes the push token and cancels pending work for this device. */
@@ -158,3 +180,11 @@ class DeviceRepository @Inject constructor(
         info.versionName
     }.getOrNull()
 }
+
+/** One of the account's phones, for Settings. */
+@Serializable
+data class MyPhone(val id: String, val name: String, val version: String? = null, val seen: String? = null, val `this`: Boolean = false)
+
+/** Whity's days in a row and outfit, the same on all of a person's devices. */
+@Serializable
+data class SharedWhity(val day: Long, val streak: Int, val best: Int, val outfit: String = "")

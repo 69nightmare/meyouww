@@ -9,7 +9,7 @@ import java.time.LocalDate
 /**
  * Whity's little life on this phone: how happy she is, the treats in her jar, how often she has
  * been petted, the days in a row you've visited her, what she wears and what she last said.
- * Kept only on this phone; nothing goes to the server.
+ * Her days in a row and what she wears are the same on all of a person's devices (WhityTogether); the rest stays here.
  */
 data class WhityPetState(
     /** 0..100. Drifts down slowly; pets and treats lift it. */
@@ -54,6 +54,8 @@ data class WhityPetState(
     /** The app update she last told you about, and when (epoch ms), so she reminds you but doesn't nag. */
     val updateTold: String = "",
     val updateToldAt: Long = 0L,
+    /** What the person's devices last agreed she wears. Different from [outfit]: something was chosen here since. */
+    val agreedOutfit: WhityOutfit? = null,
 ) {
     val level: WhityMood get() = WhityMood.of(mood)
 
@@ -270,6 +272,15 @@ object WhityRules {
         else -> state
     }
 
+    /** Puts together this phone's [state] and what the account's other devices know. [asked]: what she wore when we asked. */
+    fun join(state: WhityPetState, day: Long, streak: Int, best: Int, outfit: WhityOutfit?, asked: WhityOutfit?): WhityPetState = state.copy(
+        streak = if (day == state.day) maxOf(state.streak, streak) else state.streak,
+        bestStreak = maxOf(state.bestStreak, best),
+        // Changed here while the answer was on its way: that stays, and is told next time.
+        outfit = if (state.outfit == asked) outfit else state.outfit,
+        agreedOutfit = outfit,
+    )
+
     /** What she wears on [date]: the festival's outfit, else the one you chose (if it's still unlocked). */
     fun outfitOn(state: WhityPetState, date: LocalDate): WhityOutfit? =
         WhityFestivals.on(date)?.outfit ?: state.outfit?.takeIf { it in state.unlocked }
@@ -296,6 +307,20 @@ object WhityPetStore {
                 save(context, next)
             }
             return next
+        }
+    }
+
+    /** Whose Whity this is. Someone else signing in on this phone starts with their own. */
+    fun belongTo(context: Context, owner: String) {
+        val flow = flow(context)
+        synchronized(lock) {
+            val before = prefs(context).getString("owner", null)
+            if (before == owner) return
+            if (before != null) {
+                flow.value = WhityPetState(shown = flow.value.shown, roams = flow.value.roams)
+                save(context, flow.value)
+            }
+            prefs(context).edit().putString("owner", owner).apply()
         }
     }
 
@@ -366,6 +391,7 @@ object WhityPetStore {
             factIndex = p.getInt("fact_index", fresh.factIndex),
             updateTold = p.getString("update_told", null) ?: fresh.updateTold,
             updateToldAt = p.getLong("update_told_at", fresh.updateToldAt),
+            agreedOutfit = p.getString("agreed_outfit", null)?.let { name -> WhityOutfit.entries.firstOrNull { it.name == name } },
         )
     }
 
@@ -396,6 +422,7 @@ object WhityPetStore {
             .putInt("fact_index", s.factIndex)
             .putString("update_told", s.updateTold)
             .putLong("update_told_at", s.updateToldAt)
+            .putString("agreed_outfit", s.agreedOutfit?.name)
             .apply()
     }
 }

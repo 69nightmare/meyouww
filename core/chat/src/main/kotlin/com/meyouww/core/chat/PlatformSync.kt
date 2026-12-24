@@ -16,6 +16,8 @@ internal class PlatformSync(
     private val api: SupabaseProvider,
     private val keys: KeyManager,
     private val media: ChatMediaFiles,
+    /** Whether this person lets others see what they have read. */
+    private val readReceipts: suspend () -> Boolean,
 ) {
     private val dao = db.messages()
     private val lock = Mutex()
@@ -48,6 +50,7 @@ internal class PlatformSync(
             put("pub", key.pub)
             put("installation", installation)
         })
+        runCatching { receipts(owner, readReceipts()) }
         active = name to key
         registeredAt = System.currentTimeMillis()
         key
@@ -83,6 +86,29 @@ internal class PlatformSync(
 
     suspend fun pin(chat: ConversationRow, id: String, on: Boolean) {
         command("pin", chat.peerId, chat.isGroup, buildJsonObject { put("id", id); put("on", on) })
+    }
+
+    /** One setting for all of a person's devices. */
+    suspend fun receipts(owner: String, on: Boolean) {
+        command("receipts", owner, false, buildJsonObject { put("on", on) })
+    }
+
+    /** Tells the other side's browsers that their messages arrived here, or were read. Best effort. */
+    suspend fun mark(chat: ConversationRow, read: Boolean) {
+        try {
+            command("mark", chat.peerId, chat.isGroup, buildJsonObject { put("read", read) })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) { /* The next message says it again. */ }
+    }
+
+    /** How far a friend's browsers have received and read this chat: delivered, then read (null: not yet). */
+    suspend fun marks(chat: ConversationRow): Pair<Long?, Long?>? = try {
+        command("marks", chat.peerId, chat.isGroup).jsonArray.firstOrNull()?.obj?.let { it.millis("delivered") to it.millis("read") }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     /** What became of something meant for a friend's browsers. */
@@ -128,7 +154,8 @@ internal class PlatformSync(
                 "delete" -> Unit
                 else -> {
                     val targets = command("keys", chat.peerId, chat.isGroup).jsonArray.map { it.obj }
-                    if (op == "copy" && targets.none { !it.flag("android") }) return Copy.Unneeded
+                    // A copy is for browsers, and for the person's own other phones: friends' phones got theirs with Signal.
+                    if (op == "copy" && targets.none { !it.flag("android") || it.s("owner") == owner && it.s("device") != self.device }) return Copy.Unneeded
                     if (op == "send" && targets.none { it.s("owner") != owner }) return Copy.NoBrowser
                     if (op == "send" && local != null && media.media(local).length() > 815000L) return Copy.TooMuch
                     val recipients = targets.associate { it.s("device") to it.s("pub") }
@@ -145,7 +172,7 @@ internal class PlatformSync(
     suspend fun receive(installation: String, notices: MutableList<IncomingNotice>, resolve: suspend (String, String, Boolean) -> ConversationRow) {
         val owner = keys.ownerId() ?: return
         val key = device(owner, installation)
-        val rooms = command("index", owner, false, buildJsonObject { put("device", key.device) }).jsonArray
+        val rooms = command("index", owner, false, buildJsonObject { put("device", key.device); put("own", true) }).jsonArray
         for (entry in rooms) {
             val room = entry.obj
             val chatId = uuid(room.s("chat"))
@@ -155,10 +182,11 @@ internal class PlatformSync(
             try {
                 val peer = uuid(room.s("peer"))
                 val group = room.flag("group")
-                val result = command("read", peer, group, buildJsonObject { put("device", key.device) }).obj
+                val result = command("read", peer, group, buildJsonObject { put("device", key.device); put("own", true) }).obj
                 check(keys.ownerId() == owner)
                 val chat = resolve(peer, chatId, group)
                 check(chat.id == chatId && chat.peerId == peer && chat.isGroup == group)
+                var arrived = false
                 for (raw in result.getValue("rows").jsonArray) {
                     val r = raw.obj
                     try {
@@ -166,6 +194,9 @@ internal class PlatformSync(
                         val previous = dao.message(id)
                         val known = "platform-item:" + key.device + ":" + id
                         if (previous == null && db.crypto().kv(known) != null) continue
+                        // Sent from one of my phones with Signal: this one already has it, unless it was another phone.
+                        // Reactions and ticks come with Signal too, so only a changed text matters here.
+                        if (r.flag("native") && previous != null && previous.editedAt == r.millis("edited")) continue
                         if (previous != null && (previous.conversationId != chat.id || previous.senderId != r.s("by") || previous.deleted)) continue
                         val data = key.open(r)
                         val msg = parse(chat, owner, r, data, previous) ?: continue
@@ -184,6 +215,7 @@ internal class PlatformSync(
                                 if (recent || incoming) dao.touch(chat.id, if (recent) msg.text else chat.lastText,
                                     if (recent) msg.kind else chat.lastKind.orEmpty(), if (recent) msg.fromMe else chat.lastFromMe,
                                     if (recent) msg.sentAt else chat.lastAt, if (incoming) 1 else 0)
+                                if (incoming) arrived = true
                                 if (incoming) notices += IncomingNotice(chat.id, msg.senderId, chat.peerName, msg.id, msg.text, msg.sticker, chat.muted)
                             }
                         }
@@ -199,6 +231,7 @@ internal class PlatformSync(
                     }
                 }
                 db.crypto().putKv(KvRow(cursor, revision.toByteArray()))
+                if (arrived) mark(chat, read = false)
             } catch (e: CancellationException) { throw e }
               catch (_: Exception) { /* Leave this room's cursor intact and retry independently. */ }
         }
@@ -232,7 +265,7 @@ internal class PlatformSync(
         }
         return MessageRow(id, chat.id, mine, sender, kind, text, sticker, body.s("replyId").takeIf { it.length == 36 },
             prior?.status ?: if (mine) ChatRepository.STATUS_SENT else ChatRepository.STATUS_RECEIVED,
-            r.s("seq").toLongOrNull() ?: prior?.seq ?: 0L, at, r.millis("edited"), false, ChatRepository.encodeReactions(reactions),
+            r.s("seq").toLongOrNull() ?: prior?.seq ?: 0L, at, r.millis("edited"), false, if (prior != null && r.flag("native")) prior.reactions else ChatRepository.encodeReactions(reactions),
             saved = prior?.saved ?: false, starred = r.flag("pinned"), attachment = file, extra = extra)
     }
 

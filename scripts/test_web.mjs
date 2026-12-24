@@ -216,6 +216,11 @@ test('Whity on the web moves, dresses, eats and talks like the phone’s',async(
  const [thanks,after]=rules.pick(e,at(1));assert.match(thanks,/Thanks for chatting/);assert.equal(after.news,'')
  assert.equal(rules.mayTalk(after,new Date(at(1).getTime()+60000)),false);assert.equal(rules.mayTalk(after,new Date(at(1).getTime()+1800000)),true);assert.equal(rules.mayTalk({...after,roams:false},at(3)),false)
  assert.equal(rules.pick(after,at(24))[0],'It’s Christmas Eve! 🎄');assert.equal(rules.treatOn(at(24)),'cupcake')
+ // Her days and outfits come together from two devices, and an old answer takes nothing away.
+ let two=rules.join({...rules.fresh,day:100,streak:1,bestStreak:1,asked:''},{day:100,streak:6,best:9,outfit:'flower_crown'})
+ assert.deepEqual([two.streak,rules.unlocked(two),two.outfit,two.agreed,two.news],[6,['bow','party_hat','flower_crown'],'flower_crown','flower_crown',''])
+ assert.equal(rules.share(two).p_chosen,false);two=rules.wear(two,'bow');assert.deepEqual([rules.share(two).p_outfit,rules.share(two).p_chosen],['bow',true])
+ two=rules.join({...two,day:101,streak:7,bestStreak:12,asked:'flower_crown'},{day:100,streak:3,best:3,outfit:''});assert.deepEqual([two.streak,two.bestStreak,two.outfit,rules.share(two).p_chosen],[7,12,'bow',true])
  // The same treat as the phone on an ordinary day: the days since 1970, by four.
  assert.equal(rules.treatOn(at(10)),['cookie','momo','ice_cream','bone'][Math.floor(Date.UTC(2026,11,10)/864e5)%4])
 })

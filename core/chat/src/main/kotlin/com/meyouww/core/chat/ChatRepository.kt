@@ -191,7 +191,7 @@ class ChatRepository @Inject constructor(
     private val diary: PushDiary,
 ) {
     private val messages = db.messages()
-    private val platform = PlatformSync(db, supabase, keys, media)
+    private val platform = PlatformSync(db, supabase, keys, media, ::readReceipts)
     private val mediaLock = Mutex()
     private val pollLock = Mutex()
     private val reminderLock = Mutex()
@@ -412,7 +412,17 @@ class ChatRepository @Inject constructor(
                 conversationId,
                 ChatPayload(id = newId(), kind = ChatPayload.KIND_RECEIPT, receipt = RECEIPT_READ, targets = ids, sentAt = now()),
             )
+            messages.conversation(conversationId)?.let { chat -> cleanup.launch { platform.mark(chat, read = true) } }
         }
+    }
+
+    /** How far a friend who uses the website has received and read this chat. Phones say so themselves, with Signal. */
+    suspend fun refreshWebMarks(conversationId: String): Unit = io {
+        val chat = messages.conversation(conversationId)?.takeIf { !it.isGroup && it.peerId != keys.ownerId() } ?: return@io
+        if (messages.unconfirmed(conversationId, STATUS_SENT, STATUS_DELIVERED) == 0) return@io
+        val (delivered, read) = platform.marks(chat) ?: return@io
+        delivered?.let { messages.confirmUpTo(conversationId, it, STATUS_DELIVERED, listOf(STATUS_SENT)) }
+        read?.let { messages.confirmUpTo(conversationId, it, STATUS_READ, listOf(STATUS_SENT, STATUS_DELIVERED)) }
     }
 
     suspend fun setMuted(conversationId: String, muted: Boolean): Unit = io { messages.setMuted(conversationId, muted) }
@@ -512,7 +522,11 @@ class ChatRepository @Inject constructor(
 
     suspend fun readReceipts(): Boolean = io { crypto.kv(K_READ_RECEIPTS)?.firstOrNull() != 0.toByte() }
 
-    suspend fun setReadReceipts(on: Boolean): Unit = io { crypto.putKv(KvRow(K_READ_RECEIPTS, byteArrayOf(if (on) 1 else 0))) }
+    suspend fun setReadReceipts(on: Boolean): Unit = io {
+        crypto.putKv(KvRow(K_READ_RECEIPTS, byteArrayOf(if (on) 1 else 0)))
+        // The website keeps to it too.
+        keys.ownerId()?.let { owner -> cleanup.launch { runCatching { platform.receipts(owner, on) } } }
+    }
 
     private suspend fun queueVisible(conversationId: String, kind: String, text: String?, sticker: String?, replyTo: String?, drawing: ChatDrawing? = null): String? {
         val conv = messages.conversation(conversationId) ?: return null
@@ -1217,6 +1231,7 @@ class ChatRepository @Inject constructor(
                             conversationId,
                             ChatPayload(id = newId(), kind = ChatPayload.KIND_RECEIPT, receipt = RECEIPT_DELIVERED, targets = ids, sentAt = now()),
                         )
+                        messages.conversation(conversationId)?.let { chat -> cleanup.launch { platform.mark(chat, read = false) } }
                     }
                     if (raw.size < BATCH) break
                 }
