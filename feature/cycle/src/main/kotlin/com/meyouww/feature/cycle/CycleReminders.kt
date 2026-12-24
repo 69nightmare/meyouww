@@ -75,6 +75,11 @@ object CycleReminders {
     }
 
     internal fun show(context: Context, start: LocalDate) {
+        val date = start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        notify(context, NOTIFICATION_ID, context.getString(R.string.cycle_remind_title), context.getString(R.string.cycle_remind_body, date))
+    }
+
+    internal fun notify(context: Context, id: Int, title: String, body: String) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -85,7 +90,6 @@ object CycleReminders {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val tap = open?.let { PendingIntent.getActivity(context, 7307, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
-        val date = start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
         // On the lock screen it only says it's a reminder; the words show once the phone is unlocked.
         val public = NotificationCompat.Builder(context, ChannelIds.REMINDERS)
             .setSmallIcon(com.meyouww.core.notifications.R.drawable.ic_stat_meyouww)
@@ -93,15 +97,15 @@ object CycleReminders {
             .build()
         val notification = NotificationCompat.Builder(context, ChannelIds.REMINDERS)
             .setSmallIcon(com.meyouww.core.notifications.R.drawable.ic_stat_meyouww)
-            .setContentTitle(context.getString(R.string.cycle_remind_title))
-            .setContentText(context.getString(R.string.cycle_remind_body, date))
+            .setContentTitle(title)
+            .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)
             .setAutoCancel(true)
             .apply { if (tap != null) setContentIntent(tap) }
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
+        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
     }
 
     private const val NOTIFICATION_ID = 73070

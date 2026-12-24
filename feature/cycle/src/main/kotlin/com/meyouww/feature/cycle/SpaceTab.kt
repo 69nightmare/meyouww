@@ -147,6 +147,12 @@ fun SpaceTab(
         CycleSettingsSheet(
             remindOn = state.remindOn,
             onRemind = viewModel::setReminder,
+            nudges = state.nudges.takeIf { state.diary != null },
+            onNudge = viewModel::setNudge,
+            goal = state.diary?.goal,
+            lastStart = (section as? CycleSection.Mine)?.info?.let { CycleMath.periods(it.dates).lastOrNull()?.start },
+            busy = state.busy,
+            onGoal = viewModel::goal,
             onDismiss = { settings = false },
             onChange = {
                 settings = false
@@ -189,7 +195,17 @@ internal fun SettingsButton(onClick: () -> Unit) {
 /** Behind the settings button: change her numbers, or delete everything. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CycleSettingsSheet(remindOn: Boolean, onRemind: (Boolean) -> Unit, onDismiss: () -> Unit, onChange: () -> Unit, onForget: () -> Unit) {
+private fun CycleSettingsSheet(
+    remindOn: Boolean,
+    onRemind: (Boolean) -> Unit,
+    nudges: Set<CycleNudge>?,
+    onNudge: (CycleNudge, Boolean) -> Unit,
+    goal: String?,
+    lastStart: LocalDate?,
+    busy: Boolean,
+    onGoal: (String, LocalDate?) -> Unit,
+    onDismiss: () -> Unit, onChange: () -> Unit, onForget: () -> Unit,
+) {
     val crayon = MeyouwwTheme.crayon
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -202,16 +218,18 @@ private fun CycleSettingsSheet(remindOn: Boolean, onRemind: (Boolean) -> Unit, o
         },
     ) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 18.dp, end = 18.dp, bottom = 26.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 18.dp, end = 18.dp, bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.cycle_settings), style = CycleType.big, modifier = Modifier.semantics { heading() })
+            if (goal != null) GoalPicker(goal, lastStart, enabled = !busy, onChoose = onGoal)
             SwitchRow(
                 title = stringResource(R.string.cycle_remind_setting),
                 detail = stringResource(R.string.cycle_remind_setting_detail),
                 checked = remindOn,
                 onCheckedChange = onRemind,
             )
+            nudges?.let { on -> CycleNudge.entries.forEach { n -> SwitchRow(title = stringResource(n.title), detail = stringResource(n.detail), checked = n in on, onCheckedChange = { onNudge(n, it) }) } }
             CycleButton(stringResource(R.string.cycle_change), onClick = onChange, kind = CycleButtonKind.Quiet, icon = CycleIcons.Sliders, block = true)
             CycleButton(stringResource(R.string.cycle_forget), onClick = onForget, kind = CycleButtonKind.Danger, icon = SkyIcons.Trash, block = true)
         }

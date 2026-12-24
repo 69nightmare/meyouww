@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -75,6 +76,8 @@ import com.meyouww.core.designsystem.component.fill
 import com.meyouww.core.designsystem.component.skySurface
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.CycleInfo
+import com.meyouww.core.model.CycleInsights
+import com.meyouww.core.model.CycleLog
 import com.meyouww.core.model.CycleMath
 import com.meyouww.core.model.CycleOutlook
 import com.meyouww.core.model.CyclePhase
@@ -136,8 +139,33 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
         info == null -> WhityLoading(stringResource(R.string.cycle_loading), Modifier.fillMaxWidth().padding(top = 32.dp))
         else -> {
             val today = LocalDate.now()
-            val outlook = remember(info, today) { CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today) }
-            if (outlook == null) {
+            val diary = state.diary
+            val logs = diary?.logs.orEmpty()
+            val outlook = remember(info, logs, today) { CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today, logs) }
+            var writing by rememberSaveable { mutableStateOf<Long?>(null) }
+            val pregnant = diary?.pregnantSince
+            if (diary != null) {
+                WeekStrip(info, outlook, diary, today) { writing = it.toEpochDay() }
+                writing?.let { at ->
+                    val day = LocalDate.ofEpochDay(at)
+                    val before = logs.filter { it.date?.isAfter(day) == false }
+                    LogSheet(
+                        log = logs.firstOrNull { it.date == day } ?: CycleLog(day.toString(), flow = "medium".takeIf { day in info.dates }),
+                        last = CycleLog(day.toString(), temperature = before.lastOrNull { it.temperature != null }?.temperature, weight = before.lastOrNull { it.weight != null }?.weight),
+                        pill = diary.goal == "contraception",
+                        busy = state.busy,
+                        onDismiss = { writing = null },
+                    ) {
+                        viewModel.write(it)
+                        writing = null
+                    }
+                }
+            }
+            if (diary != null && pregnant != null) {
+                PregnancyCard(pregnant, today)
+                PageCard(logs.firstOrNull { it.date == today }) { writing = today.toEpochDay() }
+                ChartsCard(info, diary, today)
+            } else if (outlook == null) {
                 // Set up, but no day marked (she unmarked them all): start from the calendar.
                 CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised) {
                     Text(stringResource(R.string.cycle_q_start), style = CycleType.title)
@@ -146,11 +174,23 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                 }
             } else {
                 TodayCard(outlook)
+                if (diary != null) {
+                    PageCard(logs.firstOrNull { it.date == today }) { writing = today.toEpochDay() }
+                    DayCards(info, outlook, diary, today)
+                }
                 NextPeriodCard(outlook, title = stringResource(R.string.cycle_next), learnedPill = true)
                 CyclePad(info, outlook, ownerId = null, canEdit = true, actions = viewModel)
                 // Several days at once, or "started" and "ended today".
                 CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
                 RhythmCard(outlook, info)
+                if (diary != null) {
+                    val cycles = remember(info, logs, today) { CycleInsights.history(info.dates, logs, today) }
+                    val context = LocalContext.current
+                    HistoryCard(cycles, outlook, showFertile = diary.goal != "contraception") { runCatching { CycleReport.share(context, info, diary, outlook) } }
+                    PatternsCard(info, diary, outlook)
+                    ChartsCard(info, diary, today)
+                    SignsCard(remember(cycles, logs, today) { CycleInsights.signs(cycles, logs, outlook, today) })
+                }
                 PhaseCard(outlook)
             }
             section.partner?.let { partner ->
@@ -638,6 +678,7 @@ private fun NextPeriodCard(outlook: CycleOutlook, title: String, learnedPill: Bo
                     else -> pluralStringResource(R.plurals.cycle_in_days, outlook.daysUntil, outlook.daysUntil)
                 }
                 Text(soon + " · " + pluralStringResource(R.plurals.cycle_usually, outlook.periodDays, outlook.periodDays), style = CycleType.body, color = CycleColors.ink)
+                if (outlook.lateBy == 0) Text(pluralStringResource(R.plurals.cycle_give_or_take, outlook.spread, outlook.spread), style = CycleType.tiny, color = CycleColors.inkSoft)
             }
         }
         if (learnedPill) {

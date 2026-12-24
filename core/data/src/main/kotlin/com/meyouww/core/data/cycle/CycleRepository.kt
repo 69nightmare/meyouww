@@ -8,11 +8,15 @@ import com.meyouww.core.data.common.outcomeOf
 import com.meyouww.core.data.common.rpcBody
 import com.meyouww.core.data.common.statusOf
 import com.meyouww.core.data.di.SupabaseProvider
+import com.meyouww.core.model.CycleDiary
 import com.meyouww.core.model.CycleInfo
+import com.meyouww.core.model.CycleLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -21,8 +25,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The period tracker in Space. Only dates are kept; Postgres decides who may see or mark them:
- * the woman herself, and her boyfriend only while she shares it with him.
+ * The period tracker in Space. Postgres decides who may see or mark the dates: the woman herself, and her boyfriend
+ * only while she shares them with him. The diary ([diary]) is hers alone, always.
  */
 @Singleton
 class CycleRepository @Inject constructor(
@@ -36,6 +40,25 @@ class CycleRepository @Inject constructor(
 
     /** The trackers shared with me (my girlfriend's), as last loaded. */
     val shared: StateFlow<List<CycleInfo>?> = sharedState.asStateFlow()
+
+    private val diaryState = MutableStateFlow<CycleDiary?>(null)
+
+    /** What she wrote down day by day, and what she tracks for. Null until loaded. Never shared. */
+    val diary: StateFlow<CycleDiary?> = diaryState.asStateFlow()
+
+    suspend fun refreshDiary(): Outcome<CycleDiary> = outcomeOf {
+        RpcJson.decodeFromString<CycleDiary>(supabase.rpcBody("cycle_diary"))
+    }.also { if (it is Outcome.Success) diaryState.value = it.value }
+
+    /** Keeps one day's page as it is now; an empty one goes. Bleeding also marks the day, so the dates are read again. */
+    suspend fun write(log: CycleLog): Outcome<Boolean> = outcomeOf {
+        val page = buildJsonObject { DiaryJson.encodeToJsonElement(CycleLog.serializer(), log).jsonObject.forEach { (k, v) -> if (k != "day") put(k, v) } }
+        statusOf(supabase.rpcBody("cycle_write", buildJsonObject { put("p_day", log.day); put("p_data", page) })) == "ok"
+    }.also { if (it is Outcome.Success && it.value) { refreshDiary(); refreshMine() } }
+
+    suspend fun goal(goal: String, since: LocalDate?): Outcome<Boolean> = outcomeOf {
+        statusOf(supabase.rpcBody("cycle_goal", buildJsonObject { put("p_goal", goal); put("p_since", since?.toString()) })) == "ok"
+    }.also { if (it is Outcome.Success) refreshDiary() }
 
     suspend fun refreshMine(): Outcome<CycleInfo> = outcomeOf {
         RpcJson.decodeFromString<CycleInfo>(supabase.rpcBody("cycle_get", buildJsonObject { put("p_owner", null as String?) }))
@@ -83,15 +106,19 @@ class CycleRepository @Inject constructor(
     /** Deletes everything about my cycle. */
     suspend fun forget(): Outcome<Boolean> = outcomeOf {
         statusOf(supabase.rpcBody("cycle_forget")) == "ok"
-    }.also { if (it is Outcome.Success) refreshMine() }
+    }.also { if (it is Outcome.Success) { refreshMine(); refreshDiary() } }
 
     /** Signing out: nothing of hers stays in memory. */
     fun clear() {
         mineState.value = null
+        diaryState.value = null
         sharedState.value = null
     }
 
     companion object {
+        /** Only what she wrote: nothing empty is sent. */
+        private val DiaryJson = Json { encodeDefaults = false }
+
         /** The reminder's WorkManager name and the phone's cycle settings (feature/cycle CycleReminders uses them). */
         const val REMINDER_WORK = "cycle-reminder"
         const val PREFS = "meyouww_cycle"
@@ -99,6 +126,7 @@ class CycleRepository @Inject constructor(
         /** Signing out: no reminder of hers stays booked, and her choices on this phone go. */
         fun forgetOnPhone(context: Context) {
             runCatching { WorkManager.getInstance(context).cancelUniqueWork(REMINDER_WORK) }
+            for (kind in listOf("fertile", "late", "log", "pill")) runCatching { WorkManager.getInstance(context).cancelUniqueWork("cycle-nudge-$kind") }
             runCatching { context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply() }
         }
     }

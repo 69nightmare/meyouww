@@ -7,7 +7,9 @@ import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.cycle.CycleRepository
 import com.meyouww.core.data.friends.FriendsRepository
 import com.meyouww.core.data.profile.ProfileRepository
+import com.meyouww.core.model.CycleDiary
 import com.meyouww.core.model.CycleInfo
+import com.meyouww.core.model.CycleLog
 import com.meyouww.core.model.CycleMath
 import com.meyouww.core.model.Friend
 import com.meyouww.core.model.RelationshipLevel
@@ -46,6 +48,10 @@ interface CycleActions {
     fun save(ownerId: String?, add: Collection<LocalDate>, remove: Collection<LocalDate>)
     fun share(partnerId: String?, allowEdit: Boolean = false)
 
+    /** Keeps a page of her diary, or changes what she tracks for. */
+    fun write(log: CycleLog) {}
+    fun goal(goal: String, since: LocalDate?) {}
+
     /** One day on or off, on mine ([ownerId] null) or hers; answers whether it was saved. */
     suspend fun mark(ownerId: String?, day: LocalDate, on: Boolean): Boolean {
         if (on) save(ownerId, listOf(day), emptyList()) else save(ownerId, emptyList(), listOf(day))
@@ -64,6 +70,10 @@ data class CycleUiState(
     val remindOn: Boolean = true,
     /** She set up before the setup asked for her last period's end: ask once more (this phone). */
     val askSetupAgain: Boolean = false,
+    /** Her diary; null until it is loaded (or when the server doesn't have it yet): then the page is as before. */
+    val diary: CycleDiary? = null,
+    /** The reminders she added (this phone). */
+    val nudges: Set<CycleNudge> = emptySet(),
 )
 
 private data class Local(
@@ -72,6 +82,7 @@ private data class Local(
     val loadFailed: Boolean = false,
     val remindOn: Boolean = true,
     val setupV2Done: Boolean = false,
+    val nudges: Set<CycleNudge> = emptySet(),
 )
 
 @HiltViewModel
@@ -81,18 +92,18 @@ class CycleViewModel @Inject constructor(
     private val profiles: ProfileRepository,
     private val friends: FriendsRepository,
 ) : ViewModel(), CycleActions {
-    private val local = MutableStateFlow(Local(remindOn = CycleReminders.enabled(context), setupV2Done = CycleReminders.setupV2Done(context)))
+    private val local = MutableStateFlow(Local(remindOn = CycleReminders.enabled(context), setupV2Done = CycleReminders.setupV2Done(context), nudges = CycleNudges.on(context)))
 
     init {
         // Whenever her dates change, the reminder is re-booked from them (or cancelled).
-        viewModelScope.launch { cycles.mine.collect { rebook(it) } }
+        viewModelScope.launch { combine(cycles.mine, cycles.diary) { info, diary -> info to diary }.collect { (info, diary) -> rebook(info, diary) } }
     }
 
     /**
      * Women get their own section. Someone whose girlfriend (partner level) shares her cycle gets
      * hers; a man with a girlfriend who hasn't shared gets a section that says how she can.
      */
-    val state: StateFlow<CycleUiState> = combine(profiles.profile, friends.friends, cycles.mine, cycles.shared, local) { profile, list, mine, shared, l ->
+    val state: StateFlow<CycleUiState> = combine(profiles.profile, friends.friends, combine(cycles.mine, cycles.diary) { a, b -> a to b }, cycles.shared, local) { profile, list, (mine, diary), shared, l ->
         val partners = list.orEmpty().filter { it.levelValue == RelationshipLevel.Partner }
         val sections = buildList {
             if (profile?.gender == "female") add(CycleSection.Mine(mine, partners.firstOrNull()))
@@ -106,7 +117,7 @@ class CycleViewModel @Inject constructor(
                 }
             }
         }
-        CycleUiState(sections, l.busy, l.failed, l.loadFailed, l.remindOn, askSetupAgain = mine?.setUp == true && !l.setupV2Done)
+        CycleUiState(sections, l.busy, l.failed, l.loadFailed, l.remindOn, askSetupAgain = mine?.setUp == true && !l.setupV2Done, diary = diary, nudges = l.nudges)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CycleUiState())
 
     override fun refresh() {
@@ -119,6 +130,7 @@ class CycleViewModel @Inject constructor(
         val profile = profiles.profile.value
         val mineOk = profile?.gender != "female" || cycles.refreshMine() is Outcome.Success
         local.update { it.copy(loadFailed = !mineOk) }
+        if (profile?.gender == "female") cycles.refreshDiary()
         cycles.refreshShared()
     }
 
@@ -149,12 +161,24 @@ class CycleViewModel @Inject constructor(
     fun setReminder(on: Boolean) {
         CycleReminders.setEnabled(context, on)
         local.update { it.copy(remindOn = on) }
-        if (on) rebook(cycles.mine.value)
+        if (on) rebook(cycles.mine.value, cycles.diary.value)
     }
 
-    private fun rebook(info: CycleInfo?) {
+    fun setNudge(nudge: CycleNudge, on: Boolean) {
+        CycleNudges.set(context, nudge, on)
+        local.update { it.copy(nudges = CycleNudges.on(context)) }
+    }
+
+    override fun write(log: CycleLog) = act { cycles.write(log).isOk() }
+
+    override fun goal(goal: String, since: LocalDate?) = act { cycles.goal(goal, since).isOk() }
+
+    private fun rebook(info: CycleInfo?, diary: CycleDiary?) {
         if (info == null) return
-        val outlook = if (info.setUp) CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, LocalDate.now()) else null
+        val today = LocalDate.now()
+        // While she is pregnant there is no period to wait for.
+        val outlook = if (info.setUp && diary?.pregnantSince == null) CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today, diary?.logs.orEmpty()) else null
+        CycleNudges.remember(context, outlook, writtenToday = diary?.logs?.any { it.date == today } == true)
         if (outlook == null) CycleReminders.cancel(context) else CycleReminders.schedule(context, outlook.nextStart, outlook.cycleDays)
     }
 
