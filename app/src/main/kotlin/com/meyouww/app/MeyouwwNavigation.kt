@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -144,8 +143,6 @@ fun MeyouwwApp(
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        val waiting by pendingDestination.collectAsStateWithLifecycle()
-        val sharing by pendingShare.collectAsStateWithLifecycle()
         when (phase) {
             AppPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 com.meyouww.core.designsystem.component.WhityLoading(stringResource(R.string.loading_account))
@@ -161,8 +158,7 @@ fun MeyouwwApp(
             AppPhase.Ready -> CompositionLocalProvider(LocalWhityCorner provides true) { MainNav(pendingDestination, pendingShare) }
         }
         // A notification or a share is somewhere to be: no waiting for the cards then.
-        val hurry = remember { waiting != null || sharing != null }
-        WhityDeckCurtain(loading = phase == AppPhase.Loading, hurry = hurry)
+        WhityDeckCurtain(loading = phase == AppPhase.Loading, hurry = { pendingDestination.value != null || pendingShare.value != null })
     } }
 }
 

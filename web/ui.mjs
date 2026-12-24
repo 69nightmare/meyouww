@@ -80,7 +80,7 @@ export function burst(el){
 }
 export const stars=()=>'<div class="nebula" aria-hidden="true">'+Array.from({length:27},(_,i)=>'<i style="left:'+(i*41+7)%97+'%;top:'+(i*73+4)%92+'%;--i:'+i+'">'+(i%4?'·':'✦')+'</i>').join('')+'</div>'
 export const orbit=p=>'<div class="orbit"><i></i><i></i><i></i>'+face(p)+'</div>'
-const local=['hi','love','cool','burrito','frog','hoodie','cheeks','bear','flowers']
+const local=['teddy','hi','love','cool','burrito','frog','hoodie','cheeks','bear','flowers']
 /** [moving]: the big ones move, if the owner made them so. */
 export const whity=(s='hi',moving=false)=>{
  const file=pictureOf(s)||'hi',here=local.includes(file),dir=moving&&live.has(file)&&!calm()?'/stickers/live/':'/stickers/'

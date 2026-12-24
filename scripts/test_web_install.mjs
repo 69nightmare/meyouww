@@ -15,6 +15,8 @@ async function open({agent,app,phone}={}){
  const context=await browser.newContext({viewport:phone?{width:390,height:844}:{width:1280,height:840},...(agent?{userAgent:agent,hasTouch:true}:{})})
  await context.grantPermissions(['notifications'],{origin:site})
  const p=await context.newPage(),calls=[],errors=[];p.setDefaultTimeout(8000)
+ // Christmas Day has a loading screen of its own; scripts/test_web_pet.mjs looks at it.
+ if(/-12-25/.test(new Date().toLocaleDateString('sv')))await p.clock.setFixedTime(new Date(Date.now()+864e5))
  p.on('pageerror',e=>errors.push(e.message))
  await context.addInitScript(app=>{
   if(location.protocol==='about:')return

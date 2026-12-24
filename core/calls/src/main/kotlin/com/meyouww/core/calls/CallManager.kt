@@ -29,6 +29,8 @@ internal data class CallUi(
     val quality:Quality=Quality.Balanced,val poor:Boolean=false,val relayReady:Boolean=false
 ) {
     val active get()=id.isNotEmpty()&&!finished
+    /** Yours or theirs. Two in the same moment still count as two. */
+    fun reacted(text:String)=copy(reaction=text,stamp=maxOf(android.os.SystemClock.elapsedRealtime(),stamp+1))
 }
 
 @Singleton
@@ -291,5 +293,9 @@ class CallManager @Inject internal constructor(
         change { it.copy(request=false,video=ok||it.video) }
         mesh?.broadcast(if(ok)"video+" else "video-")
     }
-    internal fun react(text:String) { if(text in reactions && now.options.enabled("reactions")) mesh?.broadcast(text) }
+    internal fun react(text:String) {
+        if(text !in reactions || !now.options.enabled("reactions"))return
+        mesh?.broadcast(text)
+        change { it.reacted(text) }
+    }
 }

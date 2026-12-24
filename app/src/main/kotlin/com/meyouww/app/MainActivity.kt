@@ -35,6 +35,7 @@ import com.meyouww.core.designsystem.component.LocalAvatarLoader
 import com.meyouww.core.designsystem.component.PhotoTurns
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.designsystem.theme.SkySystemBars
+import com.meyouww.core.designsystem.theme.fastestScreen
 import com.meyouww.core.model.InviteLinks
 import com.meyouww.core.notifications.NotificationShade
 import com.meyouww.core.notifications.push.AndroidPushNotifications
@@ -109,7 +110,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
-        preferFastestRefreshRate()
+        fastestScreen()
         connection?.registerDefaultNetworkCallback(changes)
         splash.setOnExitAnimationListener(::wiggleAway)
         handleIntent(intent)
@@ -121,27 +122,6 @@ class MainActivity : ComponentActivity() {
                         MeyouwwApp(appViewModel, pendingDestination, pendingShare)
                         com.meyouww.core.calls.CallOverlay(calls)
                     }
-                }
-            }
-        }
-    }
-
-    /**
-     * Some phones (Xiaomi, Oppo, Vivo...) keep apps at 60 Hz unless they ask for more.
-     * Asks for the screen's fastest mode at its current resolution (90 or 120 Hz).
-     */
-    private fun preferFastestRefreshRate() {
-        runCatching {
-            @Suppress("DEPRECATION")
-            val display = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay) ?: return
-            val current = display.mode
-            val fastest = display.supportedModes
-                .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-                .maxByOrNull { it.refreshRate } ?: return
-            if (window.attributes.preferredDisplayModeId != fastest.modeId) {
-                window.attributes = window.attributes.also {
-                    it.preferredDisplayModeId = fastest.modeId
-                    it.preferredRefreshRate = fastest.refreshRate
                 }
             }
         }

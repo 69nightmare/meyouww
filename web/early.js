@@ -7,6 +7,11 @@
  root.dataset.sky=sky
  // Two loading screens take turns at random: Whity's cards, or the name rolling its letters.
  root.dataset.load=Math.random()<.5?'deck':'word'
+ // On Christmas Day Whity greets everyone instead. world.mjs gives her three seconds from here.
+ if(d.getMonth()===11&&d.getDate()===25){
+  root.dataset.load='wish';root.dataset.from=Math.round(performance.now())
+  var card=document.createElement('link');card.rel='preload';card.as='image';card.href='assets/load_kusurimas.webp';document.head.appendChild(card)
+ }
  if(motion==='calm'||motion==='off')root.dataset.motion=motion
  // Without this each file is only discovered after the one that asks for it. scripts/test_web.mjs keeps the list right.
  if(signedIn)'backup boxes callpolicy calls callstring callview chat cycle desk draw drive hold ink marks pad pet pet-data pet-rules photos planner presence restore signin link spill stick stickers swipe transfer voice walls'.split(' ').forEach(function(n){

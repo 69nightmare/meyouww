@@ -86,11 +86,25 @@ try{
  const look=()=>a.evaluate(()=>{const r=q=>{const b=document.querySelector(q).getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};return {W:innerWidth,H:innerHeight,them:r('.streams video:not(.selfie)'),me:r('.selfie'),keys:[...document.querySelectorAll('.dock button')].map(b=>b.getBoundingClientRect()).map(b=>[b.left,b.top,b.right,b.bottom])}})
  for(const [width,height] of [[1000,720],[320,568],[852,393],[393,852]]){
   await a.setViewportSize({width,height});await a.mouse.move(9,height/2);await a.waitForTimeout(600);const s=await look()
-  assert.deepEqual([s.them.l,s.them.t,s.them.w,s.them.h],[0,0,width,height]);assert.ok(s.me.w<width*.45&&s.me.r<=width&&s.me.t>=0,'own picture '+JSON.stringify(s.me));assert.ok(s.keys.length===5&&s.keys.every(([l,t,r,b])=>l>=0&&t>=0&&r<=width&&b<=height),'buttons off screen at '+width)
+  assert.deepEqual([s.them.l,s.them.t,s.them.w,s.them.h],[0,0,width,height]);assert.ok(s.me.w<width*.45&&s.me.r<=width&&s.me.t>=0,'own picture '+JSON.stringify(s.me));assert.ok(s.keys.length===6&&s.keys.every(([l,t,r,b])=>l>=0&&t>=0&&r<=width&&b<=height),'buttons off screen at '+width)
  }
  // Dragged, it settles in the nearest corner.
  const m=(await look()).me;await a.mouse.move(m.l+20,m.t+20);await a.mouse.down();await a.mouse.move(60,700,{steps:5});await a.mouse.up();await a.waitForTimeout(600);const low=await look();assert.equal(await a.locator('.oncall').getAttribute('data-corner'),'bl');assert.ok(low.me.l<30&&low.me.b<Math.min(...low.keys.map(k=>k[1])),'above the buttons')
  await a.setViewportSize({width:1000,height:720});console.log('Full screen picture passed')
+ // A reaction rises many times over on both sides, on its way at once, and is gone afterwards.
+ const up=p=>p.evaluate(()=>{const all=[...document.querySelectorAll('.floats i')],r=all.map(i=>i.getBoundingClientRect()),seen=r.filter(b=>b.width>8&&b.top<innerHeight&&b.bottom>0);return {n:all.length,seen:seen.length,left:seen.some(b=>b.left<innerWidth*.35),right:seen.some(b=>b.right>innerWidth*.65),top:Math.min(...seen.map(b=>b.top))/innerHeight,
+  moved:all.every(i=>i.getAnimations().length===1&&i.getAnimations()[0].effect.getKeyframes().every(k=>k.transform&&!k.left))}})
+ for(const [width,height] of [[320,568],[1000,720]]){
+  await a.setViewportSize({width,height});await press(a,'#call [data-act=react]')
+  const row=await a.evaluate(()=>{const b=document.querySelector('.tray').getBoundingClientRect(),d=document.querySelector('.dock .key').getBoundingClientRect();return [b.left,b.right,b.bottom<=d.top,document.querySelectorAll('.tray button').length]});assert.ok(row[0]>=0&&row[1]<=width&&row[2]&&row[3]===8,JSON.stringify(row))
+  if(width===320)await press(a,'#call [data-act=react]')
+ }
+ await a.locator('.tray button').first().click();await a.waitForTimeout(700)
+ for(const p of [a,b]){const s=await up(p);assert.ok(s.n===18&&s.seen>=6&&s.left&&s.right&&s.moved,JSON.stringify(s))}
+ await a.locator('.tray button').last().click();await a.waitForFunction(()=>document.querySelectorAll('.floats .sticker').length===18&&[...document.querySelectorAll('.floats img')].every(i=>i.naturalWidth));await a.waitForTimeout(900)
+ assert.equal((await up(b)).n>=18,true);if(process.env.SHOTS){await a.screenshot({path:process.env.SHOTS+'/react-a.png'});await b.setViewportSize({width:393,height:852});await b.waitForTimeout(100);await b.screenshot({path:process.env.SHOTS+'/react-b.png'});await b.setViewportSize({width:1000,height:720})}
+ for(const p of [a,b])await p.waitForFunction(()=>!document.querySelector('.floats').childElementCount,null,{timeout:7000})
+ await press(a,'#call [data-act=react]');assert.equal(await a.locator('.tray').count(),0);console.log('Reactions passed')
  // The buttons step aside, and come back with a move. With their camera off they stay.
  await a.waitForSelector('.oncall.quiet',{timeout:9000});await a.mouse.move(300,300);await a.waitForSelector('.oncall:not(.quiet)')
  // What the Android app needs to hear before it shows a camera.

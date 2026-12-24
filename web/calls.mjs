@@ -1,7 +1,7 @@
 import {me,api,rpc} from './api.mjs'
 import {tiers,choose,steady,weak,retryDelays,patience} from './callpolicy.mjs'
 import {$,icon,esc,note,page,title,handle,when,empty,stars,orbit,contactLine} from './ui.mjs'
-import {scene,strung,corners,stepAside,covered,fitted} from './callview.mjs'
+import {scene,strung,corners,stepAside,covered,fitted,tray,float,reactions} from './callview.mjs'
 import {chime} from './planner.mjs'
 import {quiet,alertWords,alertState,alertButton,alertsOn,alertsOff,install} from './install.mjs'
 const panel=$('#call')
@@ -62,7 +62,7 @@ function mount(r,local,peer=known(r.peer)){
  const c=active={id:r.id,local,links:new Map(),cursor:0,state:r.state,video:r.video,group:!!r.group,servers:direct,seen:Date.now()}
  const who=peer||{display_name:r.name||'Meyouww',group:r.group}
  panel.innerHTML='<div class="oncall'+(c.video?' isvideo':'')+'" data-corner="tr"><div class="streams"></div><header class="callhead"><small class="kind">'+icon(c.video?'video':'calls')+'<span role="status"></span></small>'+
-  '<h1>'+esc(r.group?'Group call':who.display_name)+'</h1><div class="seconds" hidden>00:00</div></header>'+scene(who,me)+'<div class="sitter"></div><div class="dock"></div></div>'
+  '<h1>'+esc(r.group?'Group call':who.display_name)+'</h1><div class="seconds" hidden>00:00</div></header>'+scene(who,me)+'<div class="sitter"></div><div class="floats" aria-hidden="true"></div><div class="dock"></div></div>'
  // A dialog of its own, so a sheet that is open can't keep anyone from answering. The sheet is still there afterwards.
  document.documentElement.classList.add('calling');panel.hidden=false;if(!panel.open)panel.showModal()
  panel.oncancel=e=>e.preventDefault()
@@ -95,7 +95,8 @@ function mount(r,local,peer=known(r.peer)){
    key('speaker',c.deaf?'soundOff':'sound','Sound',c.deaf?'Turn sound on':'Turn sound off',!!c.deaf)+
    key('mic',mic?'mic':'mute',mic?'Mute':'Unmute',mic?'Mute microphone':'Unmute microphone',!mic)+
    (c.video?key('video',cam?'video':'camoff','Camera',cam?'Turn camera off':'Turn camera on',!cam)+(c.cameras>1?key('flip','flip','Switch','Switch camera'):''):'')+
-   key('end','end','End','End call',null,'hang'):
+   key('react','hearts','React','Send a reaction',!!c.reacting)+
+   key('end','end','End','End call',null,'hang')+(c.reacting?tray():''):
    '<button type="button" class="pick hang" data-act="end">'+icon('end')+'Decline</button><button type="button" class="pick answer" data-act="accept">'+icon(c.video?'video':'calls')+'Answer</button>'
   $('.dock',panel).classList.toggle('asked',!c.local);see()
  }
@@ -111,8 +112,13 @@ function mount(r,local,peer=known(r.peer)){
  render()
  c.view=strung(stage,()=>({phase:c.phase,them:c.heard?.[0]||0,you:c.heard?.[1]||0}));corners(stage);c.aside=stepAside(stage)
  c.ear=setInterval(()=>hear(c),130)
- handle(panel,async a=>{
+ handle(panel,async(a,r)=>{
   if(a==='end')return end(c)
+  if(a==='react'&&reactions.includes(r)){
+   // Theirs rise when the message arrives, yours at once. The tray stays for another.
+   if([...c.links.values()].some(l=>l.up)){for(const l of c.links.values())l.say(r);float(stage,r)}
+   return
+  }
   if(a==='accept'){
    const stream=await media(c.video)
    if(active!==c){stop(stream);return}
@@ -124,7 +130,8 @@ function mount(r,local,peer=known(r.peer)){
    }catch(e){close(c);throw e}
    return
   }
-  if(a==='speaker'){
+  if(a==='react')c.reacting=!c.reacting
+  else if(a==='speaker'){
    c.deaf=!c.deaf
    for(const l of c.links.values())l.video.muted=c.deaf
   }else if(a==='flip'){
@@ -280,6 +287,7 @@ function link(c,peer){
  channel.onmessage=e=>{
   const text=typeof e.data==='string'?e.data.slice(0,128):''
   if(text.startsWith('flags:')){self.shows=text.slice(6).split(',')[1]==='true';video.classList.toggle('dark',!self.shows);c.label()}
+  if(reactions.includes(text)&&active===c){const stage=$('.oncall',panel);if(stage)float(stage,text)}
   if(text==='video?'){say('video-');note(peer.name+' asked for video. Start a video call from the chat to turn cameras on.')}
   if(text==='bye'&&!c.group&&active===c){close(c);command('end',c.id).catch(()=>{});note('Call ended')}
  }

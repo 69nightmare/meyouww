@@ -1,5 +1,6 @@
 package com.meyouww.core.designsystem.component
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -52,12 +54,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.meyouww.core.designsystem.R
 import com.meyouww.core.designsystem.theme.LocalReducedMotion
 import com.meyouww.core.designsystem.theme.LocalSky
 import com.meyouww.core.designsystem.theme.MeyouwwFonts
 import com.meyouww.core.designsystem.theme.SkyPalette
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import kotlin.random.Random
 
 private class DeckCard(val sticker: WhitySticker, val title: Int, val color: Color)
@@ -263,29 +268,48 @@ fun WordScreen(modifier: Modifier = Modifier) {
 /**
  * The deck over the app while it starts: it stays at least until one card was thrown, then lifts away once
  * there is something behind it ([loading] false). [hurry]: a call, a chat or a share is waiting, so it goes at once.
+ *
+ * On Christmas Day Whity greets you instead, for three seconds: whenever the app starts, and once when it comes back
+ * to the screen after being left open overnight.
  */
 @Composable
-fun WhityDeckCurtain(loading: Boolean, hurry: Boolean = false) {
+fun WhityDeckCurtain(loading: Boolean, hurry: () -> Boolean = { false }) {
+    val greeted = LocalContext.current.getSharedPreferences("greeting", Context.MODE_PRIVATE)
     var over by rememberSaveable { mutableStateOf(false) }
+    var festive by rememberSaveable { mutableStateOf(!hurry() && isKusurimas(LocalDate.now())) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val today = LocalDate.now()
+        if (over && isKusurimas(today) && !hurry() && greeted.getString("day", "") != today.toString()) {
+            festive = true
+            over = false
+        }
+    }
     if (over) return
     val reduced = LocalReducedMotion.current
     val lift = remember { Animatable(0f) }
     val since = remember { System.nanoTime() }
+    val quick = remember { hurry() }
     // Two loading screens take turns at random: Whity's cards, or the name rolling its letters.
     val word = rememberSaveable { Random.nextBoolean() }
-    LaunchedEffect(loading, hurry) {
+    LaunchedEffect(loading) {
         if (loading) return@LaunchedEffect
-        if (!hurry && !reduced) {
-            delay((LEAST_MS - (System.nanoTime() - since) / 1_000_000).coerceAtLeast(0))
-            lift.animateTo(1f, tween(620, easing = CubicBezierEasing(0.65f, 0f, 0.3f, 1f)))
+        if (festive || !quick && !reduced) {
+            delay(((if (festive) GREETING_MS else LEAST_MS) - (System.nanoTime() - since) / 1_000_000).coerceAtLeast(0))
+            if (festive) greeted.edit().putString("day", LocalDate.now().toString()).apply()
+            if (!reduced) lift.animateTo(1f, tween(620, easing = CubicBezierEasing(0.65f, 0f, 0.3f, 1f)))
         }
         over = true
     }
     val curtain = Modifier
-        .graphicsLayer { translationY = -lift.value * (size.height + (if (word) 60 else 6).dp.toPx()) }
+        .graphicsLayer { translationY = -lift.value * (size.height + (if (word && !festive) 60 else 6).dp.toPx()) }
         // Nothing behind it can be tapped by accident.
         .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
-    if (word) WordScreen(curtain) else WhityDeck(done = !loading, modifier = curtain)
+    when {
+        festive -> KusurimasGreeting(curtain)
+        word -> WordScreen(curtain)
+        else -> WhityDeck(done = !loading, modifier = curtain)
+    }
 }
 
 private const val LEAST_MS = 1150L
+private const val GREETING_MS = 3000L

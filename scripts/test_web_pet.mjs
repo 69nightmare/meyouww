@@ -45,6 +45,16 @@ try{
   go();await p.waitForSelector('#splash',{state:'detached'});await p.waitForSelector('#auth [type=email]');await context.close()
  }
  console.log('Both loading screens passed')
+ // On Christmas Day Whity greets everyone for three seconds, moving or still, and the day after it is as before.
+ const waits=[]
+ for(const [at,motion] of [['2026-12-25T09:00:00Z',''],['2026-12-25T21:00:00Z','off'],['2026-12-26T09:00:00Z','']]){
+  const {p,context}=await open({at:new Date(at),motion,load:.1,...(motion?{}:{width:393,height:852})}),xmas=at.includes('-25')
+  await p.goto(site,{waitUntil:'commit'});await p.waitForSelector('#splash');const t=Date.now()
+  assert.equal(await p.locator('#splash .wish').isVisible(),xmas);assert.equal(await p.locator('#splash .pile').isVisible(),!xmas)
+  if(xmas){assert.match(await p.locator('#splash .wish').textContent(),/Happy Kusurimas!/);await p.waitForTimeout(1500);assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.santa')).opacity),'1');if(shots)await p.screenshot({path:shots+'/wish-'+(motion||'phone')+'.png'})}
+  await p.waitForSelector('#splash'+(motion?'':'.gone'),{state:motion?'detached':'attached'});waits.push(Date.now()-t);await p.waitForSelector('#splash',{state:'detached'});await p.waitForSelector('#auth [type=email]');await context.close()
+ }
+ assert.ok(waits[0]>2500&&waits[0]<4500&&waits[1]>2500&&waits[1]<4500&&waits[2]<2500,waits.join());console.log('Christmas greeting passed',waits)
  {
   const {p,context,signIn,state,doing,go}=await open();await signIn();await doing('watch')
   if(shots){await p.waitForTimeout(2200);await p.screenshot({path:shots+'/pet-home.png'})}

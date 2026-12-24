@@ -61,7 +61,7 @@ internal class CallMesh(
                 members[id]=m.copy(muted=parts[0]=="true",video=parts[1]=="true",shared=parts[2]=="true")
                 publish()
             }
-            text in reactions && ui().options.enabled("reactions")->change { it.copy(reaction=text,stamp=elapsedRealtime()) }
+            text in reactions && ui().options.enabled("reactions")->change { it.reacted(text) }
             text=="video?" && !ui().group && !ui().video->change { it.copy(request=true) }
             text=="video+" && ui().asking -> change { it.copy(video=true,asking=false,note="Video approved. Tap camera to turn it on.") }
             text=="video-" -> change { it.copy(asking=false,note="Staying on voice") }

@@ -199,8 +199,11 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
           if [[ "$GITHUB_REF_NAME" == v0.43.0 ]]; then
             cat > notes.md <<'NOTES'
-          ### What's new: meyouww updates itself
+          ### What's new: reactions that float, and meyouww updates itself
 
+          - **Reactions in calls**: tap one and many of them float up, on your screen and on theirs, as smoothly as your phone's screen allows. The web has them too.
+          - **You're in the small call window** as well, when you use other apps during a video call.
+          - Whity has a surprise for whoever opens meyouww on Christmas Day.
           - Turn on **Update by itself** in Settings, and new versions install while you aren't using meyouww, on Wi-Fi. Nothing is lost and nobody has to download files.
           - It is off until you allow it on Android's own page, and it only ever installs meyouww, signed with meyouww's key. Never during a call.
           - Android 12 and later can do it without asking; now and then Android may still ask. Older phones ask each time.

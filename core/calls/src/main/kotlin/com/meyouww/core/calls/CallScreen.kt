@@ -124,7 +124,13 @@ private val glass=Color(0xd0382b50)
         } else if(remote!=null && (!swap||local==null||pip)) Video(remote.feed,false,Modifier.fillMaxSize(),remote.shared)
         else if(remote!=null || mirrored&&!pip) Video(local!!,s.front,Modifier.fillMaxSize())
         else if(pip) Box(Modifier.align(Alignment.Center)) { PersonAvatar(s.name.take(1),s.peer.hashCode(),photo=s.photo,size=72.dp) }
-        if(pip) return@Box
+        if(pip) {
+            // The small window over other apps: them, and you in its corner, away from the phone's own buttons at the top.
+            if(local!=null) Video(local,s.front,Modifier.align(Alignment.BottomEnd).padding(6.dp).fillMaxWidth(.34f).aspectRatio(.72f)
+                .clip(RoundedCornerShape(12.dp)).border(1.5.dp,Color.White.copy(.75f),RoundedCornerShape(12.dp)))
+            Floating(s.reaction,s.stamp,Modifier.matchParentSize())
+            return@Box
+        }
         if(pictured&&open) Box(Modifier.fillMaxWidth().height(210.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(.6f),Color.Transparent))))
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.fillMaxWidth().padding(top=6.dp)) {
@@ -160,12 +166,7 @@ private val glass=Color(0xd0382b50)
             val flipped=swap && !s.group && remote!=null
             FloatingFeed(if(flipped)remote.feed else local,!flipped&&s.front,{controls=true},{ swap=!swap })
         }
-        if(s.reaction.isNotBlank() && time-s.stamp<2600) {
-            Box(Modifier.align(Alignment.Center).offset(y=(-((time-s.stamp).coerceAtLeast(0)/22)).toInt().dp)) {
-                if(s.reaction=="whity") Image(painterResource(com.meyouww.core.designsystem.R.drawable.whity_teddy),"Whity hug",Modifier.size(120.dp))
-                else Text(s.reaction,fontSize=64.sp)
-            }
-        }
+        Floating(s.reaction,s.stamp,Modifier.matchParentSize())
     }
     if(pip)return
     if(s.request) AlertDialog(onDismissRequest={calls.allowVideo(false)},title={Text("Switch to video?")},

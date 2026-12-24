@@ -1,6 +1,6 @@
 // What a call looks like: two faces on one string, or the picture over the whole screen. The Android app draws the
 // same scene (core/calls CallString.kt). calls.mjs runs the call itself.
-import {$,avatar,face,calm} from './ui.mjs'
+import {$,avatar,face,calm,whity} from './ui.mjs'
 import {whityPet} from './pet.mjs'
 import {string,towards} from './callstring.mjs'
 const root=document.documentElement
@@ -79,4 +79,32 @@ export function fitted(video){
  const fit=()=>{const w=video.videoWidth,h=video.videoHeight,b=video.getBoundingClientRect();if(w&&h&&b.width)video.classList.toggle('whole',Math.max(w/h,b.width/b.height)/Math.min(w/h,b.width/b.height)>1.75)}
  video.addEventListener('resize',fit);video.addEventListener('loadedmetadata',fit)
  return fit
+}
+/** The same eight as in the app. "whity" is her hug. */
+export const reactions=['❤️','🥺','😘','🫂','😂','🌙','💗','whity']
+const words=['Love','Pleading','Kiss','Hug','Laughing','Good night','Hearts','A Whity hug']
+const drawn=r=>r==='whity'?whity('teddy').replace(/alt="[^"]*"/,'alt=""').replace('loading="lazy" ',''):r
+export const tray=()=>'<div class="tray" role="group" aria-label="Send a reaction">'+reactions.map((r,i)=>'<button type="button" data-act="react:'+r+'" aria-label="'+words[i]+'">'+drawn(r)+'</button>').join('')+'</div>'
+/** One of the many copies: the numbers are those of the app (Floating.kt). Places are parts of the screen, times are seconds. */
+export function floaters(count=18,dice=Math.random){
+ const lanes=Array.from({length:count},(_,i)=>i)
+ for(let i=count-1;i>0;i--){const k=Math.floor(dice()*(i+1));[lanes[i],lanes[k]]=[lanes[k],lanes[i]]}
+ return lanes.map((lane,i)=>({x:.08+.84*(lane+dice())/count,wait:i*.055,life:2.3+dice()*1.1,size:.72+dice()*.62,sway:.012+dice()*.03,phase:dice()*6.28,top:.04+dice()*.3}))
+}
+export function floatPose(f,p){
+ const born=Math.min(1,p*f.life/.34),swing=Math.sin(f.phase+p*f.life*2.6)
+ return {x:f.x+swing*f.sway*(.3+p),y:1.02+(f.top-1.02)*(1-(1-p)**1.7),scale:Math.max(0,1+2.2*(born-1)**3+1.2*(born-1)**2)*(1-.12*p),turn:swing*13,alpha:Math.min(1,(1-p)/.3)}
+}
+/** Many copies of a reaction rise over the call. Only place and see-through change, so the screen moves them at its own full rate. */
+export function float(stage,r){
+ if(!reactions.includes(r))return
+ const layer=$('.floats',stage);if(!layer)return
+ while(layer.childElementCount>=6)layer.firstChild.remove()
+ const group=layer.appendChild(document.createElement('div')),{width:w,height:h}=stage.getBoundingClientRect(),side=Math.max(24,Math.min(58,w*.135))
+ const add=size=>{const i=group.appendChild(document.createElement('i'));i.innerHTML=drawn(r);i.style.fontSize=side*size*(r==='whity'?1.35:1)+'px';return i}
+ if(calm()){add(1.7).style.transform='translate('+w/2+'px,'+h*.42+'px) translate(-50%,-50%)';setTimeout(()=>group.remove(),1800);return}
+ Promise.allSettled(floaters().map(f=>add(f.size).animate(Array.from({length:25},(_,i)=>{
+  const s=floatPose(f,i/24*(i/24)**.35)
+  return {offset:i/24*(i/24)**.35,opacity:s.alpha,transform:'translate('+(s.x*w).toFixed(1)+'px,'+(s.y*h).toFixed(1)+'px) translate(-50%,-50%) rotate('+s.turn.toFixed(1)+'deg) scale('+s.scale.toFixed(3)+')'}
+ }),{duration:f.life*1000,delay:f.wait*1000,fill:'both'}).finished)).then(()=>group.remove())
 }

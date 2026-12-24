@@ -20,8 +20,9 @@ function reveal(){
  lifted=true;document.documentElement.dataset.ready='1'
  try{sessionStorage.removeItem('mw-retry')}catch{}
  const off=()=>splash.remove()
- if(calm())return off()
- setTimeout(()=>{splash.classList.add('gone');splash.addEventListener('animationend',e=>{if(e.target===splash)off()});setTimeout(off,900)},Math.max(0,1150-performance.now()))
+ const wish=$('.wish',splash)&&document.documentElement.dataset.load==='wish',least=wish?+document.documentElement.dataset.from+3000:1150
+ if(calm())return wish?setTimeout(off,Math.max(0,least-performance.now())):off()
+ setTimeout(()=>{splash.classList.add('gone');splash.addEventListener('animationend',e=>{if(e.target===splash)off()});setTimeout(off,900)},Math.max(0,least-performance.now()))
 }
 /** The workspace is ready when its first page is, or after a while on a slow connection. */
 function revealPage(){
