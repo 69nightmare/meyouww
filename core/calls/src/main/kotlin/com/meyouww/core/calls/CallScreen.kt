@@ -110,6 +110,8 @@ private val glass=Color(0xd0382b50)
     val open=controls || remote==null || grid || s.incoming || s.finished || s.since==0L || s.sharing || s.phase==Phase.Lost
     Box((if(pictured||pip)Modifier.fillMaxSize().background(night) else Modifier.fillMaxSize().kasukabeBackdrop(garden=true))
         .pointerInput(Unit){detectTapGestures(onTap={controls=!controls},onDoubleTap={swap=!swap})}) {
+        // Behind the words here, and never over a face.
+        if(!pictured&&!pip) Snowfall()
         if(grid) {
             LazyVerticalGrid(GridCells.Adaptive(158.dp),Modifier.fillMaxSize().safeDrawingPadding().padding(top=116.dp,bottom=122.dp,start=6.dp,end=6.dp)) {
                 items(s.members,key={it.id}) { m->

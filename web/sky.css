@@ -26,6 +26,14 @@
 body{min-height:100svh}
 #sky,#garden{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 #garden{z-index:-2}
+/* Snow over every page in its season (sky.mjs). It takes no touches; the faint blue edge shows it over white cards. */
+#snow{position:fixed;inset:0;z-index:10;overflow:hidden;pointer-events:none;contain:strict}
+#snow i{position:absolute;top:-12px;animation:snow-fall var(--t) var(--d) linear infinite}
+#snow b{display:block;width:var(--r);height:var(--r);border-radius:50%;background:#fff;opacity:var(--o);box-shadow:0 0 0 .7px #5b86c480;animation:snow-sway var(--w) var(--d) ease-in-out infinite alternate}
+@keyframes snow-fall{to{transform:translateY(calc(100vh + 24px))}}
+@keyframes snow-sway{0%{transform:translateX(calc(var(--s)*-1))}to{transform:translateX(var(--s))}}
+:root[data-motion=calm] #snow,:root[data-motion=off] #snow,.covered #snow{display:none}
+@media(prefers-reduced-motion:reduce){#snow{display:none}}
 .brand{font-family:Mochiy,Fredoka,system-ui;font-weight:400;letter-spacing:0!important}
 .brand img{border-radius:14px}
 svg{width:22px;height:22px}
@@ -585,7 +593,7 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .chats .threads .contact.pinned:not(.chosen){background:color-mix(in srgb,var(--pink) 34%,var(--card));box-shadow:0 3px 0 color-mix(in srgb,var(--pink-deep) 45%,var(--card-edge))}
 
 /* A call (callview.mjs): your sky, two faces on one string, and the buttons by your thumb */
-:root.calling body>:not(#sky,#garden,#call,#splash){visibility:hidden}
+:root.calling body>:not(#sky,#garden,#snow,#call,#splash){visibility:hidden}
 #call,#call[open]{position:fixed;inset:0;z-index:12;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:hidden;animation:none;color:var(--on-sky)}
 #call[open]{display:block}
 #call::backdrop{background:none}#call:focus{outline:none}

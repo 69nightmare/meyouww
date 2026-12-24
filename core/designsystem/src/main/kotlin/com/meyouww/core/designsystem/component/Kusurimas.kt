@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -40,8 +42,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.meyouww.core.designsystem.R
 import com.meyouww.core.designsystem.theme.LocalReducedMotion
+import com.meyouww.core.designsystem.theme.LocalSky
 import com.meyouww.core.designsystem.theme.MeyouwwFonts
 import java.time.LocalDate
 import kotlin.math.PI
@@ -51,6 +55,9 @@ import kotlin.math.sin
 
 /** The day Whity greets everyone who opens the app. */
 internal fun isKusurimas(day: LocalDate): Boolean = day.monthValue == 12 && day.dayOfMonth == 25
+
+/** It snows all over the app from Christmas Eve to New Year's Day. */
+internal fun isSnowSeason(day: LocalDate): Boolean = day.monthValue == 12 && day.dayOfMonth >= 24 || day.dayOfYear == 1
 
 /** A snowflake of the greeting: how far down (0 to 1) and across it is, [seconds] in. The same flake every time. */
 internal fun snowAt(flake: Int, seconds: Float): Offset {
@@ -129,6 +136,44 @@ fun KusurimasGreeting(modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxSize().drawBehind { snow(seconds, 2..2) })
     }
 }
+
+/**
+ * Snow over every page of the app, in its season. It takes no touches, and rests with motion on Calm or Off and in
+ * battery saver. The web has the same (sky.mjs).
+ */
+@Composable
+fun Snowfall(modifier: Modifier = Modifier) {
+    val moving = !LocalReducedMotion.current && LocalSky.current?.ambient != false && !LocalInspectionMode.current
+    var season by remember { mutableStateOf(isSnowSeason(LocalDate.now())) }
+    LifecycleResumeEffect(Unit) {
+        season = isSnowSeason(LocalDate.now())
+        onPauseOrDispose { }
+    }
+    if (moving && season) Snow(modifier)
+}
+
+@Composable
+internal fun Snow(modifier: Modifier = Modifier) {
+    var seconds by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        // Slow flakes look the same at 60 frames as at 120, and the phone stays cooler.
+        while (true) withFrameNanos { now -> ((now - start) / 1e9f).let { if (it - seconds > 0.0125f) seconds = it } }
+    }
+    // A layer of its own: only the flakes are drawn again, not the page under them.
+    Box(modifier.fillMaxSize().graphicsLayer().drawBehind {
+        for (i in 0 until SNOWFLAKES) {
+            val at = snowAt(i, seconds * 0.62f)
+            val r = (1.6f + i % 3 * 1.15f + i % 4 * 0.3f).dp.toPx()
+            val place = Offset(at.x * size.width, at.y * (size.height + 4 * r) - 2 * r)
+            // The faint blue edge keeps them visible over white cards and a bright sky.
+            drawCircle(Color(0xFF5B86C4), r + 0.7.dp.toPx(), place, alpha = 0.4f)
+            drawCircle(Color.White, r, place, alpha = 0.72f + i % 3 * 0.12f)
+        }
+    })
+}
+
+private const val SNOWFLAKES = 42
 
 private fun DrawScope.snow(seconds: Float, near: IntRange) {
     for (i in 0 until 78) {

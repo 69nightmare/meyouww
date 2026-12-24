@@ -54,6 +54,15 @@ try{
   if(xmas){assert.match(await p.locator('#splash .wish').textContent(),/Happy Kusurimas!/);await p.waitForTimeout(1500);assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('.santa')).opacity),'1');if(shots)await p.screenshot({path:shots+'/wish-'+(motion||'phone')+'.png'})}
   await p.waitForSelector('#splash'+(motion?'':'.gone'),{state:motion?'detached':'attached'});waits.push(Date.now()-t);await p.waitForSelector('#splash',{state:'detached'});await p.waitForSelector('#auth [type=email]');await context.close()
  }
+ // Snow over every page in its season: in front, never in the way, gone with motion on Calm and out of season.
+ for(const [at,motion,want] of [['2026-12-24T09:00:00Z','',true],['2027-01-01T09:00:00Z','',true],['2026-12-27T09:00:00Z','calm',false],['2027-01-02T09:00:00Z','',false]]){
+  const {p,context,signIn}=await open({at:new Date(at),motion,width:393,height:852});await signIn()
+  const s=await p.evaluate(async()=>{const w=document.querySelector('#snow');if(!w)return null;const f=[...w.children],y=()=>f.map(i=>i.getBoundingClientRect().top),a=y();await new Promise(ok=>setTimeout(ok,400));const b=y();return {shown:w.getBoundingClientRect().height>0,fell:b.filter((v,i)=>v>a[i]).length,seen:b.filter(v=>v>0&&v<innerHeight).length,under:!!document.elementFromPoint(196,420).closest('#snow'),wide:document.documentElement.scrollWidth}})
+  if(want)assert.ok(s.shown&&s.fell>=36&&s.seen>=34&&!s.under&&s.wide===393,JSON.stringify(s));else assert.ok(!s?.shown,at)
+  if(shots&&want)await p.screenshot({path:shots+'/snow-'+at.slice(5,10)+'.png'})
+  await context.close()
+ }
+ console.log('Snow passed')
  assert.ok(waits[0]>2500&&waits[0]<4500&&waits[1]>2500&&waits[1]<4500&&waits[2]<2500,waits.join());console.log('Christmas greeting passed',waits)
  {
   const {p,context,signIn,state,doing,go}=await open();await signIn();await doing('watch')

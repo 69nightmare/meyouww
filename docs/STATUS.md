@@ -27,6 +27,7 @@ _Updated 22 December 2026._
 - Call reactions: before, only the other side saw one, and it moved once a second. Now `CallManager.react` shows yours too, and `Floating.kt` sends 18 copies up, drawn from one picture each in the draw phase. The call screen asks for the display's fastest rate (`fastestScreen`) only while they fly. The web sends and shows them as well (`callview.mjs`, same numbers).
 - The small window over other apps shows your own camera in its corner.
 - Christmas Day (the phone's own date): `KusurimasGreeting` takes the place of the loading screen for three seconds, and shows once when the app comes back after being left open overnight. A tapped notification or a share still goes straight there. The web has the same in `index.html`, chosen by `early.js`.
+- Snow over every page from 24 December to 1 January (`Snowfall`; `snowfall()` in `sky.mjs`). It rests with motion on Calm or Off and in battery saver, and is never drawn over a face in a call.
 
 ## v0.43.0: meyouww updates itself (24 Dec)
 

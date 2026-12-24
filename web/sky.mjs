@@ -221,6 +221,17 @@ function loop(t){
  }
  last=t;draw(t+1)
 }
+/** It snows over every page from Christmas Eve to New Year's Day, as in the app (Kusurimas.kt). */
+export const snowSeason=d=>d.getMonth()===11&&d.getDate()>=24||d.getMonth()===0&&d.getDate()===1
+let snow
+/** Every flake is a small layer of its own, moved by the screen itself. sky.css hides them unless motion is Full. */
+function snowfall(){
+ if(!snowSeason(new Date())){snow?.remove();snow=null;return}
+ if(snow)return
+ snow=document.createElement('div');snow.id='snow';snow.setAttribute('aria-hidden','true')
+ snow.innerHTML=Array.from({length:42},(_,i)=>{const near=i%3,time=(1/((.07+near*.045)*.62)).toFixed(1);return '<i style="left:'+(i*75.48777%100).toFixed(1)+'%;--r:'+((1.6+near*1.15+i%4*.3)*2).toFixed(1)+'px;--o:'+(.72+near*.12).toFixed(2)+';--t:'+time+'s;--d:-'+(i*.618034%1*time).toFixed(1)+'s;--w:'+(5+i%5*.9).toFixed(1)+'s;--s:'+(5+near*4)+'px"><b></b></i>'}).join('')
+ document.body.append(snow)
+}
 function restart(){
  if(!canvas)return
  cancelAnimationFrame(frame);frame=0;last=0
@@ -234,8 +245,8 @@ export function startSky(){
  try{scene=createScene(ground,read('mw-scene')==='force')}catch{scene=null}
  if(!scene)flat()
  else ground.addEventListener('webglcontextlost',()=>{flat();restart()})
- root.dataset.motion=motion();paint()
- clearInterval(timer);timer=setInterval(paint,20000)
+ root.dataset.motion=motion();paint();snowfall()
+ clearInterval(timer);timer=setInterval(()=>{paint();snowfall()},20000)
  addEventListener('mw-covered',restart)
  addEventListener('resize',()=>{stale=true;if(!frame)draw(0)})
  addEventListener('scroll',()=>{stale=true;if(!frame&&scene)requestAnimationFrame(()=>draw(0))},{capture:true,passive:true})
