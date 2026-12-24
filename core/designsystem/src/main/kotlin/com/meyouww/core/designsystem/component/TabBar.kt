@@ -149,6 +149,7 @@ private fun SkyDock(items: List<TabBarItem>, modifier: Modifier) {
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp)
+            .snowLedge(PILL, 11f)
             .skySurface(
                 fill = crayon.card.copy(alpha = 0.9f),
                 edge = crayon.hardShadow,

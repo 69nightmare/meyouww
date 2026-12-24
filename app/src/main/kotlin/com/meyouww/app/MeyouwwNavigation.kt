@@ -54,7 +54,7 @@ import com.meyouww.core.designsystem.component.FloatingTabBar
 import com.meyouww.core.designsystem.component.InkSpillBox
 import com.meyouww.core.designsystem.component.PastelIcons
 import com.meyouww.core.designsystem.component.TabBarItem
-import com.meyouww.core.designsystem.component.Snowfall
+import com.meyouww.core.designsystem.component.SnowyPage
 import com.meyouww.core.designsystem.component.WhityDeckCurtain
 import com.meyouww.core.designsystem.scene.SkyBackdrop
 import com.meyouww.core.designsystem.component.rememberInkSpill
@@ -144,7 +144,7 @@ fun MeyouwwApp(
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        when (phase) {
+        SnowyPage { when (phase) {
             AppPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 com.meyouww.core.designsystem.component.WhityLoading(stringResource(R.string.loading_account))
             }
@@ -157,8 +157,7 @@ fun MeyouwwApp(
             AppPhase.NeedsPermissions -> PermissionsScreen(onDone = viewModel::permissionsDone)
             // Signed in: holding Whity anywhere opens her corner.
             AppPhase.Ready -> CompositionLocalProvider(LocalWhityCorner provides true) { MainNav(pendingDestination, pendingShare) }
-        }
-        Snowfall()
+        } }
         // A notification or a share is somewhere to be: no waiting for the cards then.
         WhityDeckCurtain(loading = phase == AppPhase.Loading, hurry = { pendingDestination.value != null || pendingShare.value != null })
     } }

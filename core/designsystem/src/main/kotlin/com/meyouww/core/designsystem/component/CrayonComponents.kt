@@ -320,6 +320,8 @@ fun CrayonCard(
     // and quiet buttons on it stay readable.
     val lightInside = crayon.living && crayon.isDark && fill.luminance() > 0.5f
     val raise = if (crayon.living && level == CardLevel.Raised) 3.dp else 0.dp
+    // In its season; a card inside another stays clean.
+    val snow = if (LocalOnCard.current) Modifier else Modifier.snowLedge(cornerRadius + 4.dp)
     val card: @Composable () -> Unit = {
         Column(
             modifier = modifier
@@ -328,6 +330,7 @@ fun CrayonCard(
                     scaleY = scale
                     translationY = -raise.toPx()
                 }
+                .then(snow)
                 .then(
                     if (crayon.living) {
                         // A puffy card: lit from above, a soft belly, an edge underneath and a shadow that follows the sun.

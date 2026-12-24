@@ -74,7 +74,7 @@ function scan(){
    const bar=bars.includes(el),s=getComputedStyle(el)
    if(!bar&&/hidden|clip|auto|scroll/.test(s.overflowX+s.overflowY))continue
    const key=keyOf(el,[...el.parentElement.children].indexOf(el));if(!known.has(key))known.set(key,pile(Math.random()*60|0,bar||el.matches('.contact')?10:13))
-   l={p:known.get(key),bar,canvas:document.createElement('canvas')};l.canvas.className='pile';l.canvas.setAttribute('aria-hidden','true');ledges.set(el,l);sizes.observe(el)
+   l={p:known.get(key),bar,canvas:document.createElement('canvas')};l.canvas.className='snowpile';l.canvas.setAttribute('aria-hidden','true');ledges.set(el,l);sizes.observe(el)
   }
   if(!l.canvas.isConnected){
    if(l.bar)layer?.append(l.canvas)
@@ -119,7 +119,7 @@ export function piles(want){
  if(!want){clearInterval(timer);watch.disconnect();sizes.disconnect();for(const l of ledges.values())l.canvas.remove();ledges.clear();return}
  sizes=new ResizeObserver(all=>{for(const {target} of all){const l=ledges.get(target);if(l)place(target,l)}for(const [el,l] of ledges)if(l.bar)place(el,l)})
  // Before the next picture is drawn, so nothing blinks when a page is drawn again.
- watch=new MutationObserver(all=>{if(all.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&!n.matches('.pile,.puff'))))scan()})
+ watch=new MutationObserver(all=>{if(all.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&!n.matches('.snowpile,.puff'))))scan()})
  watch.observe($('#workspace')||document.body,{childList:true,subtree:true})
  last=performance.now()
  timer=setInterval(()=>{

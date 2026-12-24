@@ -81,6 +81,7 @@ import com.meyouww.core.designsystem.component.WhityPacks
 import com.meyouww.core.designsystem.component.WhitySticker
 import com.meyouww.core.designsystem.component.fill
 import com.meyouww.core.designsystem.component.skyGlass
+import com.meyouww.core.designsystem.component.snowLedge
 import com.meyouww.core.designsystem.component.skySurface
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.Friend
@@ -113,6 +114,7 @@ internal fun SkyChatHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)
+            .snowLedge(36.dp, 10f)
             .skyGlass(36.dp, crayon.card, crayon.hardShadow, crayon.shadow, crayon.sunX)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
@@ -401,6 +403,7 @@ internal fun SkyComposerBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .snowLedge(36.dp, 10f)
             .skyGlass(36.dp, crayon.card, crayon.hardShadow, crayon.shadow, crayon.sunX)
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 3.dp),
     ) {

@@ -143,13 +143,18 @@ fun KusurimasGreeting(modifier: Modifier = Modifier) {
  */
 @Composable
 fun Snowfall(modifier: Modifier = Modifier) {
+    if (snowing()) Snow(modifier)
+}
+
+@Composable
+internal fun snowing(): Boolean {
     val moving = !LocalReducedMotion.current && LocalSky.current?.ambient != false && !LocalInspectionMode.current
     var season by remember { mutableStateOf(isSnowSeason(LocalDate.now())) }
     LifecycleResumeEffect(Unit) {
         season = isSnowSeason(LocalDate.now())
         onPauseOrDispose { }
     }
-    if (moving && season) Snow(modifier)
+    return moving && season
 }
 
 @Composable

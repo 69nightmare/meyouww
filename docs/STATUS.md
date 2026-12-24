@@ -28,6 +28,7 @@ _Updated 22 December 2026._
 - The small window over other apps shows your own camera in its corner.
 - Christmas Day (the phone's own date): `KusurimasGreeting` takes the place of the loading screen for three seconds, and shows once when the app comes back after being left open overnight. A tapped notification or a share still goes straight there. The web has the same in `index.html`, chosen by `early.js`.
 - Snow over every page from 24 December to 1 January (`Snowfall`; `snowfall()` in `sky.mjs`). It rests with motion on Calm or Off and in battery saver, and is never drawn over a face in a call.
+- It gathers on cards, room rows and bars (`SnowPile.kt`, `web/snow.mjs`, same numbers) and a finger or the mouse sweeps it off; it is back after about a minute and a half. In the app a sideways swipe that starts on snow cleans it instead of turning the page. Nothing of it takes a tap. On the web, snow must stay behind the sign-in page: Google's button refuses clicks while anything is drawn over it.
 
 ## v0.43.0: meyouww updates itself (24 Dec)
 

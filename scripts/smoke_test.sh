@@ -45,14 +45,12 @@ PY
 # Taps the centre of the first on-screen node whose text or content description contains $1.
 tap_text() {
   local xy again
-  # Another program's "not responding" dialog can come up again between closing it and looking: then look once more.
-  for again in 1 2 3 4; do
+  # A slow emulator may still be drawing, or another program's "not responding" dialog may have come up again.
+  for again in 1 2 3 4 5; do
     dismiss_system_dialogs
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-    grep -q "t responding" /tmp/ui.xml 2>/dev/null || break
-  done
-  xy=$(python3 - "$1" "${2:-contains}" <<'PY'
+    xy=$(python3 - "$1" "${2:-contains}" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 needle = sys.argv[1].lower()
 root = ET.parse('/tmp/ui.xml').getroot()
@@ -64,7 +62,15 @@ for node in root.iter('node'):
         break
 PY
 )
-  if [ -z "$xy" ]; then echo "tap_text: '$1' not found"; return 1; fi
+    [ -n "$xy" ] && break
+    sleep 2
+  done
+  if [ -z "$xy" ]; then
+    echo "tap_text: '$1' not found"
+    adb shell dumpsys window | grep -m2 -E "mCurrentFocus|mFocusedApp"
+    grep -oE '(text|content-desc)="[^"]+"' /tmp/ui.xml | sort -u | head -30
+    return 1
+  fi
   adb shell input tap $xy
   echo "tapped '$1' at $xy"
 }
@@ -102,6 +108,8 @@ adb shell input swipe 540 1600 540 900 300; shot 04b_sign_in_buttons 1
 # Google's picker on an emulator with no Google account: expect the friendly "no account" message.
 tap_text "Continue with Google" && shot 06_google_no_account 6
 adb shell input keyevent 4 >/dev/null 2>&1; sleep 1
+# Google's own window can hang here, and would come back over every page after it.
+adb shell am force-stop com.google.android.gms >/dev/null 2>&1
 
 # Phone in dark mode (the app stays light) and 200% font scale.
 adb shell pm clear "$PKG" >/dev/null
