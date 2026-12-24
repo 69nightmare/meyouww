@@ -12,6 +12,7 @@ Every bundled asset, its source and licence. Nothing here comes from any TV show
 | `app/src/main/res/drawable/ic_launcher_monochrome.xml`, `core/notifications/src/main/res/drawable/ic_stat_meyouww.xml` | Drawn for meyouww (heart vector) | Original, part of this project | |
 | `core/designsystem/src/main/res/drawable-nodpi/crayon_grain.png` | Generated procedurally for meyouww (seeded noise) | Original, part of this project | 256 px tileable waxy grain. |
 | `web/assets/pet/` | Copies of the app's Whity reactions, outfits and treats, made by `scripts/web_pet.mjs` | As the originals | |
+| `art/whity-3d/` | 3D model of Whity, made in Blender from the app owner's own pictures of her | Owner's own artwork | Not licensed for reuse by others. Not bundled in the app or the website yet. |
 
 ## Fonts (all SIL Open Font License 1.1, from github.com/google/fonts)
 
