@@ -18,8 +18,8 @@ class FloatingTest {
     }
     @Test fun `each one only rises, smoothly, and stays on screen`() {
         for(f in floaters(7)) {
-            // Frames of a 120 Hz screen.
-            val path=(0..480).mapNotNull { floatPose(f,it/120f) }
+            // Frames of a 120 Hz screen, until the last one is gone.
+            val path=(0..(floatsFor*120).toInt()).mapNotNull { floatPose(f,it/120f) }
             path.zipWithNext { a,b->
                 assertThat(b.y).isLessThan(a.y)
                 assertThat(a.y-b.y).isLessThan(.012f)
