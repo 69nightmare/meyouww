@@ -350,12 +350,13 @@ internal fun BackupCard(viewModel: BackupViewModel) {
 @Composable
 fun BackupRestorer(viewModel: BackupViewModel = hiltViewModel()) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     DriveConsent(viewModel)
     LaunchedEffect(viewModel) { viewModel.bringBack() }
     val done by viewModel.broughtBack.collectAsStateWithLifecycle()
     LaunchedEffect(done) {
         val message = done ?: return@LaunchedEffect
-        android.widget.Toast.makeText(context, context.getString(message.res, *message.args.toTypedArray()), android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(context, resources.getString(message.res, *message.args.toTypedArray()), android.widget.Toast.LENGTH_LONG).show()
         viewModel.broughtBackShown()
     }
 }

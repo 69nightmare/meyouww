@@ -35,7 +35,7 @@ select is(public.cycle_goal('pregnant', current_date - 60) ->> 'status', 'ok', '
 select is(public.cycle_diary() ->> 'since', (current_date - 60)::text, 'from that day');
 
 -- Her partner sees the dates she shares, and nothing of the diary.
-select pg_temp.write(2, '{"flow":"medium","sex":["unprotected"],"note":"secret"}');
+select pg_temp.write(2, '{"flow":"medium","sex":["unprotected"],"note":"secret"}') = 'ok';
 select public.cycle_share_access('bbbbbbbb-0000-0000-0000-000000000002', true);
 select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
 select ok(public.cycle_shared_with_me()::text !~ 'secret|unprotected|medium|pregnant|goal', 'the shared cycle holds no diary');
