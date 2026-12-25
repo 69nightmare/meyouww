@@ -1,3 +1,4 @@
+import {latest} from './latest.mjs'
 import {startSky} from './sky.mjs'
 import {auth,hasSession,restore,login,logout,profile,me,run,clientId,hex,installed} from './api.mjs'
 import {$,$$,esc,btn,ib,icon,form,guard,handle,toggle,note,calm,waiting} from './ui.mjs'
@@ -98,30 +99,21 @@ async function enter(report){
  landing.hidden=true;$('#workspace').hidden=false
  start(report,justIn);revealPage()
 }
-const apkBase='https://github.com/69nightmare/meyouww/releases/download/'
 export async function download(){
  const d=$('#getapp')
  $('#hint').hidden=true
  d.innerHTML='<header class="row between"><h2>Meyouww for Android</h2>'+ib('close','close','Close')+'</header><p>'+waiting('Checking the latest release…')+'</p>'
  handle(d,()=>d.close());if(!d.open)d.showModal()
- let tag='v0.40.0', live=false
- try{
-  const r=await fetch('https://api.github.com/repos/69nightmare/meyouww/releases/latest',{cache:'no-store',signal:AbortSignal.timeout(5000)})
-  const j=await r.json()
-  if(/^v\d+\.\d+\.\d+$/.test(j.tag_name)&&!j.prerelease&&!j.draft&&j.assets.some(a=>a.name==='meyouww-'+j.tag_name+'.apk')){
-   tag=j.tag_name;live=true
-  }
- }catch{}
+ const {version,url}=await latest()
  if(!d.open)return
- const url=apkBase+tag+'/meyouww-'+tag+'.apk'
- $('p',d).textContent=(live?'Scan with your phone to download '+tag:'Couldn’t check for a newer version. This code downloads '+tag)+'. Android will ask before installing.'
+ $('p',d).textContent='Scan with your phone to download '+(version?'Meyouww '+version:'the latest version')+'. Android will ask before installing. Or open meyouww.vercel.app/get on the phone.'
  const qr=window.qrcode(0,'M');qr.addData(url,'Byte');qr.make()
  const c=document.createElement('canvas'),n=qr.getModuleCount()
  c.width=c.height=(n+8)*8
  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height)
  g.fillStyle='#332637'
  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))g.fillRect((x+4)*8,(y+4)*8,8,8)
- d.append(c);d.insertAdjacentHTML('beforeend','<a class="primary" href="'+url+'" rel="noreferrer">Download APK · '+tag+'</a><a href="https://github.com/69nightmare/meyouww/releases/latest" target="_blank" rel="noreferrer">See latest release</a>')
+ d.append(c);d.insertAdjacentHTML('beforeend','<a class="primary" href="'+url+'" rel="noreferrer">Download APK'+(version?' · v'+version:'')+'</a><a href="https://github.com/69nightmare/meyouww/releases/latest" target="_blank" rel="noreferrer">See latest release</a>')
 }
 for(const b of $$('#pet,#mini,#androidTop'))b.onclick=()=>guard(download)
 const top=$('#installTop')

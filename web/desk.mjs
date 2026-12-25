@@ -8,6 +8,7 @@ import {watchPhotos,framePhoto,removePhoto} from './photos.mjs'
 import {heartbeat,markOnline} from './presence.mjs'
 import {removeRecent,recentPreviews,lacksInk} from './transfer.mjs'
 import {dropMedia} from './media.mjs'
+import {latest,older} from './latest.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
 import {spill} from './spill.mjs'
@@ -147,6 +148,17 @@ function historyChanged(){
  if($('textarea',page)?.value||$('.drawing',page)||sheet.open)return
  return go('chat',$('.roomlist .chosen',page)?.dataset.act.split(':')[1])
 }
+// Old apps miss calls and new features. Whoever still has one is told on every visit, until that phone is updated.
+const OLDEST='0.44.0'
+async function oldPhone(){
+ const phones=await rpc('my_phones',{p_installation_id:''}).catch(()=>[]),old=Array.isArray(phones)&&phones.find(p=>older(p.version,OLDEST))
+ if(!old)return
+ const {version,url}=await latest()
+ for(let i=0;i<40&&($('dialog[open]')||$('#splash'));i++)await new Promise(ok=>setTimeout(ok,1500))
+ if($('dialog[open]')||!$('#call').hidden)return
+ modal('Update your phone','<div class="old-phone">'+whity('hi',true)+'<p>Your '+esc(old.name)+' still has <strong>version '+esc(old.version)+'</strong>'+(version?'. The latest is <strong>'+esc(version)+'</strong>':'')+'. Calls and new features need it. Your chats stay.</p>'+
+  (android?'<a class="primary" href="'+url+'" rel="noreferrer">'+icon('download')+' Download'+(version?' '+esc(version):' the latest')+'</a>':'<p>On the phone, open <strong>meyouww.vercel.app/get</strong></p>'+btn('code',icon('qr')+' Show a code to scan','primary'))+btn('later','Later','plain')+'</div>',a=>{sheet.close();if(a==='code')$('#mini').click()})
+}
 export function start(report,justIn=false){
  rail.innerHTML='<a href="/" class="brand"><img src="assets/app_icon.webp" alt="">meyouww</a>'+
   '<nav aria-label="Main">'+Object.keys(tabs).filter(t=>t!=='settings').map(navItem).join('')+btn('menu',icon('more')+'<span>More</span>')+'</nav>'+
@@ -159,6 +171,7 @@ export function start(report,justIn=false){
  initial=identity(me.id).then(async k=>{
   await rpc('web_chat',{op:'enroll',arg:{device:k.device,pub:k.pub}});key=k;pollInbox();setInterval(pollInbox,15000)
  }).catch(e=>{enrollmentError=e;note('Couldn’t connect chats. Open Chats to retry.')})
+ oldPhone()
  if(report)afterSync(report)
  else go('home').then(async()=>{
   // Google's Drive window opens only where chats are missing: a browser without a copy, or once for a

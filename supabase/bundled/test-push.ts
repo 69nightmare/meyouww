@@ -221,6 +221,8 @@ interface VisibleNotification {
   bodyLocKey: string;
   channelId: string;
   tag: string;
+  /** Words from here instead, for versions of the app that have none for this. Never a name or anything someone wrote. */
+  plain?: { title: string; body: string };
 }
 
 /**
@@ -252,8 +254,7 @@ async function sendMessage(
   if (collapseKey) android.collapse_key = collapseKey;
   if (visible) {
     android.notification = {
-      title_loc_key: visible.titleLocKey,
-      body_loc_key: visible.bodyLocKey,
+      ...(visible.plain ?? { title_loc_key: visible.titleLocKey, body_loc_key: visible.bodyLocKey }),
       channel_id: visible.channelId,
       tag: visible.tag,
       icon: "ic_stat_meyouww",

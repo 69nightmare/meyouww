@@ -69,7 +69,30 @@ export function visibleFor(data: Record<string, string>, channel: string): Visib
         tag: `chat:${chat}`,
       };
     }
+    case "update":
+      // Only versions too old to know this. A newer app gets the data alone and updates itself.
+      if (!data.below) return null;
+      return {
+        titleLocKey: "",
+        bodyLocKey: "",
+        channelId: channel,
+        // Always the same one: a reminder takes the place of the last, they never pile up.
+        tag: "update",
+        plain: {
+          title: "Your Meyouww is out of date",
+          body: "Calls and new features need the latest version. Tap to update, or open meyouww.vercel.app/get. Your chats stay.",
+        },
+      };
     default:
       return null;
   }
+}
+
+/** Whether version [a] ("0.27.2") comes before [b]. An unknown version doesn't. */
+export function isOlder(a: string | null | undefined, b: string): boolean {
+  const parts = (v: string) => v.replace(/^v/, "").split("-")[0].split(".").map(Number);
+  if (!a || !/^v?\d+(\.\d+){0,3}(-|$)/.test(a)) return false;
+  const x = parts(a), y = parts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  return false;
 }

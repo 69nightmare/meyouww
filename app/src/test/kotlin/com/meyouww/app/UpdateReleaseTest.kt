@@ -96,4 +96,13 @@ class UpdateReleaseTest {
         check(!may(open = true, playing = true))
         check(!may(open = true, writing = true))
     }
+
+    @Test
+    fun `the newest release is known from where GitHub's page leads`() {
+        val found = checkNotNull(releaseAt("https://github.com/69nightmare/meyouww/releases/tag/v0.45.2"))
+        check(found.version == "0.45.2")
+        check(found.apkUrl == "https://github.com/69nightmare/meyouww/releases/download/v0.45.2/meyouww-v0.45.2.apk")
+        check(isReleaseFile(found.apkUrl) && isReleaseFile(found.sha256Url))
+        for (other in listOf(null, "", "https://github.com/login", "https://github.com/someone/meyouww/releases/tag/v9.9.9", "https://github.com/69nightmare/meyouww/releases/tag/v1.0.0/../x", "http://github.com/69nightmare/meyouww/releases/tag/v1.0.0")) check(releaseAt(other) == null) { "$other" }
+    }
 }

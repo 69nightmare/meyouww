@@ -217,8 +217,8 @@ class UpdateViewModel @Inject constructor(
             val releases = withContext(Dispatchers.IO) { runCatching { get(LIST)?.let { Json.parseToJsonElement(it).jsonArray } }.getOrNull() }
             val current = installedVersion() ?: return@launch
             installed = current
-            if (releases == null) return@launch
-            val newest = newestRelease(releases, current)
+            // Without the list of what is new (GitHub limits how often it can be asked for), at least that there is something.
+            val newest = if (releases != null) newestRelease(releases, current) else self.newest(current)
             _newer.value = newest
             if (newest != null) {
                 // Its download was already started: she says where the file is, so nobody downloads it twice.
@@ -226,6 +226,7 @@ class UpdateViewModel @Inject constructor(
                 tellWhity()
                 return@launch
             }
+            if (releases == null) return@launch
             // First start of a new version: show what changed since the one before.
             // Phones updating from before v0.17 never stored it: start after v0.13.
             val last = prefs.lastSeenVersion()

@@ -744,3 +744,5 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .shot b{grid-area:1/1;z-index:1;width:52px;height:52px;border-radius:50%;background:#000000a0}.shot b::after{content:"";display:block;margin:15px 0 0 20px;border:solid transparent;border-width:11px 0 11px 17px;border-left-color:#fff}.shot small{position:absolute;right:8px;bottom:8px;padding:2px 7px;border-radius:8px;background:#000000a0;color:#fff}
 .shot.coming::after,.shot.soft:not(:has(img))::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 30%,#ffffff70 50%,transparent 70%) 100%/300% 100%;animation:ghost 1.3s linear infinite}
 @media(prefers-reduced-motion:reduce){.shot::after{animation:none!important}}
+/* The download page, and the word to whoever has an old app */
+.get ol{display:grid;gap:10px;padding-left:22px}.get .primary{display:inline-flex}.old-phone{display:grid;gap:14px;justify-items:center;text-align:center}.old-phone .sticker{width:130px;height:auto}.old-phone a.primary{display:inline-flex;align-items:center;gap:8px}

@@ -55,6 +55,10 @@
   ],
   "rewrites": [
     {
+      "source": "/get",
+      "destination": "/get.html"
+    },
+    {
       "source": "/stickers/live/:name.webp",
       "destination": "https://raw.githubusercontent.com/69nightmare/meyouww/1784f62046aeb9d80ebeeeea8c4e26417877e0b7/core/designsystem/src/main/res/raw/whity_live_:name.webp"
     },
@@ -64,6 +68,11 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/download",
+      "destination": "/get",
+      "permanent": false
+    },
     {
       "source": "/add/:id([A-Za-z0-9._@]{3,21})",
       "destination": "/?add=:id",

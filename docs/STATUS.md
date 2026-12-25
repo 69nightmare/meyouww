@@ -28,6 +28,9 @@ _Updated 25 December 2026._
 - App: `ChatBackup.restoreMedia` downloads five at a time in the same order (`MediaQueue`), skips what is damaged, and carries on after the app was closed (`mediaWaiting`). An open chat redraws when a file lands (`ChatMediaFiles.arrived`).
 - A phone that restored from Drive keeps nightly backups on, and saves within the hour after something was sent. Of two phones only one writes: the other leaves a copy alone that is younger than 30 hours (`othersTurn`).
 
+- Old apps: `private.remind_old_phones` (cron, 11:00 and 19:00 in India) pushes a plain notification to phones below `private.settings.oldest_app` until they have updated; `meyouww.vercel.app/get` always has the newest APK; the website says so on every visit to someone whose phone is that old.
+- `SelfUpdate.newest` follows GitHub's "latest" page instead of its API, which answers only 60 times an hour per address. Releases carry the same file as `meyouww.apk`.
+
 ## v0.45.1: lights in the list, and updates at once
 
 - `ListLight` in front of the last message in the list of chats (`observeLastMine`), on the web too. `web_rooms.reached` works out what arrived on a phone from what Signal still holds for it, so messages sent from a phone and older ones have a light as well. It answers with the message's time, never with when the phone was last used.

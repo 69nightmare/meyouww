@@ -39,9 +39,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonArray
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -54,6 +51,13 @@ import javax.inject.Singleton
 /** Only meyouww's own release files, whatever a release says its files are. */
 internal fun isReleaseFile(url: String?): Boolean =
     url != null && url.startsWith("https://github.com/69nightmare/meyouww/releases/download/v") && ".." !in url
+
+/** The release that GitHub's "latest" page leads to (".../releases/tag/v0.45.2"), with its files. */
+internal fun releaseAt(page: String?): NewVersion? {
+    val version = Regex("^https://github\\.com/69nightmare/meyouww/releases/tag/v(\\d{1,5}\\.\\d{1,5}\\.\\d{1,5})$").find(page.orEmpty())?.groupValues?.get(1) ?: return null
+    val apk = "https://github.com/69nightmare/meyouww/releases/download/v$version/meyouww-v$version.apk"
+    return NewVersion(version, page.orEmpty(), apkUrl = apk, sha256Url = "$apk.sha256")
+}
 
 /** The checksum in a `.sha256` file ("<64 hex>  name"), or null. */
 internal fun checksumIn(text: String?): String? =
@@ -101,26 +105,22 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
         work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    internal suspend fun releases(): JsonArray? = withContext(Dispatchers.IO) {
-        runCatching { list()?.let { Json.parseToJsonElement(it).jsonArray } }.getOrNull()
-    }
-
-    /** GitHub's list. It is asked for often, so it is only sent again when something in it changed. */
-    private fun list(): String? {
-        val kept = File(context.filesDir, "releases.json")
-        val notes = context.getSharedPreferences(WORK, Context.MODE_PRIVATE)
-        val connection = open(UpdateViewModel.LIST)
-        try {
-            notes.getString("etag", null)?.takeIf { kept.exists() }?.let { connection.setRequestProperty("If-None-Match", it) }
-            if (connection.responseCode == HttpURLConnection.HTTP_NOT_MODIFIED) return kept.readText()
-            if (connection.responseCode != 200) return null
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            kept.writeText(body)
-            notes.edit().putString("etag", connection.getHeaderField("ETag")).apply()
-            return body
-        } finally {
-            connection.disconnect()
-        }
+    /**
+     * The newest release above [installed], or null when there is none or GitHub can't be reached. This asks GitHub's page
+     * for the latest release where it leads, and not its API: that one answers only 60 questions an hour for everyone
+     * behind the same address, and a mobile network puts thousands of phones behind one.
+     */
+    internal suspend fun newest(installed: String): NewVersion? = withContext(Dispatchers.IO) {
+        val leads = runCatching {
+            val connection = open(LATEST).apply { instanceFollowRedirects = false; requestMethod = "HEAD" }
+            try {
+                connection.responseCode
+                connection.getHeaderField("Location")
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull()
+        releaseAt(leads)?.takeIf { isNewer(it.version, installed) }
     }
 
     internal fun installedVersion(): String? = runCatching { packages.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
@@ -274,6 +274,7 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
         @Volatile internal var focused = true
         /** The last touch in the app, or when it came on the screen, on the same clock. */
         @Volatile internal var touchedAt = 0L
+        const val LATEST = "https://github.com/69nightmare/meyouww/releases/latest"
         private const val MOST_BYTES = 300L * 1024 * 1024
     }
 }
@@ -289,7 +290,7 @@ class SelfUpdateWorker @AssistedInject constructor(
         if (!updates.allowed()) return Result.success()
         return try {
             val installed = updates.installedVersion() ?: return Result.success()
-            val newest = newestRelease(updates.releases() ?: return Result.retry(), installed) ?: return Result.success()
+            val newest = updates.newest(installed) ?: return Result.success()
             val file = updates.fetch(newest)
             if (!updates.isOurs(file)) {
                 file.delete()

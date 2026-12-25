@@ -204,6 +204,7 @@ jobs:
           - Sign in on a new phone and your chats come back with their **doodles, and a preview of every photo and video**. The real ones follow **several at a time**, newest first, starting with the chat you open.
           - If you close meyouww meanwhile, it carries on later. One damaged file no longer holds up the rest.
           - A phone that got its chats back from Google Drive keeps saving them there, and new messages are saved **within about an hour** instead of only at night. You can turn this off in Settings.
+          - **Update by itself** finds new versions on mobile networks too, where GitHub often didn't answer.
 
           Back up your chats and install **meyouww-v0.45.2.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
 
@@ -443,5 +444,7 @@ jobs:
           else
             printf "### What's new\n\n- See the project release history for %s.\n" "$GITHUB_REF_NAME" > notes.md
           fi
+          # The same file under a name that never changes: releases/latest/download/meyouww.apk
+          cp "meyouww-$GITHUB_REF_NAME.apk" meyouww.apk
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" --title "meyouww $GITHUB_REF_NAME" --notes-file notes.md \
-            "meyouww-$GITHUB_REF_NAME.apk" "meyouww-$GITHUB_REF_NAME.apk.sha256" meyouww.lineage meyouww.lineage.sha256
+            "meyouww-$GITHUB_REF_NAME.apk" "meyouww-$GITHUB_REF_NAME.apk.sha256" meyouww.apk meyouww.lineage meyouww.lineage.sha256

@@ -241,6 +241,8 @@ interface VisibleNotification {
   bodyLocKey: string;
   channelId: string;
   tag: string;
+  /** Words from here instead, for versions of the app that have none for this. Never a name or anything someone wrote. */
+  plain?: { title: string; body: string };
 }
 
 /**
@@ -272,8 +274,7 @@ async function sendMessage(
   if (collapseKey) android.collapse_key = collapseKey;
   if (visible) {
     android.notification = {
-      title_loc_key: visible.titleLocKey,
-      body_loc_key: visible.bodyLocKey,
+      ...(visible.plain ?? { title_loc_key: visible.titleLocKey, body_loc_key: visible.bodyLocKey }),
       channel_id: visible.channelId,
       tag: visible.tag,
       icon: "ic_stat_meyouww",
@@ -389,9 +390,32 @@ function visibleFor(data: Record<string, string>, channel: string): VisibleNotif
         tag: `chat:${chat}`,
       };
     }
+    case "update":
+      // Only versions too old to know this. A newer app gets the data alone and updates itself.
+      if (!data.below) return null;
+      return {
+        titleLocKey: "",
+        bodyLocKey: "",
+        channelId: channel,
+        // Always the same one: a reminder takes the place of the last, they never pile up.
+        tag: "update",
+        plain: {
+          title: "Your Meyouww is out of date",
+          body: "Calls and new features need the latest version. Tap to update, or open meyouww.vercel.app/get. Your chats stay.",
+        },
+      };
     default:
       return null;
   }
+}
+
+/** Whether version [a] ("0.27.2") comes before [b]. An unknown version doesn't. */
+function isOlder(a: string | null | undefined, b: string): boolean {
+  const parts = (v: string) => v.replace(/^v/, "").split("-")[0].split(".").map(Number);
+  if (!a || !/^v?\d+(\.\d+){0,3}(-|$)/.test(a)) return false;
+  const x = parts(a), y = parts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  return false;
 }
 
 // ---- _shared/media_sweep.ts ----
@@ -502,10 +526,13 @@ Deno.serve(async (req) => {
 
   const { data: devices } = await db
     .from("devices")
-    .select("id")
+    .select("id, app_version")
     .eq("user_id", request.userId)
     .is("revoked_at", null);
-  const ids = (devices ?? []).map((d: { id: string }) => d.id);
+  // An update reminder is only for the phones that need it, not for the person's other ones.
+  const below = request.data.type === "update" ? request.data.below : undefined;
+  const ids = (devices ?? []).filter((d: { app_version: string | null }) => !below || isOlder(d.app_version, below))
+    .map((d: { id: string }) => d.id);
   if (ids.length === 0) {
     await record(db, request, 0, 0, 0, "no_devices");
     await sweepExpiredMedia(db);

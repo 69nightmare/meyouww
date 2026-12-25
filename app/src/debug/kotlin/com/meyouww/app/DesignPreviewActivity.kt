@@ -57,7 +57,7 @@ class DesignPreviewActivity : ComponentActivity() {
             check(self.allowed() && self.isOurs(file, newer = false) && !self.isOurs(file))
             kotlinx.coroutines.MainScope().launch {
                 if (how == "fetch") {
-                    val release = checkNotNull(newestRelease(checkNotNull(self.releases()), "0.0.1"))
+                    val release = checkNotNull(self.newest("0.0.1"))
                     val fetched = self.fetch(release)
                     check(fetched.length() > 1_000_000 && !self.isOurs(fetched, newer = false))
                     android.util.Log.i("SelfUpdate", "Fetched ${release.version} and refused it")

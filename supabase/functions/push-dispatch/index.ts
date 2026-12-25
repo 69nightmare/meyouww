@@ -16,7 +16,7 @@
 import { adminClient, json, readJson } from "../_shared/supabase.ts";
 import { parseDispatch } from "../_shared/dispatch.ts";
 import { isFcmConfigured, sendMessage } from "../_shared/fcm.ts";
-import { visibleFor } from "../_shared/visible.ts";
+import { isOlder, visibleFor } from "../_shared/visible.ts";
 import { sweepExpiredMedia } from "../_shared/media_sweep.ts";
 import { choosePriority } from "../_shared/priority.ts";
 
@@ -42,10 +42,13 @@ Deno.serve(async (req) => {
 
   const { data: devices } = await db
     .from("devices")
-    .select("id")
+    .select("id, app_version")
     .eq("user_id", request.userId)
     .is("revoked_at", null);
-  const ids = (devices ?? []).map((d: { id: string }) => d.id);
+  // An update reminder is only for the phones that need it, not for the person's other ones.
+  const below = request.data.type === "update" ? request.data.below : undefined;
+  const ids = (devices ?? []).filter((d: { app_version: string | null }) => !below || isOlder(d.app_version, below))
+    .map((d: { id: string }) => d.id);
   if (ids.length === 0) {
     await record(db, request, 0, 0, 0, "no_devices");
     await sweepExpiredMedia(db);

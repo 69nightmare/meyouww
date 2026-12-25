@@ -1,4 +1,4 @@
-import { visibleFor } from "./visible.ts";
+import { isOlder, visibleFor } from "./visible.ts";
 import { errorCode } from "./fcm.ts";
 
 function assertEquals<T>(actual: T, expected: T, msg = "") {
@@ -59,4 +59,15 @@ Deno.test("only FCM's error code is kept from an error reply", () => {
 Deno.test("a phone-sound change names its sender key 'sender' (FCM reserves 'from')", () => {
   assertEquals(visibleFor({ type: "ringer", mode: "vibrate", sender: ID }, "friends_v1")?.tag, "ringer");
   assertEquals(visibleFor({ type: "ringer", mode: "vibrate" }, "friends_v1"), null);
+});
+
+Deno.test("an update reminder says so in plain words, for old versions only", () => {
+  const note = visibleFor({ type: "update", below: "0.44.0" }, "friends_v1");
+  assertEquals(note?.tag, "update");
+  assertEquals(note?.plain?.body.includes("meyouww.vercel.app/get"), true);
+  assertEquals(visibleFor({ type: "update" }, "friends_v1"), null);
+  assertEquals(
+    ["0.15.1", "0.27.2", "0.43.9", "0.44.0", "0.45.1", "1.0.0", "0.44.0-debug", null, "", "x"].map((v) => isOlder(v, "0.44.0")),
+    [true, true, true, false, false, false, false, false, false, false],
+  );
 });
