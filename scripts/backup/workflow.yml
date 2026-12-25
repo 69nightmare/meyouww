@@ -1,0 +1,52 @@
+name: Back up meyouww
+# Every night (about 2:20 in India), or by hand with "Run workflow". If it fails, GitHub emails the owner.
+on:
+  schedule:
+    - cron: "47 20 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PGUSER: postgres.zjjhihhttsqpmucgnneh
+      PGDATABASE: postgres
+      PGPORT: "5432"
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: "15"
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - name: This must stay private
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+          FROM_API: ${{ github.token }}
+        run: |
+          private=${PRIVATE:-$(curl -fsS -H "Authorization: Bearer $FROM_API" "https://api.github.com/repos/$GITHUB_REPOSITORY" | jq -r .private)}
+          [ "$private" = true ] || { echo "::error::This repository is public. Backups are only made in a private one."; exit 1; }
+          [ -n "$PGPASSWORD" ] || { echo "::error::Add the SUPABASE_DB_PASSWORD secret first (see README)."; exit 1; }
+      - uses: actions/checkout@v4
+      - name: Tools that match the database (Postgres 17)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 age >/dev/null
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Back up
+        run: |
+          set -euo pipefail
+          for n in 0 1; do
+            export PGHOST="aws-$n-ap-south-1.pooler.supabase.com"
+            if psql -Atc "select 1" >/dev/null 2>/tmp/why; then found=1; break; fi
+          done
+          [ -n "${found:-}" ] || { sed 's/^/::error::/' /tmp/why; echo "::error::Could not open the database. Is the password right?"; exit 1; }
+          ./backup.sh "meyouww-$(date -u +%F).age"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meyouww-backup-${{ github.run_number }}
+          path: "*.age"
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0
