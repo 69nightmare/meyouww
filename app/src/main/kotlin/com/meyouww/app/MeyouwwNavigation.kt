@@ -79,6 +79,7 @@ import com.meyouww.feature.friends.AddFriendScreen
 import com.meyouww.feature.friends.BlockedScreen
 import com.meyouww.feature.friends.ContactPermissionsScreen
 import com.meyouww.feature.friends.FriendDetailScreen
+import com.meyouww.feature.friends.TogetherScreen
 import com.meyouww.feature.friends.FriendsScreen
 import com.meyouww.feature.home.AddEventScreen
 import com.meyouww.feature.home.HomeScreen
@@ -117,6 +118,7 @@ import java.time.LocalDate
 @Serializable private data class AddFriendRoute(val prefill: String? = null)
 @Serializable private data class FriendDetailRoute(val id: String)
 @Serializable private data class PermissionsRoute(val id: String)
+@Serializable private data class TogetherRoute(val id: String)
 @Serializable private data object BlockedRoute
 @Serializable private data class StudioRoute(val draftId: String? = null, val friendId: String? = null, val photo: Boolean = false)
 @Serializable private data class PreviewRoute(val draftId: String, val friendId: String? = null)
@@ -475,8 +477,10 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                         onSendPhoto = { sketch(StudioRoute(friendId = it, photo = true)) },
                         onChat = { nav.navigate(ChatRoute(peerId = it)) },
                         onAlarm = { nav.navigate(SendAlarmRoute(it)) },
+                        onTogether = { nav.navigate(TogetherRoute(it)) },
                     )
                 }
+                composable<TogetherRoute> { entry -> TogetherScreen(friendId = entry.toRoute<TogetherRoute>().id, onBack = { back() }) }
                 composable<PermissionsRoute> { entry ->
                     ContactPermissionsScreen(contactId = entry.toRoute<PermissionsRoute>().id, onBack = { back() })
                 }

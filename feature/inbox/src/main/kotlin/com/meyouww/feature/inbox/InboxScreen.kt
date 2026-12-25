@@ -501,6 +501,8 @@ private fun headline(item: ActivityItem, name: String): String {
         ActivityKind.AlarmAccepted -> stringResource(R.string.inbox_alarm_accepted, name)
         ActivityKind.AlarmDeclined -> stringResource(R.string.inbox_alarm_declined, name)
         ActivityKind.SecurityNewBrowser -> stringResource(R.string.inbox_new_browser)
+        ActivityKind.TogetherInvite -> stringResource(R.string.inbox_together_invite, name)
+        ActivityKind.TogetherOn -> stringResource(R.string.inbox_together_on, name)
         ActivityKind.Unknown -> stringResource(R.string.inbox_unknown, name)
     }
 }

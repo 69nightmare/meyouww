@@ -1,6 +1,6 @@
 # Status
 
-_Updated 25 December 2026._
+_Updated 26 December 2026._
 
 | Phase | Scope | State |
 |---|---|---|
@@ -21,6 +21,13 @@ _Updated 25 December 2026._
 - Your own second phone gets copies of what you send from v0.45.0 on, sealed with its device key rather than Signal (see `E2EE.md`).
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
+
+## v0.46.0: time together
+
+- Friend page → **Time together**: total, this month, a calendar of the dates and the times of each. Both must switch it on; either can stop it or clear it. Web shows the same (`together.mjs`) but can't switch it on.
+- `TogetherWorker` looks every 15 minutes (only with at least one friend who agreed), Wi-Fi first, GPS if that is worse than 25 m. `TogetherGrid` turns the place into tags, `TogetherKeys` holds the shared key; see docs/E2EE.md.
+- `together_ping` (SQL) compares and keeps the times: one poor fix doesn't end a meeting, two do; gaps up to 75 minutes are bridged, and up to 14 hours when neither phone has moved. Only the phone chosen on that screen counts, not a second one at home.
+- Not tried on real phones yet. Google Play would want a declaration for location in the background.
 
 ## v0.45.2: chats are there at once on a new device
 

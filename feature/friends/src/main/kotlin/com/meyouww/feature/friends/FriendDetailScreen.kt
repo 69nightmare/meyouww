@@ -173,6 +173,7 @@ fun FriendDetailScreen(
     onSendPhoto: (String) -> Unit = {},
     onChat: ((String) -> Unit)? = null,
     onAlarm: ((String) -> Unit)? = null,
+    onTogether: (String) -> Unit = {},
     viewModel: FriendDetailViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(friendId) { viewModel.load(friendId) }
@@ -245,6 +246,7 @@ fun FriendDetailScreen(
                 onRename = { labelDialogFor = "rename" },
                 onMenu = { menu = true },
                 onPermissions = { onOpenPermissions(friend.id) },
+                onTogether = { onTogether(friend.id) },
                 onAnswer = viewModel::respondInvite,
                 onCancelInvite = viewModel::cancelInvite,
                 onRemove = { confirmRemove = true },
@@ -397,6 +399,7 @@ fun FriendDetailScreen(
                 detail = stringResource(R.string.detail_decorate_body, friend.card.name),
                 onClick = { onOpenPermissions(friend.id) },
             )
+            LinkRow(title = stringResource(R.string.together_title), detail = stringResource(R.string.together_row), onClick = { onTogether(friend.id) })
             Text(
                 stringResource(R.string.detail_they_allow, stringResource(capabilityText(friend.capability))),
                 style = MaterialTheme.typography.bodyMedium,
@@ -521,6 +524,7 @@ private fun SkyFriendPage(
     onRename: () -> Unit,
     onMenu: () -> Unit,
     onPermissions: () -> Unit,
+    onTogether: () -> Unit,
     onAnswer: (Boolean) -> Unit,
     onCancelInvite: () -> Unit,
     onRemove: () -> Unit,
@@ -667,6 +671,7 @@ private fun SkyFriendPage(
             detail = stringResource(R.string.detail_they_allow, stringResource(capabilityText(friend.capability))),
             onClick = onPermissions,
         )
+        SkyLinkRow(title = stringResource(R.string.together_title), detail = stringResource(R.string.together_row), onClick = onTogether)
     }
     Row(
         horizontalArrangement = Arrangement.SpaceAround,

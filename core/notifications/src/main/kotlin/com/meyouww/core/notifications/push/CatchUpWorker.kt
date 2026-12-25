@@ -25,6 +25,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Duration
+import com.meyouww.core.notifications.together.TogetherWorker
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -116,6 +117,7 @@ class CatchUp @Inject constructor(
     fun start() {
         CatchUpWorker.schedule(context)
         CatchUpWorker.runNow(context)
+        TogetherWorker.resume(context)
     }
 }
 

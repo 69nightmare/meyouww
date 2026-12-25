@@ -273,6 +273,8 @@ class AndroidPushNotifications @Inject constructor(
         ActivityKind.AlarmAccepted -> s(R.string.activity_alarm_accepted_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.AlarmDeclined -> s(R.string.activity_alarm_declined_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.SecurityNewBrowser -> s(R.string.activity_new_browser_title) to s(R.string.activity_new_browser_text)
+        ActivityKind.TogetherInvite -> s(R.string.activity_together_invite_generic) to s(R.string.activity_tap_to_see)
+        ActivityKind.TogetherOn -> s(R.string.activity_together_on_generic) to s(R.string.activity_tap_to_see)
         ActivityKind.Unknown -> s(R.string.activity_unknown_title) to s(R.string.activity_tap_to_see)
     }
 
@@ -308,6 +310,8 @@ class AndroidPushNotifications @Inject constructor(
             ActivityKind.AlarmAdded -> s(R.string.activity_alarm_added_title, name) to alarmText(item)
             ActivityKind.AlarmAccepted -> s(R.string.activity_alarm_accepted_title, name) to alarmText(item)
             ActivityKind.AlarmDeclined -> s(R.string.activity_alarm_declined_title, name) to alarmText(item)
+            ActivityKind.TogetherInvite -> s(R.string.activity_together_invite_title, name) to s(R.string.activity_together_invite_text)
+            ActivityKind.TogetherOn -> s(R.string.activity_together_on_title, name) to s(R.string.activity_together_on_text)
             ActivityKind.SecurityNewBrowser, ActivityKind.Unknown -> genericActivityText(kind)
         }
     }

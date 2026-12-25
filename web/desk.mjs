@@ -10,6 +10,7 @@ import {removeRecent,recentPreviews,lacksInk} from './transfer.mjs'
 import {dropMedia} from './media.mjs'
 import {latest,older} from './latest.mjs'
 import {conversation} from './chat.mjs'
+import {timeTogether} from './together.mjs'
 import {studio} from './draw.mjs'
 import {spill} from './spill.mjs'
 import {planner,alarms,setAlarm,reminders,week,upNext,addEvent,cancelEvent} from './planner.mjs'
@@ -281,13 +282,13 @@ async function change(tab,id,share){
   handle(page,a=>a==='retry'?(tab==='chat'&&!key?location.reload():go(tab,id)):logout())
  }
 }
-const stories={friend_request:'sent you a friend request',friend_accepted:'accepted your friend request',relationship_invite:'invited you to be closer',relationship_accepted:'accepted your invitation',
+const stories={friend_request:'sent you a friend request',friend_accepted:'accepted your friend request',relationship_invite:'invited you to be closer',relationship_accepted:'accepted your invitation',together_invite:'wants to count your time together',together_on:'said yes: your time together counts now',
  girlfriend_added:'has a new girlfriend',event_invite:'invited you to a plan',event_added:'added you to a plan',event_accepted:'is coming to your plan',event_declined:'can’t make your plan',event_cancelled:'cancelled a plan',
  alarm_request:'wants to set an alarm for you',alarm_added:'set an alarm for you',alarm_accepted:'accepted your alarm',alarm_declined:'declined your alarm',
  wallpaper_request:'sent you a wallpaper',wallpaper_received:'received your wallpaper',wallpaper_applied:'is using your wallpaper',wallpaper_declined:'passed on your wallpaper',
  security_new_browser:'saw a new browser sign in to your account. Wasn’t you? Sign it out in Profile.'}
 function story(kind){
- const [tab,glyph]=/^security/.test(kind)?['settings','lock']:/alarm/.test(kind)?['alarms','alarms']:/event/.test(kind)?['calendar','calendar']:/call/.test(kind)?['calls','calls']:/wallpaper/.test(kind)?['people','photo']:/relationship|girlfriend/.test(kind)?['people','hearts']:['people','people']
+ const [tab,glyph]=/^security/.test(kind)?['settings','lock']:/alarm/.test(kind)?['alarms','alarms']:/event/.test(kind)?['calendar','calendar']:/call/.test(kind)?['calls','calls']:/wallpaper/.test(kind)?['people','photo']:/relationship|girlfriend|together/.test(kind)?['people','hearts']:['people','people']
  return [tab,glyph,stories[kind]||'· '+kind.replaceAll('_',' ')]
 }
 async function people({alive,refresh}){
@@ -328,12 +329,13 @@ async function people({alive,refresh}){
    (inv?'<p>'+esc(inv.label||inv.level)+' invite</p><div class="row">'+(inv.direction==='in'?btn('accept','Accept')+btn('decline','Decline'):btn('cancel','Cancel invite'))+'</div>':
    '<form><label>Relationship<select name="relation"><option value="best_friend">Best friend</option><option value="girlfriend">Girlfriend</option><option value="boyfriend">Boyfriend</option></select></label><button>Send invitation</button></form>')+
    (p.level==='partner'?'<div class="row">Ringer '+['ring','vibrate','mute'].map(m=>btn('ring:'+m,m)).join('')+'</div>':'')+
-   btn('allow',icon('lock')+' What '+esc(p.display_name)+' may do on my phone')+btn('wallpaper',icon('photo')+' Send a wallpaper')+
+   btn('allow',icon('lock')+' What '+esc(p.display_name)+' may do on my phone')+btn('wallpaper',icon('photo')+' Send a wallpaper')+btn('together',icon('hearts')+' Time together')+
    (p.level!=='friend'?btn('friend','Go back to just friends','plain'):'')+
    '<div class="row">'+btn('remove','Remove friend')+btn('block','Block','plain')+'</div>',
    (op,param)=>{
     if(['voice','video'].includes(op)){sheet.close();return startCall(p,op==='video')}
     if(op==='allow')return permissions(p)
+    if(op==='together')return timeTogether(p)
     if(op==='wallpaper')return go('draw',id)
     if(op==='friend'){if(confirm('Go back to just friends with '+p.display_name+'? Automatic permissions turn off.'))return apply('set_relationship_level',{p_user:id,p_level:'friend',p_label:null});return}
     if(op==='ring')return apply('set_ringer',{p_recipient:id,p_mode:param})

@@ -85,6 +85,24 @@ in the private `chat-media` bucket.
 5. Files leave the app only when you choose: Open (a one-off read grant to the app you
    pick) or Save to phone (Pictures, Movies or Download › meyouww).
 
+## Time together
+
+Two friends who both switch it on see how long, and on which dates, their phones were within about 50 metres of each
+other. The server must be able to say "together" without learning a place:
+
+- Both phones work out the same key: X25519 between their two identity keys, then HKDF-SHA256 for this purpose only
+  (`TogetherKeys`). The server has only the public keys.
+- The world is laid out in squares of about ten metres. A phone sends `HMAC-SHA256(key, slot | x | y)`, cut to 128 bits,
+  for its own square, and the same for every square within 50 metres (`TogetherGrid`). The slot is the current quarter of
+  an hour, so the same place looks different each time, and to each friend.
+- The server compares one phone's own tag with the other's list. It keeps the start and end of a match, and deletes the
+  tags within hours.
+
+What the server does learn: who counts time with whom, when they are together, and since when a phone has lain still (so
+that a night counts although sleeping phones look rarely). As with chats, a server that handed out false public keys could
+break this; compare safety numbers to rule that out. A friend's phone knows the shared key too, but the server never gives
+it your tags.
+
 ## Known limits
 
 - Your **own** other phones get copies of what you send, sealed with their device keys like

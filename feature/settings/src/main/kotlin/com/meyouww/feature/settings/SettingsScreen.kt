@@ -123,6 +123,7 @@ import com.meyouww.core.model.Profile
 import com.meyouww.core.model.UserIdCheck
 import com.meyouww.core.model.UserIdRules
 import com.meyouww.core.notifications.push.CatchUpWorker
+import com.meyouww.core.notifications.together.TogetherWorker
 import com.meyouww.core.notifications.push.WallpaperGallery
 import com.meyouww.core.notifications.push.NotifiedStore
 import com.meyouww.core.notifications.push.WallpaperActionReceiver
@@ -250,6 +251,7 @@ class SettingsViewModel @Inject constructor(
         _signingOut.value = true
         account.signOut()
         CatchUpWorker.cancel(context)
+        TogetherWorker.stop(context)
         notified.clear()
         // This phone stops ringing the old account's alarms and forgets its calendar and photos.
         alarmSync.clear()

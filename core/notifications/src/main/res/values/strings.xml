@@ -41,6 +41,12 @@
     <string name="activity_bestie_invite_text">Accept and you\'ll be Best Friends on meyouww.</string>
     <string name="activity_partner_invite_title">💗 %1$s: Make our little world official?</string>
     <string name="activity_partner_invite_text">They\'d like to call you their %1$s.</string>
+    <string name="activity_together_invite_generic">📍 Count your time together?</string>
+    <string name="activity_together_on_generic">📍 Your time together counts now</string>
+    <string name="activity_together_invite_title">📍 %1$s wants to count your time together</string>
+    <string name="activity_together_invite_text">It starts only if you want it too. It shows when you were together, never where.</string>
+    <string name="activity_together_on_title">📍 %1$s said yes</string>
+    <string name="activity_together_on_text">Your time together counts from now on.</string>
     <string name="activity_relationship_accepted_generic">💗 Someone said yes!</string>
     <string name="activity_bestie_accepted_title">💛 %1$s is your Best Friend now</string>
     <string name="activity_bestie_accepted_text">Best Friends can choose to let each other decorate their phones.</string>

@@ -213,4 +213,55 @@
     <string name="perm_levels_body">Friend: suggests wallpapers, alarms and reminders. Best Friend: sets alarms and reminders directly; wallpapers ask first. Girlfriend / boyfriend: everything directly, plus your phone\'s sound.</string>
     <string name="girlfriend_requires_female">This partnership is unavailable with the current profile settings.</string>
     <string name="partner_audience">When two women become partners, the woman who sent the invitation has her boyfriend notified, if she has one. The notice identifies the inviter.</string>
+
+    <!-- Time together -->
+    <string name="together_title">Time together</string>
+    <string name="together_row">When you were close to each other, by date</string>
+    <string name="together_loading">Counting your time…</string>
+    <string name="together_retry">Try again</string>
+    <string name="together_failed">That didn\'t work. Try again.</string>
+    <string name="together_refused">Without your precise location, this phone can\'t count your time together.</string>
+    <string name="together_intro_title">Count your time with %1$s?</string>
+    <string name="together_asked_title">%1$s wants to count your time together</string>
+    <string name="together_intro">See how long you and %1$s have been together, and on which dates. It counts while your phones are within about 50 metres of each other, once you have both said yes.</string>
+    <string name="together_disclosure">For this, Meyouww uses this phone\'s location about every 15 minutes, also when the app is closed or not in use. Your location never leaves the phone readable: nobody sees where you were, only when you were together. You can stop at any time.</string>
+    <string name="together_ask">Ask %1$s</string>
+    <string name="together_yes">Yes, count our time</string>
+    <string name="together_always_title">One more step</string>
+    <string name="together_always_body">On the next screen, choose “%1$s” and keep precise location on. Then your time counts while your phone is in your pocket, too.</string>
+    <string name="together_always_label">Allow all the time</string>
+    <string name="together_always_go">Continue</string>
+    <string name="together_now">Together right now</string>
+    <string name="together_counting">Counting</string>
+    <string name="together_paused">Not counting now</string>
+    <string name="together_none_yet">Nothing yet</string>
+    <string name="together_none_yet_body">Meet up! Your time shows here after about 15 to 30 minutes with %1$s.</string>
+    <string name="together_total">together with %1$s</string>
+    <string name="together_this_month">This month</string>
+    <string name="together_days">You met on</string>
+    <plurals name="together_days_count">
+        <item quantity="one">%1$d date</item>
+        <item quantity="other">%1$d dates</item>
+    </plurals>
+    <string name="together_longest">Longest: %1$s, %2$s</string>
+    <string name="together_last">Last time: %1$s</string>
+    <string name="together_month_before">Month before</string>
+    <string name="together_month_after">Month after</string>
+    <string name="together_month_empty">You didn\'t meet this month.</string>
+    <string name="together_switch">Count our time</string>
+    <string name="together_both_on">You and %1$s both said yes</string>
+    <string name="together_waiting">Waiting for %1$s to say yes. Their app needs version 0.46 or newer.</string>
+    <string name="together_how">Times are about right: phones look every 15 minutes, less often while they lie still, and need their location and internet on. Only you two see this.</string>
+    <string name="together_their_phone">%1$s\'s phone hasn\'t looked lately, so nothing counts right now.</string>
+    <string name="together_other_phone">Your other phone is counting. Which one do you carry?</string>
+    <string name="together_use_this">Use this phone</string>
+    <string name="together_need_precise">This phone needs your precise location to count your time.</string>
+    <string name="together_need_always">Your time counts only if location is allowed all the time.</string>
+    <string name="together_open_settings">Open settings</string>
+    <string name="together_forget">Clear these times</string>
+    <string name="together_forget_title">Clear all times?</string>
+    <string name="together_forget_body">They disappear for you and %1$s, for good. Counting goes on if it is switched on.</string>
+    <string name="together_minutes">%1$d min</string>
+    <string name="together_hours">%1$d h</string>
+    <string name="together_hours_minutes">%1$d h %2$d min</string>
 </resources>

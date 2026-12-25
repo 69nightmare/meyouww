@@ -197,7 +197,20 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.45.2 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.46.0 ]]; then
+            cat > notes.md <<'NOTES'
+          ### What's new: your time together
+
+          - Open a friend and tap **Time together**: see how long you two have been together, on **which dates** and at what times, with a calendar for every month.
+          - It counts while your phones are within about **50 metres** of each other. It starts only when **you have both said yes**, and both need this version.
+          - It asks for location **all the time**, so it can count with the phone in your pocket. Nobody sees where you were, not even meyouww: only when you were together. Stop it or clear it whenever you like.
+
+          Back up your chats and install **meyouww-v0.46.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.46.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.46.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.45.2 ]]; then
             cat > notes.md <<'NOTES'
           ### What's new: your chats are there at once on a new phone
 

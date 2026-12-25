@@ -38,6 +38,8 @@
     <string name="inbox_alarm_declined">%1$s said no to your alarm</string>
     <string name="inbox_alarm_at">at %1$s</string>
     <string name="inbox_alarm_undo">Undo: remove this alarm</string>
+    <string name="inbox_together_invite">%1$s wants to count your time together</string>
+    <string name="inbox_together_on">%1$s said yes: your time together counts now</string>
     <string name="inbox_unknown">Something new from %1$s</string>
     <string name="inbox_partner_default">partner</string>
 
