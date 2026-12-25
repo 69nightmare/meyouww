@@ -15,8 +15,8 @@ android {
         // The original app requires Android 9+ to accept a v3 signing-key transition.
         minSdk = 28
         targetSdk = 36
-        versionCode = 68
-        versionName = "0.45.1"
+        versionCode = 69
+        versionName = "0.45.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Release APKs for phones only carry ARM code (-Pmeyouww.abis=arm64-v8a,armeabi-v7a);

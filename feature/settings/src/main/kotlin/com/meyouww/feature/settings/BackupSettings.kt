@@ -109,6 +109,8 @@ class BackupViewModel @Inject constructor(
      */
     fun bringBack() {
         viewModelScope.launch {
+            // Closed before every photo was back: carry on.
+            if (backup.mediaWaiting) ChatBackupWorker.restoreMedia(context, again = true)
             if (!backup.shouldOfferRestore()) return@launch
             byItself = true
             start(Action.Restore)
@@ -185,6 +187,11 @@ class BackupViewModel @Inject constructor(
         byItself = false
         if (result == RestoreResult.Offline || result == RestoreResult.Failed) return
         backup.restoreOffered()
+        if (result is RestoreResult.Done && result.messages > 0) {
+            // They keep a copy in Drive, so this phone goes on with it. If the old one still does, it only waits.
+            backup.setNightly(true)
+            ChatBackupWorker.scheduleNightly(context, state.value.wifiOnly)
+        }
         if (result is RestoreResult.Done && result.messages > 0) _broughtBack.value = BackupMessage(R.string.restore_done, listOf(result.messages))
     }
 
@@ -213,10 +220,10 @@ class BackupViewModel @Inject constructor(
             }
             Action.Restore -> when (val result = backup.restore(token).also(::settled)) {
                 is RestoreResult.Done -> {
-                    // Group names and members, and the files, follow in the background.
+                    // The files first: people look at their photos. Group names and members follow.
+                    if (result.filesWaiting > 0) ChatBackupWorker.restoreMedia(context)
                     chat.refreshGroups()
                     chat.syncNicknameBook()
-                    if (result.filesWaiting > 0) ChatBackupWorker.restoreMedia(context)
                     if (result.filesWaiting > 0) {
                         BackupMessage(R.string.restore_done_files, listOf(result.messages, result.filesWaiting))
                     } else {

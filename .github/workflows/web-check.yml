@@ -29,6 +29,7 @@ jobs:
           node scripts/test_web_install.mjs
           node scripts/test_web_calendar.mjs
           node scripts/test_web_cycle.mjs
+          node scripts/test_web_media.mjs
           node scripts/test_web_pet.mjs
           node scripts/test_web_google.mjs
           node scripts/test_web_invite.mjs

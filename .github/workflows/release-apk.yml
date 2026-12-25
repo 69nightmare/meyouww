@@ -197,7 +197,20 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.45.1 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.45.2 ]]; then
+            cat > notes.md <<'NOTES'
+          ### What's new: your chats are there at once on a new phone
+
+          - Sign in on a new phone and your chats come back with their **doodles, and a preview of every photo and video**. The real ones follow **several at a time**, newest first, starting with the chat you open.
+          - If you close meyouww meanwhile, it carries on later. One damaged file no longer holds up the rest.
+          - A phone that got its chats back from Google Drive keeps saving them there, and new messages are saved **within about an hour** instead of only at night. You can turn this off in Settings.
+
+          Back up your chats and install **meyouww-v0.45.2.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.45.2/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.45.2/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.45.1 ]]; then
             cat > notes.md <<'NOTES'
           ### What's new: delivery lights in your list of chats
 

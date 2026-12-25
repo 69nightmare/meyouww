@@ -22,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -214,7 +215,13 @@ class ChatRepository @Inject constructor(
     fun unreadTotal(): Flow<Int> = messages.observeUnreadTotal()
 
     fun messages(conversationId: String): Flow<List<ChatMessage>> =
-        messages.observeMessages(conversationId).map { rows -> rows.map { it.toModel() } }
+        // Again whenever a file has come back from Drive: the row is the same, but now there is something to show.
+        combine(messages.observeMessages(conversationId), media.arrived) { rows, _ -> rows }.conflate().map { rows -> rows.map { it.toModel() } }.flowOn(Dispatchers.IO)
+
+    /** This chat is open: its photos and videos come back from Drive before the others. */
+    suspend fun mediaFirst(conversationId: String): Unit = io {
+        media.first = messages.attachmentsIn(conversationId).mapNotNull { StoredAttachment.decode(it)?.local }
+    }
 
     suspend fun conversation(id: String): ChatConversation? = messages.conversation(id)?.toModel()
 
@@ -1700,7 +1707,7 @@ class ChatRepository @Inject constructor(
                 kind = meta.kind, mime = meta.mime, name = meta.name, size = meta.size, width = meta.width,
                 height = meta.height, durationMs = meta.durationMs, thumb = meta.thumb,
                 file = stored.local?.let(media::media)?.takeIf { it.exists() },
-                unavailable = stored.unavailable,
+                unavailable = stored.unavailable && stored.local?.let(media::media)?.exists() != true,
             )
         },
         senderId = senderId,

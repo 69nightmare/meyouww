@@ -76,4 +76,30 @@ class ChatBackupTest {
         assertThat(ChatBackup.WALLPAPER_IN_DRIVE.matches("w-00000000-0000-4000-8000-000000000003.png")).isTrue()
         assertThat(ChatBackup.WALLPAPER_IN_DRIVE.matches("w-../../evil.png")).isFalse()
     }
+
+    @Test
+    fun `photos come back newest first, and the open chat's before all others`() {
+        val queue = MediaQueue(listOf("new", "b", "c", "old", "video"))
+        assertThat(queue.next()).isEqualTo("new")
+        assertThat(queue.next(listOf("gone", "old", "c"))).isEqualTo("old")
+        assertThat(queue.next(listOf("gone", "old", "c"))).isEqualTo("c")
+        assertThat(generateSequence { queue.next() }.toList()).containsExactly("b", "video").inOrder()
+        // Several take from it at once: nothing twice, nothing left behind.
+        val many = MediaQueue((1..2000).map { "f$it" })
+        val taken = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        List(8) { Thread { while (true) taken += many.next(listOf("f1500", "f7")) ?: break }.apply { start() } }.forEach { it.join() }
+        assertThat(taken).hasSize(2000)
+        assertThat(taken.toSet()).hasSize(2000)
+    }
+
+    @Test
+    fun `a second phone leaves the copy alone while the first keeps it up to date`() {
+        val hour = 3_600_000L
+        val now = 1_000 * hour
+        fun turn(saved: Long?, mine: Long) = ChatBackup.othersTurn(saved, mine, now)
+        assertThat(turn(null, 0)).isFalse() // Nothing there yet.
+        assertThat(turn(now - 5 * hour, 0)).isTrue() // Another phone saved this morning.
+        assertThat(turn(now - 5 * hour, now - 5 * hour - 60_000)).isFalse() // That was this one.
+        assertThat(turn(now - 40 * hour, 0)).isFalse() // The other one stopped: this one takes over.
+    }
 }

@@ -27,7 +27,7 @@ Choose **Profile → Back up now** and pick the Google account you use for Andro
 | Cycle, calendar and alarms | One database and the same cycle calculation. |
 | Online and typing | Shared both ways. |
 
-Still Android only: videos and documents, read receipts, poll timers, reminders for everyone, nicknames, applying wallpapers, full-screen alarms and the home-screen widget.
+Videos sent from a phone show a preview, and play once your Drive backup has brought them here. Still Android only: sending videos, documents, poll timers, reminders for everyone, nicknames, applying wallpapers, full-screen alarms and the home-screen widget.
 
 ## Sign in with a phone
 

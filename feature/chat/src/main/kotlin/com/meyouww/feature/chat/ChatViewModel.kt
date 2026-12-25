@@ -193,6 +193,7 @@ class ChatViewModel @Inject constructor(
                 scheduler.fetch()
                 // Photos, videos or PDFs that haven't been fetched yet.
                 chat.fetchMediaSoon()
+                chat.mediaFirst(conversation.id)
                 if (conversation.isGroup) {
                     // Fresh names and members. Groups have no wallpapers or relationship to follow.
                     if (visibility.openConversationId == conversation.id) markRead()

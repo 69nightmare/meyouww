@@ -48,11 +48,6 @@ export function decodeUrl(url){
  const m=/^data:([a-z]+\/[a-z0-9.+-]+)[^,]*;base64,([A-Za-z0-9+/=]+)$/.exec(url||'')
  return m&&{mime:m[1],bytes:encodeBytes(m[2])}
 }
-function base64(bytes){
- let text=''
- for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192))
- return btoa(text)
-}
 const fileId=/^[a-zA-Z0-9_-]{1,256}$/
 const reader=(token,signal)=>async(url,options={})=>{
  signal.throwIfAborted()
@@ -90,25 +85,20 @@ export async function uploadDrive(token,name,bytes,signal){
 export const deleteDrive=(token,id,signal)=>reader(token,signal)(endpoint+'/'+id,{method:'DELETE'})
 export const isManifest=f=>f.name===manifestName
 export {manifestName}
-/** The latest pictures behind restored messages, opened here and kept in the encrypted local copy. */
-export async function fetchPhotos(token,base64Key,history,signal,progress){
- const wanted=[...history.values()].flat().filter(r=>r.file).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,120)
- if(!wanted.length)return 0
- const files=new Map((await listDrive(token,signal)).map(f=>[f.name,f])),read=reader(token,signal)
- const raw=encodeBytes(base64Key),key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])
- raw.fill(0)
- let done=0,budget=48*1024*1024
- for(const row of wanted){
-  const f=files.get('m-'+row.file.local),size=Number(f?.size)
-  if(!f||!(size>28&&size<3145728)||size>budget)continue
-  try{
-   const blob=new Uint8Array(await (await read(endpoint+'/'+f.id+'?alt=media')).arrayBuffer())
-   const plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:blob.subarray(0,12),tagLength:128},key,blob.subarray(12)))
-   row.content={[row.file.mime.startsWith('image/')?'photo':'audio']:'data:'+row.file.mime+';base64,'+base64(plain)}
-   budget-=size;progress(++done,wanted.length)
-  }catch(e){signal.throwIfAborted()}
- }
- return done
+/** The key for the files next to the manifest. */
+export async function mediaKey(base64Key){
+ const raw=encodeBytes(base64Key)
+ try{return await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])}finally{raw.fill(0)}
+}
+/** One photo, voice note or video from the backup, opened here. */
+export async function openFile(token,id,key,signal){
+ const get=()=>fetch(endpoint+'/'+id+'?alt=media',{headers:{Authorization:'Bearer '+token},signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
+ let response=await get()
+ // Google asks for a little less at once: wait, and try this one again.
+ if([403,429,500,503].includes(response.status)){await new Promise(ok=>setTimeout(ok,1500+Math.random()*1500));response=await get()}
+ if(!response.ok)throw Object.assign(Error('Drive '+response.status),{denied:response.status===401})
+ const blob=new Uint8Array(await response.arrayBuffer())
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:blob.subarray(0,12),tagLength:128},key,blob.subarray(12))
 }
 /** The phone's own wallpaper pictures, newest first, from Android versions that back them up. */
 export async function fetchWallpapers(token,base64Key,signal,save){
@@ -183,8 +173,10 @@ function details(m){
   return {options,votes:Object.fromEntries(Object.entries(extra.votes||{}).filter(([u,v])=>uuid.test(u)&&Array.isArray(v)&&v[0]>=0&&v[0]<options.length).map(([u,v])=>[u,v[0]]))}
  }
  if(m.kind==='file'){
-  const a=stored(m.attachment),mime=a?.meta?.mime
-  return typeof a?.local==='string'&&/^[A-Za-z0-9._-]{1,160}$/.test(a.local)&&/^(image\/(jpeg|png|webp)|audio\/(mp4|ogg|webm))$/.test(mime||'')?{file:{local:a.local,mime}}:{}
+  const a=stored(m.attachment),meta=a?.meta||{},mime=meta.mime,whole=n=>Number.isSafeInteger(n)&&n>0&&n<1e8?n:undefined
+  if(typeof a?.local!=='string'||!/^[A-Za-z0-9._-]{1,160}$/.test(a.local)||!/^(image\/(jpeg|png|webp|gif)|audio\/(mp4|ogg|webm)|video\/(mp4|webm|quicktime|3gpp))$/.test(mime||''))return {}
+  const thumb=typeof meta.thumb==='string'&&/^[A-Za-z0-9+/]{40,16384}={0,2}$/.test(meta.thumb)?meta.thumb:undefined
+  return {file:JSON.parse(JSON.stringify({local:a.local,mime,w:whole(meta.width),h:whole(meta.height),ms:whole(meta.durationMs)})),...(thumb?{thumb}:{})}
  }
  return {}
 }

@@ -1,5 +1,6 @@
 package com.meyouww.core.chat
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.SerialName
@@ -135,6 +136,12 @@ class ChatMediaFiles @Inject constructor(@ApplicationContext context: Context) {
 
     fun media(name: String): File = File(mediaDir, name)
 
+    /** Goes up whenever a file has come back from Google Drive, so an open chat can show it. */
+    val arrived = MutableStateFlow(0)
+
+    /** The files of the chat that is open, newest first: they come back before the others. */
+    @Volatile var first: List<String> = emptyList()
+
     fun outbox(messageId: String): File = File(outboxDir, "$messageId.bin")
 
     companion object {
@@ -242,4 +249,16 @@ object MediaCrypto {
     private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
     private const val BUFFER = 64 * 1024
+}
+
+/** What is still to come back, newest first. Several downloads take from it at once; what the open chat needs jumps ahead. */
+internal class MediaQueue(names: List<String>) {
+    private val left = LinkedHashSet(names)
+
+    @Synchronized
+    fun next(first: List<String> = emptyList()): String? {
+        val name = first.firstOrNull { it in left } ?: left.firstOrNull() ?: return null
+        left.remove(name)
+        return name
+    }
 }

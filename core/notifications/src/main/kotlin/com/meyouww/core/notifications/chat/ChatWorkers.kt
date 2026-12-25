@@ -208,7 +208,7 @@ class ChatBackupWorker @AssistedInject constructor(
             ?: return Result.success()
         return if (inputData.getBoolean(KEY_RESTORE_MEDIA, false)) {
             // Some may be left when time runs out: carry on in the next run.
-            if (backup.restoreMedia(token) > 0 && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+            if (backup.restoreMedia(token) > 0 && runAttemptCount < MAX_MEDIA_ATTEMPTS) Result.retry() else Result.success()
         } else {
             when (backup.backUp(token, scheduled = true)) {
                 BackupResult.Offline -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
@@ -219,6 +219,7 @@ class ChatBackupWorker @AssistedInject constructor(
 
     companion object {
         private const val MAX_ATTEMPTS = 4
+        private const val MAX_MEDIA_ATTEMPTS = 20
         private const val KEY_RESTORE_MEDIA = "restore_media"
         private const val NIGHTLY = "chat-backup-nightly"
 
@@ -245,13 +246,27 @@ class ChatBackupWorker @AssistedInject constructor(
         }
 
         /** After a restore: fetch the photos, videos and documents in the background. */
-        fun restoreMedia(context: Context) {
+        fun restoreMedia(context: Context, again: Boolean = false) {
             val request = OneTimeWorkRequestBuilder<ChatBackupWorker>()
                 .setInputData(Data.Builder().putBoolean(KEY_RESTORE_MEDIA, true).build())
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork("chat-restore-media", ExistingWorkPolicy.REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork("chat-restore-media", if (again) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, request)
+        }
+
+        /** Something new was written: save it within the hour, so a new phone finds it. Only for who has nightly backups on. */
+        fun soon(context: Context, wifiOnly: Boolean) {
+            val request = OneTimeWorkRequestBuilder<ChatBackupWorker>()
+                .setInitialDelay(45, TimeUnit.MINUTES)
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                        .setRequiresBatteryNotLow(true)
+                        .build(),
+                )
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork("chat-backup-soon", ExistingWorkPolicy.KEEP, request)
         }
     }
 }
@@ -259,8 +274,12 @@ class ChatBackupWorker @AssistedInject constructor(
 @Singleton
 class WorkManagerChatScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val backup: dagger.Lazy<ChatBackup>,
 ) : ChatScheduler {
-    override fun send() = ChatSendWorker.enqueue(context)
+    override fun send() {
+        ChatSendWorker.enqueue(context)
+        backup.get().state.value.let { if (it.nightly) ChatBackupWorker.soon(context, it.wifiOnly) }
+    }
 
     override fun fetch() = ChatFetchWorker.enqueue(context)
 

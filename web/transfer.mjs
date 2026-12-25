@@ -136,6 +136,25 @@ export const keptWallpaper=(owner,id)=>vault(owner,async(key,store)=>{
  const path=owner+'/wall/'+id,row=await request(store().get(path))
  return row?new Blob([await crypto.subtle.decrypt(params(row.iv,path),key,row.box)],{type:'image/jpeg'}):null
 })
+/** A photo, voice note or video, sealed by itself. */
+export const keepMedia=async(owner,id,blob)=>{
+ const plain=await blob.arrayBuffer()
+ return vault(owner,async(key,store)=>{
+  const path=owner+'/media/'+id,iv=crypto.getRandomValues(new Uint8Array(12)),box=await crypto.subtle.encrypt(params(iv,path),key,plain)
+  await request(store(true).put({iv,box,mime:blob.type},path))
+ })
+}
+export const keptMedia=(owner,id)=>vault(owner,async(key,store)=>{
+ const path=owner+'/media/'+id,row=await request(store().get(path))
+ return row?new Blob([await crypto.subtle.decrypt(params(row.iv,path),key,row.box)],{type:row.mime}):null
+})
+export const mediaHere=owner=>vault(owner,async(key,store)=>{
+ const start=owner+'/media/',keys=await request(store().getAllKeys(IDBKeyRange.bound(start,start+'\uffff')))
+ return new Set(keys.map(k=>k.slice(start.length)))
+})
+/** Which file belongs to which message: [[id,{local,mime,…}]]. */
+export const keepFiles=(owner,list)=>vault(owner,async(key,store)=>{const path=owner+'/files',box=await seal(key,list,path);await request(store(true).put(box,path))})
+export const keptFiles=owner=>vault(owner,async(key,store)=>{const path=owner+'/files',row=await request(store().get(path));return row?unseal(key,row,path):[]})
 export function removeRecent(owner){
  return locked(owner,()=>vault(owner,async(key,store)=>{
   await request(store(true).delete(IDBKeyRange.bound(owner+'/',owner+'/\uffff')))
@@ -168,6 +187,7 @@ export function adapt(rows){
  return rows.filter(r=>/^[a-z0-9-]{1,80}$/i.test(r.id)&&Number.isFinite(r.at)).map(r=>({
   id:r.id,by:r.by,at:new Date(r.at).toISOString(),pinned:!!(r.saved||r.starred),archive:true,...(r.fromMe&&['delivered','read'].includes(r.status)?{light:r.status}:{}),
   ...(r.file?{file:r.file}:{}),votes:r.votes||{},reactions:{},content:r.drawing?{drawing:r.drawing}:r.options?{poll:r.text||'Poll',options:r.options}:r.sticker?{sticker:r.sticker.replace(/^whity:|^whity_/,'')}:
+   r.file?{media:r.file.mime.split('/')[0].replace('image','photo'),...(r.thumb?{photo:'data:image/jpeg;base64,'+r.thumb}:{}),...(r.text?{text:r.text}:{})}:
    {text:r.text||({file:'Attachment on your phone',chat_art:'Drawing on your phone',poll:'Poll',reminder:'Reminder'}[r.kind]||'Message on your phone')}
  }))
 }

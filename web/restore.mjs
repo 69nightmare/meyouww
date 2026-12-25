@@ -1,16 +1,17 @@
 import {me,rpc,clientId,signedInAs,driveHint} from './api.mjs'
 import {$,btn,ib,esc,icon,handle,when} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
-import {authorizeDrive,downloadManifest,openManifest,projectHistory,fetchPhotos,fetchWallpapers,listDrive,uploadDrive,deleteDrive,isManifest,manifestName,RestoreError} from './drive.mjs'
+import {authorizeDrive,downloadManifest,openManifest,projectHistory,fetchWallpapers,listDrive,uploadDrive,deleteDrive,isManifest,manifestName,RestoreError} from './drive.mjs'
 import {restoreRecent,keptWallpaper} from './transfer.mjs'
 import {saveWallpaper} from './walls.mjs'
+import {fill} from './media.mjs'
 import {mergeBackup,sealBackup,sealBytes} from './backup.mjs'
 import {openBox} from './boxes.mjs'
 
 /** Asks Google for the private folder, then keeps the newest backup on this browser. Nothing if it was called off. */
 async function pull({owner,signal,valid,status}){
  status('Choose the Google account you use for Android backups.')
- let token=await authorizeDrive(clientId,driveHint(),signal)
+ const token=await authorizeDrive(clientId,driveHint(),signal)
  if(!valid())return
  status('Looking for your latest backup…')
  const blob=await downloadManifest(token,signal)
@@ -24,17 +25,13 @@ async function pull({owner,signal,valid,status}){
  const excluded=new Set(blocked.map(p=>(p.user||p).id))
  const history=projectHistory(manifest,owner,allow,excluded)
  if(!valid())return
- status('Bringing back photos…')
- await fetchPhotos(token,credentials.key,history,signal,(n,all)=>{if(valid())status('Bringing back photos '+n+' of '+all+'…')})
- // Wallpapers are extra: never let them stop the chats from coming back.
- await fetchWallpapers(token,credentials.key,signal,async(id,blob)=>{if(valid()&&!await keptWallpaper(owner,id))await saveWallpaper(owner,id,blob)}).catch(e=>{if(signal.aborted)throw e})
- token=null
- if(!valid())return
  status('Saving chats from '+when(manifest.createdAt)+'…')
  const report=await restoreRecent(owner,history,manifest.createdAt,signal,valid)
  trouble=''
  if(!valid())return
  if(report.count)try{localStorage.setItem('mw-sync:'+owner,String(Date.now()))}catch{}
+ // The chats are here now, with a small preview of every picture. The real ones follow while they are being read.
+ fill({token,key:credentials.key,history,extra:s=>fetchWallpapers(token,credentials.key,s,async(id,blob)=>{if(signedInAs(owner)&&!await keptWallpaper(owner,id))await saveWallpaper(owner,id,blob)})}).catch(()=>{})
  return report
 }
 
@@ -93,7 +90,7 @@ export function restoreDialog({phone,done}){
  dialog.innerHTML='<header class="row between"><h2 id="restore-title">Restore chats</h2>'+ib('close','close','Close')+'</header>'+
   '<p>Bring your last 100 messages per chat and older pins to <strong>@'+esc(me.username)+'</strong> on this browser.</p>'+
   '<div class="restore-info"><strong>From your Android backup</strong><p>Google will ask for access to Meyouww’s private folder in Drive. Your phone can stay offline.</p></div>'+
-  '<small>This keeps an encrypted copy on this browser after sign-out, with your latest photos and voice notes. Videos and documents stay on your phone.</small>'+
+  '<small>This keeps an encrypted copy on this browser after sign-out, with your photos, voice notes and videos. Documents stay on your phone.</small>'+
   '<div role="status" class="restore-status" hidden></div>'+
   btn('restore','Restore from Google Drive','primary')+btn('phone',icon('qr')+' Sync from Android instead')+
   btn('close','Not now','plain')

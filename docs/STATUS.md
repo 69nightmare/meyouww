@@ -22,6 +22,12 @@ _Updated 25 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.45.2: chats are there at once on a new device
+
+- Web: `restore.mjs` saves and shows the chats before any picture is fetched (it used to fetch up to 120 photos one by one first, and gave up on all of it after three minutes). Each photo, voice note and video shows its small preview from the backup in its own shape; `media.mjs` brings the real ones, six at a time, the open chat's first, photos before videos. Each is kept encrypted on its own. Videos are not fetched by themselves on mobile data. One that is missing comes with a tap.
+- App: `ChatBackup.restoreMedia` downloads five at a time in the same order (`MediaQueue`), skips what is damaged, and carries on after the app was closed (`mediaWaiting`). An open chat redraws when a file lands (`ChatMediaFiles.arrived`).
+- A phone that restored from Drive keeps nightly backups on, and saves within the hour after something was sent. Of two phones only one writes: the other leaves a copy alone that is younger than 30 hours (`othersTurn`).
+
 ## v0.45.1: lights in the list, and updates at once
 
 - `ListLight` in front of the last message in the list of chats (`observeLastMine`), on the web too. `web_rooms.reached` works out what arrived on a phone from what Signal still holds for it, so messages sent from a phone and older ones have a light as well. It answers with the message's time, never with when the phone was last used.

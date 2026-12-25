@@ -7,6 +7,7 @@ import {restoreDialog,syncFromDrive,stopAutoSync,backupDialog,backupNote,copyNot
 import {watchPhotos,framePhoto,removePhoto} from './photos.mjs'
 import {heartbeat,markOnline} from './presence.mjs'
 import {removeRecent,recentPreviews,lacksInk} from './transfer.mjs'
+import {dropMedia} from './media.mjs'
 import {conversation} from './chat.mjs'
 import {studio} from './draw.mjs'
 import {spill} from './spill.mjs'
@@ -415,7 +416,7 @@ async function settings({alive,refresh}){
   if(a==='sync')return syncChats()
   if(a==='restore')return restoreChats()
   if(a==='forget'){
-   if(confirm('Clear restored chats from this browser? Your phone and Drive backup won’t change.')){await removeRecent(me.id);localStorage.removeItem('mw-sync:'+me.id);note('Copied history cleared')}
+   if(confirm('Clear restored chats from this browser? Your phone and Drive backup won’t change.')){dropMedia();await removeRecent(me.id);localStorage.removeItem('mw-sync:'+me.id);note('Copied history cleared')}
    return
   }
   if(a==='unlink'&&confirm(ends?'Sign out that browser?':'Stop sending new chats to that browser?')){

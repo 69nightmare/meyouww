@@ -5,6 +5,7 @@ import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch,stickerAt} from './ink.mjs'
 import {dragStickers} from './stick.mjs'
 import {stateOf,light} from './lights.mjs'
+import {fetchNow,fileOf,knowFiles,mediaUrl,reveal} from './media.mjs'
 import {swipeToReply} from './swipe.mjs'
 import {onHold} from './hold.mjs'
 import {setAlarm} from './planner.mjs'
@@ -15,7 +16,7 @@ import {startCall} from './calls.mjs'
 import {recorder} from './voice.mjs'
 import {whityPet,earn,petState} from './pet.mjs'
 import {looking,typing,presence,lastSeen,markOnline} from './presence.mjs'
-const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.photo&&'Picture'||'Message').slice(0,120)
+const brief=o=>String(o.text||o.poll||o.sticker&&'Whity sticker'||o.audio&&'Voice note'||(o.art||o.drawing)&&'Doodle'||o.media==='video'&&'Video'||o.media==='audio'&&'Voice note'||(o.photo||o.media)&&'Picture'||'Message').slice(0,120)
 /** Chats pinned to the top, at most three as in the app. The phone keeps its own, and so does this browser. */
 const pinPlace=()=>'mw-pins:'+me.id
 const pinned=()=>{try{const l=JSON.parse(localStorage.getItem(pinPlace()));return Array.isArray(l)?l.filter(x=>typeof x==='string').slice(0,3):[]}catch{return []}}
@@ -179,11 +180,18 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const clock=new Intl.DateTimeFormat([],{hour:'numeric',minute:'2-digit'})
  const dayLabel=new Intl.DateTimeFormat([],{weekday:'short',day:'numeric',month:'short',year:'numeric'})
  let answered=0
+ /** A photo or video: its small preview first, in its own shape so nothing jumps, then the real one in its place. */
+ function shot(id,f,o){
+  const url=mediaUrl(id),film=/^video/.test(f.mime),thumb=/^data:image\/jpeg;base64,/.test(o.photo||'')?o.photo:'',shape=' style="aspect-ratio:'+Math.max(.6,Math.min(1.8,(f.w||4)/(f.h||3))).toFixed(3)+'"'
+  if(film&&url)return '<video class="shot" controls playsinline preload="metadata"'+shape+' src="'+url+'"'+(thumb?' poster="'+esc(thumb)+'"':'')+'></video>'
+  const s=Math.round((f.ms||0)/1000)
+  return '<button type="button" class="shot'+(url?'':' soft')+'" data-act="shot:'+id+'"'+shape+' aria-label="'+(film?'Play video':'Open picture')+'">'+(url||thumb?'<img alt="" decoding="async" src="'+(url||esc(thumb))+'">':'')+(film?'<b aria-hidden="true"></b>'+(s?'<small>'+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'</small>':''):'')+'</button>'
+ }
  function message(row,joined){
-  const o=row.content
+  const f=fileOf(row),o=f&&/ · (preview|attachment on Android)$/.test(row.content.text||'')?{...row.content,text:''}:row.content
   const poll=Array.isArray(o.options)?'<b>'+esc(o.poll)+'</b>'+o.options.slice(0,8).map((s,i)=>btn('vote:'+row.id+':'+i,esc(s)+' · '+Object.values(row.votes).filter(v=>v===i).length,row.votes[me.id]===i?'light':'')).join(''):''
-  const picture=/^data:image\/(jpeg|png|webp);base64,/.test(o.photo)?'<img alt="Shared photo" decoding="async" src="'+esc(o.photo)+'">':''
-  const audio=/^data:audio\/(webm|ogg|mp4)[^,]*;base64,/.test(o.audio)?'<audio controls preload="metadata" src="'+esc(o.audio)+'"></audio>':''
+  const picture=f&&!/^audio/.test(f.mime)?shot(row.id,f,o):/^data:image\/(jpeg|png|webp);base64,/.test(o.photo)?'<img alt="Shared photo" decoding="async" src="'+esc(o.photo)+'">':''
+  const audio=f&&/^audio/.test(f.mime)?mediaUrl(row.id)?'<audio controls preload="metadata" src="'+mediaUrl(row.id)+'"></audio>':btn('shot:'+row.id,icon('mic')+' Voice note','soft-note'):/^data:audio\/(webm|ogg|mp4)[^,]*;base64,/.test(o.audio)?'<audio controls preload="metadata" src="'+esc(o.audio)+'"></audio>':''
   const simple=o.text&&!o.reply&&!picture&&!poll&&!audio&&!o.sticker
   return '<article class="bubble '+(simple?'simple ':'')+(row.by===me.id?'mine ':'')+(row.sending?'sending ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
    ((!joined||row.pinned)?'<small class="author'+(row.pinned?' pinned':'')+'">'+esc(who(row.by))+(row.pinned?' · Pinned':'')+'</small>':'')+
@@ -272,6 +280,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   preview(peer,rows.at(-1))
   follow()
   recalled.set(peer.id,{rows,cache,walls,pictures})
+  knowFiles().then(()=>{if(alive())reveal(rows)})
  }
  async function read(){
   if(!alive()||painting)return
@@ -444,6 +453,12 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   if(a==='voice-stop')return recording?.toggle()
   if(a==='voice-send')return recording?.send()
   if(a==='actions')return options(cache.get(p))
+  if(a==='shot'){
+   const row=cache.get(p),url=mediaUrl(p);if(!row)return
+   if(url)return modal('Picture','<img class="wallbig" alt="Shared photo" src="'+url+'">')
+   const spot=$('[data-act="shot:'+p+'"]',timeline);spot?.classList.add('coming')
+   return fetchNow(row).finally(()=>spot?.classList.remove('coming'))
+  }
   if(a==='wall')return modal('Wallpaper','<img class="wallbig" alt="Wallpaper" src="'+pictures.get(p)+'">')
   if(a==='vote')return refresh('vote',{id:p,choice:+q})
   if(a==='ink')return draw([...rows].reverse().find(r=>!r.content.art&&!r.content.drawing)?.id)
@@ -551,7 +566,11 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    // Found before the tools open: they make the chat shorter, which moves the messages.
    const mark=stickerAt(ink,name,x,y);draw();painting?.stick(mark)
   }})
- const dispose=()=>{peeking?.end();undrag();sized.disconnect();clearInterval(timer);clearInterval(close);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
+ // Pictures arrive one after the other: drawn together, a few times a second.
+ let soon
+ const arrived=e=>{if(!soon&&e.detail.some(id=>cache.has(id)))soon=setTimeout(()=>{soon=0;if(alive()&&!painting)show()},180)}
+ addEventListener('mw-media',arrived)
+ const dispose=()=>{removeEventListener('mw-media',arrived);clearTimeout(soon);peeking?.end();undrag();sized.disconnect();clearInterval(timer);clearInterval(close);clearInterval(circle);looking(null);ink.dispose();document.removeEventListener('visibilitychange',update);removeEventListener('online',update);recording?.cancel()}
  dispose.filter=filterRooms
  dispose.previews=()=>previews().catch(()=>{})
  return dispose

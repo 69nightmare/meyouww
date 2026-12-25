@@ -410,8 +410,12 @@ interface MessageDao {
     suspend fun incomingFiles(): List<MessageRow>
 
     /** Every file message's attachment, to tell which local files are still needed. */
-    @Query("SELECT attachment FROM messages WHERE kind = 'file' AND deleted = 0 AND attachment IS NOT NULL")
+    @Query("SELECT attachment FROM messages WHERE kind = 'file' AND deleted = 0 AND attachment IS NOT NULL ORDER BY sentAt DESC")
     suspend fun liveAttachments(): List<String>
+
+    /** The same for the newest files of one chat. */
+    @Query("SELECT attachment FROM messages WHERE conversationId = :id AND kind = 'file' AND deleted = 0 AND attachment IS NOT NULL ORDER BY sentAt DESC LIMIT 60")
+    suspend fun attachmentsIn(id: String): List<String>
 
     @Query("UPDATE messages SET attachment = :attachment WHERE id = :id")
     suspend fun setAttachment(id: String, attachment: String?)

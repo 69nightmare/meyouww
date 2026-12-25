@@ -1,5 +1,11 @@
 package com.meyouww.core.chat
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.coroutineScope
+import java.util.concurrent.atomic.AtomicInteger
 import android.content.Context
 import androidx.room.withTransaction
 import com.meyouww.core.data.di.SupabaseProvider
@@ -194,6 +200,9 @@ class ChatBackup @Inject constructor(
 
                 val drive = DriveClient(token)
                 val existing = drive.list()
+                // Two phones, one Drive: whoever saves keeps saving. This one takes over when the other stops.
+                val saved = existing.filter { it.name == MANIFEST }.mapNotNull { it.at() }.maxOrNull()
+                if (scheduled && othersTurn(saved, state.value.lastAt, System.currentTimeMillis())) return@withLock BackupResult.Done(0, 0)
                 var files = 0
                 if (_state.value.includeMedia) {
                     // Wallpapers in the chats too: the server deletes them once applied, so these are the only copies.
@@ -291,7 +300,9 @@ class ChatBackup @Inject constructor(
                         if (dao.groupMembers(group).isEmpty()) dao.putGroupMembers(members)
                     }
                 }
-                RestoreResult.Done(added, filesWaiting() + missingWallpapers(inDrive).size)
+                val waiting = filesWaiting() + missingWallpapers(inDrive).size
+                prefs.edit().putBoolean(K_MEDIA_WAITING, waiting > 0).apply()
+                RestoreResult.Done(added, waiting)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DriveException) {
@@ -308,57 +319,102 @@ class ChatBackup @Inject constructor(
         }
     }
 
-    /** Downloads the photos, videos and documents that messages here point to. Returns how many are still missing. */
+    /** Whether photos and videos are still to come back, for example because the app was closed meanwhile. */
+    val mediaWaiting: Boolean get() = prefs.getBoolean(K_MEDIA_WAITING, false)
+
+    /**
+     * Downloads the photos, videos and documents that messages here point to: several at a time, newest first, the open
+     * chat's before the others. One that is damaged or missing never holds up the rest. Returns how many should be tried again.
+     */
     suspend fun restoreMedia(token: String): Int = withContext(Dispatchers.IO) {
         lock.withLock {
-            val blob = File(context.cacheDir, "restore-media.bin")
+            val again = AtomicInteger()
             try {
                 val key = KeyManager.b64(backupKey())
-                val missing = missingFiles()
                 val drive = DriveClient(token)
                 val inDrive = drive.list()
                 val walls = missingWallpapers(inDrive)
                 val have = inDrive.filter { it.name.startsWith(MEDIA_PREFIX) }.associateBy { it.name.removePrefix(MEDIA_PREFIX) }
-                val wanted = missing.filter { it in have }
+                val wanted = missingFiles().filter { it in have }
                 _state.update { it.copy(running = true, done = 0, total = wanted.size + walls.size) }
-                for (name in wanted) {
-                    val target = media.media(name)
-                    val part = File(target.parentFile, "$name.part")
-                    try {
-                        drive.download(have.getValue(name).id, blob)
-                        part.outputStream().buffered().use { MediaCrypto.decrypt(blob, key, MediaCrypto.sha256Of(blob), it) }
-                        if (!part.renameTo(target)) part.copyTo(target, overwrite = true)
-                    } finally {
-                        part.delete()
+                // Small ones first, so a chat fills up quickly; long videos after.
+                val (small, big) = wanted.partition { have.getValue(it).size <= SMALL }
+                val queue = MediaQueue(small + big)
+                val slow = AtomicInteger()
+                coroutineScope {
+                    repeat(TOGETHER) {
+                        launch {
+                            while (slow.get() < GIVE_UP) {
+                                val name = queue.next(media.first) ?: break
+                                if (bringBack(drive, have.getValue(name).id, key, media.media(name), again)) {
+                                    slow.set(0)
+                                    media.arrived.update { it + 1 }
+                                } else {
+                                    slow.incrementAndGet()
+                                }
+                                _state.update { it.copy(done = it.done + 1) }
+                            }
+                        }
                     }
-                    _state.update { it.copy(done = it.done + 1) }
                 }
-                for (entry in walls) {
-                    val target = File(wallpaperDir().apply { mkdirs() }, entry.name.removePrefix(MEDIA_PREFIX).removePrefix(WALLPAPER_PREFIX))
-                    val part = File(target.parentFile, target.name + ".part")
-                    try {
-                        drive.download(entry.id, blob)
-                        part.outputStream().buffered().use { MediaCrypto.decrypt(blob, key, MediaCrypto.sha256Of(blob), it) }
-                        // Its age decides which wallpapers later backups keep.
-                        entry.at()?.let { part.setLastModified(it) }
-                        if (!part.renameTo(target)) part.copyTo(target, overwrite = true)
-                    } catch (e: GeneralSecurityException) {
-                        // Another meyouww account's picture in the same Drive, or a damaged one: leave it.
-                    } finally {
-                        part.delete()
+                // The network is gone: what is left in the queue counts as well.
+                while (queue.next() != null) again.incrementAndGet()
+                val folder = wallpaperDir().apply { mkdirs() }
+                val pictures = MediaQueue(walls.map { it.name })
+                val byName = walls.associateBy { it.name }
+                coroutineScope {
+                    repeat(TOGETHER) {
+                        launch {
+                            while (again.get() < GIVE_UP) {
+                                val entry = byName.getValue(pictures.next() ?: break)
+                                val target = File(folder, entry.name.removePrefix(MEDIA_PREFIX).removePrefix(WALLPAPER_PREFIX))
+                                // Its age decides which wallpapers later backups keep.
+                                bringBack(drive, entry.id, key, target, again, entry.at())
+                                _state.update { it.copy(done = it.done + 1) }
+                            }
+                        }
                     }
-                    _state.update { it.copy(done = it.done + 1) }
                 }
-                filesWaiting()
+                prefs.edit().putBoolean(K_MEDIA_WAITING, again.get() > 0).apply()
+                again.get()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // At least one is left, even if it is only a wallpaper: the worker tries again.
-                maxOf(1, filesWaiting())
+                maxOf(1, again.get())
             } finally {
-                blob.delete()
                 _state.update { it.copy(running = false) }
             }
+        }
+    }
+
+    /** One file from Drive, checked and opened. False when it didn't come; [again] counts those worth another try. */
+    private suspend fun bringBack(drive: DriveClient, id: String, key: String, target: File, again: AtomicInteger, age: Long? = null): Boolean {
+        currentCoroutineContext().ensureActive()
+        // Not next to the others: unknown files there are cleared away.
+        val blob = File.createTempFile("restore", ".bin", context.cacheDir)
+        val part = File.createTempFile("restore", ".part", context.cacheDir)
+        return try {
+            drive.download(id, blob)
+            part.outputStream().buffered().use { MediaCrypto.decrypt(blob, key, MediaCrypto.sha256Of(blob), it) }
+            age?.let { part.setLastModified(it) }
+            if (!part.renameTo(target)) part.copyTo(target, overwrite = true)
+            true
+        } catch (e: DriveException) {
+            // Signed out of Drive. (403 here is Google asking for a little less at once.)
+            if (e.code == 401) throw e
+            if (e.code == 403 || e.code == 429) delay(2_000)
+            if (e.code != 404) again.incrementAndGet()
+            false
+        } catch (e: IOException) {
+            again.incrementAndGet()
+            false
+        } catch (e: GeneralSecurityException) {
+            // Another meyouww account's file in the same Drive, or a damaged one: leave it.
+            false
+        } finally {
+            blob.delete()
+            part.delete()
         }
     }
 
@@ -435,5 +491,17 @@ class ChatBackup @Inject constructor(
         const val K_LAST = "last_at"
         const val K_OFFERED = "restore_offered"
         const val K_NEW_PHONE = "new_phone"
+        const val K_MEDIA_WAITING = "media_waiting"
+
+        /** Downloads at the same time, what counts as small, and how many misses in a row mean there is no network. */
+        const val TOGETHER = 5
+        const val SMALL = 3L * 1024 * 1024
+        const val GIVE_UP = 8
+
+        /** Another phone of the same person saves its chats: not older than this, its copy is left alone at night. */
+        const val OTHERS_TURN_MS = 30L * 3_600_000
+
+        /** Whether the copy in Drive, saved at [saved], is another phone's and still kept up to date. [mine]: when this phone last saved. */
+        fun othersTurn(saved: Long?, mine: Long, now: Long): Boolean = saved != null && saved > mine + 10 * 60_000 && now - saved < OTHERS_TURN_MS
     }
 }
