@@ -78,4 +78,22 @@ class UpdateReleaseTest {
         assertThat(releasesBetween(feed, "0.33.0", "0.35.0"))
             .containsExactly(ReleaseNotes("0.35.0", listOf("Update in place.")))
     }
+
+    @Test
+    fun `an update waits for a call, a recording and busy hands, and for nothing else`() {
+        fun may(talking: Boolean = false, recording: Boolean = false, playing: Boolean = false, open: Boolean = false, writing: Boolean = false, left: Long = Long.MAX_VALUE, touched: Long = Long.MAX_VALUE) =
+            mayClose(talking, recording, playing, open, writing, left, touched)
+        check(may())
+        check(!may(talking = true))
+        check(!may(talking = true, open = true))
+        check(!may(recording = true))
+        // Just away for a picture, then really gone. Music from another app doesn't matter.
+        check(!may(left = 10_000))
+        check(may(left = 30_000, playing = true))
+        // Typing, then a pause. A voice note or video that plays here is not cut off.
+        check(!may(open = true, touched = 5_000))
+        check(may(open = true, touched = 60_000))
+        check(!may(open = true, playing = true))
+        check(!may(open = true, writing = true))
+    }
 }

@@ -16,8 +16,10 @@
     <string name="update_whats_new">What\'s new</string>
     <string name="update_now">Update now</string>
     <string name="update_later">Later</string>
+    <string name="update_done">meyouww is up to date</string>
+    <string name="update_done_tap">Tap to go back in.</string>
     <string name="self_update_title">Update by itself</string>
-    <string name="self_update_on">New versions install while you aren\'t using meyouww, on Wi-Fi. Now and then Android may still ask.</string>
+    <string name="self_update_on">New versions install as soon as they are out, never during a call. Now and then Android may still ask.</string>
     <string name="self_update_off">Turn on “Allow from this source” for meyouww on the page that opens. It only installs meyouww\'s own updates.</string>
     <string name="self_update_allow">Let meyouww update itself from now on</string>
     <string name="self_update_get">Get meyouww %1$s now</string>

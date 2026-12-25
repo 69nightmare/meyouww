@@ -63,7 +63,7 @@ class DesignPreviewActivity : ComponentActivity() {
                     android.util.Log.i("SelfUpdate", "Fetched ${release.version} and refused it")
                     return@launch
                 }
-                while (how == "away" && !self.unused(java.time.Duration.ofSeconds(3))) kotlinx.coroutines.delay(500)
+                while (how == "away" && !self.unused(3_000)) kotlinx.coroutines.delay(500)
                 self.install(file)
             }
         }

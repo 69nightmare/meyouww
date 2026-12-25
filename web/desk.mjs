@@ -34,7 +34,8 @@ function badges(){
   if(!inbox[room.dataset.act.slice(5)]){room.classList.remove("unread");room.removeAttribute("aria-label")}
  }
  for(const [id,v] of Object.entries(inbox)){
-  const unread=Number(localStorage.getItem(lastRead(id))||0)<Date.parse(v.at)
+  // Read or answered on another device counts as well.
+  const unread=!v.seen&&Number(localStorage.getItem(lastRead(id))||0)<Date.parse(v.at)
   any ||= unread
   const room=$('.roomlist [data-act="room:'+id+'"]')
   room?.classList.toggle('unread',unread)
@@ -78,7 +79,7 @@ async function pollInbox(){
  reading=true
  try{
   const next=await rpc('web_inbox',{p_device:key.device})
-  const fresh=Object.keys(next).some(id=>next[id].id!==inbox[id]?.id&&Date.parse(next[id].at)>Number(localStorage.getItem(lastRead(id))||0))
+  const fresh=Object.keys(next).some(id=>next[id].id!==inbox[id]?.id&&!next[id].seen&&Date.parse(next[id].at)>Number(localStorage.getItem(lastRead(id))||0))
   if(fresh&&Object.keys(inbox).length)note('New message')
   inbox=next;badges();recents();if(fresh)cleanup?.previews?.()
  }catch{}finally{reading=false}

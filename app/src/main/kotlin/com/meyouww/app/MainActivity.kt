@@ -145,6 +145,17 @@ class MainActivity : ComponentActivity() {
         appViewModel.checkThisPhone()
     }
 
+    /** Any touch or key: an update waits until they pause. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        SelfUpdate.touchedAt = android.os.SystemClock.elapsedRealtime()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        SelfUpdate.focused = hasFocus
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)

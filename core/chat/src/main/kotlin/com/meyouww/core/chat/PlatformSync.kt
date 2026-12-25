@@ -29,7 +29,7 @@ internal class PlatformSync(
     private fun JsonObject.millis(key: String) = runCatching { Instant.parse(s(key)).toEpochMilli() }.getOrNull()
     private fun uuid(id: String) = UUID.fromString(id).toString().also { require(it == id) }
 
-    private suspend fun command(op: String, peer: String, group: Boolean, arg: JsonObject = buildJsonObject {}) =
+    private suspend fun command(op: String, peer: String?, group: Boolean, arg: JsonObject = buildJsonObject {}) =
         api.call("web_chat", buildJsonObject {
             put("op", op)
             put("peer", peer)
@@ -94,12 +94,24 @@ internal class PlatformSync(
     }
 
     /** Tells the other side's browsers that their messages arrived here, or were read. Best effort. */
-    suspend fun mark(chat: ConversationRow, read: Boolean) {
+    suspend fun mark(chat: ConversationRow, read: Boolean, seen: Boolean = read) {
         try {
-            command("mark", chat.peerId, chat.isGroup, buildJsonObject { put("read", read) })
+            command("mark", chat.peerId, chat.isGroup, buildJsonObject { put("read", read); put("seen", seen) })
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) { /* The next message says it again. */ }
+    }
+
+    /** One friend: how far my messages have come, and when I last read theirs on any device. */
+    data class Reached(val peerId: String, val delivered: Long?, val read: Long?, val seen: Long?)
+
+    /** The same for every friend at once, for the list. */
+    suspend fun reached(): List<Reached> = try {
+        command("marks", null, false).jsonArray.map { it.obj }.map { Reached(it.s("by"), it.millis("delivered"), it.millis("read"), it.millis("seen")) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
     }
 
     /** How far a friend's browsers have received and read this chat: delivered, then read (null: not yet). */

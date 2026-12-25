@@ -343,13 +343,16 @@ private fun ChatCard(conversation: ChatConversation, friend: Friend?, onClick: (
                             Icon(SkyIcons.Mute, contentDescription = stringResource(R.string.people_sky_muted), tint = crayon.textSoft, modifier = Modifier.size(16.dp))
                         }
                     }
-                    Text(
-                        conversationPreview(conversation.lastText, conversation.lastKind, conversation.lastFromMe),
-                        style = SkyType.sb,
-                        color = if (pink) SkyInk.berryOnPink else crayon.textSoft,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (conversation.lastStatus != null) ListLight(conversation.lastStatus, name)
+                        Text(
+                            conversationPreview(conversation.lastText, conversation.lastKind, conversation.lastFromMe),
+                            style = SkyType.sb,
+                            color = if (pink) SkyInk.berryOnPink else crayon.textSoft,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

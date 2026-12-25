@@ -166,7 +166,7 @@ export async function lacksInk(owner){
 }
 export function adapt(rows){
  return rows.filter(r=>/^[a-z0-9-]{1,80}$/i.test(r.id)&&Number.isFinite(r.at)).map(r=>({
-  id:r.id,by:r.by,at:new Date(r.at).toISOString(),pinned:!!(r.saved||r.starred),archive:true,
+  id:r.id,by:r.by,at:new Date(r.at).toISOString(),pinned:!!(r.saved||r.starred),archive:true,...(r.fromMe&&['delivered','read'].includes(r.status)?{light:r.status}:{}),
   ...(r.file?{file:r.file}:{}),votes:r.votes||{},reactions:{},content:r.drawing?{drawing:r.drawing}:r.options?{poll:r.text||'Poll',options:r.options}:r.sticker?{sticker:r.sticker.replace(/^whity:|^whity_/,'')}:
    {text:r.text||({file:'Attachment on your phone',chat_art:'Drawing on your phone',poll:'Poll',reminder:'Reminder'}[r.kind]||'Message on your phone')}
  }))

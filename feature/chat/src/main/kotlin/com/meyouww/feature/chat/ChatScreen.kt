@@ -1677,7 +1677,10 @@ private fun MetaLine(
 private enum class Light { Red, Yellow, Green, Grey }
 
 @Composable
-private fun deliveryOf(message: ChatMessage, peerName: String): Pair<Light, String> = when (message.status) {
+private fun deliveryOf(message: ChatMessage, peerName: String): Pair<Light, String> = deliveryOf(message.status, peerName)
+
+@Composable
+private fun deliveryOf(status: String?, peerName: String): Pair<Light, String> = when (status) {
     ChatRepository.STATUS_SENDING -> Light.Red to stringResource(R.string.chat_status_sending)
     ChatRepository.STATUS_WAITING -> Light.Red to stringResource(R.string.chat_status_waiting, peerName)
     ChatRepository.STATUS_SENT -> Light.Red to stringResource(R.string.chat_status_sent)
@@ -1685,6 +1688,14 @@ private fun deliveryOf(message: ChatMessage, peerName: String): Pair<Light, Stri
     ChatRepository.STATUS_READ -> Light.Green to stringResource(R.string.chat_status_read)
     ChatRepository.STATUS_FAILED -> Light.Red to stringResource(R.string.chat_status_failed)
     else -> Light.Grey to ""
+}
+
+/** The same light in the list of chats, in front of what I wrote last. */
+@Composable
+internal fun ListLight(status: String?, peerName: String) {
+    val (light, label) = deliveryOf(status, peerName)
+    if (light == Light.Grey) return
+    Box(Modifier.semantics(mergeDescendants = true) { contentDescription = label }) { DeliveryLight(light, "", sky = MeyouwwTheme.crayon.living) }
 }
 
 /**
@@ -2422,6 +2433,9 @@ internal fun conversationPreview(lastText: String?, lastKind: String?, lastFromM
         "poll" -> "📊 " + lastText.orEmpty()
         "reminder" -> "⏰ " + lastText.orEmpty()
         ChatRepository.KIND_OPENED -> return stringResource(R.string.chat_list_opened)
+        "deleted" -> stringResource(R.string.chat_deleted)
+        // A drawing has no words of its own.
+        ChatRepository.KIND_ART -> lastText?.ifBlank { null } ?: ("🎨 " + stringResource(R.string.chat_sky_tile_doodle))
         else -> lastText.orEmpty()
     }
     return if (lastFromMe && lastKind != null) stringResource(R.string.chat_you) + ": " + body else body

@@ -365,13 +365,16 @@ private fun ConversationRow(conversation: ChatConversation, friend: Friend?, onC
                     // Tap for what this relationship lets you do (as in Living Sky).
                     if (friend != null && !conversation.isGroup) LevelTag(friend, name)
                 }
-                Text(
-                    conversationPreview(conversation.lastText, conversation.lastKind, conversation.lastFromMe),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MeyouwwTheme.crayon.textSoft,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (conversation.lastStatus != null) ListLight(conversation.lastStatus, name)
+                    Text(
+                        conversationPreview(conversation.lastText, conversation.lastKind, conversation.lastFromMe),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MeyouwwTheme.crayon.textSoft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (conversation.lastKind != null) {

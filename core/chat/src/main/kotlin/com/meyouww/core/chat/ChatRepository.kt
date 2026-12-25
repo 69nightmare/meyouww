@@ -21,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -91,6 +93,8 @@ data class ChatConversation(
     val pinned: Boolean = false,
     /** My own name for them, if I gave one; [peerName] already shows it. */
     val nickname: String? = null,
+    /** How far my message has come, when the newest one is mine. */
+    val lastStatus: String? = null,
 )
 
 data class ChatMessage(
@@ -201,7 +205,11 @@ class ChatRepository @Inject constructor(
 
     // ------------------------------------------------------------------ reading
 
-    fun conversations(): Flow<List<ChatConversation>> = messages.observeConversations().map { rows -> rows.map { it.toModel() } }
+    fun conversations(): Flow<List<ChatConversation>> =
+        combine(messages.observeConversations(), messages.observeLastMine()) { rows, mine ->
+            val reached = mine.associate { it.conversationId to it.status }
+            rows.map { row -> row.toModel().copy(lastStatus = reached[row.id].takeIf { row.lastFromMe && row.peerId != keys.ownerId() }) }
+        }.flowOn(Dispatchers.IO)
 
     fun unreadTotal(): Flow<Int> = messages.observeUnreadTotal()
 
@@ -412,7 +420,19 @@ class ChatRepository @Inject constructor(
                 conversationId,
                 ChatPayload(id = newId(), kind = ChatPayload.KIND_RECEIPT, receipt = RECEIPT_READ, targets = ids, sentAt = now()),
             )
-            messages.conversation(conversationId)?.let { chat -> cleanup.launch { platform.mark(chat, read = true) } }
+        }
+        // My other devices always hear that it was read; the others in the chat only if I show it.
+        val shown = readReceipts()
+        messages.conversation(conversationId)?.let { chat -> cleanup.launch { platform.mark(chat, read = shown, seen = true) } }
+    }
+
+    /** For the list: how far my messages have come in every chat, and what I have read on another device. */
+    suspend fun refreshReached(): Unit = io {
+        for (r in platform.reached()) {
+            val chat = messages.conversationWith(r.peerId) ?: continue
+            r.delivered?.let { messages.confirmUpTo(chat.id, it, STATUS_DELIVERED, listOf(STATUS_SENT)) }
+            r.read?.let { messages.confirmUpTo(chat.id, it, STATUS_READ, listOf(STATUS_SENT, STATUS_DELIVERED)) }
+            r.seen?.let { messages.readElsewhere(chat.id, it) }
         }
     }
 

@@ -1,6 +1,7 @@
 // Holding a chat or a message to pin it, against fixtures. No account is used.
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
+let inbox={}
 const shots=process.env.SHOTS,b=await chromium.launch({channel:process.env.TEST_BROWSER||'chrome'}),site='http://127.0.0.1:4173',id=n=>String(n).repeat(8)+'-1111-4111-8111-'+String(n).repeat(12)
 const me={id:id(1),display_name:'Sample',username:'sample',is_adult:true,gender:'female',avatar_path:null},people=['Mira','Riya','Asha','Kabir','Neel'].map((n,i)=>({id:id(i+2),display_name:n,username:n.toLowerCase(),level:'friend'})),errors=[],calls=[]
 const at=n=>new Date(Date.parse('2026-12-23T10:00:00Z')-n*36e5).toISOString()
@@ -16,7 +17,8 @@ async function open({touch,width=393,height=852}={}){
   if(name==='profiles')json=[me]
   if(name==='list_friends')json=people
   if(name==='web_timezone')json='UTC'
-  if(['web_inbox','wallpaper_feedback'].includes(name))json={}
+  if(name==='web_inbox')json=inbox
+  if(name==='wallpaper_feedback')json={}
   if(name==='unread_activity_count')json=0
   if(name==='set_presence'||name==='peer_presence')json={status:'ok'}
   if(name==='chat_previews')json=people.map((x,i)=>({peer:x.id,by:mineLast?me.id:x.id,at:mineLast?'2026-12-26T09:00:00Z':at(i+1)}))
@@ -29,7 +31,7 @@ async function open({touch,width=393,height=852}={}){
    if(a.op==='read'){
     if(!boxed)boxed=await p.evaluate(async([list,device])=>{const {seal}=await import('/boxes.mjs');return Promise.all(list.map(async m=>{const s=await seal(m.content,m.id,m.by,[device]);return {id:m.id,by:m.by,at:m.at,iv:s.iv,box:s.box,key:s.keys[device.device]}}))},[rows,{...sealed}]).catch(()=>null)
     if(!boxed)return
-    json={stamp:version,removed:[],rows:boxed.map((x,i)=>({...x,pinned:rows[i].pinned,reactions:{},votes:{}}))}
+    json={stamp:version,removed:[],rows:boxed.map((x,i)=>({...x,native:!!rows[i].native,pinned:rows[i].pinned,reactions:{},votes:{}}))}
    }
   }
   if(name==='call_command')json={state:'unavailable',items:[]}
@@ -95,6 +97,12 @@ try{
   theirs('2026-12-26T09:00:01Z',null);await lit([mine,'delivered']);if(shots)await p.screenshot({path:shots+'/lights.png'})
   theirs('2026-12-26T09:00:01Z','2026-12-26T09:05:00Z');await lit([mine,'read']);await lit([room(0),'read'])
   const lamp=await p.locator(mine+' .signal').boundingBox();assert.ok(lamp.width>20&&lamp.width<40&&lamp.height<16,JSON.stringify(lamp))
-  await context.close();console.log('Delivery lights passed')
+  await context.close()
+  // The same for one the phone sent long before there were lights, and a chat read on the phone isn't new here.
+  boxed=null;version=20;rows=[{id:id(9),by:me.id,at:'2026-11-02T09:00:00Z',native:true,content:{text:'From the phone'},pinned:false}];marks={[people[0].id]:[{by:people[0].id,delivered:'2026-11-02T09:00:00Z',read:null,of:1}]}
+  inbox={[people[2].id]:{id:id(21),at:'2026-12-26T09:00:00Z',seen:true},[people[3].id]:{id:id(22),at:'2026-12-26T09:00:00Z',seen:false}}
+  const again=await open({width:1280,height:840});await again.go('chat');await again.p.waitForSelector(room(3)+'.unread');assert.equal(await again.p.locator('.roomlist .unread').count(),1,'only what was read nowhere')
+  await again.p.locator(room(0)).click();await again.p.waitForFunction(q=>document.querySelector(q)?.dataset.on==='delivered','#m'+rows[0].id+' .signal');if(shots){await again.p.waitForTimeout(500);await again.p.screenshot({path:shots+'/lights-list.png'})};await again.context.close()
+  console.log('Delivery lights passed')
  }
 }finally{await b.close()}

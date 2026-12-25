@@ -22,6 +22,12 @@ _Updated 25 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.45.1: lights in the list, and updates at once
+
+- `ListLight` in front of the last message in the list of chats (`observeLastMine`), on the web too. `web_rooms.reached` works out what arrived on a phone from what Signal still holds for it, so messages sent from a phone and older ones have a light as well. It answers with the message's time, never with when the phone was last used.
+- `web_rooms.marks.seen`: when a person last read a chat on any device. Only their own devices are told, so what was read on one isn't new on the others, also for people who don't show what they read.
+- `SelfUpdate`: looks every 15 minutes on any connection but roaming (GitHub sends its list only when it changed) and installs at once. `mayClose` holds it back for a call, a recording, playback, typing, an open sheet, or a touch in the last minute. If the app was open, `UpdatedReceiver` leaves a note to tap.
+
 ## v0.45.0: every device, and a cycle diary
 
 - Several phones per account (`20261225090000_many_devices.sql`): `claim_only_device` no longer retires the others (at most six; one unused for 90 days goes). `my_phones`, `sign_out_phone`. Your own phones get sealed copies of what you send. All ring; `decline` counts only while it still rings for you, so a late no can't end a call answered elsewhere.

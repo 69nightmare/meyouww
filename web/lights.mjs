@@ -1,9 +1,8 @@
 // How far a message of yours has come, as the app's tiny traffic light: red until it arrives, yellow once it has,
 // green when it was read. The server keeps only two times for each person and chat (web_rooms.marks).
-const SINCE=Date.parse('2026-12-25T00:00:00Z')
 const words={sent:'Not delivered yet',delivered:'Delivered',read:'Read'}
 /**
- * '' when nobody can say: a copy of what the phone sent, or a message from before there were lights.
+ * A message brought back from a copy has what the phone knew then, or '' when nobody can say.
  * `marks`: what the others in the chat have. `answered`: when one of them last wrote here.
  */
 export function stateOf(row,marks=[],answered=0){
@@ -11,6 +10,6 @@ export function stateOf(row,marks=[],answered=0){
  // Whoever answers has seen what came before.
  if(have('read')||all===1&&answered>at)return 'read'
  if(have('delivered'))return 'delivered'
- return row.native||row.archive||!(at>=SINCE)?'':'sent'
+ return row.archive?row.light||'':'sent'
 }
 export const light=state=>state?'<span class="signal" data-on="'+state+'" role="img" aria-label="'+words[state]+'" title="'+words[state]+'"><i></i><i></i><i></i></span>':''

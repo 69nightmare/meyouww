@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.inputmethod.InputMethodManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.IntentCompat
 import androidx.hilt.work.HiltWorker
@@ -34,6 +35,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -58,11 +60,19 @@ internal fun checksumIn(text: String?): String? =
     text?.trim()?.substringBefore(' ')?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
 
 /**
+ * Only a call, a recording, or someone who is busy here holds an update back. Off the screen half a minute is enough: they
+ * may only be fetching a picture from another app. On it, a minute without a touch, so no half-written message is lost.
+ */
+internal fun mayClose(talking: Boolean, recording: Boolean, playing: Boolean, open: Boolean, writing: Boolean, sinceLeft: Long, sinceTouched: Long, away: Long = 30_000): Boolean =
+    !talking && !recording && if (open) !playing && !writing && sinceTouched >= 60_000 else sinceLeft >= away
+
+/**
  * meyouww updates itself, for people who allow it in Android's own settings ("Install unknown apps"). Until then nothing
  * here runs, and updates go through the browser.
  *
- * A new version is taken from GitHub on Wi-Fi, must carry this app's name and its signing key, and is installed while
- * nobody is using the app. Android 12 and later do that without a question, most of the time; otherwise it asks once.
+ * A new version is taken from GitHub as soon as it is seen there, must carry this app's name and its signing key, and is
+ * installed at once: only a call, a recording or someone busy in the app holds it back. Android 12 and later do that
+ * without a question, most of the time; otherwise it asks once.
  */
 @Singleton
 class SelfUpdate @Inject constructor(@param:ApplicationContext private val context: Context) {
@@ -84,15 +94,33 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
             work.cancelUniqueWork(WORK)
             return
         }
-        val request = PeriodicWorkRequestBuilder<SelfUpdateWorker>(Duration.ofHours(6))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresBatteryNotLow(true).build())
-            .setBackoffCriteria(BackoffPolicy.LINEAR, Duration.ofMinutes(20))
+        val request = PeriodicWorkRequestBuilder<SelfUpdateWorker>(Duration.ofMinutes(15))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_ROAMING).setRequiresBatteryNotLow(true).build())
+            .setBackoffCriteria(BackoffPolicy.LINEAR, Duration.ofMinutes(1))
             .build()
-        work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     internal suspend fun releases(): JsonArray? = withContext(Dispatchers.IO) {
-        runCatching { text(UpdateViewModel.LIST)?.let { Json.parseToJsonElement(it).jsonArray } }.getOrNull()
+        runCatching { list()?.let { Json.parseToJsonElement(it).jsonArray } }.getOrNull()
+    }
+
+    /** GitHub's list. It is asked for often, so it is only sent again when something in it changed. */
+    private fun list(): String? {
+        val kept = File(context.filesDir, "releases.json")
+        val notes = context.getSharedPreferences(WORK, Context.MODE_PRIVATE)
+        val connection = open(UpdateViewModel.LIST)
+        try {
+            notes.getString("etag", null)?.takeIf { kept.exists() }?.let { connection.setRequestProperty("If-None-Match", it) }
+            if (connection.responseCode == HttpURLConnection.HTTP_NOT_MODIFIED) return kept.readText()
+            if (connection.responseCode != 200) return null
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            kept.writeText(body)
+            notes.edit().putString("etag", connection.getHeaderField("ETag")).apply()
+            return body
+        } finally {
+            connection.disconnect()
+        }
     }
 
     internal fun installedVersion(): String? = runCatching { packages.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
@@ -153,16 +181,31 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
     }
 
     /**
-     * Nobody would notice the app closing for a moment: it has been off the screen for [away], so its person isn't just
-     * fetching a picture from another app, and there is no call. Android's own install constraints are no help here:
-     * they only work for apps that this app installed itself, which a copy from the browser isn't.
+     * Whether the app may close for a moment now: not in a call or while something is being recorded, and not under
+     * someone's hands. Android's own install constraints are no help here: they only work for apps that this app
+     * installed itself, which a copy from the browser isn't.
      */
-    internal fun unused(away: Duration = Duration.ofMinutes(5)): Boolean =
-        (leftAt == 0L || SystemClock.elapsedRealtime() - leftAt >= away.toMillis()) && !ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
-            context.getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_NORMAL
+    internal fun unused(away: Long = 30_000): Boolean {
+        val audio = context.getSystemService(AudioManager::class.java)
+        val now = SystemClock.elapsedRealtime()
+        return mayClose(
+            talking = audio != null && audio.mode != AudioManager.MODE_NORMAL,
+            recording = audio?.activeRecordingConfigurations?.isNotEmpty() == true,
+            playing = audio?.isMusicActive == true,
+            open = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+            // A text field in hand, or a sheet or question in front of the page: neither counts as a touch.
+            writing = !focused || context.getSystemService(InputMethodManager::class.java)?.isAcceptingText == true,
+            away = away,
+            sinceLeft = if (leftAt == 0L) Long.MAX_VALUE else now - leftAt,
+            sinceTouched = if (touchedAt == 0L) Long.MAX_VALUE else now - touchedAt,
+        )
+    }
 
     /** Hands [file] to Android, which closes this app and replaces it. */
     internal suspend fun install(file: File) = withContext(Dispatchers.IO) {
+        // The new version says so if it closed under someone's eyes: Android doesn't let it open itself again.
+        val open = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        context.getSharedPreferences(WORK, Context.MODE_PRIVATE).edit().putBoolean("open", open).commit()
         val installer = packages.packageInstaller
         // One at a time: an earlier try that is still waiting makes room.
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
@@ -227,11 +270,15 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
         internal val refused = MutableStateFlow(0)
         /** When the app last left the screen (SystemClock.elapsedRealtime), 0 if it hasn't since it started. */
         @Volatile internal var leftAt = 0L
+        /** Whether the app's own page is in front, not a sheet or a question. */
+        @Volatile internal var focused = true
+        /** The last touch in the app, on the same clock. */
+        @Volatile internal var touchedAt = 0L
         private const val MOST_BYTES = 300L * 1024 * 1024
     }
 }
 
-/** Every few hours on Wi-Fi: is there a newer meyouww? Then fetch it, and install it once the app isn't in use. */
+/** Every quarter of an hour: is there a newer meyouww? Then fetch it and install it. */
 @HiltWorker
 class SelfUpdateWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -248,8 +295,12 @@ class SelfUpdateWorker @AssistedInject constructor(
                 file.delete()
                 return Result.success()
             }
-            // In use: look again in a while, for some hours, and then at the next round.
-            if (!updates.unused()) return if (runAttemptCount < 10) Result.retry() else Result.success()
+            // Busy: wait for the first quiet moment. Android gives this ten minutes at a time, then it starts over.
+            val until = SystemClock.elapsedRealtime() + 7 * 60_000
+            while (!updates.unused()) {
+                if (SystemClock.elapsedRealtime() > until) return Result.retry()
+                delay(5_000)
+            }
             updates.install(file)
             Result.success()
         } catch (e: CancellationException) {
@@ -286,5 +337,27 @@ class SelfUpdateReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .build()
         runCatching { context.getSystemService(NotificationManager::class.java)?.notify("self-update", 1, note) }
+    }
+}
+
+/** The first thing the new version hears. If the app was open when it was replaced, a note brings its person back. */
+class UpdatedReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val notes = context.getSharedPreferences(SelfUpdate.WORK, Context.MODE_PRIVATE)
+        val open = notes.getBoolean("open", false)
+        notes.edit().remove("open").apply()
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.cancel("self-update", 1)
+        if (!open) return
+        val back = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+        val note = NotificationCompat.Builder(context, MeyouwwChannels.DELIVERY_STATUS)
+            .setSmallIcon(com.meyouww.core.notifications.R.drawable.ic_stat_meyouww)
+            .setContentTitle(context.getString(R.string.update_done))
+            .setContentText(context.getString(R.string.update_done_tap))
+            .setContentIntent(PendingIntent.getActivity(context, 1, back, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .setAutoCancel(true)
+            .build()
+        runCatching { manager.notify("self-update", 1, note) }
     }
 }

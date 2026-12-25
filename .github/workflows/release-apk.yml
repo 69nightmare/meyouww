@@ -197,7 +197,21 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.45.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.45.1 ]]; then
+            cat > notes.md <<'NOTES'
+          ### What's new: delivery lights in your list of chats
+
+          - The **red, yellow and green light** is now in the list of chats too, in front of what you wrote last. It works for older messages as well.
+          - **Update by itself** installs a new version as soon as it is out, also while meyouww is closed. Never during a call or a recording, and not while you are typing.
+          - A chat you read on one device is no longer marked as new on the others.
+          - The list says "Doodle" when the last thing you sent was a drawing.
+
+          Back up your chats and install **meyouww-v0.45.1.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.45.1/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.45.1/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.45.0 ]]; then
             cat > notes.md <<'NOTES'
           ### What's new: every device, and a cycle diary
 

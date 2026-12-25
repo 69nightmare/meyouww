@@ -76,6 +76,9 @@ data class ConversationRow(
     @ColumnInfo(defaultValue = "NULL") val nickname: String? = null,
 )
 
+/** The state of my newest message in a chat, for the list. */
+data class LastMine(val conversationId: String, val status: String, val sentAt: Long)
+
 /** Who is in a group right now (from the server's list_my_groups). */
 @Serializable
 @Entity(tableName = "group_members", primaryKeys = ["groupId", "userId"])
@@ -267,6 +270,17 @@ interface MessageDao {
     /** Pinned chats first, then the newest. */
     @Query("SELECT * FROM conversations ORDER BY CASE WHEN pinnedAt IS NULL THEN 1 ELSE 0 END, lastAt DESC")
     fun observeConversations(): Flow<List<ConversationRow>>
+
+    /** How far my newest message in each chat has come. (With MAX, SQLite takes the other columns from that same row.) */
+    @Query(
+        "SELECT conversationId, status, MAX(sentAt) AS sentAt FROM messages WHERE fromMe = 1 AND deleted = 0 " +
+            "AND kind NOT IN ('system','hidden_art') GROUP BY conversationId",
+    )
+    fun observeLastMine(): Flow<List<LastMine>>
+
+    /** Read on another of my devices at [at]: nothing up to then is new here. */
+    @Query("UPDATE conversations SET unread = 0 WHERE id = :id AND unread > 0 AND lastAt <= :at")
+    suspend fun readElsewhere(id: String, at: Long)
 
     @Query("UPDATE conversations SET pinnedAt = :at WHERE id = :id")
     suspend fun setPinned(id: String, at: Long?)

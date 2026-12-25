@@ -174,7 +174,9 @@ test('a message’s light: not there yet, arrived, read',async()=>{
  assert.equal(stateOf(row,[],Date.parse(after)),'read');assert.equal(stateOf(row,[],Date.parse(before)),'sent')
  assert.equal(stateOf(row,[{delivered:after,read:after,of:2}],Date.parse(after)),'sent');assert.equal(stateOf(row,[{delivered:after,read:after,of:2},{delivered:after,read:null,of:2}]),'delivered')
  // Nothing is claimed about what the phone sent itself, or about messages from before there were lights.
- assert.equal(stateOf({at,native:true}),'');assert.equal(stateOf({at,native:true},[{delivered:after,read:null,of:1}]),'delivered');assert.equal(stateOf({at:'2026-12-20T09:00:00Z'}),'')
+ // Sent from the phone, or long ago: the server knows about those too. Only a restored copy it never saw has none.
+ assert.equal(stateOf({at,native:true}),'sent');assert.equal(stateOf({at,native:true},[{delivered:after,read:null,of:1}]),'delivered');assert.equal(stateOf({at:'2026-11-20T09:00:00Z'}),'sent')
+ assert.equal(stateOf({at,archive:true}),'');assert.equal(stateOf({at,archive:true},[{delivered:after,read:null,of:1}]),'delivered')
 })
 test('pages load their files side by side, and keep what does not change',()=>{
  const read=f=>readFileSync(new URL('../web/'+f,import.meta.url),'utf8')

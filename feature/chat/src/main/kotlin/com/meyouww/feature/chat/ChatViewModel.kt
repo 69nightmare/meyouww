@@ -692,6 +692,7 @@ class ChatListViewModel @Inject constructor(
         .flatMapLatest { ids ->
             flow {
                 while (true) {
+                    runCatching { chat.refreshReached() }
                     val online = coroutineScope {
                         ids.map { id -> async { id.takeIf { (presence.peer(id) as? Outcome.Success)?.value?.online == true } } }.awaitAll()
                     }
