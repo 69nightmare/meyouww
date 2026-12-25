@@ -72,6 +72,8 @@ try{
   await touch('touchStart',q.x+6,q.y+4);for(let i=1;i<=14;i++){await touch('touchMove',q.x+6+i*q.w*.45/14,q.y+4);await p.waitForTimeout(12)}
   assert.ok(await p.locator('#snow .puff').count(),'some of it flies');if(shots)await p.screenshot({path:shots+'/pile-web-2.png'});await touch('touchEnd')
   const now=await cards();assert.ok(now[0].cols[0]<was[0].cols[0]*.15&&now[0].cols[3]>was[0].cols[3]*.9&&now[1].cols.every((n,i)=>n>was[1].cols[i]*.9),JSON.stringify([was,now]))
+  // The grey shapes shown while a page loads carry none.
+  assert.equal(await p.evaluate(async()=>{const {ghosts}=await import('/ui.mjs'),page=document.querySelector('#page');page.insertAdjacentHTML('beforeend',ghosts);await new Promise(ok=>setTimeout(ok,150));const n=page.querySelectorAll('.ghosts .snowpile').length;page.querySelector('.ghosts').remove();return n}),0,'no snow on placeholders')
   // Drawn again, the page remembers what was swept.
   await go('calendar');await p.waitForSelector('.morning',{state:'detached'});await go('home');await p.waitForSelector('#page section>.snowpile');assert.ok((await cards())[0].cols[0]<was[0].cols[0]*.3,'swept stays swept')
   await p.waitForFunction(()=>!document.querySelector('.puff'));await p.waitForTimeout(4000);assert.ok((await cards())[0].cols[0]>now[0].cols[0],'it gathers again')
