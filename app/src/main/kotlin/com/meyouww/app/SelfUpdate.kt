@@ -268,11 +268,11 @@ class SelfUpdate @Inject constructor(@param:ApplicationContext private val conte
 
         /** Counts the times Android did not install an update, for the screen that is waiting for it. */
         internal val refused = MutableStateFlow(0)
-        /** When the app last left the screen (SystemClock.elapsedRealtime), 0 if it hasn't since it started. */
+        /** When the app last left the screen, or its process started (SystemClock.elapsedRealtime). */
         @Volatile internal var leftAt = 0L
         /** Whether the app's own page is in front, not a sheet or a question. */
         @Volatile internal var focused = true
-        /** The last touch in the app, on the same clock. */
+        /** The last touch in the app, or when it came on the screen, on the same clock. */
         @Volatile internal var touchedAt = 0L
         private const val MOST_BYTES = 300L * 1024 * 1024
     }

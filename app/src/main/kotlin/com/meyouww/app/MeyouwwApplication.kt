@@ -31,9 +31,14 @@ class MeyouwwApplication : Application(), Configuration.Provider {
         CrashLog.install(this)
         MeyouwwChannels.createAll(this)
         FirebaseBootstrap.initialize(this)
-        // An update waits until the app has been left for a while.
+        // An update waits until the app has been left for a while. Opening it counts as using it, and so does the moment
+        // before: the process may have been started for that.
+        SelfUpdate.leftAt = SystemClock.elapsedRealtime()
         ProcessLifecycleOwner.get().lifecycle.addObserver(
-            LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) SelfUpdate.leftAt = SystemClock.elapsedRealtime() },
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_START) SelfUpdate.touchedAt = SystemClock.elapsedRealtime()
+                if (event == Lifecycle.Event.ON_STOP) SelfUpdate.leftAt = SystemClock.elapsedRealtime()
+            },
         )
     }
 }
