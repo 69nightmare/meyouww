@@ -69,13 +69,13 @@
   ],
   "redirects": [
     {
-      "source": "/download",
-      "destination": "/get",
+      "source": "/add/:id([A-Za-z0-9._@]{3,21})",
+      "destination": "/?add=:id",
       "permanent": false
     },
     {
-      "source": "/add/:id([A-Za-z0-9._@]{3,21})",
-      "destination": "/?add=:id",
+      "source": "/download",
+      "destination": "/get",
       "permanent": false
     }
   ]
