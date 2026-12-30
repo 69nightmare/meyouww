@@ -42,6 +42,9 @@ internal class CallMedia(private val app:Context, private val options:Options,
     private var cameraId:String?=null
     private var captureFps=0
     private var sharing=false
+    /** Read for every frame on the camera's thread, so a change shows at once. */
+    @Volatile var look=options.look
+    private var tuner:ColourTuner?=null
     private var size=0 to 0
     private var cooling=false
     private var closed=false
@@ -86,6 +89,8 @@ internal class CallMedia(private val app:Context, private val options:Options,
         video.setEnabled(false)
         runCatching { old?.stopCapture() }
         runCatching { old?.dispose() }
+        tuner?.let { last-> helper?.handler?.let { runCatching { ThreadUtils.invokeAtFrontUninterruptibly(it,last::close) } } }
+        tuner=null
         helper?.dispose()
         helper=null
         sharing=false
@@ -117,7 +122,10 @@ internal class CallMedia(private val app:Context, private val options:Options,
         size=0 to 0
         captureFps=0
         helper=SurfaceTextureHelper.create("CallCapture",egl.eglBaseContext)
-        next.initialize(checkNotNull(helper),app,source.capturerObserver)
+        val camera=checkNotNull(helper)
+        // A shared screen keeps its true colours.
+        if(!sharing) tuner=ColourTuner(source.capturerObserver,camera.handler) { look.amount }
+        next.initialize(camera,app,tuner?:source.capturerObserver)
         size=bounds()
         captureFps=fps()
         adapt()

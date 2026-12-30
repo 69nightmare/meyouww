@@ -70,9 +70,14 @@ internal enum class Quality(val label:String,val width:Int) {
     Saver("Data saver",426), Low("360p",640), Medium("480p",854), Balanced("Balanced",1280), HD("Full HD",1920);
     val height get()=if(this==Saver) 240 else width*9/16
 }
+/** How the camera's colours look. The amount goes to the picture itself, so both sides see it. */
+internal enum class Look(val label:String,val amount:Float) {
+    Natural("Natural",0f), Warm("Warm",0.65f), Golden("Golden",1.2f);
+}
 internal data class Options(val prefs:Preferences=emptyPreferences()) {
     fun enabled(key:String,default:Boolean=true)=prefs[booleanPreferencesKey(key)]?:default
     val quality get()=prefs[stringPreferencesKey("quality")]?:"Auto"
+    val look get()=Look.entries.find { it.label==prefs[stringPreferencesKey("look")] }?:Look.Warm
     val ringtone get()=prefs[stringPreferencesKey("ringtone")]
 }
 internal fun Context.options()=callStore.data.map { Options(it) }

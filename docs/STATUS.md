@@ -26,6 +26,7 @@ _Updated 30 December 2026._
 
 - Calls held themselves down: the limit for the picture followed WebRTC's measured speed, and WebRTC can't measure much more than it may send, so one dip meant 240p at 8 fps for good. The limit now depends only on the choice and the number of people (`ceiling`); the measured speed picks the picture's size, never a limit (`chooseQuality`, `web/callpolicy.mjs`). Replayed with two real WebRTC peers and an 8 second dip to 150 kbit/s: 8 fps became 15 to 19 during it, and 720p came back after it.
 - `SteadyCapturer`: WebRTC picks the camera's widest range (7 to 30 fps), and phones drop to 7 in a dim room. This asks for one that stays at 20 or more.
+- `ColourTuner`: a shader between the camera and WebRTC warms the picture (`Look`: Natural, Warm, Golden; Warm is the default). About one draw per frame; if a phone's graphics refuse, frames pass as they are. Not on the website: there it would cost the call too much.
 - "Weak signal" needs three bad readings: loss, delay, or a picture held back below 250 kbit/s. A warm phone makes a smaller picture, not a choppy one. Auto is 720p30; Full HD and 60 fps are choices.
 - `ChatBackup` takes in another device's copy before it saves its own (`takeIn`, `newFrom`), and follows it with every start (`ChatBackupWorker.follow`). A new phone whose Drive was still empty the first time used to stop looking for good.
 - Not tried on real phones yet.

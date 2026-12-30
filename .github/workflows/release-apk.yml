@@ -202,6 +202,7 @@ jobs:
           ### What's new: clear video calls, and your chats on every device
 
           - **Video calls stay sharp and smooth.** One short hiccup used to hold the picture at 240p and a few frames a second for the rest of the call, on any connection. Now it recovers within seconds, starts at 720p sooner, and "Weak signal" shows only when something is really wrong. The camera also stays smooth in dim rooms. **Update both phones.**
+          - **Warm camera colours:** your picture in video calls gets a softer, warmer look, and the other person sees it too. Choose Natural, Warm or Golden under ⋯ in a call or in Settings → Calls.
           - Answering a video call from the notification turns your **camera on**. (Settings → Calls → Start video with camera on.)
           - The **ringing** you hear while you call someone is much louder, and the website has one now too. The phone **buzzes** when a call connects and when it ends.
           - A second phone or **tablet follows your chats** through your Google Drive backup, not just once. No device can save over another's chats any more.

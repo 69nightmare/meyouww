@@ -189,6 +189,12 @@ private val glass=Color(0xd0382b50)
                     if(s.since>0) {
                         if(s.video&&!pip) TextButton({menu="";turn()}) { Text(if(LocalConfiguration.current.orientation==Configuration.ORIENTATION_LANDSCAPE)"Turn upright" else "Turn sideways") }
                         if(s.video&&!s.sharing) TextButton({menu="Share your screen?"}) { Text("Share screen") }
+                        if(s.video&&!s.sharing) {
+                            Text("Camera colours",style=MaterialTheme.typography.titleMedium)
+                            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Look.entries.forEach { look-> FilterChip(s.look==look,{calls.look(look)},{Text(look.label)}) }
+                            }
+                        }
                         if(!s.video&&!s.asking&&!s.group) TextButton({calls.requestVideo();menu=""}) {Text("Request video")}
                         if(s.options.enabled("reactions")) Row(Modifier.horizontalScroll(rememberScrollState())) {
                             reactions.forEach { r->IconButton({calls.react(r);menu=""}) {

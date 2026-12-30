@@ -177,6 +177,12 @@ val LocalCalls=staticCompositionLocalOf<CallManager?> { null }
                     FilterChip(opt.quality==label,{scope.launch { ctx.callStore.edit { it[stringPreferencesKey("quality")]=label } }},{Text(label)})
                 }
             }
+            Text("Camera colours · "+opt.look.label,style=MaterialTheme.typography.titleMedium)
+            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Look.entries.forEach { look->
+                    FilterChip(opt.look==look,{scope.launch { ctx.callStore.edit { it[stringPreferencesKey("look")]=look.label } }},{Text(look.label)})
+                }
+            }
             Text("Auto is 720p at 30 fps. Full HD and 60 fps need a compatible camera and a strong connection, and warm the phone up.",style=MaterialTheme.typography.bodySmall)
             listOf("smooth" to "Prefer 60 fps","camera" to "Start video with camera on","speaker" to "Prefer speaker","noise" to "Noise suppression",
                 "echo" to "Echo cancellation","pip" to "Picture-in-picture","vibrate" to "Vibrate on ring",

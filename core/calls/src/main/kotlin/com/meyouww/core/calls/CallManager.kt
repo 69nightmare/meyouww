@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.SystemClock.elapsedRealtime
+import androidx.datastore.preferences.core.edit
 import androidx.core.content.ContextCompat
 import com.meyouww.core.data.friends.FriendsRepository
 import com.meyouww.core.data.prefs.NicknameBook
@@ -26,6 +27,7 @@ internal data class CallUi(
     val interrupted:Boolean=false,val preview:Feed?=null,val options:Options=Options(),
     val members:List<Member> = emptyList(),val route:String="",val routes:List<Route> = emptyList(),
     val request:Boolean=false,val asking:Boolean=false,val note:String="",val reaction:String="",val stamp:Long=0,
+    val look:Look=options.look,
     val quality:Quality=Quality.Balanced,val poor:Boolean=false,val relayReady:Boolean=false
 ) {
     val active get()=id.isNotEmpty()&&!finished
@@ -242,6 +244,11 @@ class CallManager @Inject internal constructor(
     }
     private fun refresh() { runCatching { service?.show(now,now.camera,now.sharing) } }
     internal fun route(id:Int) { runCatching { audio?.select(id) }.onFailure { note("Audio output unavailable") } }
+    internal fun look(look:Look) {
+        media?.look=look
+        change { it.copy(look=look) }
+        scope.launch { runCatching { app.callStore.edit { it[androidx.datastore.preferences.core.stringPreferencesKey("look")]=look.label } } }
+    }
     internal fun flip() { runCatching { media?.flip() }.onFailure { note("Camera unavailable") } }
     internal fun camera(on:Boolean) {
         if(now.sharing||!now.video||!now.active)return

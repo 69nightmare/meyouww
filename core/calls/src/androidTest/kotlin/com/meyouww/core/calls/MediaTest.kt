@@ -59,7 +59,16 @@ class MediaTest {
                 lateinit var b:PeerLink
                 try {
                     media.resize(CameraTarget(Quality.Medium,30))
+                    val tuned=AtomicInteger()
+                    val plain=AtomicInteger()
+                    media.preview.add { frame-> (if((frame.buffer as? org.webrtc.VideoFrame.TextureBuffer)?.type==org.webrtc.VideoFrame.TextureBuffer.Type.RGB) tuned else plain).incrementAndGet() }
                     media.capture()
+                    // The camera's colours are tuned before anyone sees the picture, and Natural leaves them alone.
+                    withTimeout(20000) { while(tuned.get()<5) delay(50) }
+                    check(plain.get()==0) { "A frame in other colours" }
+                    media.look=Look.Natural
+                    withTimeout(8000) { while(plain.get()<5) delay(50) }
+                    media.look=Look.Warm
                     a=PeerLink(media.factory,emptyList(),true,media.audio,media.video,scope,
                         {b.receive(it)},{},{},{},{a.send("❤️")},{failure.complete("Offer failed")})
                     b=PeerLink(media.factory,emptyList(),false,media.audio,media.video,scope,
