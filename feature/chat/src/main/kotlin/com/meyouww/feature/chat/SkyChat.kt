@@ -310,7 +310,10 @@ internal fun SkyWallpaperBubble(
                 if (picture != null) {
                     Image(picture, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
-                    Text("🎨", fontSize = 28.sp, modifier = Modifier.semantics { contentDescription = title })
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 10.dp)) {
+                        Text("🎨", fontSize = 28.sp, modifier = Modifier.semantics { contentDescription = title })
+                        Text(stringResource(R.string.chat_wp_not_here), style = SkyType.sm, color = SkyInk.onPastel, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
                 }
             }
             Row(

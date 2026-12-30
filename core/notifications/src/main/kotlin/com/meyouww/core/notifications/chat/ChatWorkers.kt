@@ -26,6 +26,7 @@ import com.meyouww.core.chat.ChatScheduler
 import com.meyouww.core.chat.ChatVisibility
 import com.meyouww.core.chat.DeliveryResult
 import com.meyouww.core.chat.DriveAccess
+import com.meyouww.core.chat.RestoreResult
 import com.meyouww.core.data.auth.AuthRepository
 import com.meyouww.core.data.common.AppError
 import com.meyouww.core.data.common.Outcome
@@ -206,6 +207,11 @@ class ChatBackupWorker @AssistedInject constructor(
         if (!auth.ensureFreshSession()) return Result.success()
         val token = (DriveAccess.authorize(applicationContext, auth.currentEmail()) as? DriveAccess.Result.Token)?.token
             ?: return Result.success()
+        if (inputData.getBoolean(KEY_FOLLOW, false)) {
+            val result = backup.restore(token, quiet = true)
+            if (result is RestoreResult.Done && result.filesWaiting > 0) restoreMedia(applicationContext, again = true)
+            return Result.success()
+        }
         return if (inputData.getBoolean(KEY_RESTORE_MEDIA, false)) {
             // Some may be left when time runs out: carry on in the next run.
             if (backup.restoreMedia(token) > 0 && runAttemptCount < MAX_MEDIA_ATTEMPTS) Result.retry() else Result.success()
@@ -221,6 +227,7 @@ class ChatBackupWorker @AssistedInject constructor(
         private const val MAX_ATTEMPTS = 4
         private const val MAX_MEDIA_ATTEMPTS = 20
         private const val KEY_RESTORE_MEDIA = "restore_media"
+        private const val KEY_FOLLOW = "follow"
         private const val NIGHTLY = "chat-backup-nightly"
 
         /** Every night at about 2 am; [wifiOnly] waits for Wi-Fi (photos and videos can be big). */
@@ -243,6 +250,15 @@ class ChatBackupWorker @AssistedInject constructor(
 
         fun cancelNightly(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(NIGHTLY)
+        }
+
+        /** With each opening of the app: what the person's other devices saved in Drive since. Never asks anything. */
+        fun follow(context: Context) {
+            val request = OneTimeWorkRequestBuilder<ChatBackupWorker>()
+                .setInputData(Data.Builder().putBoolean(KEY_FOLLOW, true).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork("chat-follow", ExistingWorkPolicy.KEEP, request)
         }
 
         /** After a restore: fetch the photos, videos and documents in the background. */

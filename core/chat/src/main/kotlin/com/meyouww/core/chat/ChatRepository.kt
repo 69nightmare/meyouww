@@ -522,6 +522,7 @@ class ChatRepository @Inject constructor(
     /** Deletes the whole chat from this phone only (the other person keeps theirs). */
     suspend fun clearChat(conversationId: String): Unit = io {
         messages.clearConversation(conversationId)
+        ChatBackup.markCleared(crypto, conversationId, now())
         messages.setPreview(conversationId, null, null, false)
         pruneMediaSoon()
     }

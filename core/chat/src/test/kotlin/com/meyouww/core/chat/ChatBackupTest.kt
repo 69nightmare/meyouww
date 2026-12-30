@@ -102,4 +102,35 @@ class ChatBackupTest {
         assertThat(turn(now - 5 * hour, now - 5 * hour - 60_000)).isFalse() // That was this one.
         assertThat(turn(now - 40 * hour, 0)).isFalse() // The other one stopped: this one takes over.
     }
+
+    private fun row(id: String, at: Long, attachment: String? = null, status: String = "read", chat: String = "c1") =
+        message.copy(id = id, sentAt = at, attachment = attachment, status = status, conversationId = chat, kind = if (attachment == null) "text" else "file")
+
+    private fun file(local: String) = StoredAttachment(Attachment("me/c1/x", "", "", "image/jpeg", "p.jpg", 9), local).encode()
+
+    @Test
+    fun `another device's messages are added, and nothing here is lost`() {
+        val mine = listOf(row("a", 10), row("b", 20)).associateBy { it.id }
+        val news = ChatBackup.newFrom(listOf(row("b", 20).copy(text = "changed there"), row("c", 30), row("d", 40, status = "sending")), mine, emptyMap())
+        assertThat(news.add.map { it.id }).containsExactly("c", "d").inOrder()
+        assertThat(news.add.last().status).isEqualTo(ChatRepository.STATUS_FAILED)
+        assertThat(news.better).isEmpty()
+    }
+
+    @Test
+    fun `a cleared chat doesn't come back by itself`() {
+        val theirs = listOf(row("a", 10), row("b", 50), row("c", 10, chat = "c2"))
+        assertThat(ChatBackup.newFrom(theirs, emptyMap(), mapOf("c1" to 20L)).add.map { it.id }).containsExactly("b", "c")
+        assertThat(ChatBackup.newFrom(theirs, emptyMap(), emptyMap()).add).hasSize(3)
+    }
+
+    @Test
+    fun `the photo itself takes the place of the small copy, never the other way round`() {
+        val small = row("a", 10, file("shared-a.jpeg"))
+        val whole = row("a", 10, file("a.jpg"))
+        val better = ChatBackup.newFrom(listOf(whole), mapOf("a" to small), emptyMap()).better.single()
+        assertThat(StoredAttachment.decode(better.attachment)?.local).isEqualTo("a.jpg")
+        assertThat(ChatBackup.newFrom(listOf(small), mapOf("a" to whole), emptyMap()).better).isEmpty()
+        assertThat(ChatBackup.newFrom(listOf(whole), mapOf("a" to small.copy(deleted = true)), emptyMap()).better).isEmpty()
+    }
 }

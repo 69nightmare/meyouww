@@ -1,5 +1,5 @@
 import {me,api,rpc} from './api.mjs'
-import {tiers,choose,steady,weak,retryDelays,patience} from './callpolicy.mjs'
+import {tiers,choose,voice,poor,patient,fits,sized,eager,retryDelays,patience} from './callpolicy.mjs'
 import {$,icon,esc,note,page,title,handle,when,empty,stars,orbit,contactLine} from './ui.mjs'
 import {scene,strung,corners,stepAside,covered,fitted,tray,float,reactions} from './callview.mjs'
 import {chime} from './planner.mjs'
@@ -245,7 +245,7 @@ function link(c,peer){
   if(b.kind==='offer'&&!offers&&b.gen===gen){if(ready&&described===gen)repeat();return}
   if((b.kind==='offer'&&!offers)||(b.kind==='answer'&&offers&&b.gen===gen&&pending)){
    gen=b.gen;ready=false
-   await pc.setRemoteDescription({type:b.kind,sdp:b.sdp})
+   await pc.setRemoteDescription({type:b.kind,sdp:eager(b.sdp)})
    ready=true;pending=false
    const mine=queue.filter(([g])=>g===gen);queue=queue.filter(([g])=>g>gen)
    for(const [,a] of mine)await pc.addIceCandidate(a).catch(()=>{})
@@ -308,22 +308,22 @@ async function measure(c){
   const rows=[...(await l.pc.getStats().catch(()=>new Map())).values()]
   const pair=rows.find(x=>x.id===rows.find(t=>t.type==='transport')?.selectedCandidatePairId)||rows.find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded')
   const warm=Date.now()-l.since>5000
-  l.stats={bps:warm&&pair?.availableOutgoingBitrate||0,rtt:pair?.currentRoundTripTime||0,loss:Math.max(0,...rows.filter(x=>x.type==='remote-inbound-rtp').map(x=>x.fractionLost||0))}
+  l.stats={bps:warm&&pair?.availableOutgoingBitrate||0,rtt:pair?.currentRoundTripTime||0,loss:Math.max(0,...rows.filter(x=>x.type==='remote-inbound-rtp').map(x=>x.fractionLost||0)),limited:rows.some(x=>x.type==='outbound-rtp'&&x.qualityLimitationReason==='bandwidth')}
  }
  if(active!==c)return
  const now=[...c.links.values()].filter(l=>l.up&&l.stats).map(l=>l.stats)
  if(!now.length)return
- const worst={loss:Math.max(...now.map(s=>s.loss)),rtt:Math.max(...now.map(s=>s.rtt)),bps:Math.min(...now.map(s=>s.bps||Infinity)),peers:c.links.size}
+ const worst={loss:Math.max(...now.map(s=>s.loss)),rtt:Math.max(...now.map(s=>s.rtt)),bps:Math.min(...now.map(s=>s.bps||Infinity)),limited:now.some(s=>s.limited),peers:c.links.size}
  if(worst.bps===Infinity)worst.bps=0
- c.level??=steady()
- const tier=tiers[c.level(choose(worst))]
- c.weak=weak(worst);c.tier=tier;c.label()
+ c.size??=sized();c.patience??=patient()
+ const tier=tiers[choose(worst)],height=Math.min(tier.height,c.size(fits(worst)))
+ c.weak=c.patience(worst.bps>0&&now.some(poor));c.tier=tier;c.label()
  for(const l of c.links.values())for(const tx of l.pc.getSenders()){
   if(!tx.track)continue
   const p=tx.getParameters()
   if(!p.encodings?.length)continue
-  const e=p.encodings[0],want=tx.track.kind==='audio'?{maxBitrate:tier.voice*1000}:
-   {maxBitrate:tier.kbps*1000,maxFramerate:tier.fps,scaleResolutionDownBy:Math.max(1,(tx.track.getSettings().height||720)/tier.height)}
+  const e=p.encodings[0],want=tx.track.kind==='audio'?{maxBitrate:voice(worst)*1000}:
+   {maxBitrate:tier.kbps*1000,maxFramerate:tier.fps,scaleResolutionDownBy:Math.max(1,Math.min(tx.track.getSettings().height||720,tx.track.getSettings().width||1280)/height)}
   if(Object.entries(want).every(([k,v])=>e[k]===v))continue
   Object.assign(e,want)
   if(tx.track.kind==='video')p.degradationPreference='maintain-framerate'
@@ -333,7 +333,7 @@ async function measure(c){
 }
 /** Keeps ringing until it is answered or over. */
 function ring(c){
- const once=()=>{chime();try{navigator.vibrate?.([400,200,400])}catch{}}
+ const once=()=>{chime(true);try{navigator.vibrate?.([400,200,400])}catch{}}
  once();c.ring=setInterval(once,2600)
 }
 async function tick(){

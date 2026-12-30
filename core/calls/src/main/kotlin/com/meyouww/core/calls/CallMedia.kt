@@ -103,7 +103,7 @@ internal class CallMedia(private val app:Context, private val options:Options,
             val id=cameras.deviceNames.firstOrNull { cameras.isFrontFacing(it) }?:cameras.deviceNames.first()
             selectFormats(cameras,id)
             facing(cameras.isFrontFacing(id))
-            next=checkNotNull(cameras.createCapturer(id,object:CameraVideoCapturer.CameraEventsHandler {
+            next=SteadyCapturer(app,id,::steadyRange,object:CameraVideoCapturer.CameraEventsHandler {
                 fun fail() { handler.post { if(!closed && capturer===next) lostCamera() } }
                 override fun onCameraError(s:String)=fail()
                 override fun onCameraDisconnected()=fail()
@@ -111,7 +111,7 @@ internal class CallMedia(private val app:Context, private val options:Options,
                 override fun onCameraOpening(name:String) {}
                 override fun onFirstFrameAvailable() {}
                 override fun onCameraClosed() {}
-            }))
+            })
         }
         capturer=next
         size=0 to 0

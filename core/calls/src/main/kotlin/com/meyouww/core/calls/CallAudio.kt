@@ -63,7 +63,7 @@ internal class CallAudio(context:Context,private val update:(List<Route>,String)
         },when { manager.isSpeakerphoneOn->"Speaker";manager.isBluetoothScoOn->"Bluetooth";else->"Phone / wired" })
     }
     fun ringback() {
-        if(tone==null) tone=ToneGenerator(AudioManager.STREAM_VOICE_CALL,40)
+        if(tone==null) tone=ToneGenerator(AudioManager.STREAM_VOICE_CALL,ToneGenerator.MAX_VOLUME)
         tone?.startTone(ToneGenerator.TONE_SUP_RINGTONE,1200)
     }
     fun quiet() { tone?.stopTone();tone?.release();tone=null }

@@ -245,11 +245,13 @@ export async function alarms({alive,refresh,friends,remind}){
  })
 }
 let sound
-export function chime(){
+/** Three notes. [loud]: for a call, which has to be heard from the next room. */
+export function chime(loud=false){
  if(!sound||sound.state!=='running')return
- for(const [i,hz] of [523,659,784].entries()){
+ for(const [i,hz] of (loud?[659,784,1047,784,1047]:[523,659,784]).entries()){
   const o=sound.createOscillator(),v=sound.createGain(),t=sound.currentTime+i*.18
-  o.frequency.value=hz;v.gain.setValueAtTime(.09,t);v.gain.exponentialRampToValueAtTime(.001,t+.46)
+  if(loud)o.type='triangle'
+  o.frequency.value=hz;v.gain.setValueAtTime(loud?.55:.09,t);v.gain.exponentialRampToValueAtTime(.001,t+.46)
   o.connect(v).connect(sound.destination);o.start(t);o.stop(t+.5)
  }
 }

@@ -34,6 +34,7 @@ internal class CallMesh(
     private var health=true
     private var lastTarget=CameraTarget(Quality.Balanced,30)
     private var goodSamples=0
+    private val patience=Patience()
     private val callback=object:ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network:Network) { wake.trySend(Unit) }
         override fun onLost(network:Network) { wake.trySend(Unit) }
@@ -105,28 +106,28 @@ internal class CallMesh(
         links.remove(id)?.close()
     }
     private fun adjust() {
-        val stats=members.values.mapNotNull { it.stats }
+        val stats=members.values.filter { it.live }.mapNotNull { it.stats }
+        val s=ui()
         // The first estimate is only WebRTC's opening guess. Judging it would start every call blurry.
-        val warm=ui().since>0 && elapsedRealtime()-ui().since>5000
+        val warm=s.since>0 && elapsedRealtime()-s.since>5000
         val bps=if(warm) stats.map { it.bps }.filter { it>0 }.minOrNull()?:0.0 else 0.0
-        val loss=stats.maxOfOrNull { it.loss }?:0.0
-        val rtt=stats.maxOfOrNull { it.rtt }?:0.0
-        val hot=Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>=PowerManager.THERMAL_STATUS_MODERATE
-        val q=chooseQuality(ui().options.quality,links.size,bps,loss,hot,rtt)
-        val desired=cameraTarget(q,media.fastFormats,ui().options.enabled("smooth") && ui().camera && !ui().sharing,
-            links.size,bps,loss,hot,lastTarget)
-        // Degrade immediately. Wait for sustained recovery before increasing load.
-        if(desired.kbps<=lastTarget.kbps) goodSamples=0
-        if(desired.kbps<=lastTarget.kbps || ++goodSamples>=3) {
+        val warmth=if(Build.VERSION.SDK_INT>=29) power.currentThermalStatus else 0
+        val q=chooseQuality(s.options.quality,links.size,bps,warmth)
+        val desired=cameraTarget(q,media.fastFormats,s.options.enabled("smooth",false) && s.camera && !s.sharing,links.size,bps,warmth,lastTarget)
+        // A smaller picture at once, before it stutters. A bigger one when it has fitted twice in a row.
+        if(desired.load<=lastTarget.load) goodSamples=0
+        if(desired.load<=lastTarget.load || ++goodSamples>=2) {
             goodSamples=0
             if(desired!=lastTarget) {
                 lastTarget=desired
-                media.resize(desired,hot)
+                media.resize(desired,warmth>=3)
             }
         }
         // Only explicit camera/share controls change the remote video flag.
-        links.values.forEach { it.tune(lastTarget,ui().sharing) }
-        change { it.copy(quality=lastTarget.quality,poor=loss>0.07||rtt>0.7||bps in 1.0..440000.0) }
+        val most=ceiling(s.options.quality,links.size)
+        links.values.forEach { it.tune(lastTarget,most,voiceBudget(bps),s.sharing) }
+        val weak=patience.next(warm && stats.any(::poor))
+        change { it.copy(quality=lastTarget.quality,poor=weak) }
     }
     suspend fun run(initial:JsonObject) {
         // Try a direct connection straight away. The relay lookup can take seconds on a slow network.

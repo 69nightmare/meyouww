@@ -78,8 +78,9 @@ internal class PeerLink(
                 dispatch { message(text) }
             }
         })
-        // Start above WebRTC's cautious default. Never let an estimate collapse far enough to stop the picture.
-        pc.setBitrate(80_000,600_000,null)
+        // Start where most lines are: WebRTC's cautious default means a blurry first half minute. It steps back within a
+        // second on a slower line. Never let an estimate collapse far enough to stop the picture.
+        pc.setBitrate(100_000,1_500_000,null)
         if(offers) offer(false)
     }
     fun send(text:String) {
@@ -148,10 +149,9 @@ internal class PeerLink(
             }),SessionDescription(SessionDescription.Type.fromCanonicalForm(kind),sdp))
         }
     }
-    fun tune(target:CameraTarget,sharing:Boolean):Boolean {
+    /** [most] and [speech] in kbit/s. */
+    fun tune(target:CameraTarget,most:Int,speech:Int,sharing:Boolean):Boolean {
         if(!remoteSet)return false
-        // On a very weak link 64 kbps of voice would leave nothing for the picture.
-        val speech=voiceBudget(target)
         if(voiceKbps!=speech) {
             val params=voice.parameters
             params.encodings.forEach { it.maxBitrateBps=speech*1000;it.bitratePriority=2.0 }
@@ -161,7 +161,7 @@ internal class PeerLink(
         p.degradationPreference=if(sharing) RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
             else RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
         p.encodings.forEach {
-            it.maxBitrateBps=ceiling(target)*1000
+            it.maxBitrateBps=most*1000
             it.maxFramerate=if(sharing)minOf(15,target.fps) else target.fps
         }
         return sender.setParameters(p) && voiceKbps==speech
@@ -193,7 +193,8 @@ internal class PeerLink(
             val height=(out?.get("frameHeight") as? Number)?.toInt()
             val width=(out?.get("frameWidth") as? Number)?.toInt()
             val pixels=if(height!=null && width!=null) minOf(width,height) else null
-            dispatch { result(LinkStats(relay,bps,loss,level,bytes,sent,received,pixels,opus,rtt)) }
+            val held=out?.get("qualityLimitationReason")?.toString()?:"none"
+            dispatch { result(LinkStats(relay,bps,loss,level,bytes,sent,received,pixels,opus,rtt,held)) }
         }
     }
     fun close() {
@@ -206,7 +207,9 @@ internal class PeerLink(
     }
 }
 internal data class LinkStats(val relay:Boolean,val bps:Double,val loss:Double,val audio:Double,val bytes:Long,
-    val sentFps:Int?,val receivedFps:Int?,val pixels:Int?,val opus:Boolean,val rtt:Double=0.0)
+    val sentFps:Int?,val receivedFps:Int?,val pixels:Int?,val opus:Boolean,val rtt:Double=0.0,
+    /** What keeps the picture smaller than asked, by WebRTC's own account: bandwidth, cpu, other or none. */
+    val held:String="none")
 // A peer that missed several offers may see the number jump.
 private const val MAX_SKIPPED=12
 

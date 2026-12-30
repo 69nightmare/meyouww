@@ -34,12 +34,19 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
 import javax.inject.Inject
 
-@Composable internal fun permissionGate(): (Boolean,()->Unit)->Unit {
+/** [without]: what to do when only the camera was refused. */
+@Composable internal fun permissionGate(without:(()->Unit)?=null): (Boolean,()->Unit)->Unit {
     val context=LocalContext.current
     var ready by remember { mutableStateOf<(() -> Unit)?>(null) }
     var denied by remember { mutableStateOf(false) }
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result->
-        if(result.isNotEmpty() && result.values.all { it }) ready?.invoke() else denied=true
+        val refused=result.filterValues { !it }.keys
+        when {
+            result.isNotEmpty() && refused.isEmpty() -> ready?.invoke()
+            // A call is worth more than its picture.
+            refused==setOf(CAMERA) && without!=null -> without()
+            else -> denied=true
+        }
         ready=null
     }
     if(denied) AlertDialog(onDismissRequest={denied=false},
@@ -107,7 +114,7 @@ class CallActivity:ComponentActivity() {
             val s by calls.ui.collectAsState()
             val mine by profiles.profile.collectAsState()
             if(room==s.id && room.isNotEmpty()) {
-                val permit=permissionGate()
+                val permit=permissionGate { if(s.incoming && calls.ui.value.id==s.id) calls.accept(false) }
                 val accept:(Boolean)->Unit={ camera->
                     val expected=s.id
                     permit(camera) { if(calls.ui.value.id==expected) calls.accept(camera) }
@@ -117,7 +124,8 @@ class CallActivity:ComponentActivity() {
                 }
                 LaunchedEffect(s.id,s.incoming,s.video,s.finished,answer) {
                     updateWindow(s)
-                    if(answer && s.incoming) { answer=false;accept(false) }
+                    // Answered from the notification: a video call starts with the picture, unless they chose otherwise.
+                    if(answer && s.incoming) { answer=false;accept(s.video && s.options.enabled("camera")) }
                 }
                 LaunchedEffect(s.video,s.since,s.finished,s.sharing,s.muted,(s.members.firstOrNull { it.video }?.feed?.shape?:0f)>1f) {
                     if(s.finished) { if(!pip)delay(1800);finish() }

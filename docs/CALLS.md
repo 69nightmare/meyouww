@@ -1,5 +1,13 @@
 # Meyouww calls · v0.38.1 (60)
 
+## Picture and speed since v0.46.1
+
+What a call may send depends on the chosen quality and the number of people in it, never on the measured speed. WebRTC
+fits the picture to the line by itself; the app only picks a size that moves smoothly: 240p under 260 kbit/s, 360p under
+600, 480p under 1,100, 720p above, 1080p above 3,500 if Full HD is chosen. Frame rate stays at 30 (20 with five or more
+others). Under More options → Connection, "held back by the connection" or "by this phone" is WebRTC's own account.
+The sections below describe earlier versions.
+
 ## Weak signal and delay in v0.38.1
 
 - **Repair:** a lost offer or answer is repeated twice with every candidate found since, then replaced. Earlier builds waited for the lost answer and ended the call after about 30 seconds. Both sides now try for about 55 seconds, inside the server's 65-second seat.

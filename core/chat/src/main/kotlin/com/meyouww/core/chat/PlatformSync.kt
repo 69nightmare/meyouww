@@ -1,5 +1,7 @@
 package com.meyouww.core.chat
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.room.withTransaction
 import com.meyouww.core.data.di.SupabaseProvider
 import java.time.Instant
@@ -73,8 +75,9 @@ internal class PlatformSync(
             p.file != null -> {
                 val file = localFile?.let { media.media(it) }
                 val type = p.file.mime
-                if (file != null && file.isFile && file.length() in 1L..815000L && type in listOf("image/jpeg","image/webp","image/png","audio/mp4","audio/webm","audio/ogg")) {
-                    put(if (type.startsWith("image/")) "photo" else "audio", "data:" + type + ";base64," + Base64.getEncoder().encodeToString(file.readBytes()))
+                val fit = if (file != null && file.isFile && type in TRAVELS) fitting(file, type) else null
+                if (fit != null) {
+                    put(if (type.startsWith("image/")) "photo" else "audio", "data:" + fit.first + ";base64," + Base64.getEncoder().encodeToString(fit.second))
                 } else if (!p.file.thumb.isNullOrBlank()) {
                     put("photo", "data:image/jpeg;base64," + p.file.thumb)
                     put("text", p.file.name + " · preview")
@@ -169,7 +172,7 @@ internal class PlatformSync(
                     // A copy is for browsers, and for the person's own other phones: friends' phones got theirs with Signal.
                     if (op == "copy" && targets.none { !it.flag("android") || it.s("owner") == owner && it.s("device") != self.device }) return Copy.Unneeded
                     if (op == "send" && targets.none { it.s("owner") != owner }) return Copy.NoBrowser
-                    if (op == "send" && local != null && media.media(local).length() > 815000L) return Copy.TooMuch
+                    if (op == "send" && local != null && media.media(local).length() > LARGEST && !p.file?.mime.orEmpty().startsWith("image/")) return Copy.TooMuch
                     val recipients = targets.associate { it.s("device") to it.s("pub") }
                     check(self.device in recipients && owner == keys.ownerId())
                     put("device", self.device)
@@ -293,6 +296,28 @@ internal class PlatformSync(
         val meta = Attachment(sender + "/" + chat + "/" + id, "", "", mime, name, bytes.size.toLong())
         return StoredAttachment(meta, name).encode()
     }
+}
+
+private const val LARGEST = 815_000L
+private val TRAVELS = listOf("image/jpeg", "image/webp", "image/png", "audio/mp4", "audio/webm", "audio/ogg")
+
+/** The file as it is when it fits, a photo a little smaller when it doesn't, and nothing for a long recording. */
+private fun fitting(file: java.io.File, type: String): Pair<String, ByteArray>? {
+    if (file.length() in 1L..LARGEST) return type to file.readBytes()
+    if (!type.startsWith("image/")) return null
+    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, size)
+    val longest = maxOf(size.outWidth, size.outHeight)
+    if (longest <= 0) return null
+    val whole = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((longest / 1600).coerceAtLeast(1)) }) ?: return null
+    val scale = minOf(1f, 1600f / maxOf(whole.width, whole.height))
+    val small = if (scale < 1f) Bitmap.createScaledBitmap(whole, (whole.width * scale).toInt().coerceAtLeast(1), (whole.height * scale).toInt().coerceAtLeast(1), true) else whole
+    for (quality in listOf(85, 75, 62, 50)) {
+        val out = java.io.ByteArrayOutputStream()
+        small.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        if (out.size() <= LARGEST) return "image/jpeg" to out.toByteArray()
+    }
+    return null
 }
 
 /** How a browser is told about [p], or null when there is nothing a browser could do with it. */

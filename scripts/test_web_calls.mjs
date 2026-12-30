@@ -3,12 +3,18 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {chromium} from 'playwright'
-import {choose,steady,tiers,retryDelays,patience} from '../web/callpolicy.mjs'
+import {choose,tiers,fits,sized,voice,poor,patient,eager,retryDelays,patience} from '../web/callpolicy.mjs'
 
 // The same thresholds and climb-out rule as Android's CallPolicyTest.
-assert.deepEqual([choose({}),choose({bps:950000}),choose({bps:320000}),choose({bps:150000}),choose({bps:5e6,loss:.32}),choose({bps:5e6,rtt:.8}),choose({peers:3})],[4,3,1,0,0,2,2])
-const step=steady();assert.deepEqual([step(1),step(4),step(4),step(4),step(4)],[1,1,1,2,2])
-for(const [i,need] of [[0,190000],[1,440000],[2,710000],[3,1450000]])assert.ok(tiers[i].kbps*2000>need)
+// What a call may use depends on how many are in it, never on the measured speed: that trapped calls at 8 frames a second.
+assert.deepEqual([choose({}),choose({bps:150000}),choose({bps:5e6,loss:.32}),choose({peers:3}),choose({peers:6})],[2,2,2,1,0]);assert.ok(tiers[2].kbps>=2000&&tiers.every(t=>t.fps>=20))
+assert.deepEqual([0,150000,4e5,9e5,2e6].map(bps=>fits({bps})),[720,240,360,480,720]);assert.deepEqual([0,150000,4e5,9e5].map(bps=>voice({bps})),[64,24,32,64])
+const size=sized();assert.deepEqual([240,720,720,480,720].map(size),[240,240,720,480,480])
+// A quiet line isn't a weak one.
+assert.deepEqual([{},{bps:9e4},{bps:9e4,limited:true},{bps:5e6,loss:.2},{bps:5e6,rtt:1}].map(poor),[false,false,true,true,true])
+const sure=patient();assert.deepEqual([1,1,0,1,1,1,0,0,1].map(x=>sure(!!x)),[false,false,false,false,false,true,true,false,false])
+const sdp='a=rtpmap:96 VP8/90000\r\na=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\na=rtpmap:102 H264/90000\r\na=fmtp:102 packetization-mode=1\r\na=fmtp:111 useinbandfec=1\r\n'
+assert.equal(eager(sdp),sdp.replace('VP8/90000\r\n','VP8/90000\r\na=fmtp:96 x-google-start-bitrate=1500\r\n').replace('mode=1','mode=1;x-google-start-bitrate=1500'));assert.equal(eager(eager(sdp)),eager(sdp))
 assert.ok(retryDelays.reduce((a,b)=>a+b)<60000&&patience<65000)
 
 const id=n=>String(n).repeat(8)+'-1111-4111-8111-'+String(n).repeat(12)

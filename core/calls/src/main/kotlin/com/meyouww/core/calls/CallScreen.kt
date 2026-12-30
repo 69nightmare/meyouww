@@ -205,6 +205,8 @@ private val glass=Color(0xd0382b50)
                             if(s.video) {
                                 val resolution=st.pixels?.let { " · ${it}p" }.orEmpty()
                                 if(s.camera || s.sharing) Text("Sending ${st.sentFps?:"—"} fps$resolution",style=MaterialTheme.typography.bodySmall)
+                                val held=when(st.held) { "bandwidth"->"Picture held back by the connection";"cpu"->"Picture held back by this phone";else->null }
+                                if((s.camera || s.sharing) && held!=null) Text(held,style=MaterialTheme.typography.bodySmall)
                                 if(m.video) Text("Receiving ${st.receivedFps?:"—"} fps",style=MaterialTheme.typography.bodySmall)
                             }
                         } }

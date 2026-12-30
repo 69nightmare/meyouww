@@ -152,6 +152,7 @@
     <string name="chat_wp_home">home screen</string>
     <string name="chat_wp_lock">lock screen</string>
     <string name="chat_wp_both">home and lock screen</string>
+    <string name="chat_wp_not_here">This picture is on your other device</string>
     <string name="chat_wp_sent_title">🎨 Your wallpaper for their %1$s</string>
     <string name="chat_wp_received_title">🎨 From %1$s, for your %2$s</string>
     <string name="chat_wp_applied_them">on their phone</string>

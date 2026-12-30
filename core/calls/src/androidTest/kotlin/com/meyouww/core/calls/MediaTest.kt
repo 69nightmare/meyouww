@@ -73,8 +73,8 @@ class MediaTest {
                         }
                         check(emoji.isCompleted && emoji.await()=="❤️") { "No reaction" }
                         check(frames.get()>=3) { "No decoded camera frames" }
-                        check(a.tune(CameraTarget(Quality.Balanced,60),false)) { "60 fps or voice sender rejected" }
-                        check(b.tune(CameraTarget(Quality.Saver,15),false)) { "Adaptive sender rejected" }
+                        check(a.tune(CameraTarget(Quality.Balanced,60),3500,64,false)) { "60 fps or voice sender rejected" }
+                        check(b.tune(CameraTarget(Quality.Saver,30),400,32,false)) { "Adaptive sender rejected" }
                         val measured=CompletableDeferred<LinkStats>()
                         repeat(40) {
                             if(!measured.isCompleted) {
@@ -83,9 +83,9 @@ class MediaTest {
                             }
                         }
                         check(measured.isCompleted) { "No Opus / live two-way FPS measurements" }
-                        val weak=CameraTarget(Quality.Saver,8)
+                        val weak=CameraTarget(Quality.Saver,30)
                         media.resize(weak)
-                        check(a.tune(weak,false) && b.tune(weak,false))
+                        check(a.tune(weak,3500,24,false) && b.tune(weak,3500,24,false))
                         val before=frames.get()
                         withTimeout(12000) {
                             while(frames.get()<before+6) delay(100)

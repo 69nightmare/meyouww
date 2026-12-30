@@ -111,7 +111,11 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch {
             // Closed before every photo was back: carry on.
             if (backup.mediaWaiting) ChatBackupWorker.restoreMedia(context, again = true)
-            if (!backup.shouldOfferRestore()) return@launch
+            if (!backup.shouldOfferRestore() && !backup.mayAskAgain()) {
+                // Not new here: quietly pick up what the person's other devices have saved.
+                if (backup.follows()) ChatBackupWorker.follow(context)
+                return@launch
+            }
             byItself = true
             start(Action.Restore)
         }
