@@ -80,6 +80,17 @@ class WhityRulesTest {
     }
 
     @Test
+    fun `a treat she gives away leaves the jar, but she didn't eat it`() {
+        val before = WhityPetState(treats = 1, mood = 50, totalTreats = 4)
+        val after = WhityRules.give(before)!!
+        assertThat(after.treats).isEqualTo(0)
+        assertThat(after.totalTreats).isEqualTo(4)
+        assertThat(after.mood).isGreaterThan(50)
+        assertThat(WhityRules.give(after)).isNull()
+        assertThat(WhityRules.give(before.copy(mood = 99))!!.mood).isEqualTo(WhityPetState.MAX_MOOD)
+    }
+
+    @Test
     fun `the jar keeps earned treats overnight and tops up to three`() {
         val full = WhityRules.settle(WhityPetState(moodAt = start, day = today, treats = 5), start, today + 1)
         assertThat(full.treats).isEqualTo(5)

@@ -89,7 +89,7 @@ try{
  {
   // Phones, and no motion at all.
   const {p,context,top,click,go,is,shut}=await open(390,844,'off')
-  await go('cycle');const y=()=>p.locator('.toc-stack').boundingBox().then(r=>Math.round(r.y+0)),at=await y()
+  await go('cycle');const y=()=>p.locator('.toc-stack').boundingBox().then(r=>Math.round(r.y+0));await p.locator(top+'.toc-hit[data-toc-day="'+k(0)+'"]').scrollIntoViewIfNeeded();const at=await y()
   await click(top+'.toc-hit[data-toc-day="'+k(0)+'"]');await click('.toc-ghost');await p.waitForSelector(top+'[data-active] .toc-words');assert.equal(await y(),at,'the pad stays where it is');await click('[data-toc=close]');await shut()
   await go('calendar');await click('[data-toc=tear]');await is(1);await click('[data-toc=back]');await is(0)
   await click('[data-toc="jump:'+(today.getMonth()+6)%12+'"]');await p.waitForFunction(m=>document.querySelector('[data-role=top] .toc-title h2').textContent.startsWith(m),new Date(2024,(today.getMonth()+6)%12,1).toLocaleDateString('en-US',{month:'long'}))

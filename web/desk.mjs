@@ -18,6 +18,7 @@ import {collection} from './stickers.mjs'
 import {shareId,answerInvite,idIn} from './invite.mjs'
 import {whityPet,visit,petState,setShown,setRoams} from './pet.mjs'
 import {startCall,listen,history} from './calls.mjs'
+import {lookUp} from './care.mjs'
 const tabs={home:'Home',chat:'Chats',people:'Friends',calendar:'Calendar',draw:'Create',calls:'Calls',stickers:'Stickers',alarms:'Alarms',cycle:'Cycle',inbox:'Activity',settings:'Profile'}
 const primary=['home','chat','calendar','draw']
 const secondary=Object.keys(tabs).filter(t=>!primary.includes(t))
@@ -241,7 +242,7 @@ async function change(tab,id,share){
     (localStorage.getItem('mw-sync:'+me.id)?'':'<div class="history-actions">'+btn('restore',icon('download')+' Restore chats','plain')+btn('sync',icon('qr')+' Sync from Android','plain')+'</div>')+'</section></div>'+
     btn('add',icon('plus')+' Add a plan','primary fab')
    recents()
-   whityPet($('.stage',page),{chatty:true,next:upNext})
+   whityPet($('.stage',page),{chatty:true,next:upNext});lookUp()
    handle(page,async(a,id)=>{
     if(a==='restore')return restoreChats()
     if(a==='sync')return syncChats()

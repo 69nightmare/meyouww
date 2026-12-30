@@ -209,9 +209,10 @@ test('Living Sky has the app’s colours, hours and moon',async()=>{
  }
 })
 test('Whity on the web moves, dresses, eats and talks like the phone’s',async()=>{
- const {petData,petModule,pictures}=await import('./web_pet.mjs'),rules=await import('../web/pet-rules.mjs')
+ const {petData,petModule,pictures,careData,careModule}=await import('./web_pet.mjs'),rules=await import('../web/pet-rules.mjs')
  const bytes=p=>readFileSync(new URL('../'+p,import.meta.url))
  assert.equal(bytes('web/pet-data.mjs').toString(),petModule(petData()),'run node scripts/web_pet.mjs')
+ assert.equal(bytes('web/care-data.mjs').toString(),careModule(careData()),'run node scripts/web_pet.mjs')
  for(const [from,to] of pictures)assert.ok(bytes(from).equals(bytes(to)),to+': run node scripts/web_pet.mjs')
  const at=(d,h=12)=>new Date(2026,11,d,h),day1=rules.settle(rules.fresh,at(1))
  assert.deepEqual([day1.streak,day1.treats,day1.mood],[1,3,70])

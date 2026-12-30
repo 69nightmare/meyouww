@@ -152,6 +152,8 @@ fun SpaceTab(
             onRemind = viewModel::setReminder,
             nudges = state.nudges.takeIf { state.diary != null },
             onNudge = viewModel::setNudge,
+            care = state.care,
+            onCare = viewModel::setCare,
             goal = state.diary?.goal,
             lastStart = (section as? CycleSection.Mine)?.info?.let { CycleMath.periods(it.dates).lastOrNull()?.start },
             busy = state.busy,
@@ -203,6 +205,8 @@ private fun CycleSettingsSheet(
     onRemind: (Boolean) -> Unit,
     nudges: Set<CycleNudge>?,
     onNudge: (CycleNudge, Boolean) -> Unit,
+    care: Boolean,
+    onCare: (Boolean) -> Unit,
     goal: String?,
     lastStart: LocalDate?,
     busy: Boolean,
@@ -233,6 +237,7 @@ private fun CycleSettingsSheet(
                 onCheckedChange = onRemind,
             )
             nudges?.let { on -> CycleNudge.entries.forEach { n -> SwitchRow(title = stringResource(n.title), detail = stringResource(n.detail), checked = n in on, onCheckedChange = { onNudge(n, it) }) } }
+            SwitchRow(title = stringResource(R.string.care_setting), detail = stringResource(R.string.care_setting_detail), checked = care, onCheckedChange = onCare)
             CycleButton(stringResource(R.string.cycle_change), onClick = onChange, kind = CycleButtonKind.Quiet, icon = CycleIcons.Sliders, block = true)
             CycleButton(stringResource(R.string.cycle_forget), onClick = onForget, kind = CycleButtonKind.Danger, icon = SkyIcons.Trash, block = true)
         }

@@ -21,9 +21,13 @@ internal enum class Filter(val label:String,val art:Int,val needs:Needs) {
     Bow("Bow",R.drawable.fx_bow,Needs.Face),
     Party("Party",R.drawable.fx_party_hat,Needs.Face),
     Santa("Santa",R.drawable.fx_santa_hat,Needs.Face),
-    Snow("Snow",Art.FLAKE,Needs.Both),
     Garden("Whity’s garden",Art.MOON,Needs.Person),
-    Blur("Soft room",Art.DOT,Needs.Person),
+    Blur("Soft room",Art.DOT,Needs.Person);
+
+    /** Snow falls behind and in front of people, and lies on their heads: for that both have to be found. */
+    fun needs(snow:Boolean)=if(snow) Needs.Both else needs
+    /** Another place behind the person. */
+    val room get()=this==Blur || this==Garden
 }
 /** Pictures drawn by the app itself, next to the ones in the resources. */
 internal object Art { const val HEART=-1;const val LEFT=-2;const val RIGHT=-3;const val DOT=-4;const val FLAKE=-5;const val Z=-6;const val MOON=-7;const val GRASS=-9;const val GRASS_NIGHT=-10;const val FIREFLY=-11;const val PETAL=-12
@@ -54,6 +58,8 @@ internal sealed interface Happening {
  * behaviour can be tested without a camera. Times are in milliseconds.
  */
 internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,private val hour:Int=12,private val dice:Random=Random(1),private val tell:(Happening)->Unit={}) {
+    /** Snow, on top of whatever else is on. */
+    @Volatile var snowing=false
     /** The other person leans in too. */
     @Volatile var theyLean=false
     private var began=-1L
@@ -73,7 +79,6 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
         when(filter) {
             Filter.None,Filter.Blur -> Unit
             Filter.Garden -> garden(now,w,h)
-            Filter.Snow -> snow(now,f,w,h)
             Filter.Treats -> treats(now,f,w,h)
             Filter.Kiss -> kiss(now,f,w,h)
             Filter.Hearts -> hearts(now,f,w,h)
@@ -91,6 +96,7 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
                 else -> Unit
             }
         }
+        if(snowing) snow(now,f,w,h) else if(flakes.isNotEmpty() || pile>0f) { flakes.clear();pile=0f }
         before=f
         return out
     }
@@ -250,15 +256,19 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
     private var shakeWay=0
     private var shakeFrom=0L
     private fun snow(now:Long,f:Face?,w:Float,h:Float) {
-        while(flakes.size<46) flakes+=Spark(Pt(dice.nextFloat()*w,if(now-began<200) dice.nextFloat()*h else -h*.04f*dice.nextFloat()),Pt((dice.nextFloat()-.5f)*w*.05f,h*(.08f+dice.nextFloat()*.12f)),Art.FLAKE,w*(.012f+dice.nextFloat()*.026f),1f)
+        // Three depths: far ones are small and fall behind the person, a few are so near that they are only a soft glow.
+        while(flakes.count { it.art==Art.DOT }<4) flakes+=Spark(Pt(dice.nextFloat()*w,-h*(.05f+.6f*dice.nextFloat())),Pt((dice.nextFloat()-.5f)*w*.10f,h*(.26f+dice.nextFloat()*.10f)),Art.DOT,w*(.07f+dice.nextFloat()*.06f),1f)
+        while(flakes.size<50) flakes+=Spark(Pt(dice.nextFloat()*w,if(now-began<200) dice.nextFloat()*h else -h*.04f*dice.nextFloat()),Pt((dice.nextFloat()-.5f)*w*.05f,h*(.08f+dice.nextFloat()*.12f)),Art.FLAKE,w*(.012f+dice.nextFloat()*.026f),1f)
         flakes.forEach {
             it.p=it.p+Pt(it.v.x+sin(now/900f+it.size*40)*w*.02f,it.v.y)*step
             // What meets the head stays on it.
-            if(f!=null && it.p.y in f.at(0f,.75f).y..f.at(0f,.35f).y && abs(it.p.x-f.eyes.x)<f.size*.5f) it.life=0f
+            if(f!=null && it.art==Art.FLAKE && it.p.y in f.at(0f,.75f).y..f.at(0f,.35f).y && abs(it.p.x-f.eyes.x)<f.size*.5f) it.life=0f
             // Small ones are far away: they fall behind the person.
-            put(Art.FLAKE,it.p,it.size,it.size,0f,.92f,0f,it.size<w*.024f)
+            if(it.art==Art.DOT) put(Art.DOT,it.p,it.size,it.size,0f,.30f) else put(Art.FLAKE,it.p,it.size,it.size,0f,.92f,0f,it.size<w*.024f)
         }
-        flakes.removeAll { it.p.y>h*1.05f || it.life<=0 }
+        flakes.removeAll { it.p.y>h*1.08f || it.life<=0 }
+        // It lies on the grass, too.
+        if(filter==Filter.Garden) { ground=min(1f,ground+step/12f);for(i in 0..2) put(R.drawable.fx_snow_drift,Pt(w*(.12f+.38f*i),h*1.005f-h*.045f*ground),w*.56f*(if(i%2==0) 1f else -1f),w*.56f*.467f*(.35f+.65f*ground),0f,min(1f,ground*3)) }
         if(f==null) { burst(h);return }
         pile=min(1f,pile+step/16f)
         // Three quick turns of the head shake it off.
@@ -279,9 +289,13 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
         if(pile>.04f) {
             // It gets higher as it falls: the cap's lower edge stays on the hair.
             val high=.30f+.70f*pile
-            val wide=f.size*1.36f
-            val tall=wide*.56f*high
-            put(R.drawable.fx_snow_cap,f.at(-f.turn*.06f,.40f+tall/f.size*.5f),wide,tall,f.angle,min(1f,pile*4),.22f*pile)
+            for(p in lies()) {
+                val wide=f.size*p.wide
+                val tall=wide*.56f*high*p.deep
+                put(R.drawable.fx_snow_cap,f.at(p.right-f.turn*.06f,p.up+tall/f.size*.5f),wide,tall,f.angle+p.lean,min(1f,pile*4),.22f*pile)
+                // Beneath what was put in the hair after it.
+                if(p.under) out.add(0,out.removeAt(out.size-1))
+            }
             for(side in listOf(-1f,1f)) {
                 val across=f.size*.92f
                 // Mirrored for the left shoulder: a picture turned over is one with less than no width.
@@ -289,6 +303,20 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
             }
         }
         burst(h*1.6f)
+    }
+
+    private var ground=0f
+    /** Where the snow's lower edge lies, in face widths from between the eyes, and how wide it is: on the hair, or on what is worn over it. */
+    private class Lie(val right:Float,val up:Float,val wide:Float,val deep:Float=1f,val lean:Float=0f,val under:Boolean=false)
+    private fun lies()=when(filter) {
+        Filter.Beanie -> listOf(Lie(0f,1.02f,.98f,.62f),Lie(0f,1.44f,.30f,.8f))
+        Filter.Santa -> listOf(Lie(.10f,1.07f,.92f,.55f,.10f),Lie(0f,.42f,1.40f,.16f))
+        Filter.Party -> listOf(Lie(0f,.40f,1.36f,.8f),Lie(.03f,1.48f,.24f,.8f,.05f))
+        Filter.Crown -> listOf(Lie(0f,.62f,1.16f,.75f))
+        Filter.Bow -> listOf(Lie(.35f,.76f,.42f,.5f,.2f),Lie(0f,.40f,1.36f,1f,0f,true))
+        Filter.Whity -> listOf(Lie(0f,.44f,.98f,.95f))
+        Filter.Nap -> if(slidAt>=0) listOf(Lie(0f,.40f,1.36f)) else listOf(Lie(-.30f,.80f,.44f,.62f,-.22f),Lie(0f,.40f,1.36f,.34f,0f,true))
+        else -> listOf(Lie(0f,.40f,1.36f))
     }
 
     // ---------------------------------------------------------------- catch the treat

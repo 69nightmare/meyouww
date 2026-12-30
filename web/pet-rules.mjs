@@ -1,6 +1,7 @@
 // The rules of Whity's day, as on the phone (WhityPetState.kt and WhityTalk.kt): her mood, the treat jar, days in
 // a row, what they unlock, and what she says. Her days in a row and outfits are the same on all of a person's devices.
 import {festivals,facts} from './pet-data.mjs'
+import {sweet as sweets} from './care-data.mjs'
 const HOUR=3600000
 export const MAX=100,JAR=6,DAILY=3
 export const fresh={mood:70,moodAt:0,treats:DAILY,day:-1,petsToday:0,totalPets:0,totalTreats:0,hints:0,shown:true,streak:0,bestStreak:0,earned:{},week:-1,weekly:{message:0,doodle:0,reminder:0},news:'',outfit:'',roams:true,talkedAt:0,talksToday:0,greetedDay:-1,fact:0,agreed:''}
@@ -34,6 +35,8 @@ export function settle(s,date){
 /** A stroke (3) or a tap (1). Only the day's first 20 lift her mood. */
 export const pet=(s,lift=3)=>({...s,petsToday:s.petsToday+1,totalPets:s.totalPets+1,mood:s.petsToday<20?Math.min(MAX,s.mood+lift):s.mood})
 export const feed=s=>s.treats>0?{...s,treats:s.treats-1,totalTreats:s.totalTreats+1,mood:Math.min(MAX,s.mood+18)}:null
+/** She gives you one of hers. Sharing makes her happy, too, but she didn’t eat it. */
+export const give=s=>s.treats>0?{...s,treats:s.treats-1,mood:Math.min(MAX,s.mood+6)}:null
 /** Chatting, a doodle or a reminder: one treat for each, every day. */
 export function earn(s,kind){
  s={...s,weekly:{...s.weekly,[kind]:s.weekly[kind]+1}}
@@ -62,7 +65,7 @@ export function mayTalk(s,date){
 const count=(n,one,many)=>n+' '+(n===1?one:many)
 const thanks={message:'Thanks for chatting! That earned me a treat 🍪',doodle:'Ooh, a doodle! You earned me a treat 🍪',reminder:'A reminder? So organised! +1 treat 🍪'}
 /** What she says now, and her state after saying it. */
-export function pick(s,date,next){
+export function pick(s,date,next,sweet=false){
  const said={...s,talkedAt:date.getTime(),talksToday:s.talksToday+1,news:''},today=dayOf(date)
  if(thanks[s.news])return [thanks[s.news],said]
  if(s.news==='unlocked'){const newest=unlocked(s).at(-1);if(newest)return [count(outfits[newest],'day','days')+' in a row! I unlocked a new outfit: '+outfitNames[newest]+'. Hold me to try it on 🎀',said]}
@@ -80,5 +83,7 @@ export function pick(s,date,next){
  else if(hour>=17&&hour<=20)own.push('How was your day? 🌇')
  else if(hour>=22||hour<=4)own.push('It’s late… sleepy time soon 🌙')
  if(own.length&&slot%2===0)return [own[(slot>>1)%own.length],said]
+ // Silly facts can wait for a better day.
+ if(sweet)return [sweets[(((today+turn)%sweets.length)+sweets.length)%sweets.length],said]
  return [facts[s.fact%facts.length],{...said,fact:s.fact+1}]
 }

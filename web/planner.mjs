@@ -3,6 +3,8 @@ import {me,rpc,run} from './api.mjs'
 import {outlook} from './cycle.mjs'
 import {tearOff} from './pad.mjs'
 import * as diaries from './diary.mjs'
+import {careCard,careOn,due,setCare,tell} from './care.mjs'
+import {words as careWords} from './care-data.mjs'
 import {$,btn,ib,icon,choices,esc,empty,form,guard,handle,modal,note,opt,page,sheet,title,toggle,when,whity} from './ui.mjs'
 const pad=n=>String(n).padStart(2,'0')
 const date=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
@@ -128,7 +130,7 @@ async function events({friends,alive,remind},day){
 }
 async function tracker({friends,alive}){
  const today=date(new Date())
- let owner=null,settled=false,info,shared,now,marked,pad,diary=null,all=false,chart=''
+ let owner=null,settled=false,info,shared,now,marked,pad,diary=null,all=false,chart='',first
  async function load(){
   const [i,list,d]=await Promise.all([rpc('cycle_get',{p_owner:owner}),rpc('cycle_shared_with_me'),owner?null:rpc('cycle_diary').catch(()=>null)])
   if(!alive())return false
@@ -151,6 +153,9 @@ async function tracker({friends,alive}){
  }
  function details(){
   extras()
+  if(info.mine){const o=expecting()?null:now.o;tell(o)
+   // On top when this was a period day already. Marked just now, she comes below the calendar: it must not jump away under a finger.
+   first??=due(o);careCard($(first?'.x-care':'.x-care-later',page),o,today)}
   if(expecting()){$('.petals',page).outerHTML=diaries.pregnancyCard(diary.since,today);return}
   $('.petals',page).innerHTML=now.html+'<h2>'+esc(info.mine?'My cycle':info.owner.display_name)+'</h2>'+now.text+(can()?'<div class="row quick">'+btn('begin','Started today')+btn('finish','Ended today')+'</div>':'')+
    '<small class="toc-key"><i class="logged"></i>Logged <i class="expected"></i>Expected <i class="fertile"></i>Fertile</small>'
@@ -162,8 +167,8 @@ async function tracker({friends,alive}){
  async function show(){
   if(!await load())return
   page.innerHTML=title('Cycle tracker')+(shared.length?'<select aria-label="Choose cycle" id="owner">'+opt('','My cycle',!owner)+shared.map(i=>opt(i.owner.id,i.owner.display_name,owner===i.owner.id)).join('')+'</select>':'')+
-   (diary?'<div class="x-week"></div><div class="split"><section class="petals"></section><div class="col x-today"></div></div><div class="pad-host"></div><div class="split"><div class="col x-left"></div><div class="col x-right"></div></div><div class="split">':'<div class="pad-host"></div><div class="split"><section class="petals"></section>')+
-   (info.mine?'<div class="col"><section><h2>Cycle settings</h2><form><label>Cycle length in days<input name="cycle" type="number" required min="18" max="60" value="'+info.cycle_days+'"></label><label>Period length in days<input name="period" type="number" min="1" max="14" required value="'+info.period_days+'"></label><button class="primary">Save</button></form></section>'+(diary?'<section class="stack goals"><h2>What do you track for?</h2>'+Object.entries(diaries.goals).filter(([k])=>k!=='pregnant'||now.o).map(([k,n])=>'<button type="button" data-act="goal:'+k+'" aria-pressed="'+(k===diary.goal)+'">'+n+'</button>').join('')+'</section>':'')+
+   '<div class="x-care"></div>'+(diary?'<div class="x-week"></div><div class="split"><section class="petals"></section><div class="col x-today"></div></div><div class="pad-host"></div><div class="x-care-later"></div><div class="split"><div class="col x-left"></div><div class="col x-right"></div></div><div class="split">':'<div class="pad-host"></div><div class="x-care-later"></div><div class="split"><section class="petals"></section>')+
+   (info.mine?'<div class="col"><section><h2>Cycle settings</h2><form><label>Cycle length in days<input name="cycle" type="number" required min="18" max="60" value="'+info.cycle_days+'"></label><label>Period length in days<input name="period" type="number" min="1" max="14" required value="'+info.period_days+'"></label><button class="primary">Save</button></form></section><section class="stack">'+toggle('care',careWords.setting,careOn())+'<small>'+careWords.setting_detail+'.</small></section>'+(diary?'<section class="stack goals"><h2>What do you track for?</h2>'+Object.entries(diaries.goals).filter(([k])=>k!=='pregnant'||now.o).map(([k,n])=>'<button type="button" data-act="goal:'+k+'" aria-pressed="'+(k===diary.goal)+'">'+n+'</button>').join('')+'</section>':'')+
     (diary?'</div><div class="col">':'')+'<section class="stack"><h2>Sharing</h2><p>'+esc(info.shared_with?'Shared with '+info.shared_with.display_name+(info.partner_edits?' · Can edit':' · View only'):'Only you can see this.')+'</p>'+btn('share',icon('people')+' Change sharing')+btn('erase',icon('trash')+' Delete cycle data','plain')+'</section></div>':'')+'</div>'
   details()
   pad=tearOff($('.pad-host',page),{accent:'#c7386b',today,picked:today,cell:state,say:s=>says[state(s)]||'',
@@ -176,6 +181,7 @@ async function tracker({friends,alive}){
    },
    pinWords:{ghost:'Log period',button:s=>'Log period on the '+ +s.slice(8)},
    pin:s=>mark([s],true),drop:s=>mark([s],false)})
+  const care=$('[name=care]',page);if(care)care.onchange=()=>{setCare(care.checked);details()}
   if($('#owner'))$('#owner').onchange=e=>{owner=e.target.value||null;guard(show)}
   const apply=async(n,args)=>{await run(n,args);if(!alive())return;sheet.close();await show()}
   form(page,async f=>{await apply('cycle_setup',{p_cycle_days:+f.get('cycle'),p_period_days:+f.get('period')});note('Saved')})

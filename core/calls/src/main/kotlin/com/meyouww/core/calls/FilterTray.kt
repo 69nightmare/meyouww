@@ -29,10 +29,12 @@ import com.meyouww.core.designsystem.theme.MeyouwwTheme
     }
 }
 /** The filters in a row above the call's buttons. The picture itself is the preview. */
-@Composable internal fun FilterTray(now:Filter,both:Boolean,pick:(Filter)->Unit,booth:()->Unit) {
+@Composable internal fun FilterTray(now:Filter,snow:Boolean,both:Boolean,pick:(Filter)->Unit,snowing:(Boolean)->Unit,booth:()->Unit) {
     val crayon=MeyouwwTheme.crayon
     LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         if(both) item { Round("Photo booth",false,crayon.red,booth) { Text("📸",fontSize=28.sp) } }
+        // A switch of its own: it snows on whatever else is on.
+        item { Round("Let it snow",snow,Color(0xff7fb4e8),{ snowing(!snow) }) { Text("❄️",fontSize=27.sp) } }
         items(Filter.entries) { f-> Round(f.label,f==now,Color(0xd0382b50),{ pick(f) }) { Face(f,Modifier.size(42.dp)) } }
     }
 }

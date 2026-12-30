@@ -20,12 +20,13 @@ import org.webrtc.PictureArtist
  */
 internal class WhityStage(private val app:Context,private val make:(Filter)->WhityScene,private val clock:()->Long,private val night:()->Boolean,private val moon:()->Double):PictureArtist {
     @Volatile var filter=Filter.None
+    @Volatile var snow=false
     @Volatile var scene:WhityScene?=null
         private set
     /** Graphics or models failed here: the call goes on without filters. */
     @Volatile var broken=false
         private set
-    override val wanted get()=filter!=Filter.None && !broken
+    override val wanted get()=(filter!=Filter.None || snow) && !broken
     private var reader:FaceReader?=null
     private var errors=0
 
@@ -52,6 +53,8 @@ internal class WhityStage(private val app:Context,private val make:(Filter)->Whi
         val now=clock()
         val f=filter
         val s=scene?.takeIf { it.filter==f }?:make(f).also { scene=it }
+        s.snowing=snow
+        val needs=f.needs(s.snowing)
         val w=(if(turn%180==0) width else height).toFloat()
         val h=(if(turn%180==0) height else width).toFloat()
         try {
@@ -61,12 +64,12 @@ internal class WhityStage(private val app:Context,private val make:(Filter)->Whi
             full()
             show("copy",texture)
             keptAt[newest]=now
-            look(texture,w,h,turn,f.needs,now)
+            look(texture,w,h,turn,needs,now)
             val before=1-newest
             val shown=if(kept[before][2]==width && kept[before][3]==height && now-keptAt[before] in 1..200) before else newest
             val picture=kept[shown][1]
-            val outlined=(f.needs==Needs.Person || f.needs==Needs.Both) && outline(picture,width,height,turn,w,h)
-            if(outlined && f.needs==Needs.Person) { surroundings(width,height);room(f,frameBuffer,width,height,turn,w,h) }
+            val outlined=(needs==Needs.Person || needs==Needs.Both) && outline(picture,width,height,turn,w,h)
+            if(outlined && f.room) { surroundings(width,height);room(f,frameBuffer,width,height,turn,w,h) }
             else { target(frameBuffer,width,height);full();show("copy",picture) }
             GLES20.glEnable(GLES20.GL_BLEND)
             GLES20.glBlendFunc(GLES20.GL_ONE,GLES20.GL_ONE_MINUS_SRC_ALPHA)

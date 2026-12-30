@@ -74,6 +74,8 @@ data class CycleUiState(
     val diary: CycleDiary? = null,
     /** The reminders she added (this phone). */
     val nudges: Set<CycleNudge> = emptySet(),
+    /** Whity shares her treats on period days (this phone). */
+    val care: Boolean = true,
 )
 
 private data class Local(
@@ -83,6 +85,7 @@ private data class Local(
     val remindOn: Boolean = true,
     val setupV2Done: Boolean = false,
     val nudges: Set<CycleNudge> = emptySet(),
+    val care: Boolean = true,
 )
 
 @HiltViewModel
@@ -92,7 +95,7 @@ class CycleViewModel @Inject constructor(
     private val profiles: ProfileRepository,
     private val friends: FriendsRepository,
 ) : ViewModel(), CycleActions {
-    private val local = MutableStateFlow(Local(remindOn = CycleReminders.enabled(context), setupV2Done = CycleReminders.setupV2Done(context), nudges = CycleNudges.on(context)))
+    private val local = MutableStateFlow(Local(remindOn = CycleReminders.enabled(context), setupV2Done = CycleReminders.setupV2Done(context), nudges = CycleNudges.on(context), care = WhityCare.enabled(context)))
 
     init {
         // Whenever her dates change, the reminder is re-booked from them (or cancelled).
@@ -117,7 +120,7 @@ class CycleViewModel @Inject constructor(
                 }
             }
         }
-        CycleUiState(sections, l.busy, l.failed, l.loadFailed, l.remindOn, askSetupAgain = mine?.setUp == true && !l.setupV2Done, diary = diary, nudges = l.nudges)
+        CycleUiState(sections, l.busy, l.failed, l.loadFailed, l.remindOn, askSetupAgain = mine?.setUp == true && !l.setupV2Done, diary = diary, nudges = l.nudges, care = l.care)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CycleUiState())
 
     override fun refresh() {
@@ -169,6 +172,11 @@ class CycleViewModel @Inject constructor(
         local.update { it.copy(nudges = CycleNudges.on(context)) }
     }
 
+    fun setCare(on: Boolean) {
+        WhityCare.setEnabled(context, on)
+        local.update { it.copy(care = on) }
+    }
+
     override fun write(log: CycleLog) = act { cycles.write(log).isOk() }
 
     override fun goal(goal: String, since: LocalDate?) = act { cycles.goal(goal, since).isOk() }
@@ -178,6 +186,7 @@ class CycleViewModel @Inject constructor(
         val today = LocalDate.now()
         // While she is pregnant there is no period to wait for.
         val outlook = if (info.setUp && diary?.pregnantSince == null) CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today, diary?.logs.orEmpty()) else null
+        WhityCare.remember(context, outlook, today)
         CycleNudges.remember(context, outlook, writtenToday = diary?.logs?.any { it.date == today } == true)
         if (outlook == null) CycleReminders.cancel(context) else CycleReminders.schedule(context, outlook.nextStart, outlook.cycleDays)
     }

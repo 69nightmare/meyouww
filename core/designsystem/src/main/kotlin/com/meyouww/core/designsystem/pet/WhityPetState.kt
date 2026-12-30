@@ -67,6 +67,9 @@ data class WhityPetState(
         const val MAX_MOOD = 100
         const val DAILY_TREATS = 3
 
+        /** How much giving you a treat lifts her mood. */
+        const val SHARE_LIFT = 6
+
         /** The most treats the jar holds. */
         const val JAR_SIZE = 6
 
@@ -241,6 +244,12 @@ object WhityRules {
         )
     }
 
+    /** She gives you one of hers; null when the jar is empty. Sharing makes her happy, too, but she didn't eat it. */
+    fun give(state: WhityPetState): WhityPetState? {
+        if (state.treats <= 0) return null
+        return state.copy(treats = state.treats - 1, mood = (state.mood + WhityPetState.SHARE_LIFT).coerceAtMost(WhityPetState.MAX_MOOD))
+    }
+
     /**
      * You did something she loves ([kind]): it is counted for the week, and the first of each
      * kind a day puts a treat in the jar (unless the jar is full) for her to thank you for.
@@ -331,6 +340,13 @@ object WhityPetStore {
         return fed
     }
 
+    /** She gives you a treat; false when the jar is empty. */
+    fun give(context: Context): Boolean {
+        var given = false
+        update(context) { state -> WhityRules.give(state)?.also { given = true } ?: state }
+        return given
+    }
+
     /** You did something that earns her a treat (see [WhityRules.earn]). */
     fun earn(context: Context, kind: WhityEarn) {
         update(context) { WhityRules.earn(it, kind) }
@@ -349,7 +365,7 @@ object WhityPetStore {
             if (!force && !WhityTalk.mayTalk(state, now, date, update)) {
                 state
             } else {
-                val (said, after) = WhityTalk.pick(state, now, date, java.time.LocalTime.now().hour, next, update, force)
+                val (said, after) = WhityTalk.pick(state, now, date, java.time.LocalTime.now().hour, next, update, force, runCatching { WhitySweet.today(context) }.getOrDefault(false))
                 line = said
                 after
             }

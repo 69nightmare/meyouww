@@ -66,7 +66,7 @@ class WhitySceneTest {
         assertEquals(listOf(true,false),told)
     }
     @Test fun snowPilesUpAndIsShakenOff() {
-        val s=WhityScene(Filter.Snow)
+        val s=WhityScene(Filter.None).apply { snowing=true }
         run(s,0,12000) { face() }
         val deep=s.pile
         assertTrue(deep>.6f)
@@ -77,12 +77,23 @@ class WhitySceneTest {
         val whity=run(WhityScene(Filter.Shoulder),0,3000) { face(size=200f) }.single()
         assertTrue(whity.behind && whity.x>360f && whity.art==R.drawable.fx_calm)
         assertEquals(R.drawable.fx_laugh,run(WhityScene(Filter.Shoulder),0,3000) { face(size=200f,smile=1f) }.single().art)
-        val snow=run(WhityScene(Filter.Snow),0,9000) { face(size=200f) }
+        val snow=run(WhityScene(Filter.None).apply { snowing=true },0,9000) { face(size=200f) }
         assertTrue(snow.any { it.behind } && snow.any { it.art==Art.FLAKE && !it.behind })
         // Snow lies on both shoulders, mirrored, and the cap's lower edge doesn't rise with it.
         assertEquals(2,snow.count { it.art==R.drawable.fx_snow_drift });assertTrue(snow.any { it.art==R.drawable.fx_snow_drift && it.w<0 })
         val low={ all:List<Sprite>-> all.first { it.art==R.drawable.fx_snow_cap }.let { it.y+it.h/2 } }
-        assertEquals(low(snow),low(run(WhityScene(Filter.Snow),0,16000) { face(size=200f) }),1f)
+        assertEquals(low(snow),low(run(WhityScene(Filter.None).apply { snowing=true },0,16000) { face(size=200f) }),1f)
+        // Over every filter, on top of what is worn, and gone when it is switched off.
+        for(filter in Filter.entries) {
+            val scene=WhityScene(filter).apply { snowing=true }
+            val all=run(scene,0,9000) { face(size=200f) }
+            assertTrue("$filter",all.any { it.art==Art.FLAKE && it.behind } && all.any { it.art==R.drawable.fx_snow_cap })
+            assertEquals(Needs.Both,filter.needs(true))
+            scene.snowing=false
+            assertTrue("$filter",run(scene,9033,9200) { face(size=200f) }.none { it.art==Art.FLAKE || it.art==R.drawable.fx_snow_cap || it.art==R.drawable.fx_snow_drift })
+        }
+        fun top(filter:Filter)=run(WhityScene(filter).apply { snowing=true },0,16000) { face(size=200f) }.filter { it.art==R.drawable.fx_snow_cap }.minOf { it.y }
+        assertTrue(top(Filter.Beanie)<top(Filter.None)-100f)
         for(hour in listOf(12,22)) assertTrue(run(WhityScene(Filter.Garden,hour=hour),0,500) { null }.any { it.art==(if(hour==12) Art.GRASS else Art.GRASS_NIGHT) })
     }
     @Test fun theOutlineFollowsColoursNotTheRoughMask() {

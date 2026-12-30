@@ -38,7 +38,7 @@ internal val WhityOutfit.label: Int
     }
 
 @get:DrawableRes
-internal val WhityTreat.picture: Int
+val WhityTreat.picture: Int
     get() = when (this) {
         WhityTreat.Cookie -> R.drawable.whity_treat_cookie
         WhityTreat.Momo -> R.drawable.whity_treat_momo
@@ -50,7 +50,7 @@ internal val WhityTreat.picture: Int
     }
 
 @get:StringRes
-internal val WhityTreat.label: Int
+val WhityTreat.label: Int
     get() = when (this) {
         WhityTreat.Cookie -> R.string.whity_treat_cookie
         WhityTreat.Momo -> R.string.whity_treat_momo
@@ -79,6 +79,7 @@ internal fun WhityLine.words(): String = when (this) {
     is WhityLine.Messages -> pluralStringResource(R.plurals.whity_say_messages, count, count)
     is WhityLine.Reminders -> pluralStringResource(R.plurals.whity_say_reminders, count, count)
     WhityLine.Hungry -> stringResource(R.string.whity_say_hungry)
+    is WhityLine.Sweet -> stringArrayResource(R.array.whity_sweet).let { it[Math.floorMod(index, it.size)] }
     WhityLine.Morning -> stringResource(R.string.whity_say_morning)
     WhityLine.Evening -> stringResource(R.string.whity_say_evening)
     WhityLine.Night -> stringResource(R.string.whity_say_night)

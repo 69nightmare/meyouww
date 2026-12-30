@@ -28,7 +28,38 @@ async function open({width=1280,height=900,sky='day'}={}){
 }
 try{
  {
-  const {p,c,last}=await open();await p.waitForSelector('.days7 .now')
+  // Whity on a period day: kind words, treats and tips, only here. Elsewhere she never says why.
+  const usual=days;days=[...days,k(-1),k(0)]
+  const {p,c}=await open();await p.waitForSelector('.care .jarful'),await p.waitForFunction(()=>document.querySelectorAll('.care .jarful img').length===3)
+  assert.match(await p.locator('.care').innerText(),/Whity shares her treats\s+Day 2/)
+  const words=()=>p.locator('.care .words').innerText(),tip=()=>p.locator('.care .tip p').innerText(),left=()=>p.locator('.care .jarful img').count(),first=await words(),advice=await tip();assert.ok(first.length>10&&advice.length>10)
+  if(shots)await p.locator('.care').screenshot({path:shots+'/carew-1.png'})
+  // Her own treats, out of the same jar as in her corner: three a day.
+  const take=()=>p.getByRole('button',{name:'Take a treat'}).click();await take();const second=await words();assert.notEqual(second,first);assert.notEqual(await tip(),advice,'a tip comes with it');assert.equal(await left(),2);await p.waitForSelector('.care .brought[src*=treat_]')
+  await take();assert.notEqual(await words(),second,'not the same words twice');const store=()=>p.evaluate(()=>JSON.parse(localStorage[Object.keys(localStorage).find(k=>k.startsWith('mw-pet:'))]))
+  assert.equal((await store()).treats,1);assert.equal((await store()).totalTreats,0,'she gave them away, she didn’t eat them')
+  if(shots){await p.waitForTimeout(700);await p.locator('.care').screenshot({path:shots+'/carew-2.png'})}
+  await take();assert.equal(await left(),0);assert.match(await p.locator('.care .offer').innerText(),/jar is empty/);assert.ok(await p.getByRole('button',{name:'Take a treat'}).isDisabled())
+  const now3=await tip();await p.getByRole('button',{name:'Another tip'}).click();assert.notEqual(await tip(),now3,'tips are free')
+  // Elsewhere she is only sweeter, and nothing about these days stays in the browser.
+  await p.evaluate(()=>document.querySelector('#rail [data-act=home]').click());await p.waitForSelector('.morning')
+  const said=new Set();for(let i=0;i<8;i++){await p.clock.setFixedTime(new Date(+now+(i+1)*36e5));await p.evaluate(()=>{document.querySelector('.stage .say').hidden=true;document.querySelector('.stage .pet').click()});await p.waitForTimeout(60);said.add(await p.locator('.stage .say').innerText())}
+  await p.clock.setFixedTime(now)
+  const {sweet}=await import('../web/care-data.mjs');assert.ok([...said].some(s=>sweet.includes(s)),'she is sweeter today: '+[...said].join(' | '));assert.ok(![...said].some(s=>/period|cramp|cycle/i.test(s)),'and never says why')
+  assert.ok(!await p.evaluate(()=>Object.entries(localStorage).some(([k,v])=>/care/.test(k)||/period|cramp/i.test(v))),'no trace of it is kept')
+  await p.evaluate(()=>document.querySelector('#rail [data-act=cycle]').click());await p.waitForSelector('.care');assert.equal(await left(),0)
+  await p.locator('[name=care]').evaluate(e=>e.click());assert.equal(await p.locator('.care').count(),0,'she can be asked not to')
+  await p.locator('[name=care]').evaluate(e=>e.click());await p.waitForSelector('.care')
+  await c.close()
+  const small=await open({width:360,height:760,sky:'night'});await small.p.waitForSelector('.care .jarful');assert.equal(await small.p.evaluate(()=>document.documentElement.scrollWidth),360);const slots=await small.p.locator('.care .jarful i').evaluateAll(all=>new Set(all.map(e=>e.offsetTop)).size);assert.equal(slots,1,'the jar in one row');if(shots)await small.p.locator('.care').screenshot({path:shots+'/carew-3.png'});await small.c.close()
+  // Marked just now: the calendar stays where it is, and she comes below it.
+  days=usual;const late=await open();await late.p.waitForSelector('.toc-stack');assert.equal(await late.p.locator('.care').count(),0)
+  const pad=()=>late.p.locator('.toc-stack').boundingBox().then(r=>r.y);await late.p.locator('.toc-stack').scrollIntoViewIfNeeded();const at=await pad();days=[...usual,k(0)]
+  await late.p.locator('[data-act=begin]').evaluate(e=>e.click());await late.p.waitForSelector('.x-care-later .care');assert.equal(await pad(),at);await late.c.close()
+  days=usual;console.log('Whity’s care on period days passed')
+ }
+ {
+  const {p,c,last}=await open();await p.waitForSelector('.days7 .now');assert.equal(await p.locator('.care').count(),0,'only on period days')
   assert.equal(await p.locator('.days7 button').count(),7);assert.equal(await p.locator('.days7 button:disabled').count(),3,'days to come can’t be written')
   assert.match(await p.locator('.petals').innerText(),/give or take a day/);assert.match(await p.locator('.cycles').innerText(),/Regular: between 27 and 29 days/)
   const feels=await p.locator('.mini[data-tone=butter]').innerText();assert.match(feels,/Happy/);assert.match(await p.locator('.mini[data-tone=lilac]').innerText(),/High[^]*Never use it as birth control/i)

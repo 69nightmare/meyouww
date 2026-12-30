@@ -490,6 +490,21 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .peek .pet{position:absolute;bottom:-9px;right:0}
 .peek .say{bottom:52px;left:auto;right:0;transform:none;animation-name:say-side}
 .peek .say:after{left:auto;right:32px}
+/* Whity on period days (care.mjs) */
+:is(.x-care,.x-care-later):empty{display:none}
+/* The same light card by day and by night, as in the app. */
+#page section.care{--card:#fff;--card-edge:#e6cfe0;--ink:var(--cocoa);--tone:var(--pink);background-color:var(--tone);box-shadow:0 4px 0 var(--pink-deep),var(--sunx) 18px 26px -4px var(--shade);display:grid;gap:12px;justify-items:center;text-align:center;color:var(--cocoa)}
+.care .row{width:100%;flex-wrap:nowrap;align-items:baseline}.care .row small{flex:none}.care .row h2{text-align:left}#page .care .light{background:var(--card);color:var(--cocoa);box-shadow:0 4px 0 var(--card-edge)}.care h2,.care p{margin:0}.care :is(h2,small,.offer){color:var(--cocoa)}
+.care .words{position:relative;display:grid;place-items:center;box-sizing:border-box;min-height:74px;max-width:min(330px,100%);padding:10px 18px;border-radius:22px;background:var(--card);color:var(--ink);font:700 19px/1.2 Gaegu,system-ui;box-shadow:0 3px 0 var(--card-edge),var(--sunx) 8px 14px -4px var(--shade)}
+.care .words:after{content:"";position:absolute;left:calc(50% - 9px);top:100%;border:9px solid #0000;border-top:13px solid var(--card)}
+.care .scene{position:relative;width:168px;margin-top:4px}
+.care .brought{position:absolute;right:-46px;bottom:-4px;z-index:2;width:86px;height:86px;filter:drop-shadow(0 4px 3px #0002)}
+.care .jarful{display:grid;grid-template-columns:repeat(6,minmax(0,46px));justify-content:center;gap:clamp(4px,1.6vw,8px);width:100%}
+.care .jarful i{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:color-mix(in srgb,var(--card) 45%,transparent)}
+.care .jarful i:has(img){background:var(--card)}.care .jarful img{width:74%;aspect-ratio:1;object-fit:contain}
+.care .primary{width:min(330px,100%)}
+.care .tip{display:grid;gap:6px;justify-items:start;box-sizing:border-box;width:min(560px,100%);padding:14px 18px;border-radius:20px;background:color-mix(in srgb,var(--card) 80%,transparent);text-align:left}
+.care .tip h3{margin:0;color:var(--cocoa)}.care .tip p{min-height:3em;color:var(--cocoa)}.care .tip .light{justify-self:end}
 /* My newest message stays readable beside her */
 .timeline:has(~.peek[data-here=here]){padding-bottom:58px}.timeline:has(~.peek:is([data-here=web],[data-here=phone])){padding-bottom:92px}
 .typist{position:absolute;right:0;bottom:-5px;width:max-content;display:flex;align-items:flex-end;gap:6px;animation:peek-up .3s cubic-bezier(.2,.9,.3,1.2)}

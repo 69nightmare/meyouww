@@ -28,7 +28,7 @@ internal data class CallUi(
     val members:List<Member> = emptyList(),val route:String="",val routes:List<Route> = emptyList(),
     val request:Boolean=false,val asking:Boolean=false,val note:String="",val reaction:String="",val stamp:Long=0,
     val look:Look=options.look,
-    val filter:Filter=Filter.None,val treats:Int=0,val theirTreats:Int=0,
+    val filter:Filter=Filter.None,val snow:Boolean=false,val treats:Int=0,val theirTreats:Int=0,
     /** The photo booth: they asked; and while it runs, what to show in the middle: 3, 2, 1. */
     val boothAsked:Boolean=false,val booth:String="",
     val quality:Quality=Quality.Balanced,val poor:Boolean=false,val relayReady:Boolean=false
@@ -124,7 +124,7 @@ class CallManager @Inject internal constructor(
             audio?.quiet()
             if(reply.state!="accepted") { finish(reply.state);return@session }
             change { it.copy(status="Connecting…") }
-            val links=CallMesh(app,this,repo,owner,id,checkNotNull(media),{now},::change,{ finish(it,it=="failed") },::heard,{ filter(Filter.None);note("Your phone is warm, so Whity takes a break.") })
+            val links=CallMesh(app,this,repo,owner,id,checkNotNull(media),{now},::change,{ finish(it,it=="failed") },::heard,{ filter(Filter.None);snow(false);note("Your phone is warm, so Whity takes a break.") })
             mesh=links
             links.run(reply)
         }
@@ -261,6 +261,13 @@ class CallManager @Inject internal constructor(
         stage.filter=next
         change { it.copy(filter=next,treats=0) }
         if(next==Filter.Hearts) mesh?.broadcast("fx:hearts")
+    }
+    /** Snow over any filter, or over none. Shaking the head shakes it off. */
+    internal fun snow(on:Boolean) {
+        val stage=media?.stage?:return
+        if(on && stage.broken) { note("This phone can't show filters.");return }
+        stage.snow=on
+        change { it.copy(snow=on) }
     }
     /** What a filter did here, on to the other side. */
     private fun happened(what:Happening) { when(what) {

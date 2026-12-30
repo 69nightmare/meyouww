@@ -157,7 +157,7 @@ private val glass=Color(0xd0382b50)
                 else {
                     if(s.sharing) SkyButton("Stop sharing",onClick=calls::stopShare)
                     if(s.filter==Filter.Treats) SkyChip("🍪 You ${s.treats} · ${s.theirTreats} ${s.name}")
-                    if(tray&&s.camera&&!s.sharing) FilterTray(s.filter,!s.group&&remote!=null,calls::filter,calls::booth)
+                    if(tray&&s.camera&&!s.sharing) FilterTray(s.filter,s.snow,!s.group&&remote!=null,calls::filter,calls::snow,calls::booth)
                     CallDock {
                         CallKey(SkyIcons.Speaker,"Sound","Audio output") {menu="Audio output"}
                         CallKey(SkyIcons.Mic,if(s.muted)"Unmute" else "Mute",if(s.muted)"Unmute" else "Mute",s.muted,action=calls::mute)

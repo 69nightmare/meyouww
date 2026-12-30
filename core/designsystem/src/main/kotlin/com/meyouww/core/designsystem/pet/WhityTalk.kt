@@ -29,6 +29,9 @@ sealed interface WhityLine {
     /** There are treats in the jar and her mood is low-ish. */
     data object Hungry : WhityLine
 
+    /** Extra sweet, for a day that may be a hard one. Never says why. */
+    data class Sweet(val index: Int) : WhityLine
+
     data object Morning : WhityLine
 
     data object Evening : WhityLine
@@ -51,6 +54,11 @@ class WhityUpdate(val version: String, val ready: Boolean, val open: () -> Unit)
 /** What the app has for Whity to tell you: she says it instead of a pop-up over whatever you were doing. */
 object WhityUpdates {
     val pending = MutableStateFlow<WhityUpdate?>(null)
+}
+
+/** Whether today is a day to be extra sweet. The app sets how to find out; Whity herself knows no reasons. */
+object WhitySweet {
+    @Volatile var today: (android.content.Context) -> Boolean = { false }
 }
 
 /** When Whity talks and what she says, kept free of Android so it is easy to test. */
@@ -95,6 +103,8 @@ object WhityTalk {
         update: WhityUpdate? = null,
         /** You tapped her: while an update waits, every other tap is about it, so it is easy to get back to. */
         asked: Boolean = false,
+        /** A day to be extra sweet ([WhitySweet]). */
+        sweet: Boolean = false,
     ): Pair<WhityLine, WhityPetState> {
         val said = state.copy(talkedAt = nowMs, talksToday = state.talksToday + 1)
         if (update != null && (updateDue(state, nowMs, update) || asked && state.talksToday % 2 == 0)) {
@@ -135,6 +145,8 @@ object WhityTalk {
         if (personal.isNotEmpty() && slot % 2 == 0) {
             return personal[(slot / 2) % personal.size] to said.copy(news = null)
         }
+        // Silly facts can wait for a better day.
+        if (sweet) return WhityLine.Sweet((today + turn).toInt()) to said.copy(news = null)
         return WhityLine.Fact(state.factIndex) to said.copy(news = null, factIndex = state.factIndex + 1)
     }
 }

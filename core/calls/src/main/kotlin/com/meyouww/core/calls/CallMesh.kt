@@ -128,7 +128,7 @@ internal class CallMesh(
                 media.resize(desired,warmth>=3)
             }
         }
-        if(warmth>=3 && s.filter!=Filter.None) tooWarm()
+        if(warmth>=3 && (s.filter!=Filter.None || s.snow)) tooWarm()
         // Only explicit camera/share controls change the remote video flag.
         val most=ceiling(s.options.quality,links.size)
         links.values.forEach { it.tune(lastTarget,most,voiceBudget(bps),s.sharing) }

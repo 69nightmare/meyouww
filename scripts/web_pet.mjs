@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync,copyFileSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 const root=new URL('../',import.meta.url),read=p=>readFileSync(new URL(p,root),'utf8')
 const pets='core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/pet/',res='core/designsystem/src/main/res/'
+const cycle='feature/cycle/src/main/res/'
 export const reactions=['watch','tap','pet','treat','dizzy','sleepy','love']
 const outfits=['bow','party_hat','flower_crown','cool_shades','beanie','santa_hat','diyas','holi','kite'],treats=['cookie','momo','ice_cream','bone','laddoo','gujiya','cupcake']
 /** [from, to] for every picture. */
@@ -35,8 +36,17 @@ export const petModule=d=>'// Made by scripts/web_pet.mjs from the Android app. 
  '/** Day: [wish, outfit, treat]. */\nexport const festivals='+JSON.stringify(d.festivals,null,1)+'\n'+
  'export const facts='+JSON.stringify(d.facts,null,1)+'\n'+
  '/** How long each reaction plays, in ms. */\nexport const lasts='+JSON.stringify(d.lasts)+'\n'
+const plain=s=>s.replace(/\\'/g,'’').replace(/&amp;/g,'&'),list=(text,name)=>[...new RegExp('<string-array name="'+name+'">([\\s\\S]*?)</string-array>').exec(text)[1].matchAll(/<item>(.*?)<\/item>/g)].map(m=>plain(m[1]))
+/** What she says on period days, when she shares her own treats. */
+export function careData(){
+ const text=read(cycle+'values/strings.xml'),one=n=>plain(new RegExp('<string name="'+n+'">(.*?)</string>').exec(text)[1])
+ return {days:[1,2,3].map(n=>list(text,'care_day_'+n)),gives:Object.fromEntries(treats.map(t=>[t,list(text,'care_give_'+t)])),tips:list(text,'care_tips'),
+  words:Object.fromEntries(['title','offer','empty','take','tip','another','setting','setting_detail'].map(n=>[n,one('care_'+n)])),sweet:list(read(res+'values/strings.xml'),'whity_sweet')}
+}
+export const careModule=d=>'// Made by scripts/web_pet.mjs from the Android app. Run it again instead of editing this file.\n'+Object.entries(d).map(([k,v])=>'export const '+k+'='+JSON.stringify(v,null,1)+'\n').join('')
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  mkdirSync(new URL('web/assets/pet/',root),{recursive:true})
  for(const [from,to] of pictures)copyFileSync(new URL(from,root),new URL(to,root))
  writeFileSync(new URL('web/pet-data.mjs',root),petModule(petData()))
+ writeFileSync(new URL('web/care-data.mjs',root),careModule(careData()))
 }

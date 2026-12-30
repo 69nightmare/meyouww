@@ -362,6 +362,14 @@
     <string name="whity_say_morning">Good morning! ☀️</string>
     <string name="whity_say_evening">How was your day? 🌇</string>
     <string name="whity_say_night">It\'s late… sleepy time soon 🌙</string>
+    <!-- On period days, on any screen: never why. -->
+    <string-array name="whity_sweet">
+        <item>I kept the warmest spot for you today 💛</item>
+        <item>Extra cuddles today. No reason needed 🐾</item>
+        <item>You look like someone who deserves chocolate 🍫</item>
+        <item>Slow day? I like slow days ☁️</item>
+        <item>Drink something warm for me? ☕</item>
+    </string-array>
     <string-array name="whity_facts">
         <item>Fun fact: I can hear the treat jar open from three rooms away 🍪</item>
         <item>I practise my peeking every day. Am I good at it? 👀</item>

@@ -406,4 +406,79 @@
     <string name="cw_trimester_2">Many people feel better in these months. The first movements usually come between weeks 16 and 24.</string>
     <string name="cw_trimester_3">Rest when you can, and get to know the signs of labour. If the baby moves less than usual, call your doctor the same day.</string>
     <!-- end of the cycle diary -->
+    <!-- Whity on period days: her own treats from the jar, and a tip with each. scripts/web_pet.mjs copies these to the website. -->
+    <string name="care_title">Whity shares her treats</string>
+    <string name="care_day">Day %1$d</string>
+    <string name="care_offer">These are mine for today. Have one!</string>
+    <string name="care_empty">My jar is empty, it\'s all yours 💛 Chat, doodle or set a reminder and I get another one. Tomorrow it fills up again.</string>
+    <string name="care_take">Take a treat</string>
+    <string name="care_tip">Whity\'s tip</string>
+    <string name="care_another">Another tip</string>
+    <string name="care_setting">Whity shares her treats on period days</string>
+    <string name="care_setting_detail">With kind words and tips, only on this page. On other screens she is just extra sweet and never says why</string>
+    <string-array name="care_day_1">
+        <item>Day one is the grumpy one. You rest, I guard the sofa 🛡️</item>
+        <item>I cancelled my whole day for you. It was mostly naps, but still 💛</item>
+        <item>Your only job today: stay warm and be kind to you 🌸</item>
+    </string-array>
+    <string-array name="care_day_2">
+        <item>Still here, still on your side. I\'m lying on it, actually 🐾</item>
+        <item>Treat first. Everything else can wait 🍪</item>
+        <item>If anybody asks: I barked at the cramps 🐶</item>
+    </string-array>
+    <string-array name="care_day_3">
+        <item>Look at you, nearly through it! I\'m wagging 💛</item>
+        <item>You look after everyone, even today. My turn now 🌸</item>
+        <item>Another day, another treat for my favourite human 🐾</item>
+    </string-array>
+    <string-array name="care_give_cookie">
+        <item>My cookie! I only sniffed it. Twice 🍪</item>
+        <item>You take the big half. Fine, take both halves 🍪</item>
+        <item>One cookie, with extra love. I checked 💛</item>
+    </string-array>
+    <string-array name="care_give_momo">
+        <item>My momo, still warm. I was very brave and didn\'t eat it 🥟</item>
+        <item>I\'d share a momo with nobody else. Just so you know 🥟</item>
+        <item>Careful, it\'s hot. I blew on it. Mostly 💛</item>
+    </string-array>
+    <string-array name="care_give_ice_cream">
+        <item>My ice cream! Quick, before my tongue gets ideas 🍦</item>
+        <item>Ice cream fixes a lot. Not everything, but a lot 🍦</item>
+        <item>The cherry is yours, too 🍒</item>
+    </string-array>
+    <string-array name="care_give_bone">
+        <item>My best biscuit bone. You don\'t have to chew it, just feel loved 🦴</item>
+        <item>I dug this one up only for you 🦴</item>
+        <item>It\'s a bone. It\'s the thought that counts, right? 💛</item>
+    </string-array>
+    <string-array name="care_give_laddoo">
+        <item>A laddoo, round and golden, like a hug 💛</item>
+        <item>I carried this laddoo in my mouth. Very gently 🐾</item>
+        <item>Two bites and the world is softer 🌸</item>
+    </string-array>
+    <string-array name="care_give_gujiya">
+        <item>My gujiya! I saved you the one with the most filling 🌸</item>
+        <item>One gujiya for you, zero for me. That\'s love 💛</item>
+        <item>Crunchy outside, soft inside. Like me 🐾</item>
+    </string-array>
+    <string-array name="care_give_cupcake">
+        <item>My cupcake, the cherry on top is yours 🧁</item>
+        <item>No birthday needed. It\'s just because you\'re you 🧁</item>
+        <item>I licked the wrapper. Only the wrapper 🐾</item>
+    </string-array>
+    <string-array name="care_tips">
+        <item>Something warm on your tummy or lower back really does relax cramps. Wrap it in a towel first ♨️</item>
+        <item>A slow walk or some stretching can loosen cramps. I\'ll carry the leash 🐾</item>
+        <item>Ginger chai is warm, and ginger may ease cramps a little ☕</item>
+        <item>Dal, spinach and dates give back some of the iron you lose now. Lemon on top helps you take it in 🍋</item>
+        <item>Drinking enough can help with headaches and that puffy feeling. Sip, sip, nap 💧</item>
+        <item>Lie on your side with your knees up, like me. It\'s easier on your tummy ☁️</item>
+        <item>Change your pad every few hours, and a tampon after eight at the latest ⏰</item>
+        <item>Crying at dog videos is allowed. I\'m in most of them 🐶</item>
+        <item>Say no to one thing today. I\'ll back you up 🐾</item>
+        <item>Bed a bit earlier tonight? I\'ll keep the monsters busy 🌙</item>
+        <item>Write down how you feel. Then I\'ll know next month before you do 📝</item>
+        <item>Pain that stops your day isn\'t something you must put up with. A doctor can help, really 💛</item>
+        <item>A soaked pad every hour, for hours? Please call a doctor today. I\'ll sit with you 💛</item>
+    </string-array>
 </resources>

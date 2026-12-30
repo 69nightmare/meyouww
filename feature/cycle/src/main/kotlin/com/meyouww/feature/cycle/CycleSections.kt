@@ -174,6 +174,10 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                     CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
                 }
             } else {
+                // On top when this was a period day already. Marked just now, she comes below the calendar: it must not jump away under a finger.
+                val careFirst = rememberSaveable { WhityCare.due(outlook) }
+                val care = state.care && WhityCare.due(outlook)
+                if (care && careFirst) WhityCareCard(outlook.day, today)
                 SideBySide(
                     first = {
                         TodayCard(outlook)
@@ -187,6 +191,7 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                         CyclePad(info, outlook, ownerId = null, canEdit = true, actions = viewModel)
                         // Several days at once, or "started" and "ended today".
                         CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
+                        if (care && !careFirst) WhityCareCard(outlook.day, today)
                     },
                 )
                 val cycles = remember(info, logs, today) { CycleInsights.history(info.dates, logs, today) }

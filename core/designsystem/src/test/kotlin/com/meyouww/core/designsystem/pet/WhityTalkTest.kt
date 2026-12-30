@@ -139,4 +139,17 @@ class WhityTalkTest {
         // 15 August 2027 is Independence Day, Eid-e-Milad and Navroz.
         assertThat(WhityFestivals.on(LocalDate.of(2027, 8, 15))?.name).isEqualTo("Independence Day")
     }
+
+    @Test
+    fun `on a hard day sweet words take the place of silly facts, and never on others`() {
+        fun day(sweet: Boolean): List<WhityLine> {
+            var s = WhityPetState(mood = 90, streak = 3)
+            return List(6) { WhityTalk.pick(s, now, ordinary, 13, next = null, sweet = sweet).also { (_, after) -> s = after }.first }
+        }
+        val hard = day(true)
+        assertThat(hard.filterIsInstance<WhityLine.Sweet>().map { it.index }.toSet()).hasSize(3)
+        assertThat(hard.any { it is WhityLine.Streak }).isTrue()
+        assertThat(hard.none { it is WhityLine.Fact }).isTrue()
+        assertThat(day(false).none { it is WhityLine.Sweet }).isTrue()
+    }
 }

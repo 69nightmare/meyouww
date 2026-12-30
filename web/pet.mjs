@@ -15,7 +15,12 @@ export function update(change=s=>s){
  for(const h of homes)h.sync(next)
  return next
 }
+/** Something else that shows her: `sync` gets her state after every change, for as long as `host` is on the page. */
+export function watch({host,sync}){const w={host,sync:s=>host.isConnected?sync(s):homes.delete(w)};homes.add(w)}
 export const petState=()=>rules.settle(read(),new Date())
+let sweet=false
+/** A day to be extra sweet (care.mjs). She doesn't know why, and it isn't kept. */
+export const setSweet=on=>{sweet=on}
 let told=0,telling
 /** Days in a row and outfits, put together with the person's other devices. Quietly: she is fine without it. */
 export function together(now){
@@ -80,7 +85,7 @@ export function whityPet(host,{chatty=false,next,idle,corner=true,label=''}={}){
  /** Says something: always when tapped, else only if it is time. */
  function talk(force){
   if(!force&&!rules.mayTalk(petState(),new Date()))return false
-  update(s=>{const [words,then]=rules.pick(s,new Date(),next?.());speak(words);return then});return true
+  update(s=>{const [words,then]=rules.pick(s,new Date(),next?.(),sweet);speak(words);return then});return true
  }
  let taps=[]
  function tap(){

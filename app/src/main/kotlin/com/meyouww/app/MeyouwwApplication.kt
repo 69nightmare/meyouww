@@ -30,6 +30,7 @@ class MeyouwwApplication : Application(), Configuration.Provider {
         super.onCreate()
         CrashLog.install(this)
         MeyouwwChannels.createAll(this)
+        com.meyouww.core.designsystem.pet.WhitySweet.today = com.meyouww.feature.cycle.WhityCare::sweet
         FirebaseBootstrap.initialize(this)
         // An update waits until the app has been left for a while. Opening it counts as using it, and so does the moment
         // before: the process may have been started for that.
