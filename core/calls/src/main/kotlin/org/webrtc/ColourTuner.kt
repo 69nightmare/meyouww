@@ -71,8 +71,8 @@ internal class ColourTuner(private val next:CapturerObserver,private val thread:
         if(closed) thread.post(::tidy)
     }
     /**
-     * On the camera's thread. Pictures may still be in use by the screen or an encoder, and turning one into bytes needs this
-     * thread: it must not end before the last one is back, or whoever holds that one waits forever. Then comes [last].
+     * On the camera's thread. Pictures may still be in use by the screen or an encoder, and turning one into bytes needs
+     * this thread: it must not end before the last one is back, or whoever holds that one waits forever. Then comes [last].
      */
     fun close(last:()->Unit) {
         closed=true

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {randomBytes,createDecipheriv} from 'node:crypto'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
-import {openManifest,projectHistory,downloadManifest} from '../web/drive.mjs'
+import {openManifest,projectHistory,downloadManifest,backupBase,finishBackup,combineManifests,manifestName} from '../web/drive.mjs'
 import {phone,driveBackup} from './web_fixture.mjs'
 import {combine,adapt} from '../web/transfer.mjs'
 import { ChatWindow, pairing, connect } from '../web/link.mjs'
@@ -280,6 +280,58 @@ test('Android Drive manifest checks authentication and ownership before projecti
  await assert.rejects(openManifest(blob,driveBackup(backupOwner,backupPeer).key,backupOwner),/verify/)
  blob[30]^=1
  await assert.rejects(openManifest(blob,key,backupOwner),/verify/)
+})
+test('Drive backup reads the listed copies, also overlapping ones',async t=>{
+ const original=globalThis.fetch,signal=new AbortController().signal
+ t.after(()=>globalThis.fetch=original)
+ const {key,blob,manifest}=driveBackup(backupOwner,backupPeer)
+ const file={id:'phone',name:manifestName,size:String(blob.length)},reads=[]
+ globalThis.fetch=async url=>{reads.push(new URL(url).pathname);return new Response(blob)}
+ const base=files=>backupBase('synthetic',signal,files,key,backupOwner)
+ assert.equal(await base([]),null)
+ assert.deepEqual(await base([file]),manifest)
+ assert.deepEqual(reads,['/drive/v3/files/phone'])
+ assert.equal((await base([file,{...file,id:'tablet'}])).messages.length,manifest.messages.length)
+ assert.deepEqual(reads.slice(1),['/drive/v3/files/phone','/drive/v3/files/tablet'])
+ await assert.rejects(backupBase('synthetic',signal,[file],key,backupPeer),/different Meyouww/)
+})
+test('Overlapping backups become one with everything in it',()=>{
+ const chat=(id,peerId)=>({id,peerId,peerName:peerId}),said=(id,conversationId,more={})=>({id,conversationId,senderId:'me',kind:'text',text:id,...more})
+ const phone={owner:'me',conversations:[chat('c1','sam')],messages:[said('a','c1'),said('b','c1'),said('gone','c1',{text:undefined,deleted:true})],members:[{groupId:'g',userId:'me'}]}
+ const tablet={owner:'me',conversations:[chat('other','sam'),chat('c2','kim')],messages:[said('b','other',{text:'old'}),said('c','other'),said('d','c2'),said('gone','other'),said('late','other',{text:undefined,deleted:true})],members:[{groupId:'g',userId:'x'},{groupId:'h',userId:'me'}]}
+ const all=combineManifests([phone,tablet])
+ assert.deepEqual(all.messages.map(m=>m.id+':'+m.conversationId),['a:c1','b:c1','gone:c1','c:c1','d:c2','late:c1'])
+ assert.equal(all.messages[1].text,'b');assert.equal(all.messages[2].deleted,true)
+ assert.deepEqual(all.conversations.map(c=>c.id),['c1','c2']);assert.deepEqual(all.members.map(g=>g.groupId+g.userId),['gme','hme'])
+ const back=combineManifests([tablet,phone]).messages.find(m=>m.id==='gone')
+ assert.equal(back.deleted,true);assert.equal('text' in back,false)
+ assert.equal(combineManifests([phone]),phone);assert.equal(phone.messages.length,3)
+})
+test('Drive cleanup preserves all snapshots on concurrent writes or an unconfirmed upload',async t=>{
+ const original=globalThis.fetch,signal=new AbortController().signal
+ t.after(()=>globalThis.fetch=original)
+ const snapshot=id=>({id,name:manifestName}),before=[snapshot('phone')],deleted=[]
+ let files
+ globalThis.fetch=async (url,opts)=>{
+  if(opts.method==='DELETE'){deleted.push(new URL(url).pathname);return new Response(null,{status:204})}
+  return Response.json({files})
+ }
+ const finish=(ids,id='web')=>{
+  files=[...ids.map(snapshot),{id:'media',name:'m-picture'}]
+  return finishBackup('synthetic',signal,before,{id})
+ }
+ await assert.rejects(finish(['phone','web','tablet']),/changed/)
+ await assert.rejects(finish(['tablet','web']),/changed/)
+ await assert.rejects(finish(['web']),/changed/)
+ await assert.rejects(finish(['phone','tablet']),/confirm/)
+ await assert.rejects(finish(['phone'],'phone'),/confirm/)
+ assert.deepEqual(deleted,[])
+ await finish(['phone','web'])
+ assert.deepEqual(deleted,['/drive/v3/files/phone'])
+ // Two that were both read are both replaced: one failed delete must not lock the next backup out.
+ before.push(snapshot('tablet'));deleted.length=0
+ await finish(['phone','tablet','web'])
+ assert.deepEqual(deleted,['/drive/v3/files/phone','/drive/v3/files/tablet'])
 })
 test('Only latest 100 per current chat, older pins and stars survive Drive restore',()=>{
  const {manifest:m}=driveBackup(backupOwner,backupPeer)

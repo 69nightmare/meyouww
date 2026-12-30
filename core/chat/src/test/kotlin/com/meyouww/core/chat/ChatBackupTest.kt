@@ -103,6 +103,46 @@ class ChatBackupTest {
         assertThat(turn(now - 40 * hour, 0)).isFalse() // The other one stopped: this one takes over.
     }
 
+    private fun snapshot(id: String, second: Int) =
+        DriveClient.Entry(id, ChatBackup.MANIFEST, 100, "2026-12-30T00:00:0${second}Z")
+
+    @Test
+    fun `a message deleted for everyone on one device is deleted on the others too`() {
+        val here = row("m1", 5, attachment = "{}")
+        val gone = here.copy(deleted = true, text = null, attachment = null)
+        val news = ChatBackup.newFrom(listOf(gone), mapOf("m1" to here), emptyMap())
+        assertThat(news.add).isEmpty()
+        assertThat(news.better.single().deleted).isTrue()
+        assertThat(news.better.single().attachment).isNull()
+        // Never the other way round, and only by whoever wrote it.
+        assertThat(ChatBackup.newFrom(listOf(here), mapOf("m1" to gone), emptyMap()).better).isEmpty()
+        assertThat(ChatBackup.newFrom(listOf(gone.copy(senderId = "someone")), mapOf("m1" to here), emptyMap()).better).isEmpty()
+    }
+
+    @Test
+    fun `cleanup requires the exact confirmed upload and no other changes`() {
+        val first = snapshot("initial", 1)
+        val phone = snapshot("phone", 2)
+        val tablet = snapshot("tablet", 3)
+        val media = DriveClient.Entry("media", "m-photo", 900, null)
+        val before = listOf(first)
+        assertThat(ChatBackup.canReplace(before, listOf(first, phone, media), phone.id)).isTrue()
+        assertThat(ChatBackup.canReplace(before, listOf(first, tablet), phone.id)).isFalse()
+        assertThat(ChatBackup.canReplace(before, listOf(first, phone, tablet), phone.id)).isFalse()
+        assertThat(ChatBackup.canReplace(before, listOf(phone), phone.id)).isFalse()
+        assertThat(ChatBackup.canReplace(before, before, first.id)).isFalse()
+    }
+
+    @Test
+    fun `a retry reads both concurrent snapshots before replacing them`() {
+        val phone = snapshot("phone", 2)
+        val tablet = snapshot("tablet", 3)
+        val merged = snapshot("merged", 4)
+        val before = listOf(phone, tablet, DriveClient.Entry("photo", "m-photo", 900, null))
+        assertThat(ChatBackup.manifests(before)).containsExactly(tablet, phone).inOrder()
+        assertThat(ChatBackup.canReplace(before, before + merged, merged.id)).isTrue()
+    }
+
     private fun row(id: String, at: Long, attachment: String? = null, status: String = "read", chat: String = "c1") =
         message.copy(id = id, sentAt = at, attachment = attachment, status = status, conversationId = chat, kind = if (attachment == null) "text" else "file")
 

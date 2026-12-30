@@ -1,7 +1,7 @@
 import {me,rpc,clientId,signedInAs,driveHint} from './api.mjs'
 import {$,btn,ib,esc,icon,handle,when} from './ui.mjs'
 import {loadGoogle} from './google.mjs'
-import {authorizeDrive,downloadManifest,openManifest,projectHistory,fetchWallpapers,listDrive,uploadDrive,deleteDrive,isManifest,manifestName,RestoreError} from './drive.mjs'
+import {authorizeDrive,downloadManifest,openManifest,projectHistory,fetchWallpapers,listDrive,uploadDrive,backupBase,finishBackup,manifestName,RestoreError} from './drive.mjs'
 import {restoreRecent,keptWallpaper} from './transfer.mjs'
 import {saveWallpaper} from './walls.mjs'
 import {fill} from './media.mjs'
@@ -194,9 +194,7 @@ export function backupDialog({key,friends,groups,done}){
    status('Looking at your current backup…')
    const [before,credentials]=await Promise.all([listDrive(token,signal),rpc('backup_key')])
    if(credentials?.status==='rate_limited')throw new RestoreError('Too many attempts. Please try again in an hour.')
-   const manifests=before.filter(isManifest)
-   // A backup that can't be read is never replaced.
-   const old=manifests.length?await openManifest(await downloadManifest(token,signal),credentials?.key,owner):null
+   const old=await backupBase(token,signal,before,credentials?.key,owner)
    status('Gathering your chats…')
    const rooms=[],people=[...friends,...groups]
    for(let i=0;i<people.length;i+=4)rooms.push(...(await Promise.all(people.slice(i,i+4).map(room))).filter(Boolean))
@@ -207,11 +205,7 @@ export function backupDialog({key,friends,groups,done}){
     for(const [i,f] of missing.entries()){status('Saving photos '+(i+1)+' of '+missing.length+'…');await uploadDrive(token,'m-'+f.name,await sealBytes(f.bytes,credentials.key),signal)}
     status('Saving your chats…')
     const saved=await uploadDrive(token,manifestName,await sealBackup(manifest,credentials.key),signal)
-    // The phone may have finished its own backup meanwhile. Then its copy stays and ours goes.
-    const known=new Set([...manifests.map(f=>f.id),saved.id]),after=(await listDrive(token,signal)).filter(isManifest)
-    if(!after.some(f=>f.id===saved.id))throw new RestoreError('Couldn’t confirm the backup. Your previous backup is unchanged.')
-    if(after.some(f=>!known.has(f.id))){await deleteDrive(token,saved.id,signal);throw new RestoreError('Your phone just saved a backup too. Try again to add your web messages.')}
-    for(const f of manifests)await deleteDrive(token,f.id,signal).catch(()=>{})
+    await finishBackup(token,signal,before,saved)
    }
    try{localStorage.setItem('mw-backup:'+owner,String(Date.now()))}catch{}
    exit();done(added?added+' new message'+(added===1?'':'s')+' saved to your Drive.':'Your Drive backup is up to date.')
