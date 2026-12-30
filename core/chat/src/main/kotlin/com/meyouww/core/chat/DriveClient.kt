@@ -98,8 +98,8 @@ internal class DriveClient(private val token: String) {
     }
 
     /** Uploads [file] as a new Drive file called [name] (a resumable upload, sent in one go). */
-    fun upload(name: String, file: File) {
-        val start = open("$UPLOAD?uploadType=resumable", "POST")
+    fun upload(name: String, file: File): String {
+        val start = open("$UPLOAD?uploadType=resumable&fields=id", "POST")
         start.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
         start.setRequestProperty("X-Upload-Content-Type", "application/octet-stream")
         start.setRequestProperty("X-Upload-Content-Length", file.length().toString())
@@ -124,6 +124,8 @@ internal class DriveClient(private val token: String) {
         try {
             put.outputStream.use { out -> file.inputStream().use { it.copyTo(out, 64 * 1024) } }
             check(put)
+            val response = put.inputStream.bufferedReader().use { it.readText() }
+            return ChatJson.decodeFromString(Item.serializer(), response).id.also { require(it.isNotBlank()) }
         } finally {
             put.disconnect()
         }

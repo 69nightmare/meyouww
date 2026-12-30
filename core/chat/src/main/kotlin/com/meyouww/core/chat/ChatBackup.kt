@@ -194,18 +194,26 @@ class ChatBackup @Inject constructor(
                 val existing = drive.list()
                 // What another device saved meanwhile first comes here. Without this, a tablet with few chats would save over
                 // everything the phone had put there.
-                val theirs = existing.filter { it.name == MANIFEST }.maxByOrNull { it.modifiedTime.orEmpty() }
-                if (theirs != null && theirs.id != prefs.getString(K_KNOWN, null) && !vanishing()) {
-                    drive.download(theirs.id, manifestBlob)
-                    val copy = open(manifestBlob, KeyManager.b64(key))
-                    if (copy?.owner == owner) {
+                val copies = manifests(existing)
+                val unseen = copies.filter { it.id != prefs.getString(K_KNOWN, null) }
+                // Two uploads can finish together. Never replace a snapshot we could not read.
+                if (unseen.isNotEmpty()) {
+                    if (vanishing()) return@withLock BackupResult.Failed
+                    for (entry in unseen) {
+                        drive.download(entry.id, manifestBlob)
+                        val copy = open(manifestBlob, KeyManager.b64(key)) ?: return@withLock BackupResult.Failed
+                        if (copy.owner != owner) return@withLock BackupResult.Failed
                         takeIn(copy, all = false)
-                        prefs.edit().putString(K_KNOWN, theirs.id).putBoolean(K_MEDIA_WAITING, filesWaiting() > 0).apply()
                     }
+                    val waiting = filesWaiting() > 0 || missingWallpapers(existing).isNotEmpty()
+                    prefs.edit().putString(K_KNOWN, copies.first().id).putBoolean(K_MEDIA_WAITING, waiting).apply()
                 }
                 // Two phones, one Drive: whoever saves keeps saving. This one takes over when the other stops.
-                val saved = existing.filter { it.name == MANIFEST }.mapNotNull { it.at() }.maxOrNull()
-                if (scheduled && othersTurn(saved, state.value.lastAt, System.currentTimeMillis())) return@withLock BackupResult.Done(0, 0)
+                val saved = copies.mapNotNull { it.at() }.maxOrNull()
+                // A retry must be allowed to consolidate competing copies, even when one was just saved.
+                if (scheduled && copies.size == 1 && othersTurn(saved, state.value.lastAt, System.currentTimeMillis())) {
+                    return@withLock BackupResult.Done(0, 0)
+                }
                 val messages = dao.allMessages()
                 val manifest = BackupManifest(
                     owner = owner,
@@ -218,6 +226,7 @@ class ChatBackup @Inject constructor(
                 manifestBlob.outputStream().buffered().use { MediaCrypto.encrypt(json.inputStream(), it, key) }
 
                 var files = 0
+                var drop = emptyList<DriveClient.Entry>()
                 if (_state.value.includeMedia) {
                     // Wallpapers in the chats too: the server deletes them once applied, so these are the only copies.
                     wallpapers.refreshFeedback()
@@ -237,16 +246,19 @@ class ChatBackup @Inject constructor(
                     }
                     // Deleted on the phone (or the chat was cleared): out of the backup too.
                     // Not a wallpaper that is only missing here: after a sign-out or on a new phone Drive has the last copy.
-                    val spare = have.filterKeys { it !in wanted }
-                    val drop = spare.filterKeys { !WALLPAPER_IN_DRIVE.matches(it) }.values +
+                    // Another device uploads its media before its manifest. Leave those newer files alone.
+                    val spare = have.filter { (name, entry) ->
+                        name !in wanted && saved != null && (entry.at() ?: Long.MAX_VALUE) < saved
+                    }
+                    drop = spare.filterKeys { !WALLPAPER_IN_DRIVE.matches(it) }.values +
                         wallpapersToDrop(spare.values.filter { WALLPAPER_IN_DRIVE.matches(it.name.removePrefix(MEDIA_PREFIX)) }, removed, walls.size)
-                    drop.forEach { runCatching { drive.delete(it.id) } }
                 }
-                // The new list of chats goes up last, then the copies it replaces go.
-                drive.upload(MANIFEST, manifestBlob)
-                existing.filter { it.name == MANIFEST }.forEach { runCatching { drive.delete(it.id) } }
-                val mine = drive.list().filter { it.name == MANIFEST }.maxByOrNull { it.modifiedTime.orEmpty() }
-                prefs.edit().putString(K_KNOWN, mine?.id).apply()
+                // Only the upload response identifies our copy. Leave concurrent writes for the next merge.
+                val mine = drive.upload(MANIFEST, manifestBlob)
+                if (!canReplace(copies, drive.list(), mine)) return@withLock BackupResult.Offline
+                prefs.edit().putString(K_KNOWN, mine).apply()
+                copies.forEach { runCatching { drive.delete(it.id) } }
+                drop.forEach { runCatching { drive.delete(it.id) } }
 
                 val at = System.currentTimeMillis()
                 prefs.edit().putLong(K_LAST, at).apply()
@@ -275,6 +287,8 @@ class ChatBackup @Inject constructor(
      */
     suspend fun restore(token: String, quiet: Boolean = false): RestoreResult = withContext(Dispatchers.IO) {
         lock.withLock {
+            // A queued follow can run long after the person switched on disappearing chats.
+            if (quiet && !follows()) return@withLock RestoreResult.Done(0, 0)
             _state.update { it.copy(running = true, done = 0, total = 0) }
             val blob = File(context.cacheDir, "restore-manifest.bin")
             try {
@@ -282,17 +296,19 @@ class ChatBackup @Inject constructor(
                 val owner = keys.ownerId() ?: return@withLock RestoreResult.Failed
                 val drive = DriveClient(token)
                 val inDrive = drive.list()
-                val entry = inDrive.filter { it.name == MANIFEST }.maxByOrNull { it.modifiedTime.orEmpty() }
-                    ?: return@withLock RestoreResult.NoBackup
-                // Nobody else has saved anything since this phone last looked, or saved.
-                if (quiet && entry.id == prefs.getString(K_KNOWN, null)) return@withLock RestoreResult.Done(0, if (mediaWaiting) filesWaiting() else 0)
-                drive.download(entry.id, blob)
-                val manifest = open(blob, KeyManager.b64(key)) ?: return@withLock RestoreResult.Failed
-                if (manifest.owner != owner) return@withLock RestoreResult.WrongAccount
-
-                // Asked for by hand, everything comes back, also what was cleared here.
-                val added = takeIn(manifest, all = !quiet)
-                prefs.edit().putString(K_KNOWN, entry.id).apply()
+                val copies = manifests(inDrive)
+                if (copies.isEmpty()) return@withLock RestoreResult.NoBackup
+                val known = if (quiet) prefs.getString(K_KNOWN, null) else null
+                var added = 0
+                for (entry in copies) {
+                    if (entry.id == known) continue
+                    drive.download(entry.id, blob)
+                    val manifest = open(blob, KeyManager.b64(key)) ?: return@withLock RestoreResult.Failed
+                    if (manifest.owner != owner) return@withLock RestoreResult.WrongAccount
+                    if (quiet && vanishing()) return@withLock RestoreResult.Done(added, 0)
+                    added += takeIn(manifest, all = !quiet)
+                }
+                prefs.edit().putString(K_KNOWN, copies.first().id).apply()
                 val waiting = filesWaiting() + missingWallpapers(inDrive).size
                 prefs.edit().putBoolean(K_MEDIA_WAITING, waiting > 0).apply()
                 RestoreResult.Done(added, waiting)
@@ -509,6 +525,14 @@ class ChatBackup @Inject constructor(
     internal companion object {
         const val MANIFEST = "meyouww-chats-v1"
         const val MEDIA_PREFIX = "m-"
+
+        fun manifests(entries: List<DriveClient.Entry>) =
+            entries.filter { it.name == MANIFEST }.sortedByDescending { it.modifiedTime.orEmpty() }
+
+        fun canReplace(before: List<DriveClient.Entry>, after: List<DriveClient.Entry>, mine: String): Boolean {
+            val expected = manifests(before).map { it.id }.toSet()
+            return mine !in expected && manifests(after).map { it.id }.toSet() == expected + mine
+        }
 
         /** After [MEDIA_PREFIX]: a wallpaper's command ID and extension. The web shows these in the chat. */
         const val WALLPAPER_PREFIX = "w-"

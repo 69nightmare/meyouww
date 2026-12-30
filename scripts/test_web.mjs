@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {randomBytes,createDecipheriv} from 'node:crypto'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
-import {openManifest,projectHistory,downloadManifest} from '../web/drive.mjs'
+import {openManifest,projectHistory,downloadManifest,backupBase,finishBackup,manifestName} from '../web/drive.mjs'
 import {phone,driveBackup} from './web_fixture.mjs'
 import {combine,adapt} from '../web/transfer.mjs'
 import { ChatWindow, pairing, connect } from '../web/link.mjs'
@@ -280,6 +280,41 @@ test('Android Drive manifest checks authentication and ownership before projecti
  await assert.rejects(openManifest(blob,driveBackup(backupOwner,backupPeer).key,backupOwner),/verify/)
  blob[30]^=1
  await assert.rejects(openManifest(blob,key,backupOwner),/verify/)
+})
+test('Drive backup reads only the listed copy and refuses overlapping snapshots',async t=>{
+ const original=globalThis.fetch,signal=new AbortController().signal
+ t.after(()=>globalThis.fetch=original)
+ const {key,blob,manifest}=driveBackup(backupOwner,backupPeer)
+ const file={id:'phone',name:manifestName,size:String(blob.length)},reads=[]
+ globalThis.fetch=async url=>{reads.push(new URL(url).pathname);return new Response(blob)}
+ const base=files=>backupBase('synthetic',signal,files,key,backupOwner)
+ assert.equal(await base([]),null)
+ await assert.rejects(base([file,{...file,id:'tablet'}]),/overlap/)
+ assert.deepEqual(await base([file]),manifest)
+ assert.deepEqual(reads,['/drive/v3/files/phone'])
+ await assert.rejects(backupBase('synthetic',signal,[file],key,backupPeer),/different Meyouww/)
+})
+test('Drive cleanup preserves all snapshots on concurrent writes or an unconfirmed upload',async t=>{
+ const original=globalThis.fetch,signal=new AbortController().signal
+ t.after(()=>globalThis.fetch=original)
+ const snapshot=id=>({id,name:manifestName}),before=[snapshot('phone')],deleted=[]
+ let files
+ globalThis.fetch=async (url,opts)=>{
+  if(opts.method==='DELETE'){deleted.push(new URL(url).pathname);return new Response(null,{status:204})}
+  return Response.json({files})
+ }
+ const finish=(ids,id='web')=>{
+  files=[...ids.map(snapshot),{id:'media',name:'m-picture'}]
+  return finishBackup('synthetic',signal,before,{id})
+ }
+ await assert.rejects(finish(['phone','web','tablet']),/changed/)
+ await assert.rejects(finish(['tablet','web']),/changed/)
+ await assert.rejects(finish(['web']),/changed/)
+ await assert.rejects(finish(['phone','tablet']),/confirm/)
+ await assert.rejects(finish(['phone'],'phone'),/confirm/)
+ assert.deepEqual(deleted,[])
+ await finish(['phone','web'])
+ assert.deepEqual(deleted,['/drive/v3/files/phone'])
 })
 test('Only latest 100 per current chat, older pins and stars survive Drive restore',()=>{
  const {manifest:m}=driveBackup(backupOwner,backupPeer)

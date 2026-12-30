@@ -85,6 +85,25 @@ export async function uploadDrive(token,name,bytes,signal){
 export const deleteDrive=(token,id,signal)=>reader(token,signal)(endpoint+'/'+id,{method:'DELETE'})
 export const isManifest=f=>f.name===manifestName
 export {manifestName}
+/** Read exactly the snapshot we intend to replace. Android can consolidate overlapping saves. */
+export async function backupBase(token,signal,files,key,owner){
+ const snapshots=files.filter(isManifest)
+ if(snapshots.length>1)fail('Backups overlap. Back up from the updated Android app first to combine them.')
+ if(!snapshots.length)return null
+ return openManifest(await readSnapshot(reader(token,signal),snapshots[0]),key,owner)
+}
+/** Remove only the snapshot we read, and only when Drive still shows exactly that and our upload. */
+export async function finishBackup(token,signal,before,saved){
+ const old=before.filter(isManifest)
+ if(old.length>1||!saved?.id||!fileId.test(saved.id)||old.some(f=>f.id===saved.id))fail('Couldn’t confirm the new backup.')
+ const expected=new Set([...old.map(f=>f.id),saved.id])
+ const actual=new Set((await listDrive(token,signal)).filter(isManifest).map(f=>f.id))
+ if(!actual.has(saved.id))fail('Couldn’t confirm the new backup.')
+ if(actual.size!==expected.size||[...actual].some(id=>!expected.has(id))){
+  fail('Your Drive backup changed during this save. Back up from the updated Android app to combine the copies.')
+ }
+ for(const f of old)await deleteDrive(token,f.id,signal).catch(()=>{})
+}
 /** The key for the files next to the manifest. */
 export async function mediaKey(base64Key){
  const raw=encodeBytes(base64Key)
@@ -124,6 +143,9 @@ export async function downloadManifest(token,signal){
   next=page.nextPageToken
  }while(!file&&next)
  if(!file)fail(missing)
+ return readSnapshot(read,file)
+}
+async function readSnapshot(read,file){
  if(!fileId.test(file.id))fail(damaged)
  const size=Number(file.size)
  if(size>maxBytes)fail(large)
