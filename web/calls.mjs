@@ -36,9 +36,12 @@ async function flip(c){
  if(failed)throw Error('The other camera couldn’t be opened.')
 }
 const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
+/** One buzz when a call connects, two short ones when it is over, where the browser can. */
+const buzz=pattern=>{try{navigator.vibrate?.(pattern)}catch{}}
 function close(c){
  if(active!==c)return
  active=null
+ if(c.local)buzz([45,80,45])
  clearInterval(c.ring);clearInterval(c.toning);c.hush?.();quiet()
  clearInterval(c.timer)
  clearInterval(c.meter)
@@ -275,7 +278,7 @@ function link(c,peer){
   const s=pc.connectionState
   if(s==='connected'){
    self.up=true;clearTimeout(timer);timer=null;tries=0
-   if(!ever){ever=true;self.since=Date.now();c.live();command('connected',c.id).catch(()=>{})}
+   if(!ever){ever=true;self.since=Date.now();buzz(70);c.live();command('connected',c.id).catch(()=>{})}
    flags(c)
   }else if(s==='disconnected'||s==='failed'){
    if(self.up){self.up=false;lost=Date.now()}

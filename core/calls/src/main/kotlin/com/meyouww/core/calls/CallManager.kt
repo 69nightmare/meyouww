@@ -216,6 +216,8 @@ class CallManager @Inject internal constructor(
             else->"Call ended"
         }
         ui.value=CallUi(id=s.id,name=s.name,peer=s.peer,photo=s.photo,finished=true,status=status)
+        // Not for one that only rang here.
+        if(!s.incoming) runCatching { CallBuzz.Over.on(app) }
         if(send) scope.launch { runCatching { repo.rpc("fail",s.id) } }
         timer?.cancel()
         job?.cancel()

@@ -43,6 +43,7 @@ internal class CallMesh(
         val live=members.values.any { it.live }
         if(live && !connectedOnce) {
             connectedOnce=true
+            runCatching { CallBuzz.Connected.on(context) }
             scope.launch { runCatching { repo.rpc("connected",room) } }
         }
         change { s->s.copy(members=members.values.toList(),since=if(live && s.since==0L) elapsedRealtime() else s.since,
