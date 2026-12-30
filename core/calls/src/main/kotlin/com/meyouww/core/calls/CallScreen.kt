@@ -91,13 +91,14 @@ private val glass=Color(0xd0382b50)
     var menu by remember { mutableStateOf("") }
     var controls by remember { mutableStateOf(true) }
     var swap by remember { mutableStateOf(false) }
+    var tray by remember { mutableStateOf(false) }
     var time by remember { mutableLongStateOf(elapsedRealtime()) }
     val remote=s.members.firstOrNull { it.video }
     val local=if(s.camera)s.preview else null
     val grid=s.group && s.members.isNotEmpty() && !pip
     LaunchedEffect(s.since) { while(true) {time=elapsedRealtime();delay(1000)} }
-    LaunchedEffect(controls,remote?.id,s.since,menu) {
-        if(controls&&remote!=null&&s.since>0&&menu.isEmpty()) { delay(5500);controls=false }
+    LaunchedEffect(controls,remote?.id,s.since,menu,tray) {
+        if(controls&&remote!=null&&s.since>0&&menu.isEmpty()&&!tray) { delay(5500);controls=false }
     }
     // Your own picture fills the screen while it rings, theirs once it arrives. Otherwise the sky shows.
     val mirrored=local!=null && remote==null && !grid && s.since==0L
@@ -155,11 +156,14 @@ private val glass=Color(0xd0382b50)
                 else if(s.finished) SkyButton("Back to chat",onClick=minimize)
                 else {
                     if(s.sharing) SkyButton("Stop sharing",onClick=calls::stopShare)
+                    if(s.filter==Filter.Treats) SkyChip("🍪 You ${s.treats} · ${s.theirTreats} ${s.name}")
+                    if(tray&&s.camera&&!s.sharing) FilterTray(s.filter,!s.group&&remote!=null,calls::filter,calls::booth)
                     CallDock {
                         CallKey(SkyIcons.Speaker,"Sound","Audio output") {menu="Audio output"}
                         CallKey(SkyIcons.Mic,if(s.muted)"Unmute" else "Mute",if(s.muted)"Unmute" else "Mute",s.muted,action=calls::mute)
                         if(s.video&&!s.sharing)CallKey(SkyIcons.VideoCall,"Camera",if(s.camera)"Camera off" else "Camera on",!s.camera,action=camera)
                         if(s.camera&&!s.sharing)CallKey(SkyIcons.FlipCamera,"Switch","Switch camera",action=calls::flip)
+                        if(s.camera&&!s.sharing)CallKey(SkyIcons.Sticker,"Whity","Whity filters",tray) {tray=!tray}
                         CallKey(SkyIcons.More,"More","More options") {menu="More options"}
                         CallKey(SkyIcons.HangUp,"End","End call",end=true,action=calls::end)
                     }
@@ -172,8 +176,12 @@ private val glass=Color(0xd0382b50)
             FloatingFeed(if(flipped)remote.feed else local,!flipped&&s.front,{controls=true},{ swap=!swap })
         }
         Floating(s.reaction,s.stamp,Modifier.matchParentSize())
+        BoothCount(s.booth,Modifier.matchParentSize())
     }
     if(pip)return
+    if(s.boothAsked) AlertDialog(onDismissRequest={calls.boothAnswer(false)},title={Text("Photo booth?")},
+        text={Text(s.name+" wants to take four photos of you both. The strip goes into your chat, only for the two of you.")},confirmButton={TextButton({calls.boothAnswer(true)}){Text("Say cheese")}},
+        dismissButton={TextButton({calls.boothAnswer(false)}){Text("Not now")}})
     if(s.request) AlertDialog(onDismissRequest={calls.allowVideo(false)},title={Text("Switch to video?")},
         text={Text("Your camera stays off until you turn it on.")},confirmButton={TextButton({calls.allowVideo(true)}){Text("Allow")}},
         dismissButton={TextButton({calls.allowVideo(false)}){Text("Stay on voice")}})

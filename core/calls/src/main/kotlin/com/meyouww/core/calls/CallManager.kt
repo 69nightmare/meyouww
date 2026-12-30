@@ -28,6 +28,9 @@ internal data class CallUi(
     val members:List<Member> = emptyList(),val route:String="",val routes:List<Route> = emptyList(),
     val request:Boolean=false,val asking:Boolean=false,val note:String="",val reaction:String="",val stamp:Long=0,
     val look:Look=options.look,
+    val filter:Filter=Filter.None,val treats:Int=0,val theirTreats:Int=0,
+    /** The photo booth: they asked; and while it runs, what to show in the middle: 3, 2, 1. */
+    val boothAsked:Boolean=false,val booth:String="",
     val quality:Quality=Quality.Balanced,val poor:Boolean=false,val relayReady:Boolean=false
 ) {
     val active get()=id.isNotEmpty()&&!finished
@@ -38,7 +41,7 @@ internal data class CallUi(
 @Singleton
 class CallManager @Inject internal constructor(
     @param:ApplicationContext private val app:Context,
-    internal val repo:CallRepository, private val friends:FriendsRepository,
+    internal val repo:CallRepository, private val friends:FriendsRepository, private val album:CallAlbum,
 ) {
     internal val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     internal val ui=MutableStateFlow(CallUi())
@@ -96,7 +99,7 @@ class CallManager @Inject internal constructor(
                 }
             }).also { it.start(now.options.enabled("speaker",now.video)) }
             media=CallMedia(app,now.options,::cameraLost,
-                ::stopShare,{ front->change { it.copy(front=front) } })
+                ::stopShare,{ front->change { it.copy(front=front) } },owner<now.peer,::happened)
             change { it.copy(preview=media?.preview) }
             media?.mute(now.muted||now.interrupted)
             if(now.camera) camera(true)
@@ -121,7 +124,7 @@ class CallManager @Inject internal constructor(
             audio?.quiet()
             if(reply.state!="accepted") { finish(reply.state);return@session }
             change { it.copy(status="Connecting…") }
-            val links=CallMesh(app,this,repo,owner,id,checkNotNull(media),{now},::change,{ finish(it,it=="failed") })
+            val links=CallMesh(app,this,repo,owner,id,checkNotNull(media),{now},::change,{ finish(it,it=="failed") },::heard,{ filter(Filter.None);note("Your phone is warm, so Whity takes a break.") })
             mesh=links
             links.run(reply)
         }
@@ -248,6 +251,76 @@ class CallManager @Inject internal constructor(
         media?.look=look
         change { it.copy(look=look) }
         scope.launch { runCatching { app.callStore.edit { it[androidx.datastore.preferences.core.stringPreferencesKey("look")]=look.label } } }
+    }
+    internal fun filter(next:Filter) {
+        val stage=media?.stage?:return
+        // The same one again: Whity delivers without anyone making the face.
+        if(next==Filter.Kiss && now.filter==next) { stage.scene?.kissNow=true;return }
+        if(stage.broken && next!=Filter.None) { note("This phone can't show filters.");return }
+        if(now.filter==Filter.Hearts) mesh?.broadcast("fx:lean:0")
+        stage.filter=next
+        change { it.copy(filter=next,treats=0) }
+        if(next==Filter.Hearts) mesh?.broadcast("fx:hearts")
+    }
+    /** What a filter did here, on to the other side. */
+    private fun happened(what:Happening) { when(what) {
+        // Whity comes out of the other phone as the kiss it carries. Older versions show the heart, too.
+        Happening.Kissed -> { mesh?.broadcast("💗");change { it.reacted("💗") } }
+        is Happening.Leaning -> mesh?.broadcast("fx:lean:"+if(what.near) 1 else 0)
+        is Happening.Caught -> { change { it.copy(treats=what.score) };mesh?.broadcast("fx:treats:"+what.score) }
+    } }
+    private fun heard(text:String) { when {
+        text=="lean:1" || text=="lean:0" -> { media?.stage?.scene?.theyLean=text.endsWith("1") }
+        // Half a heart needs its other half.
+        text=="hearts" -> if(now.camera && now.filter==Filter.None) { media?.stage?.filter=Filter.Hearts;change { it.copy(filter=Filter.Hearts,note="Lean in, both of you") } }
+        text.startsWith("treats:") -> text.drop(7).toIntOrNull()?.takeIf { it in 0..9999 }?.let { n-> change { it.copy(theirTreats=n) } }
+        text=="booth?" -> if(now.booth.isEmpty()) change { it.copy(boothAsked=true) }
+        text=="booth+" -> if(boothOpen) { boothOpen=false;pose(true) }
+        text=="booth-" -> { boothOpen=false;note("No photos this time.") }
+    } }
+    private var boothOpen=false
+    internal fun booth() {
+        val other=now.members.firstOrNull()
+        if(now.group || !now.camera || other?.video!=true) { note("The photo booth needs both cameras on.");return }
+        if(now.booth.isNotEmpty())return
+        boothOpen=true
+        mesh?.broadcast("fx:booth?")
+        note("Asking "+now.name+"…")
+    }
+    internal fun boothAnswer(yes:Boolean) {
+        change { it.copy(boothAsked=false) }
+        mesh?.broadcast(if(yes) "fx:booth+" else "fx:booth-")
+        if(yes) pose(false)
+    }
+    /** Both count down together. The one who asked takes the pictures and puts the strip into the chat. */
+    private fun pose(taking:Boolean) {
+        val id=now.id
+        scope.launch {
+            val pairs=ArrayList<Pair<android.graphics.Bitmap?,android.graphics.Bitmap?>>()
+            try {
+                repeat(CallBooth.SHOTS) {
+                    for(n in 3 downTo 1) { if(now.id!=id || !now.active)return@launch;change { it.copy(booth=n.toString()) };delay(800) }
+                    change { it.copy(booth="flash") }
+                    if(taking) {
+                        val mine=media?.preview
+                        val theirs=now.members.firstOrNull()?.feed
+                        val a=async { mine?.let { CallBooth.snap(it) } }
+                        val b=async { theirs?.let { CallBooth.snap(it) } }
+                        pairs+=a.await() to b.await()
+                    }
+                    delay(450)
+                }
+                change { it.copy(booth="") }
+                if(!taking) { note("The strip comes into your chat.");return@launch }
+                val s=now
+                val ok=withContext(Dispatchers.IO) {
+                    val strip=CallBooth.strip(app,pairs)
+                    val file=java.io.File.createTempFile("booth",".jpg",app.cacheDir).apply { writeBytes(CallBooth.jpeg(strip,88)) }
+                    album.keep(s.peer,s.name,file,strip.width,strip.height,CallBooth.thumb(strip))
+                }
+                note(if(ok) "Your photos are in the chat." else "The photos could not be saved.")
+            } finally { change { it.copy(booth="") } }
+        }
     }
     internal fun flip() { runCatching { media?.flip() }.onFailure { note("Camera unavailable") } }
     internal fun camera(on:Boolean) {

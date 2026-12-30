@@ -27,7 +27,8 @@ internal class Feed: VideoSink {
 }
 
 internal class CallMedia(private val app:Context, private val options:Options,
-    private val lostCamera:()->Unit,private val finishShare:()->Unit,private val facing:(Boolean)->Unit) {
+    private val lostCamera:()->Unit,private val finishShare:()->Unit,private val facing:(Boolean)->Unit,
+    private val leftHalf:Boolean=true,private val happening:(Happening)->Unit={}) {
     companion object {
         val egl by lazy { EglBase.create() }
         private var started=false
@@ -45,6 +46,9 @@ internal class CallMedia(private val app:Context, private val options:Options,
     /** Read for every frame on the camera's thread, so a change shows at once. */
     @Volatile var look=options.look
     private var tuner:ColourTuner?=null
+    private val night get()=java.time.LocalTime.now().hour.let { it>=19 || it<6 }
+    val stage=WhityStage(app,{ f-> WhityScene(f,leftHalf,java.time.LocalTime.now().hour,kotlin.random.Random.Default) { handler.post { if(!closed) happening(it) } } },
+        android.os.SystemClock::elapsedRealtime,{ night },{ WhityArt.phase(System.currentTimeMillis()) })
     private var size=0 to 0
     private var cooling=false
     private var closed=false
@@ -89,9 +93,10 @@ internal class CallMedia(private val app:Context, private val options:Options,
         video.setEnabled(false)
         runCatching { old?.stopCapture() }
         runCatching { old?.dispose() }
-        tuner?.let { last-> helper?.handler?.let { runCatching { ThreadUtils.invokeAtFrontUninterruptibly(it,last::close) } } }
+        val camera=helper
+        val last=tuner
+        if(last==null || camera==null || runCatching { ThreadUtils.invokeAtFrontUninterruptibly(camera.handler) { last.close { camera.dispose() } } }.isFailure) camera?.dispose()
         tuner=null
-        helper?.dispose()
         helper=null
         sharing=false
     }
@@ -124,7 +129,7 @@ internal class CallMedia(private val app:Context, private val options:Options,
         helper=SurfaceTextureHelper.create("CallCapture",egl.eglBaseContext)
         val camera=checkNotNull(helper)
         // A shared screen keeps its true colours.
-        if(!sharing) tuner=ColourTuner(source.capturerObserver,camera.handler) { look.amount }
+        if(!sharing) tuner=ColourTuner(source.capturerObserver,camera.handler,stage) { look.amount }
         next.initialize(camera,app,tuner?:source.capturerObserver)
         size=bounds()
         captureFps=fps()

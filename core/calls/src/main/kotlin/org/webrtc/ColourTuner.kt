@@ -5,12 +5,19 @@ import android.graphics.Matrix
 import android.opengl.GLES20
 import android.os.Handler
 
+/** Draws on top of a finished picture. [turn]: degrees clockwise until it is upright. */
+internal interface PictureArtist {
+    val wanted:Boolean
+    fun paint(frameBuffer:Int,texture:Int,width:Int,height:Int,turn:Int,atNs:Long)
+    fun close()
+}
+
 /**
  * Colours the camera's picture on the graphics chip before anything else sees it, so the preview, the other side and every
  * device they use show the same. [strength] is asked for each frame; at 0 frames pass untouched. Everything here runs on
  * the camera's thread, where [SurfaceTextureHelper] keeps its graphics context.
  */
-internal class ColourTuner(private val next:CapturerObserver,private val thread:Handler,private val strength:()->Float):CapturerObserver {
+internal class ColourTuner(private val next:CapturerObserver,private val thread:Handler,private val artist:PictureArtist?=null,private val strength:()->Float):CapturerObserver {
     private class Slot(val picture:GlTextureFrameBuffer) { @Volatile var busy=false }
     private val slots=ArrayList<Slot>()
     private var drawer:GlGenericDrawer?=null
@@ -18,13 +25,14 @@ internal class ColourTuner(private val next:CapturerObserver,private val thread:
     private var amount=0f
     private var broken=false
     private var closed=false
+    private var after:(()->Unit)?=null
 
     override fun onCapturerStarted(ok:Boolean)=next.onCapturerStarted(ok)
     override fun onCapturerStopped()=next.onCapturerStopped()
     override fun onFrameCaptured(frame:VideoFrame) {
         val buffer=frame.buffer
         amount=strength()
-        if(amount<=0f || broken || closed || buffer !is VideoFrame.TextureBuffer) return next.onFrameCaptured(frame)
+        if((amount<=0f && artist?.wanted!=true) || broken || closed || buffer !is VideoFrame.TextureBuffer) return next.onFrameCaptured(frame)
         val tuned=try { draw(buffer,frame) } catch(_:RuntimeException) {
             // This phone's graphics can't do it. The call matters more than its colours.
             broken=true
@@ -49,6 +57,7 @@ internal class ColourTuner(private val next:CapturerObserver,private val thread:
         val matrix=RendererCommon.convertMatrixFromAndroidGraphicsMatrix(buffer.transformMatrix)
         if(buffer.type==VideoFrame.TextureBuffer.Type.OES) brush.drawOes(buffer.textureId,matrix,width,height,0,0,width,height)
         else brush.drawRgb(buffer.textureId,matrix,width,height,0,0,width,height)
+        if(artist?.wanted==true) artist.paint(slot.picture.frameBufferId,slot.picture.textureId,width,height,frame.rotation,frame.timestampNs)
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER,0)
         // The encoder and the screen read it from other graphics contexts: it has to be finished, not only on its way.
         GLES20.glFinish()
@@ -61,16 +70,24 @@ internal class ColourTuner(private val next:CapturerObserver,private val thread:
         slot.busy=false
         if(closed) thread.post(::tidy)
     }
-    /** On the camera's thread, before its context goes. Pictures still in use go when they come back. */
-    fun close() {
+    /**
+     * On the camera's thread. Pictures may still be in use by the screen or an encoder, and turning one into bytes needs this
+     * thread: it must not end before the last one is back, or whoever holds that one waits forever. Then comes [last].
+     */
+    fun close(last:()->Unit) {
         closed=true
-        tidy()
+        after=last
+        artist?.close()
         drawer?.release()
         drawer=null
-        if(slots.isEmpty()) { converter?.release();converter=null }
+        tidy()
     }
     private fun tidy() {
         slots.removeAll { if(!it.busy) it.picture.release();!it.busy }
+        if(!closed || slots.isNotEmpty()) return
+        converter?.release()
+        converter=null
+        after?.also { after=null }?.invoke()
     }
     private companion object {
         const val MOST=6
@@ -78,9 +95,8 @@ internal class ColourTuner(private val next:CapturerObserver,private val thread:
          * Warmer light, a little lift in the shadows, a soft curve and fuller colours, with less of it on what is already
          * strongly coloured. White stays nearly white: what makes a phone's picture look warm is mostly skin and lamplight.
          */
+        // GlGenericDrawer puts the precision, "varying vec2 tc" and sample() in front: said twice, phones refuse it.
         const val SHADER="""
-precision mediump float;
-varying vec2 tc;
 uniform float amount;
 void main() {
   vec3 c = sample(tc).rgb;

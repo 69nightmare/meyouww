@@ -31,6 +31,8 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation("io.github.webrtc-sdk:android:150.7871.10")
+    // Runs the small face and person models for the call filters, on the phone. It sends nothing.
+    implementation("com.google.ai.edge.litert:litert:1.4.1")
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.datastore.preferences)

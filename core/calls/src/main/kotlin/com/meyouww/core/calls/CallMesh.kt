@@ -21,6 +21,9 @@ internal class CallMesh(
     private val me:String,private val room:String,private val media:CallMedia,
     private val ui:()->CallUi,private val change:((CallUi)->CallUi)->Unit,
     private val ended:(String)->Unit,
+    /** Something about filters or the photo booth, said by the other side. */
+    private val aside:(String)->Unit={},
+    private val tooWarm:()->Unit={},
 ) {
     private var servers=listOf<PeerConnection.IceServer>()
     private val members=linkedMapOf<String,Member>()
@@ -63,6 +66,7 @@ internal class CallMesh(
                 members[id]=m.copy(muted=parts[0]=="true",video=parts[1]=="true",shared=parts[2]=="true")
                 publish()
             }
+            text.startsWith("fx:") && !ui().group -> aside(text.drop(3))
             text in reactions && ui().options.enabled("reactions")->change { it.reacted(text) }
             text=="video?" && !ui().group && !ui().video->change { it.copy(request=true) }
             text=="video+" && ui().asking -> change { it.copy(video=true,asking=false,note="Video approved. Tap camera to turn it on.") }
@@ -124,6 +128,7 @@ internal class CallMesh(
                 media.resize(desired,warmth>=3)
             }
         }
+        if(warmth>=3 && s.filter!=Filter.None) tooWarm()
         // Only explicit camera/share controls change the remote video flag.
         val most=ceiling(s.options.quality,links.size)
         links.values.forEach { it.tune(lastTarget,most,voiceBudget(bps),s.sharing) }
