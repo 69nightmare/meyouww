@@ -255,6 +255,13 @@ export function chime(loud=false){
   o.connect(v).connect(sound.destination);o.start(t);o.stop(t+.5)
  }
 }
+/** What someone hears while the other phone rings: one long tone, as on any phone. */
+export function ringback(){
+ if(!sound||sound.state!=='running')return ()=>{}
+ const v=sound.createGain(),t=sound.currentTime,notes=[400,450].map(hz=>{const o=sound.createOscillator();o.frequency.value=hz;o.connect(v);o.start(t);o.stop(t+1.25);return o})
+ v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.3,t+.03);v.gain.setValueAtTime(.3,t+1.2);v.gain.linearRampToValueAtTime(0,t+1.25);v.connect(sound.destination)
+ return ()=>{for(const o of notes)try{o.stop()}catch{}}
+}
 export function reminders(){
  document.addEventListener('pointerdown',()=>{if(window.AudioContext){sound=new AudioContext();sound.resume()}},{once:true})
  let tasks=[]

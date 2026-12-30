@@ -2,7 +2,7 @@ import {me,api,rpc} from './api.mjs'
 import {tiers,choose,voice,poor,patient,fits,sized,eager,retryDelays,patience} from './callpolicy.mjs'
 import {$,icon,esc,note,page,title,handle,when,empty,stars,orbit,contactLine} from './ui.mjs'
 import {scene,strung,corners,stepAside,covered,fitted,tray,float,reactions} from './callview.mjs'
-import {chime} from './planner.mjs'
+import {chime,ringback} from './planner.mjs'
 import {quiet,alertWords,alertState,alertButton,alertsOn,alertsOff,install} from './install.mjs'
 const panel=$('#call')
 const command=(op,room_id=null,arg={},peer=null)=>rpc('call_command',{op,room_id,peer,arg},AbortSignal.timeout(7500))
@@ -39,7 +39,7 @@ const stop=stream=>stream?.getTracks().forEach(t=>t.stop())
 function close(c){
  if(active!==c)return
  active=null
- clearInterval(c.ring);quiet()
+ clearInterval(c.ring);clearInterval(c.toning);c.hush?.();quiet()
  clearInterval(c.timer)
  clearInterval(c.meter)
  c.links.forEach(l=>l.close());stop(c.local)
@@ -331,6 +331,14 @@ async function measure(c){
   await tx.setParameters(p).catch(()=>{})
  }
 }
+/** The caller hears it ring there, until someone answers. */
+function toning(c){
+ if(c.state==='ringing'&&c.local){
+  if(c.toning)return
+  const once=()=>{c.hush=ringback()}
+  once();c.toning=setInterval(once,4200)
+ }else if(c.toning){clearInterval(c.toning);c.toning=null;c.hush?.()}
+}
 /** Keeps ringing until it is answered or over. */
 function ring(c){
  const once=()=>{chime(true);try{navigator.vibrate?.([400,200,400])}catch{}}
@@ -351,7 +359,7 @@ async function tick(){
   if(c!==active)return
   c.seen=Date.now()
   if(!live.includes(r.state)||(!c.local&&r.state!=='incoming')){close(c);note('Call ended');return}
-  c.state=r.state;c.label()
+  c.state=r.state;c.label();toning(c)
   if(r.state!=='accepted'||!c.local)return
   relay(c);c.meter??=setInterval(()=>measure(c).catch(()=>{}),1200)
   const peers=r.peers||[]
