@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -44,6 +45,8 @@ internal data class BackupManifest(
     val conversations: List<ConversationRow>,
     val messages: List<MessageRow>,
     val members: List<GroupMemberRow> = emptyList(),
+    /** Which phone made it, as a random word. Older backups don't say. */
+    val device: String? = null,
 )
 
 /** The backup that is in Google Drive right now. */
@@ -195,23 +198,35 @@ class ChatBackup @Inject constructor(
                 // What another device saved meanwhile first comes here. Without this, a tablet with few chats would save over
                 // everything the phone had put there.
                 val copies = manifests(existing)
-                val unseen = copies.filter { it.id != prefs.getString(K_KNOWN, null) }
-                // Two uploads can finish together. Never replace a snapshot we could not read.
-                if (unseen.isNotEmpty()) {
-                    if (vanishing()) return@withLock BackupResult.Failed
-                    for (entry in unseen) {
-                        drive.download(entry.id, manifestBlob)
-                        val copy = open(manifestBlob, KeyManager.b64(key)) ?: return@withLock BackupResult.Failed
-                        if (copy.owner != owner) return@withLock BackupResult.Failed
-                        takeIn(copy, all = false)
+                // Two uploads can finish together. Only what is in this phone's chats, or came from them, may be replaced.
+                val known = known()
+                val hidden = vanishing()
+                val settled = mutableListOf<DriveClient.Entry>()
+                var merged = false
+                for (entry in copies) {
+                    if (entry.id in known) {
+                        settled += entry
+                        continue
                     }
-                    val waiting = filesWaiting() > 0 || missingWallpapers(existing).isNotEmpty()
-                    prefs.edit().putString(K_KNOWN, copies.first().id).putBoolean(K_MEDIA_WAITING, waiting).apply()
+                    drive.download(entry.id, manifestBlob)
+                    // Another account's, or damaged: not ours to read, so not ours to replace. It must not stop our own backup.
+                    val copy = open(manifestBlob, KeyManager.b64(key))?.takeIf { it.owner == owner } ?: continue
+                    if (hidden) {
+                        // What has gone here must not come back from another device, whose copy stays as it is.
+                        if (!madeHere(copy, entry.at())) continue
+                    } else {
+                        takeIn(copy, all = false)
+                        moreHere(copy)
+                        merged = true
+                    }
+                    settled += entry
+                    remember(known + settled.map { it.id })
                 }
+                if (merged) prefs.edit().putBoolean(K_MEDIA_WAITING, filesWaiting() > 0 || missingWallpapers(existing).isNotEmpty()).apply()
                 // Two phones, one Drive: whoever saves keeps saving. This one takes over when the other stops.
                 val saved = copies.mapNotNull { it.at() }.maxOrNull()
                 // A retry must be allowed to consolidate competing copies, even when one was just saved.
-                if (scheduled && copies.size == 1 && othersTurn(saved, state.value.lastAt, System.currentTimeMillis())) {
+                if (scheduled && copies.size == 1 && settled.size == 1 && !hasMore() && othersTurn(saved, state.value.lastAt, System.currentTimeMillis())) {
                     return@withLock BackupResult.Done(0, 0)
                 }
                 val messages = dao.allMessages()
@@ -221,6 +236,7 @@ class ChatBackup @Inject constructor(
                     conversations = dao.allConversations(),
                     messages = messages,
                     members = dao.allGroupMembers(),
+                    device = device(),
                 )
                 val json = ChatJson.encodeToString(BackupManifest.serializer(), manifest).toByteArray(Charsets.UTF_8)
                 manifestBlob.outputStream().buffered().use { MediaCrypto.encrypt(json.inputStream(), it, key) }
@@ -248,20 +264,23 @@ class ChatBackup @Inject constructor(
                     // Not a wallpaper that is only missing here: after a sign-out or on a new phone Drive has the last copy.
                     // Another device uploads its media before its manifest. Leave those newer files alone.
                     val spare = have.filter { (name, entry) ->
-                        name !in wanted && saved != null && (entry.at() ?: Long.MAX_VALUE) < saved
+                        // Nor what a copy that stays may still point to.
+                        settled.size == copies.size && name !in wanted && saved != null && (entry.at() ?: Long.MAX_VALUE) < saved
                     }
                     drop = spare.filterKeys { !WALLPAPER_IN_DRIVE.matches(it) }.values +
                         wallpapersToDrop(spare.values.filter { WALLPAPER_IN_DRIVE.matches(it.name.removePrefix(MEDIA_PREFIX)) }, removed, walls.size)
                 }
                 // Only the upload response identifies our copy. Leave concurrent writes for the next merge.
                 val mine = drive.upload(MANIFEST, manifestBlob)
+                // At once: if the network goes now, this phone must still know its own copy the next time.
+                remember(settled.map { it.id } + mine)
                 if (!canReplace(copies, drive.list(), mine)) return@withLock BackupResult.Offline
-                prefs.edit().putString(K_KNOWN, mine).apply()
-                copies.forEach { runCatching { drive.delete(it.id) } }
+                settled.forEach { runCatching { drive.delete(it.id) } }
                 drop.forEach { runCatching { drive.delete(it.id) } }
 
                 val at = System.currentTimeMillis()
                 prefs.edit().putLong(K_LAST, at).apply()
+                db.crypto().putKv(KvRow(KV_MORE, byteArrayOf(0)))
                 _state.update { it.copy(lastAt = at) }
                 BackupResult.Done(messages.size, files)
             } catch (e: CancellationException) {
@@ -298,17 +317,29 @@ class ChatBackup @Inject constructor(
                 val inDrive = drive.list()
                 val copies = manifests(inDrive)
                 if (copies.isEmpty()) return@withLock RestoreResult.NoBackup
-                val known = if (quiet) prefs.getString(K_KNOWN, null) else null
+                val known = known()
+                val read = mutableListOf<String>()
+                var foreign = false
                 var added = 0
                 for (entry in copies) {
-                    if (entry.id == known) continue
+                    if (quiet && entry.id in known) {
+                        read += entry.id
+                        continue
+                    }
                     drive.download(entry.id, blob)
-                    val manifest = open(blob, KeyManager.b64(key)) ?: return@withLock RestoreResult.Failed
-                    if (manifest.owner != owner) return@withLock RestoreResult.WrongAccount
+                    // One that can't be opened doesn't keep back the others.
+                    val manifest = open(blob, KeyManager.b64(key)) ?: continue
+                    if (manifest.owner != owner) {
+                        foreign = true
+                        continue
+                    }
                     if (quiet && vanishing()) return@withLock RestoreResult.Done(added, 0)
                     added += takeIn(manifest, all = !quiet)
+                    moreHere(manifest)
+                    read += entry.id
+                    remember(known + read)
                 }
-                prefs.edit().putString(K_KNOWN, copies.first().id).apply()
+                if (read.isEmpty()) return@withLock if (foreign) RestoreResult.WrongAccount else RestoreResult.Failed
                 val waiting = filesWaiting() + missingWallpapers(inDrive).size
                 prefs.edit().putBoolean(K_MEDIA_WAITING, waiting > 0).apply()
                 RestoreResult.Done(added, waiting)
@@ -509,11 +540,38 @@ class ChatBackup @Inject constructor(
     suspend fun follows(): Boolean = (prefs.getBoolean(K_OFFERED, false) || state.value.nightly || state.value.lastAt > 0) && !vanishing()
 
     /** A new phone that never got its chats may ask Google once more; before, one early look was all it ever had. */
-    fun mayAskAgain(): Boolean {
-        if (prefs.contains(K_KNOWN) || !prefs.getBoolean(K_NEW_PHONE, false) || prefs.getBoolean(K_ASKED_AGAIN, false)) return false
+    suspend fun mayAskAgain(): Boolean = withContext(Dispatchers.IO) {
+        if (known().isNotEmpty() || !prefs.getBoolean(K_NEW_PHONE, false) || prefs.getBoolean(K_ASKED_AGAIN, false)) return@withContext false
         prefs.edit().putBoolean(K_ASKED_AGAIN, true).apply()
-        return true
+        true
     }
+
+    /**
+     * The copies in Drive whose chats are in this phone's database. Kept in that database on purpose: when the chats go,
+     * because another account signed in or the phone lost its key, this goes with them, and the next backup reads the
+     * copy in Drive first instead of replacing it with an empty one.
+     */
+    private fun known(): Set<String> = word(KV_KNOWN)?.split(' ')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+    /** Few at a time: only those still in Drive matter. */
+    private fun remember(ids: Collection<String>) = db.crypto().putKv(KvRow(KV_KNOWN, ids.toSet().toList().takeLast(12).joinToString(" ").toByteArray()))
+
+    private fun word(key: String) = db.crypto().kv(key)?.toString(Charsets.UTF_8)
+
+    /** This phone, for its own backups only. Random, and new whenever the chats start empty. */
+    private fun device(): String = word(KV_DEVICE) ?: java.util.UUID.randomUUID().toString().also { db.crypto().putKv(KvRow(KV_DEVICE, it.toByteArray())) }
+
+    /** Made by this phone. Copies from versions that didn't say: when it was saved just when this phone last did. */
+    private fun madeHere(copy: BackupManifest, at: Long?): Boolean =
+        if (copy.device != null) copy.device == word(KV_DEVICE) else at != null && state.value.lastAt > 0 && abs(at - state.value.lastAt) < 10 * 60_000
+
+    /** Whether this phone has messages that [copy] lacks. Then it must not leave the saving to the other one. */
+    private suspend fun moreHere(copy: BackupManifest) {
+        val there = copy.messages.mapTo(HashSet()) { it.id }
+        db.crypto().putKv(KvRow(KV_MORE, byteArrayOf(if (dao.allMessages().any { it.id !in there }) 1 else 0)))
+    }
+
+    private fun hasMore(): Boolean = db.crypto().kv(KV_MORE)?.firstOrNull() == 1.toByte()
 
     /** This account's backup key from the server (the same one every time). */
     private suspend fun backupKey(): ByteArray {
@@ -569,8 +627,9 @@ class ChatBackup @Inject constructor(
         const val K_NEW_PHONE = "new_phone"
         const val K_MEDIA_WAITING = "media_waiting"
 
-        /** The copy in Drive this phone last took in or made itself. */
-        const val K_KNOWN = "known_copy"
+        const val KV_KNOWN = "backup:known"
+        const val KV_DEVICE = "backup:device"
+        const val KV_MORE = "backup:more"
         const val K_ASKED_AGAIN = "asked_again"
 
         /** When a chat was cleared on this phone: its older messages don't come back by themselves. */
@@ -590,6 +649,9 @@ class ChatBackup @Inject constructor(
                     // Something that was still on its way out when the copy was made never left.
                     val stuck = m.status == ChatRepository.STATUS_SENDING || m.status == ChatRepository.STATUS_WAITING
                     add += if (stuck) m.copy(status = ChatRepository.STATUS_FAILED) else m
+                } else if (m.deleted && !here.deleted && here.conversationId == m.conversationId && here.senderId == m.senderId && here.kind != ChatRepository.KIND_ART) {
+                    // Deleted for everyone while this phone wasn't there to hear it.
+                    better += here.copy(deleted = true, text = null, sticker = null, attachment = null, mentions = null, extra = null)
                 } else if (!here.deleted && !m.deleted && here.conversationId == m.conversationId && here.senderId == m.senderId && isCopy(here.attachment) && !isCopy(m.attachment) && m.attachment != null) {
                     better += here.copy(kind = m.kind, text = m.text, attachment = m.attachment)
                 }

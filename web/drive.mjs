@@ -85,22 +85,44 @@ export async function uploadDrive(token,name,bytes,signal){
 export const deleteDrive=(token,id,signal)=>reader(token,signal)(endpoint+'/'+id,{method:'DELETE'})
 export const isManifest=f=>f.name===manifestName
 export {manifestName}
-/** Read exactly the snapshot we intend to replace. Android can consolidate overlapping saves. */
+/** Read exactly the snapshots we intend to replace: one, or several when saves overlapped or an old one couldn't be removed. */
 export async function backupBase(token,signal,files,key,owner){
- const snapshots=files.filter(isManifest)
- if(snapshots.length>1)fail('Backups overlap. Back up from the updated Android app first to combine them.')
- if(!snapshots.length)return null
- return openManifest(await readSnapshot(reader(token,signal),snapshots[0]),key,owner)
+ const copies=[]
+ for(const f of files.filter(isManifest).sort((a,b)=>String(b.modifiedTime||'').localeCompare(String(a.modifiedTime||''))))
+  copies.push(await openManifest(await readSnapshot(reader(token,signal),f),key,owner))
+ return copies.length?combineManifests(copies):null
 }
-/** Remove only the snapshot we read, and only when Drive still shows exactly that and our upload. */
+/** Everything that is in any of them. The newest comes first and wins; a message deleted in one is deleted. */
+export function combineManifests([newest,...older]){
+ if(!older.length)return newest
+ const next={...newest,conversations:newest.conversations.slice(),messages:newest.messages.slice(),members:(newest.members||[]).slice()}
+ const at=new Map(next.messages.map((m,i)=>[m.id,i]))
+ for(const copy of older){
+  const home=new Map()
+  for(const c of copy.conversations){
+   const here=next.conversations.find(x=>x.id===c.id)||next.conversations.find(x=>x.peerId===c.peerId)
+   if(!here)next.conversations.push(c)
+   home.set(c.id,(here||c).id)
+  }
+  for(const m of copy.messages){
+   const i=at.get(m.id),kept=next.messages[i]
+   if(!kept){if(home.has(m.conversationId)){at.set(m.id,next.messages.length);next.messages.push({...m,conversationId:home.get(m.conversationId)})}}
+   else if(m.deleted&&!kept.deleted&&m.senderId===kept.senderId){const {text,sticker,extra,attachment,mentions,...rest}=kept;next.messages[i]={...rest,deleted:true}}
+  }
+  const known=new Set(next.members.map(g=>g.groupId))
+  next.members.push(...(copy.members||[]).filter(g=>!known.has(g.groupId)))
+ }
+ return next
+}
+/** Remove only the snapshots we read, and only when Drive still shows exactly those and our upload. */
 export async function finishBackup(token,signal,before,saved){
  const old=before.filter(isManifest)
- if(old.length>1||!saved?.id||!fileId.test(saved.id)||old.some(f=>f.id===saved.id))fail('Couldn’t confirm the new backup.')
+ if(!saved?.id||!fileId.test(saved.id)||old.some(f=>f.id===saved.id))fail('Couldn’t confirm the new backup.')
  const expected=new Set([...old.map(f=>f.id),saved.id])
  const actual=new Set((await listDrive(token,signal)).filter(isManifest).map(f=>f.id))
  if(!actual.has(saved.id))fail('Couldn’t confirm the new backup.')
  if(actual.size!==expected.size||[...actual].some(id=>!expected.has(id))){
-  fail('Your Drive backup changed during this save. Back up from the updated Android app to combine the copies.')
+  fail('Your Drive backup changed during this save. Try again to add your newest messages.')
  }
  for(const f of old)await deleteDrive(token,f.id,signal).catch(()=>{})
 }

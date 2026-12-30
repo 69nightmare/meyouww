@@ -63,7 +63,7 @@ await p.route('https://www.googleapis.com/**',async r=>{
  if(url.pathname.endsWith('/files')&&!url.searchParams.get('q')){
   assert.equal(url.searchParams.get('spaces'),'appDataFolder')
   const manifests=[...saved.map((_,i)=>'web-backup-'+(i+1)).reverse(),...(driveMode==='empty'?[]:['android-backup'])].filter(id=>!removed.includes(id))
-  return r.fulfill({headers,json:{files:[...manifests.map(id=>({name:'meyouww-chats-v1',size:'900',id})),...photos]}})
+  return r.fulfill({headers,json:{files:[...manifests.map(id=>({name:'meyouww-chats-v1',size:id==='android-backup'?String(backup.blob.length):'900',id})),...photos]}})
  }
  if(url.pathname.endsWith('/files')){
   assert.equal(url.searchParams.get('spaces'),'appDataFolder')

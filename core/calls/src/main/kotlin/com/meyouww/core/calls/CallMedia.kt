@@ -89,9 +89,10 @@ internal class CallMedia(private val app:Context, private val options:Options,
         video.setEnabled(false)
         runCatching { old?.stopCapture() }
         runCatching { old?.dispose() }
-        tuner?.let { last-> helper?.handler?.let { runCatching { ThreadUtils.invokeAtFrontUninterruptibly(it,last::close) } } }
+        val camera=helper
+        val last=tuner
+        if(last==null || camera==null || runCatching { ThreadUtils.invokeAtFrontUninterruptibly(camera.handler) { last.close { camera.dispose() } } }.isFailure) camera?.dispose()
         tuner=null
-        helper?.dispose()
         helper=null
         sharing=false
     }

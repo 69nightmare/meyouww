@@ -18,6 +18,7 @@ internal class ColourTuner(private val next:CapturerObserver,private val thread:
     private var amount=0f
     private var broken=false
     private var closed=false
+    private var after:(()->Unit)?=null
 
     override fun onCapturerStarted(ok:Boolean)=next.onCapturerStarted(ok)
     override fun onCapturerStopped()=next.onCapturerStopped()
@@ -61,16 +62,23 @@ internal class ColourTuner(private val next:CapturerObserver,private val thread:
         slot.busy=false
         if(closed) thread.post(::tidy)
     }
-    /** On the camera's thread, before its context goes. Pictures still in use go when they come back. */
-    fun close() {
+    /**
+     * On the camera's thread. Pictures may still be in use by the screen or an encoder, and turning one into bytes needs
+     * this thread: it must not end before the last one is back, or whoever holds that one waits forever. Then comes [last].
+     */
+    fun close(last:()->Unit) {
         closed=true
-        tidy()
+        after=last
         drawer?.release()
         drawer=null
-        if(slots.isEmpty()) { converter?.release();converter=null }
+        tidy()
     }
     private fun tidy() {
         slots.removeAll { if(!it.busy) it.picture.release();!it.busy }
+        if(!closed || slots.isNotEmpty()) return
+        converter?.release()
+        converter=null
+        after?.also { after=null }?.invoke()
     }
     private companion object {
         const val MOST=6
@@ -78,9 +86,8 @@ internal class ColourTuner(private val next:CapturerObserver,private val thread:
          * Warmer light, a little lift in the shadows, a soft curve and fuller colours, with less of it on what is already
          * strongly coloured. White stays nearly white: what makes a phone's picture look warm is mostly skin and lamplight.
          */
+        // GlGenericDrawer puts the precision, "varying vec2 tc" and sample() in front: said twice, phones refuse it.
         const val SHADER="""
-precision mediump float;
-varying vec2 tc;
 uniform float amount;
 void main() {
   vec3 c = sample(tc).rgb;

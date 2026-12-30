@@ -107,6 +107,19 @@ class ChatBackupTest {
         DriveClient.Entry(id, ChatBackup.MANIFEST, 100, "2026-12-30T00:00:0${second}Z")
 
     @Test
+    fun `a message deleted for everyone on one device is deleted on the others too`() {
+        val here = row("m1", 5, attachment = "{}")
+        val gone = here.copy(deleted = true, text = null, attachment = null)
+        val news = ChatBackup.newFrom(listOf(gone), mapOf("m1" to here), emptyMap())
+        assertThat(news.add).isEmpty()
+        assertThat(news.better.single().deleted).isTrue()
+        assertThat(news.better.single().attachment).isNull()
+        // Never the other way round, and only by whoever wrote it.
+        assertThat(ChatBackup.newFrom(listOf(here), mapOf("m1" to gone), emptyMap()).better).isEmpty()
+        assertThat(ChatBackup.newFrom(listOf(gone.copy(senderId = "someone")), mapOf("m1" to here), emptyMap()).better).isEmpty()
+    }
+
+    @Test
     fun `cleanup requires the exact confirmed upload and no other changes`() {
         val first = snapshot("initial", 1)
         val phone = snapshot("phone", 2)
