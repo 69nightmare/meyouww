@@ -161,7 +161,7 @@ assert.notEqual(await p.evaluate(()=>getComputedStyle(document.querySelector('.r
 await p.mouse.move(2,2);await until(async()=>!await p.locator('.roll').count(),'the plain text comes back');assert.equal(await open.getAttribute('aria-label'),null)
 await p.keyboard.press('Tab');await p.keyboard.press('Tab');await p.waitForSelector('#rail .rolled');await p.evaluate(()=>document.activeElement.blur());await until(async()=>!await p.locator('.roll').count(),'and after the keyboard')
 let tried=0
-for(const [width,tabs] of [[1280,['home','people','calendar','draw','calls','stickers','alarms','cycle','inbox','settings','chat']],[390,['home','chat','calendar']]]){
+for(const [width,tabs] of [[1280,['home','people','calendar','draw','calls','stickers','alarms','cycle','inbox','settings','chat']],[390,['home','chat','cycle']]]){
  await p.setViewportSize({width,height:840})
  for(const tab of tabs){
   await click('#rail [data-act='+tab+']');await p.waitForSelector(tab==='chat'?'.roomlist':tab==='home'?'.morning':'#page .heading');await p.waitForTimeout(500);await p.mouse.move(2,2)

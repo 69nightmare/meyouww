@@ -19,8 +19,8 @@ import {shareId,answerInvite,idIn} from './invite.mjs'
 import {whityPet,visit,petState,setShown,setRoams} from './pet.mjs'
 import {startCall,listen,history} from './calls.mjs'
 import {lookUp} from './care.mjs'
-const tabs={home:'Home',chat:'Chats',people:'Friends',calendar:'Calendar',draw:'Create',calls:'Calls',stickers:'Stickers',alarms:'Alarms',cycle:'Cycle',inbox:'Activity',settings:'Profile'}
-const primary=['home','chat','calendar','draw']
+const tabs={home:'Home',chat:'Chats',people:'Friends',cycle:'Cycle',calendar:'Calendar',draw:'Create',calls:'Calls',stickers:'Stickers',alarms:'Alarms',inbox:'Activity',settings:'Profile'}
+const primary=['home','chat','cycle','draw']
 const secondary=Object.keys(tabs).filter(t=>!primary.includes(t))
 const glyphs={stickers:'sticker',draw:'spark'}
 const navItem=id=>btn(id,icon(glyphs[id]||id)+'<span>'+tabs[id]+'</span>',primary.includes(id)?'':'extra')
