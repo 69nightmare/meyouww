@@ -44,9 +44,24 @@ export function careData(){
   words:Object.fromEntries(['title','offer','empty','take','tip','another','setting','setting_detail'].map(n=>[n,one('care_'+n)])),sweet:list(read(res+'values/strings.xml'),'whity_sweet')}
 }
 export const careModule=d=>'// Made by scripts/web_pet.mjs from the Android app. Run it again instead of editing this file.\n'+Object.entries(d).map(([k,v])=>'export const '+k+'='+JSON.stringify(v,null,1)+'\n').join('')
+/** The snowman's shapes, colours and words. */
+export function manData(){
+ const kotlin=read('core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/component/SnowmanArt.kt'),text=read(res+'values/strings.xml')
+ const colour=h=>{const n=parseInt(h,16)>>>0;return 'rgba('+[(n>>>16)&255,(n>>>8)&255,n&255,+((n>>>24)/255).toFixed(3)].join(',')+')'}
+ const pieces=t=>[...t.matchAll(/SnowPiece\("([^"]+)"(?:, 0x(\w+))?(?:, line = 0x(\w+), width = ([\d.]+)f)?\)/g)].map(([,d,fill,line,width])=>[d,fill?colour(fill):'',line?colour(line):'',+(width||0)])
+ const one=n=>plain(new RegExp('<string name="'+n+'">(.*?)</string>').exec(text)[1]),art=n=>new RegExp('const val '+n+' = "([^"]+)"').exec(kotlin)[1]
+ const hats=Object.fromEntries([...kotlin.slice(kotlin.indexOf('enum class SnowHat'),kotlin.indexOf('enum class SnowScarf')).matchAll(/^    (\w+)\(\n([\s\S]*?)^    \),/gm)].map(([,name,body])=>{
+  const [behind,front]=/^\s*emptyList\(\)/.test(body)?[[],pieces(body)]:[pieces(body),[]];return [snake(name),{name:one('snowman_hat_'+snake(name).split('_')[0]),up:+(/up = ([\d.]+)f/.exec(body)?.[1]||0),behind,front}]}))
+ return {hats:{none:{name:one('snowman_hat_none'),up:0,behind:[],front:[]},...hats},
+  scarfs:Object.fromEntries([...kotlin.matchAll(/^    (Pink|Blue|Green|Yellow)\(0x(\w+), 0x(\w+)\)/gm)].map(([,n,a,b])=>[n.toLowerCase(),[one('snowman_scarf_'+n.toLowerCase()),colour(a),colour(b)]])),
+  face:pieces(kotlin.slice(kotlin.indexOf('val face'))),scarf:['SCARF','SCARF_FOLD','SCARF_END','SCARF_FRINGE'].map(art),arms:['ARM_LEFT','ARM_RIGHT'].map(art),
+  words:Object.fromEntries(['title','ball','belly','done','more','how','scarf','share','melt'].map(n=>[n,one('snowman_'+n)]))}
+}
+export const manModule=d=>'// Made by scripts/web_pet.mjs from the Android app. Run it again instead of editing this file.\n'+Object.entries(d).map(([k,v])=>'export const '+k+'='+JSON.stringify(v,null,1)+'\n').join('')
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  mkdirSync(new URL('web/assets/pet/',root),{recursive:true})
  for(const [from,to] of pictures)copyFileSync(new URL(from,root),new URL(to,root))
  writeFileSync(new URL('web/pet-data.mjs',root),petModule(petData()))
  writeFileSync(new URL('web/care-data.mjs',root),careModule(careData()))
+ writeFileSync(new URL('web/snowman-data.mjs',root),manModule(manData()))
 }

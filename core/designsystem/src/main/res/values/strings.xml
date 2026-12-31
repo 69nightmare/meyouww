@@ -451,4 +451,23 @@
     <string name="deck_fetching">Fetching your people…</string>
     <string name="photo_turn">Turn</string>
     <string name="photo_turned">Turned on this phone. They can fix it for everyone by choosing the photo again.</string>
+    <!-- The snowman, a secret to find: nothing in the app mentions him, and he is silent until he has a belly. scripts/web_pet.mjs copies these to the website. -->
+    <string name="snowman_title">Your snowman</string>
+    <string name="snowman_belly">That\'s my belly! One more for my head ⛄</string>
+    <string name="snowman_ball">A snowball</string>
+    <string name="snowman_done">Hello! Tap me to dress me up 🎩</string>
+    <string name="snowman_more">Mmm, more snow!</string>
+    <string name="snowman_how">He only needs a head now. Sweep along the snow on a card, then let the ball go.</string>
+    <string name="snowman_scarf">Scarf</string>
+    <string name="snowman_share">Show him to someone</string>
+    <string name="snowman_melt">Let him melt</string>
+    <string name="snowman_hat_none">No hat</string>
+    <string name="snowman_hat_top">Top hat</string>
+    <string name="snowman_hat_beanie">Beanie</string>
+    <string name="snowman_hat_santa">Santa hat</string>
+    <string name="snowman_hat_whity">Whity ears</string>
+    <string name="snowman_scarf_pink">Pink scarf</string>
+    <string name="snowman_scarf_blue">Blue scarf</string>
+    <string name="snowman_scarf_green">Green scarf</string>
+    <string name="snowman_scarf_yellow">Yellow scarf</string>
 </resources>

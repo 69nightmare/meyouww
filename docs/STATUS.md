@@ -22,6 +22,14 @@ _Updated 30 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.47.0: Whity in video calls, a cycle tracker that learns, and winter
+
+- It snows from 1 December to the last day of February, in the app (`isSnowSeason`) and on the website (`snowSeason`).
+- Easter egg, on purpose not mentioned in the app, on the website or in release notes: snow swept along an edge rolls into a ball (`Rolling`). Let go, it drops onto the snowy edge below (`Flight`) and stays there: any card, room row or bar. A lone ball can be pushed on, grows and can go to another card. The next balls on the same edge stack up; three make a snowman. He is silent until the second one, his belly, is there (`Snowman.secret`). A tap then opens his page: hats, scarves, a picture to share, or let him melt.
+- At most one snowman on each edge and twelve in all, kept on the device only (`SnowmanStore`, `mw-snowmen`). A lone ball melts after twelve hours. In the app an edge is known by its page (`LocalSnowPage`, `LocalSnowTab`) and its number on it, so when cards are added he can end up on the next one.
+- App: `Snowman.kt`, `SnowmanArt.kt`, `SnowmanSheet.kt`, `SnowPile.kt`. Website: `snowman-rules.mjs`, `snowman.mjs`, `snow.mjs`; `snowman-data.mjs` is made from the app's shapes and words by `scripts/web_pet.mjs`.
+- While snow lies, the website pans up and down only (`touch-action`): a sideways sweep turned the browser back a page.
+
 ## v0.46.1: video that recovers, and chats on every device
 
 - Calls held themselves down: the limit for the picture followed WebRTC's measured speed, and WebRTC can't measure much more than it may send, so one dip meant 240p at 8 fps for good. The limit now depends only on the choice and the number of people (`ceiling`); the measured speed picks the picture's size, never a limit (`chooseQuality`, `web/callpolicy.mjs`). Replayed with two real WebRTC peers and an 8 second dip to 150 kbit/s: 8 fps became 15 to 19 during it, and 720p came back after it.
@@ -70,7 +78,7 @@ _Updated 30 December 2026._
 - Call reactions: before, only the other side saw one, and it moved once a second. Now `CallManager.react` shows yours too, and `Floating.kt` sends 18 copies up, drawn from one picture each in the draw phase. The call screen asks for the display's fastest rate (`fastestScreen`) only while they fly. The web sends and shows them as well (`callview.mjs`, same numbers).
 - The small window over other apps shows your own camera in its corner.
 - Christmas Day (the phone's own date): `KusurimasGreeting` takes the place of the loading screen for three seconds, and shows once when the app comes back after being left open overnight. A tapped notification or a share still goes straight there. The web has the same in `index.html`, chosen by `early.js`.
-- Snow over every page from 24 December to 1 January (`Snowfall`; `snowfall()` in `sky.mjs`). It rests with motion on Calm or Off and in battery saver, and is never drawn over a face in a call.
+- (Until v0.47.0; since then December to February.) Snow over every page from 24 December to 1 January (`Snowfall`; `snowfall()` in `sky.mjs`). It rests with motion on Calm or Off and in battery saver, and is never drawn over a face in a call.
 - It gathers on cards, room rows and bars (`SnowPile.kt`, `web/snow.mjs`, same numbers) and a finger or the mouse sweeps it off; it is back after about a minute and a half. In the app a sideways swipe that starts on snow cleans it instead of turning the page. Nothing of it takes a tap. On the web, snow must stay behind the sign-in page: Google's button refuses clicks while anything is drawn over it.
 
 ## v0.43.0: meyouww updates itself (24 Dec)

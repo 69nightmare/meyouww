@@ -36,9 +36,24 @@ body{min-height:100svh}
 @keyframes snow-sway{0%{transform:translateX(calc(var(--s)*-1))}to{transform:translateX(var(--s))}}
 /* What lies on the cards (snow.mjs) */
 .snowpile{position:absolute;z-index:1;display:block;max-width:none;margin:0;pointer-events:none}.snowpile[hidden]{display:none}
+/* Rolling a ball sideways must not turn the browser back a page. */
+.snowy :is(body,#page,.roomlist){touch-action:pan-y pinch-zoom}
+#snow .snowball{position:absolute;left:0;top:0;width:68px;height:68px;filter:drop-shadow(0 2px 2px #35507e40)}
+.snowman{position:absolute;z-index:3;width:0;height:0}.snowman.onbar{position:fixed;z-index:7}
+.snowman button{position:absolute;left:-30px;bottom:-4px;display:block;width:60px;max-width:none;overflow:visible;min-height:0;padding:0;border:0;border-radius:24px;background:none!important;box-shadow:none!important;transform:none!important;cursor:pointer}
+/* Only he takes taps, not the air beside him. */
+.snowman canvas{display:block;max-width:none;margin-left:-18px;pointer-events:none}
+.snowman.lone button{touch-action:none;cursor:grab}
+.snowman .says{position:absolute;left:var(--says);bottom:var(--tall);z-index:1;box-sizing:border-box;width:200px;padding:8px 14px;border-radius:18px;background:var(--card);color:var(--ink);font:700 18px/1.15 Gaegu,system-ui;text-align:center;box-shadow:0 3px 0 var(--card-edge),var(--sunx) 8px 14px -4px var(--shade)}
+.snowman .says[hidden]{display:none}.snowman .says:after{content:"";position:absolute;left:var(--tail);top:100%;border:8px solid #0000;border-top:12px solid var(--card)}
+.manpage{display:grid;gap:14px;justify-items:center;text-align:center}.manpage .field{max-width:100%;border-radius:28px}
+.manpage :is(.hats,.scarfs){display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.manpage .hats button{width:70px;height:70px;min-height:0;padding:0;border:3px solid #0000;border-radius:22px;background:#cfe6ff;box-shadow:none;overflow:hidden}.manpage .hats canvas{display:block}
+.manpage .scarfs button{width:46px;height:46px;min-height:0;padding:5px;border:3px solid #0000;border-radius:50%;background:none;box-shadow:none}.manpage .scarfs i{display:block;width:100%;height:100%;border-radius:50%}
+.manpage [aria-pressed=true]{border-color:var(--berry,#c7386b)!important}.manpage>button{width:min(330px,100%)}
 #snow .puff{position:absolute;left:0;top:0;border-radius:50%;background:#fff;box-shadow:0 0 0 .7px #5b86c480}
-:root[data-motion=calm] :is(#snow,.snowpile),:root[data-motion=off] :is(#snow,.snowpile),.covered #snow{display:none}
-@media(prefers-reduced-motion:reduce){#snow,.snowpile{display:none}}
+:root[data-motion=calm] :is(#snow,.snowpile,.snowman),:root[data-motion=off] :is(#snow,.snowpile,.snowman),.covered #snow{display:none}
+@media(prefers-reduced-motion:reduce){#snow,.snowpile,.snowman{display:none}}
 .brand{font-family:Mochiy,Fredoka,system-ui;font-weight:400;letter-spacing:0!important}
 .brand img{border-radius:14px}
 svg{width:22px;height:22px}

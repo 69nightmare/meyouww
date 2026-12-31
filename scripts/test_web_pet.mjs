@@ -55,7 +55,7 @@ try{
   await p.waitForSelector('#splash'+(motion?'':'.gone'),{state:motion?'detached':'attached'});waits.push(Date.now()-t);await p.waitForSelector('#splash',{state:'detached'});await p.waitForSelector('#auth [type=email]');await context.close()
  }
  // Snow over every page in its season: in front, never in the way, gone with motion on Calm and out of season.
- for(const [at,motion,want] of [['2026-12-24T09:00:00Z','',true],['2027-01-01T09:00:00Z','',true],['2026-12-27T09:00:00Z','calm',false],['2027-01-02T09:00:00Z','',false]]){
+ for(const [at,motion,want] of [['2026-12-01T09:00:00Z','',true],['2027-02-28T09:00:00Z','',true],['2026-12-27T09:00:00Z','calm',false],['2027-03-01T09:00:00Z','',false],['2026-11-30T09:00:00Z','',false]]){
   const {p,context,signIn}=await open({at:new Date(at),motion,width:393,height:852});await signIn()
   const s=await p.evaluate(async()=>{const w=document.querySelector('#snow');if(!w)return null;const f=[...w.children],y=()=>f.map(i=>i.getBoundingClientRect().top),a=y();await new Promise(ok=>setTimeout(ok,400));const b=y();return {shown:w.getBoundingClientRect().height>0,fell:b.filter((v,i)=>v>a[i]).length,seen:b.filter(v=>v>0&&v<innerHeight).length,under:!!document.elementFromPoint(196,420).closest('#snow'),wide:document.documentElement.scrollWidth}})
   if(want)assert.ok(s.shown&&s.fell>=36&&s.seen>=34&&!s.under&&s.wide===393,JSON.stringify(s));else assert.ok(!s?.shown,at)
@@ -83,6 +83,51 @@ try{
   await p.locator('.composer textarea').tap();assert.equal(await p.evaluate(()=>document.activeElement.tagName),'TEXTAREA')
   await p.evaluate(()=>{document.documentElement.dataset.motion='off'});assert.equal(await p.locator('.snowpile:visible').count(),0);await context.close()
  }
+ {
+  // The swept snow rolls into a ball under the finger. Let go, it stays on the snowy edge below, and three of them make a snowman there.
+  const {p,context,signIn,go}=await open({at:new Date('2027-01-20T09:00:00Z'),width:393,height:852,touch:true});await signIn();await p.waitForSelector('#page section>.snowpile')
+  const c=await context.newCDPSession(p),touch=(type,x,y)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]}),kept=()=>p.evaluate(()=>JSON.parse(localStorage['mw-snowmen']||'[]').map(m=>[m.place,m.balls.length,m.hat,m.scarf]))
+  const cards=()=>p.evaluate(()=>[...document.querySelectorAll('#page :is(section,.tile)')].filter(e=>e.querySelector(':scope>.snowpile')).map(e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width]}).filter(r=>r[1]>60&&r[1]<700&&r[2]>300)),pic=async n=>{if(shots)await p.screenshot({path:shots+'/'+n+'.png'})}
+  const walk=async points=>{for(const [i,[x,y]] of points.entries()){await touch(i?'touchMove':'touchStart',x,y);if(i)await p.waitForTimeout(12)}},line=(a,b,n)=>Array.from({length:n+1},(_,i)=>[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]),quiet=async()=>assert.equal(await p.locator('.snowman .says:visible').count(),0)
+  const e=await cards();assert.ok(e.length>=2);const url=p.url(),edge=k=>[e[k][0],e[k][1]],mid=k=>e[k][0]+e[k][2]/2
+  await walk([...line([e[0][0]+24,e[0][1]-3],[e[0][0]+e[0][2]-36,e[0][1]-3],22),...line([e[0][0]+e[0][2]-36,e[0][1]-3],[mid(0),e[0][1]-3],10)]);assert.equal(await p.locator('#snow .snowball').count(),1,'a ball under the finger');await pic('man-web-1');await touch('touchEnd')
+  // An easter egg: the first ball says nothing, and a tap only shakes it. Sweeping sideways never turns the browser back.
+  await p.waitForSelector('#page section>.snowman.lone button');await p.waitForTimeout(500);assert.equal(p.url(),url);const first=await kept();assert.deepEqual(first.map(m=>m[1]),[1]);await quiet()
+  const on=await p.evaluate(()=>{const s=document.querySelector('.snowman'),b=s.querySelector('button').getBoundingClientRect(),r=s.parentElement.getBoundingClientRect();return [b.bottom-r.top,b.left+b.width/2-r.left-r.width/2,!!document.elementFromPoint(b.left-6,b.top+8)?.closest('.snowman')]});assert.ok(Math.abs(on[0])<6&&Math.abs(on[1])<6&&!on[2],JSON.stringify(on));await pic('man-web-2')
+  await p.getByRole('button',{name:'A snowball'}).tap();await p.waitForTimeout(300);assert.equal(await p.locator('.manpage').count(),0);assert.deepEqual(await kept(),first);await quiet()
+  // Pushed on, it goes to another card.
+  await walk(line([mid(0),e[0][1]-14],[mid(1)-60,e[1][1]-8],18));await pic('man-web-2b');await touch('touchEnd');await p.waitForFunction(()=>JSON.parse(localStorage['mw-snowmen']).length===1);await p.waitForSelector('.snowman.lone button');const second=await kept();assert.equal(second.length,1);assert.notEqual(second[0][0],first[0][0]);await p.waitForTimeout(300);await quiet()
+  // After a restart it is still there. More snow from that card is his belly, and now he speaks.
+  await p.reload();await p.waitForSelector('#page section>.snowpile');await p.waitForSelector('#splash',{state:'detached'});await p.waitForSelector('.snowman.lone button');await quiet()
+  await walk(line([e[1][0]+24,e[1][1]-3],[e[1][0]+e[1][2]-36,e[1][1]-3],22));await touch('touchEnd');await p.waitForSelector('.snowman .says:not([hidden])');assert.match(await p.locator('.snowman .says').innerText(),/belly/);assert.deepEqual((await kept()).map(m=>m.slice(0,2)),[[second[0][0],2]]);await pic('man-web-3')
+  const says=await p.locator('.snowman .says').boundingBox();assert.ok(says.x>=0&&says.x+says.width<=393,JSON.stringify(says))
+  await p.evaluate(()=>{const all=JSON.parse(localStorage['mw-snowmen']);all[0].balls=[26,20,14];localStorage['mw-snowmen']=JSON.stringify(all)});await p.reload();await p.waitForSelector('.snowman:not(.lone) button');await p.waitForSelector('#splash',{state:'detached'});await pic('man-web-3b')
+  await p.getByRole('button',{name:'Your snowman'}).tap();await p.waitForSelector('.manpage .hats');assert.equal(await p.locator('.manpage .hats button').count(),5)
+  await p.getByRole('button',{name:'Santa hat'}).tap();await p.getByRole('button',{name:'Green scarf'}).tap();assert.deepEqual((await kept())[0].slice(2),['santa','green']);assert.equal(await p.locator('.manpage [aria-pressed=true]').count(),2)
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),393);await p.waitForTimeout(300);await pic('man-web-4')
+  const saved=p.waitForEvent('download');await p.getByRole('button',{name:'Show him to someone'}).tap();assert.equal((await saved).suggestedFilename(),'snowman.png')
+  await p.getByRole('button',{name:'Let him melt'}).tap();await p.waitForSelector('.snowman',{state:'detached'});assert.deepEqual(await kept(),[])
+  // A crumb is only powder.
+  await walk(line([e[1][0]+60,e[1][1]-3],[e[1][0]+72,e[1][1]-3],2));await touch('touchEnd');await p.waitForTimeout(900);assert.deepEqual(await kept(),[])
+  // Scrolling past the snow clears some of it, and makes no ball.
+  for(let k=0;k<4;k++){await p.evaluate(()=>{document.querySelector('#page').scrollTop=0});const x=e[1][0]+60+k*70;await walk(line([x,e[1][1]+40],[x,e[1][1]-40],8));await touch('touchEnd')}
+  await p.waitForTimeout(900);assert.deepEqual(await kept(),[],'scrolling made a ball')
+  // On the menu as well: past the last card, a ball lands there.
+  await p.evaluate(()=>{document.querySelector('#page').scrollTop=0});const rail=await p.locator('#rail').boundingBox();await walk(line([rail.x+40,rail.y-3],[rail.x+rail.width-50,rail.y-3],22));await touch('touchEnd');await p.waitForSelector('#workspace>.snowman.onbar button');await go('chat');await p.waitForTimeout(900);await pic('man-web-6')
+  assert.ok(await p.evaluate(()=>Math.abs(document.querySelector('.snowman.onbar button').getBoundingClientRect().bottom-document.querySelector('#rail').getBoundingClientRect().top)<6),'on the menu of every page')
+  await context.close()
+ }
+ {
+  // With a mouse there is nothing to lift: the ball drops when the sweeping stops. A ball that lies there is pushed with the button down.
+  const {p,context,signIn}=await open({at:new Date('2027-02-10T09:00:00Z'),width:1280,height:860});await signIn();await p.waitForSelector('#page section>.snowpile')
+  const kept=()=>p.evaluate(()=>JSON.parse(localStorage['mw-snowmen']||'[]')),e=await p.evaluate(()=>[...document.querySelectorAll('#page :is(section,.tile)')].filter(e=>e.querySelector(':scope>.snowpile')).map(e=>e.getBoundingClientRect()).filter(r=>r.width>300&&r.top<700).map(r=>[r.left,r.top,r.width]))
+  await p.mouse.move(e[0][0]+30,e[0][1]-3);for(let i=1;i<=24;i++){await p.mouse.move(e[0][0]+30+i*(e[0][2]-90)/24,e[0][1]-3);await p.waitForTimeout(12)}assert.equal(await p.locator('#snow .snowball').count(),1)
+  await p.waitForSelector('.snowman.lone button');await p.waitForTimeout(200);const was=(await kept())[0],b=await p.locator('.snowman button').boundingBox();assert.ok(Math.abs(b.y+b.height-e[0][1])<8,JSON.stringify([b,e[0]]))
+  const to=[e[1][0]+e[1][2]/2,e[1][1]-12];await p.mouse.move(b.x+30,b.y+22);await p.mouse.down();for(let i=1;i<=20;i++){await p.mouse.move(b.x+30+(to[0]-b.x-30)*i/20,b.y+22+(to[1]-b.y-22)*i/20);await p.waitForTimeout(12)}await p.waitForTimeout(800);assert.equal(await p.locator('#snow .snowball').count(),1,'held as long as the button is');await p.mouse.up()
+  await p.waitForSelector('.snowman.lone button');const now=await kept();assert.equal(now.length,1);assert.notEqual(now[0].place,was.place);if(shots)await p.screenshot({path:shots+'/man-web-5.png'})
+  await context.close()
+ }
+ console.log('Rolling a snowman passed')
  console.log('Snow piles passed')
  assert.ok(waits[0]>2500&&waits[0]<4500&&waits[1]>2500&&waits[1]<4500&&waits[2]<2500,waits.join());console.log('Christmas greeting passed',waits)
  {

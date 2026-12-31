@@ -16,11 +16,11 @@ class KusurimasTest {
     }
 
     @Test
-    fun `it snows from Christmas Eve to New Year's Day`() {
+    fun `it snows all winter`() {
         val days = generateSequence(LocalDate.of(2026, 7, 1)) { it.plusDays(1) }.take(365).filter(::isSnowSeason).toList()
-        assertThat(days).hasSize(9)
-        assertThat(days.first()).isEqualTo(LocalDate.of(2026, 12, 24))
-        assertThat(days.last()).isEqualTo(LocalDate.of(2027, 1, 1))
+        assertThat(days).hasSize(31 + 31 + 28)
+        assertThat(days.first()).isEqualTo(LocalDate.of(2026, 12, 1))
+        assertThat(days.last()).isEqualTo(LocalDate.of(2027, 2, 28))
     }
 
     @Test

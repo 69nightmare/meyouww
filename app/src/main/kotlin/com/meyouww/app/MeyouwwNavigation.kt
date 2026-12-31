@@ -2,6 +2,9 @@ package com.meyouww.app
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
+import androidx.lifecycle.LifecycleOwner
+import com.meyouww.core.designsystem.component.LocalSnowPage
+import com.meyouww.core.designsystem.component.LocalSnowTab
 import com.meyouww.core.designsystem.component.wideScreen
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -149,7 +152,7 @@ fun MeyouwwApp(
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
-        SnowyPage { when (phase) {
+        CompositionLocalProvider(LocalSnowPage provides ::snowPage) { SnowyPage { when (phase) {
             AppPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 com.meyouww.core.designsystem.component.WhityLoading(stringResource(R.string.loading_account))
             }
@@ -162,10 +165,17 @@ fun MeyouwwApp(
             AppPhase.NeedsPermissions -> PermissionsScreen(onDone = viewModel::permissionsDone)
             // Signed in: holding Whity anywhere opens her corner.
             AppPhase.Ready -> CompositionLocalProvider(LocalWhityCorner provides true) { MainNav(pendingDestination, pendingShare) }
-        } }
+        } } }
         // A notification or a share is somewhere to be: no waiting for the cards then.
         WhityDeckCurtain(loading = phase == AppPhase.Loading, hurry = { pendingDestination.value != null || pendingShare.value != null })
     } }
+}
+
+/** The same page of the same friend has the same name after a restart. Nobody's id is in it. */
+private fun snowPage(owner: LifecycleOwner): String {
+    val entry = owner as? NavBackStackEntry ?: return ""
+    val with = entry.arguments?.let { b -> entry.destination.arguments.keys.sorted().mapNotNull { @Suppress("DEPRECATION") b.get(it)?.toString() } }.orEmpty()
+    return Integer.toHexString((listOf(entry.destination.route) + with).hashCode())
 }
 
 @Composable
@@ -350,7 +360,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                     // Back from People or Create goes to Home first, then leaves the app.
                     BackHandler(enabled = tabs.currentPage != TAB_HOME) { openTab(TAB_HOME) }
                     HorizontalPager(state = tabs, key = { it }, modifier = Modifier.fillMaxSize()) { page ->
-                        when (page) {
+                        CompositionLocalProvider(LocalSnowTab provides page.toString()) { when (page) {
                             TAB_HOME -> HomeTab(nav, updates)
                             TAB_PEOPLE -> ChatListScreen(
                                 onOpenChat = { nav.navigate(ChatRoute(conversationId = it)) },
@@ -365,7 +375,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                                 onDoodleFor = { sketch(StudioRoute(friendId = it)) },
                                 onPlan = { nav.navigate(AddEventRoute(it.toString())) },
                             )
-                        }
+                        } }
                     }
                 }
                 composable<StudioRoute> { entry ->

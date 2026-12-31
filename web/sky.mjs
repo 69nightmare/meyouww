@@ -221,8 +221,8 @@ function loop(t){
  }
  last=t;draw(t+1)
 }
-/** It snows over every page from Christmas Eve to New Year's Day, as in the app (Kusurimas.kt). */
-export const snowSeason=d=>d.getMonth()===11&&d.getDate()>=24||d.getMonth()===0&&d.getDate()===1
+/** It snows over every page all winter, December to February, as in the app (Kusurimas.kt). */
+export const snowSeason=d=>[11,0,1].includes(d.getMonth())
 let snow
 /** Every flake is a small layer of its own, moved by the screen itself. sky.css hides them unless motion is Full. */
 function snowfall(){

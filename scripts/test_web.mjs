@@ -190,6 +190,18 @@ test('pages load their files side by side, and keep what does not change',()=>{
  for(const p of ['/','/world.mjs','/sky.css','/sw.js','/privacy.html'])assert.deepEqual(kept(p),['no-cache'],p)
  for(const p of ['/assets/nunito.ttf','/vendor/qrcode.js','/stickers/p06_01.webp']){assert.equal(kept(p).length,1,p);assert.match(kept(p)[0],/max-age=\d{6,}/)}
 })
+test('Swept snow makes a ball, and three balls a snowman, as in the app',async()=>{
+ const m=await import('../web/snowman-rules.mjs'),art=await import('../web/snowman-data.mjs'),b=m.rolling()
+ // A card 350 wide: 71 columns with a new card's snow.
+ for(let x=0;x<71;x++){b.add(.62);b.roll(5)}
+ assert.ok(b.r>15&&b.r<24&&b.turn>6,'one card: '+b.r);for(let i=0;i<50;i++)b.add(40);assert.equal(b.r,m.MAX);const crumb=m.rolling();crumb.add(1);assert.ok(!crumb.big)
+ let man=[12,26,18].reduce(m.withBall,m.fresh);assert.ok(m.isDone(man));assert.deepEqual(man.balls,[26,18,12]);const r=m.radii(man),h=m.heights(man);assert.ok(r[0]>r[1]&&r[1]>r[2]&&h[0]<h[1]&&h[1]<h[2])
+ for(let i=0;i<30;i++)man=m.withBall(man,20);assert.ok(man.balls.length===3&&man.balls.every(x=>x>31.4&&x<=32))
+ let men=m.withMan(m.withMan(m.withMan([],'a',40,20,0),'b',90,12,5),'a',200,24,9);assert.deepEqual(men.map(x=>[x.place,x.x,x.balls]),[['a',40,[24,20]],['b',90,[12]]]);assert.deepEqual(men.map(m.isSecret),[false,true]);assert.deepEqual(m.settled(men,13*36e5).map(x=>x.place),['a'])
+ for(let i=0;i<20;i++)men=m.withMan(men,'p'+i,50,20,10);assert.equal(men.length,m.MOST);assert.equal(men.at(-1).place,'p19')
+ const far=m.flight({x:300,y:200},{x:166,y:700}),near=m.flight({x:300,y:200},{x:300,y:204});assert.deepEqual(far.at(1).map(Math.round),[166,700]);assert.ok(near.ms<far.ms/2)
+ assert.deepEqual(Object.keys(art.hats),['none','top_hat','beanie','santa','whity']);assert.deepEqual(Object.values(art.hats).map(x=>x.behind.length+x.front.length),[0,4,5,4,4]);assert.equal(Object.keys(art.scarfs).length,4);assert.ok(Object.values(art.words).every(Boolean))
+})
 test('Living Sky has the app’s colours, hours and moon',async()=>{
  const sky=await import('../web/sky.mjs')
  const kotlin=readFileSync(new URL('../core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/theme/Sky.kt',import.meta.url),'utf8')
@@ -209,9 +221,10 @@ test('Living Sky has the app’s colours, hours and moon',async()=>{
  }
 })
 test('Whity on the web moves, dresses, eats and talks like the phone’s',async()=>{
- const {petData,petModule,pictures,careData,careModule}=await import('./web_pet.mjs'),rules=await import('../web/pet-rules.mjs')
+ const {petData,petModule,pictures,careData,careModule,manData,manModule}=await import('./web_pet.mjs'),rules=await import('../web/pet-rules.mjs')
  const bytes=p=>readFileSync(new URL('../'+p,import.meta.url))
  assert.equal(bytes('web/pet-data.mjs').toString(),petModule(petData()),'run node scripts/web_pet.mjs')
+ assert.equal(bytes('web/snowman-data.mjs').toString(),manModule(manData()),'run node scripts/web_pet.mjs')
  assert.equal(bytes('web/care-data.mjs').toString(),careModule(careData()),'run node scripts/web_pet.mjs')
  for(const [from,to] of pictures)assert.ok(bytes(from).equals(bytes(to)),to+': run node scripts/web_pet.mjs')
  const at=(d,h=12)=>new Date(2026,11,d,h),day1=rules.settle(rules.fresh,at(1))

@@ -56,8 +56,8 @@ import kotlin.math.sin
 /** The day Whity greets everyone who opens the app. */
 internal fun isKusurimas(day: LocalDate): Boolean = day.monthValue == 12 && day.dayOfMonth == 25
 
-/** It snows all over the app from Christmas Eve to New Year's Day. */
-internal fun isSnowSeason(day: LocalDate): Boolean = day.monthValue == 12 && day.dayOfMonth >= 24 || day.dayOfYear == 1
+/** It snows all over the app all winter: December, January and February. */
+internal fun isSnowSeason(day: LocalDate): Boolean = day.monthValue == 12 || day.monthValue <= 2
 
 /** A snowflake of the greeting: how far down (0 to 1) and across it is, [seconds] in. The same flake every time. */
 internal fun snowAt(flake: Int, seconds: Float): Offset {
