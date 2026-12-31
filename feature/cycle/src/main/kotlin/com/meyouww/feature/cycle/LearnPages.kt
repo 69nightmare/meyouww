@@ -77,12 +77,13 @@ private val DUSK = listOf(Color(0xFFB9A4EE), Color(0xFFF3BFD4), Color(0xFFFFE4CC
 
 /** Stories to read, courses to follow and a quiet minute. [today]: the ones chosen for this day. */
 @Composable
-internal fun LearnPage(content: CycleContent, today: List<StoryPage>, extras: CycleExtras, goal: String, onStories: (List<StoryPage>, Int) -> Unit, onCourse: (Course) -> Unit, onCalm: () -> Unit) {
+internal fun LearnPage(content: CycleContent, today: List<StoryPage>, extras: CycleExtras, goal: String, onStories: (List<StoryPage>, Int) -> Unit, onCourse: (Course) -> Unit, onCalm: () -> Unit, onAsk: () -> Unit = {}) {
     var shelf by rememberSaveable { mutableStateOf("") }
     val chips = listOf("" to stringResource(R.string.learn_for_you)) + content.shelves.map { it[0] to it[1] } + ("saved" to stringResource(R.string.learn_saved))
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { (key, name) -> SkyChip(name, onClick = { shelf = key }, selected = key == shelf, tick = false) }
     }
+    if (shelf == "") AskCard(onAsk)
     val shown = when (shelf) {
         "" -> today
         "saved" -> content.stories.filter { it.id in extras.saved }

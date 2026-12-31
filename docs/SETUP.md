@@ -20,6 +20,7 @@ The update targets the original package com.meyouww.app. Register the release ce
 | Email codes | 6 digits, expire after 600 s; at most 30 emails an hour, 60 s apart per person |
 | Email sending (custom SMTP) | Gmail `smtp.gmail.com:587` as `whity1212020@gmail.com`, sender name "meyouww" (app password pasted by the owner) |
 | Email templates | "Confirm sign up" and "Magic link or OTP" both send "Your meyouww code" with the 6-digit `{{ .Token }}` |
+| Edge Function secret `OPENAI_API_KEY` | For Ask Whity. An OpenAI API key; its account needs credit. Saved by the owner under Edge Functions → Secrets |
 | Edge Function secret `FCM_SERVICE_ACCOUNT` | Stored (Firebase service-account key, pasted by the owner) |
 
 Nothing else is needed for Phase 1. The first real check is on a phone: sign in with an email code or Google, then open **Settings → Background delivery** and tap **Test closed-app delivery**.

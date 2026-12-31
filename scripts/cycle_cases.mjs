@@ -15,7 +15,8 @@ export function engine(c,all=content.stories){
   trend:t&&[t.middle*2,t.spread,t.periodMiddle*2,...t.points.map(p=>p.from+p.stands+p.outside)],noticed:seen,
   checks:Object.keys(E.conditions).map(k=>{const r=E.check(k,seen,answers);return [r.match,r.answered,r.soon,...Object.values(r.signs)].join()}),
   month:[m.pages,m.periodDays,m.top.join(),m.feelings.join(),m.cycle?.start??null,m.before?.start??null],
-  stories:['track','conceive','contraception','pregnant'].map(g=>E.stories(all,c.today,g,g==='pregnant'?null:o.phase,c.logs.find(l=>l.day===c.today),felt,{cramps:day(now-3),tired:c.today,pcos:day(now-40)}).map(s=>s.id).join())}
+  stories:['track','conceive','contraception','pregnant'].map(g=>E.stories(all,c.today,g,g==='pregnant'?null:o.phase,c.logs.find(l=>l.day===c.today),felt,{cramps:day(now-3),tired:c.today,pcos:day(now-40)}).map(s=>s.id).join()),
+  facts:['track','conceive','contraception','pregnant'].map(goal=>E.facts({goal,since:day(now-70),logs:c.logs,extras:{method:{type:'pill21',start:day(now-c.setup[0]),at:'21:00'}}},h,o,c.today,{dates:true,felt:true}).join('|'))}
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
 let seed=20261225

@@ -151,6 +151,7 @@ private sealed interface Over {
     data object Forecast : Over
     data object Plan : Over
     data object Calm : Over
+    data object Ask : Over
     data class Check(val condition: Condition) : Over
     data class Follow(val id: String) : Over
     data class Read(val stories: List<StoryPage>, val at: Int) : Over
@@ -215,7 +216,7 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                             StoriesRow(stories, diary.extras.lastRead.filterValues { it == today }) { over = Over.Read(stories, it) }
                         }
                         if (pregnant != null) {
-                            SideBySide(first = { PregnancyCard(pregnant, today); PageCard(logs.firstOrNull { it.date == today }, write) }, second = { PregnancyCards(pregnant, today) })
+                            SideBySide(first = { PregnancyCard(pregnant, today); PageCard(logs.firstOrNull { it.date == today }, write); AskCard { over = Over.Ask } }, second = { PregnancyCards(pregnant, today) })
                         } else if (outlook != null) {
                             // On top when this was a period day already. Marked just now, she comes below the calendar: it must not jump away under a finger.
                             val careFirst = rememberSaveable { WhityCare.due(outlook) }
@@ -232,6 +233,7 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                                         if (diary.goal == "conceive") TryingCard(outlook, diary, today, write)
                                         FeltCard(felt) { over = Over.Forecast }
                                         PageCard(logs.firstOrNull { it.date == today }, write)
+                                        AskCard { over = Over.Ask }
                                         DayCards(outlook, diary, today)
                                     }
                                     NextPeriodCard(outlook, title = stringResource(R.string.cycle_next), learnedPill = true)
@@ -272,13 +274,14 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                             },
                         )
                     }
-                    CycleTab.Learn -> if (diary != null) LearnPage(content, stories, diary.extras, diary.goal, onStories = { all, at -> over = Over.Read(all, at) }, onCourse = { over = Over.Follow(it.id) }, onCalm = { over = Over.Calm })
+                    CycleTab.Learn -> if (diary != null) LearnPage(content, stories, diary.extras, diary.goal, onStories = { all, at -> over = Over.Read(all, at) }, onCourse = { over = Over.Follow(it.id) }, onCalm = { over = Over.Calm }, onAsk = { over = Over.Ask })
                 }
                 val extras = diary?.extras
                 if (extras != null) when (val page = over) {
                     null -> Unit
                     Over.Forecast -> ForecastPage(felt, today) { over = null }
                     Over.Calm -> CalmPage(content) { over = null }
+                    Over.Ask -> AskRoute(diary, cycles, outlook.takeIf { pregnant == null }, today) { over = null }
                     Over.Plan -> MethodPage(extras.method, CycleNudge.Pill in state.nudges, state.busy, onRemind = { onNudge(CycleNudge.Pill, it) }, onSave = { plan ->
                         viewModel.keep("method", plan?.let { buildJsonObject { put("type", it.type); put("start", it.start); put("at", it.at) } }) { it.copy(method = plan) }
                         over = null

@@ -45,6 +45,10 @@ verify_jwt = false
 [functions.call-gateway]
 verify_jwt = false
 
+# Validates the caller itself, or the server's own check with the dispatch token.
+[functions.ask-whity]
+verify_jwt = false
+
 # Validates a single-use, browser-bound proof before a session exists.
 [functions.web-login]
 verify_jwt = false

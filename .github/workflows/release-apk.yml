@@ -197,7 +197,23 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.48.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.49.0 ]]; then
+            cat > notes.md <<'NOTES'
+          ### What's new: ask Whity
+
+          - **Ask her anything** about your cycle, your mood, your body, contraception, trying for a baby or pregnancy. You find her under **Space → My cycle**, on Today and Learn, and on the website.
+          - **She answers as herself**, in your language, with a sticker that fits what she says. Tap her and see what she does.
+          - **Your choice what she may read:** your cycle dates, your symptoms and moods, or nothing. You can see the exact lines. Never your notes, sex, tests, weight or temperature.
+          - **Warning signs come first:** for things like very heavy bleeding or strong pain, she shows you who to call, whatever the AI says.
+
+          Whity's answers come from an AI by OpenAI. Your question goes there without your name or account, and only after you say yes. She can be wrong and is not a doctor.
+
+          Back up your chats and install **meyouww-v0.49.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.49.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.49.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.48.0 ]]; then
             cat > notes.md <<'NOTES'
           ### What's new: your whole cycle, all of it free
 

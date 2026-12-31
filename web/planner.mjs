@@ -156,7 +156,7 @@ async function tracker({friends,alive}){
   put('.x-tabs',pages.tabBar(tab))
   put('.x-week',diaries.week(o,marked,diary,today));put('.x-stories',pages.storiesRow(list,x,today))
   put('.x-goal',some&&hormonal()?pages.methodCard(x.method,diary,today):some&&diary.goal==='conceive'?pages.tryingCard(o,diary,today):'')
-  put('.x-today',(some?pages.feltCard(felts):'')+diaries.pageCard(log,today)+(some?diaries.dayCards(o,diary,today):expecting()?pages.pregnancyCards(diary.since,today):''))
+  put('.x-today',(some?pages.feltCard(felts):'')+diaries.pageCard(log,today)+pages.askCard()+(some?diaries.dayCards(o,diary,today):expecting()?pages.pregnancyCards(diary.since,today):''))
   if(expecting())count=pages.counters(page,diary.since,today)
   put('.x-day',pages.dayPage(chosen,diary.logs.find(l=>l.day===chosen),o,!!expecting()||hormonal(),today,diaries.tagsOf))
   const c=cycles()
@@ -230,6 +230,7 @@ async function tracker({friends,alive}){
    if(a==='shelf'){shelf=id;return extras()}
    if(a==='course')return pages.course(id,()=>diary.extras.journeys?.[id]||[],times=>keep('journeys',{...diary.extras.journeys,[id]:times}))
    if(a==='calm')return pages.calm()
+   if(a==='ask'){const o=expecting()?null:now.o,{ask}=await import('./ask.mjs');return ask({goal:diary.goal,outlook:o,facts:what=>pages.engine.facts(diary,cycles(),o,today,what)})}
    if(a==='takeout')return pages.takeOut(days(),diary.logs,today)
    if(['kick','kicksover','contraction','labourover'].includes(a))return count?.(a)
    if(a==='goal'){await run('cycle_goal',{p_goal:id,p_since:id==='pregnant'?now.o.lastStart:null});if(alive())await show();return}

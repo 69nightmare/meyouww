@@ -12,6 +12,13 @@ import com.meyouww.core.model.CycleDiary
 import com.meyouww.core.model.CycleExtras
 import com.meyouww.core.model.CycleInfo
 import com.meyouww.core.model.CycleLog
+import com.meyouww.core.model.WhityAnswer
+import io.github.jan.supabase.functions.functions
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +121,20 @@ class CycleRepository @Inject constructor(
     suspend fun share(partnerId: String?, allowEdit: Boolean = false): Outcome<Boolean> = outcomeOf {
         statusOf(supabase.rpcBody("cycle_share_access", buildJsonObject { put("p_partner", partnerId); put("p_allow_edit", allowEdit) })) == "ok"
     }.also { if (it is Outcome.Success) refreshMine() }
+
+    /**
+     * Asks Whity. The question goes to our server and from there to OpenAI, without her name or account; nothing of it is
+     * kept here or there. [facts]: only what she switched on.
+     */
+    suspend fun ask(question: String, turns: List<Pair<String, String>>, facts: List<String>): Outcome<WhityAnswer> = outcomeOf {
+        val body = buildJsonObject {
+            put("question", question)
+            put("turns", JsonArray(turns.map { (who, text) -> buildJsonObject { put("who", who); put("text", text) } }))
+            put("facts", JsonArray(facts.map(::JsonPrimitive)))
+        }
+        // An answer takes its time: longer than the client waits for everything else.
+        RpcJson.decodeFromString<WhityAnswer>(supabase.client().functions.invoke("ask-whity") { setBody(body); contentType(ContentType.Application.Json); timeout { requestTimeoutMillis = 45_000; socketTimeoutMillis = 45_000 } }.bodyAsText())
+    }
 
     /** Deletes everything about my cycle. */
     suspend fun forget(): Outcome<Boolean> = outcomeOf {

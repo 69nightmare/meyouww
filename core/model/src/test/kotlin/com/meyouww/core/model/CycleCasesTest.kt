@@ -81,6 +81,10 @@ class CycleCasesTest {
             same("month", listOf(m.pages, m.periodDays, m.top.joinToString(",") { "${it.first},${it.second}" }, m.feelings.joinToString(",") { "${it.first},${it.second}" }, m.cycle?.start, m.before?.start))
             val read = mapOf("cramps" to today.minusDays(3), "tired" to today, "pcos" to today.minusDays(40))
             same("stories", CycleWords.goals.map { g -> CycleDaily.stories(content.asStories, today, g, o.phase.takeIf { g != "pregnant" }, logs.firstOrNull { it.date == today }, felt, read).joinToString(",") { it.id } })
+            same("facts", CycleWords.goals.map { g ->
+                val diary = CycleDiary(g, today.minusDays(70).toString(), logs, CycleExtras(method = CyclePlan("pill21", today.minusDays(cycle.toLong()).toString())))
+                CycleAsk.facts(diary, h, if (g == "contraception") o.hormonal(today) else o, today, dates = true, felt = true).joinToString("|")
+            })
         }
         file.list("packs").forEachIndexed { i, p ->
             val method = Method.entries.first { it.wire == p.s("type") }

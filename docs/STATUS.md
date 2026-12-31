@@ -22,6 +22,14 @@ _Updated 30 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.49.0: Ask Whity
+
+- `ask-whity` (edge function; rules in `_shared/ask.ts`) passes a question to OpenAI (`gpt-6-luna`, `store: false`) with the secret `OPENAI_API_KEY`. The app has `AskPage.kt`, the website `ask.mjs`; both show the same moods as her stickers.
+- Warning signs are found by fixed rules before the AI (English, Hindi, Hinglish), and their card comes even without a key, credit or connection to OpenAI. A crisis or violence is answered by the card alone.
+- `CycleAsk.facts` and `facts` in `cycle-engine.mjs` make the lines she may read; `cycle_cases.json` holds both to the same words.
+- Limits: 8 a minute and 40 a day for a person, 600 a day for everyone. No question or answer is logged or kept.
+- With the dispatch token the function answers the server itself and says why OpenAI refused (`code`): `select net.http_post(...)`, then `net._http_response`.
+
 ## v0.48.0: the whole cycle, in four parts
 
 - My cycle has four parts, on the website too: Today, Calendar, Insights and Learn (`CycleTab`, `cycle-pages.mjs`). Pages on top: what may come, self-checks, courses, stories, a calm minute, the pill.
@@ -30,7 +38,6 @@ _Updated 30 December 2026._
 - `cycle_settings.extras` keeps the pill, self-check answers, read and kept stories and courses (`cycle_keep`, only known fields). A partner gets none of it.
 - One forgotten pill, then the next on time, needs nothing; two or more in a row need protection until seven were taken (`CycleMethods.trouble`).
 - App only: reminders for the pill at her time (again after 30 minutes) and for water, quiet reminders, the lock behind the phone's fingerprint, face or PIN (`CycleLock`).
-- Ask Whity isn't in it: it needs an AI provider's key, kept on the server. Nothing in the app mentions it.
 - Medical words were written from public guidance (NHS, WHO, NICE, FSRH, ACOG) and not checked by a doctor. Not tried on real phones yet.
 
 ## v0.47.0: Whity in video calls, backups that can't be emptied, and winter

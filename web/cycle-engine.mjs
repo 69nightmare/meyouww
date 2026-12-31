@@ -167,3 +167,30 @@ export function table(days,logs){
  const period=new Set(days),byDay=new Map(logs.map(l=>[l.day,l])),cell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[,"\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s},list=v=>(v||[]).join(' ')
  return [['day','period','flow','symptoms','feelings','discharge','sex','ovulation test','pregnancy test','pill','activity','life','water','sleep','temperature','weight','note'],...[...new Set([...period,...byDay.keys()])].sort().map(d=>{const l=byDay.get(d)||{};return [d,period.has(d)?'yes':'',l.flow,list(l.symptoms),list(l.feelings),l.discharge,list(l.sex),l.ovulation,l.pregnancy,l.pill?'yes':'',list(l.activity),list(l.life),l.water,l.sleep,l.temperature,l.weight,l.note]})].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n'
 }
+/** What Whity may read before she answers: the same short lines as in the app (CycleAsk.kt), and only what she switched on.
+ *  Her notes, sex, tests, weight and temperature are never among them. */
+export function facts(diary,cycles,o,today,{dates,felt}){
+ const out=[],goal=diary.goal,days=n=>n+' '+(n===1?'day':'days')
+ if(dates){
+  out.push('Today is '+today+'.')
+  if(goal==='pregnant'&&diary.since)out.push('She is pregnant, week '+Math.trunc((num(today)-num(diary.since))/7)+'.')
+  else{
+   out.push(goal==='conceive'?'She is trying for a baby.':goal==='contraception'?'She uses hormonal contraception.':'She tracks her cycle.')
+   const plan=goal==='contraception'&&diary.extras?.method,at=plan&&methods[plan.type]?methodDay(plan.type,plan.start,today):null
+   if(at)out.push('Method: '+plan.type.replaceAll('_',' ')+', day '+at.day+' of the round'+(at.resting?', in the break':'')+'.')
+   if(o){
+    out.push('Cycle day '+o.day+'.'+(goal==='contraception'?'':' Phase: '+o.phase+'.'))
+    if(o.lateBy>0)out.push('Her period is '+days(o.lateBy)+' late.')
+    else{const f=startForecast(o,today);out.push('Next period most likely '+f.from+' to '+f.to+'.')}
+    const f=goal==='conceive'&&fertileDays(o);if(f)out.push('Fertile days, an estimate: '+f[0]+' to '+f[1]+'.')
+   }
+   const last=cycles.map(c=>c.length).filter(n=>n!=null).slice(-6);if(last.length)out.push('Last cycle lengths in days: '+last.join(', ')+'.')
+   if(cycles.length)out.push('Days marked in her latest period: '+cycles.at(-1).period+'.')
+  }
+ }
+ if(felt){
+  const count=new Map();for(const l of diary.logs.slice().sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:0)){const ago=num(today)-num(l.day);if(ago>=0&&ago<=13)for(const w of [...(l.symptoms||[]),...(l.feelings||[])])if(w!=='fine')count.set(w,(count.get(w)||0)+1)}
+  const most=[...count].sort((a,b)=>b[1]-a[1]).slice(0,8);if(most.length)out.push('Felt in the last 14 days: '+most.map(([w,n])=>w.replaceAll('_',' ')+' '+n+'x').join(', ')+'.')
+ }
+ return out
+}

@@ -719,5 +719,43 @@
     <string name="cw_trimester_1">Tiredness and nausea are common now. Folic acid matters most in these weeks: ask a doctor about it.</string>
     <string name="cw_trimester_2">Many people feel better in these months. The first movements usually come between weeks 16 and 24.</string>
     <string name="cw_trimester_3">Rest when you can, and get to know the signs of labour. If the baby moves less than usual, call your doctor the same day.</string>
+    <!-- Ask Whity -->
+    <string name="ask_title">Ask Whity</string>
+    <string name="ask_card">About your cycle, your mood or your body.</string>
+    <string name="ask_hi">Hi! I can answer questions about your cycle</string>
+    <string name="ask_before">Before you ask</string>
+    <string name="ask_before_1">Your question goes to an AI by OpenAI, without your name or account.</string>
+    <string name="ask_before_2">OpenAI says it doesn’t train on it, and keeps it for up to 30 days to check for misuse.</string>
+    <string name="ask_before_3">Meyouww keeps nothing. Our talk is gone when you close it.</string>
+    <string name="ask_before_4">I can be wrong. I’m not a doctor.</string>
+    <string name="ask_agree">OK, let’s talk</string>
+    <string name="ask_leave">Stop asking Whity</string>
+    <string name="ask_may">What I may read</string>
+    <string name="ask_dates">Cycle dates</string>
+    <string name="ask_felt">Symptoms and moods</string>
+    <string name="ask_exactly">See exactly what I get</string>
+    <string name="ask_nothing">Nothing.</string>
+    <string name="ask_never">Never your notes, sex, tests, weight or temperature.</string>
+    <string name="ask_hello">Hi! Ask me anything about your cycle, your mood or your body. I’m a dog, not a doctor, but I listen well.</string>
+    <string name="ask_hello_name">Hi %1$s! Ask me anything about your cycle, your mood or your body. I’m a dog, not a doctor, but I listen well.</string>
+    <string name="ask_hint">Ask something…</string>
+    <string name="ask_send">Send</string>
+    <string name="ask_foot">Whity can be wrong. Very unwell? Call 112.</string>
+    <string name="ask_foot_first">Very unwell? Don’t ask here: call 112.</string>
+    <string name="ask_call">Call %1$s</string>
+    <string name="ask_thinking">Whity is thinking</string>
+    <string name="ask_pet">Whity. Tap to pet her</string>
+    <string name="ask_limited">Phew, that was a lot of questions. Let me nap a little, then ask me again.</string>
+    <string name="ask_busy">I couldn’t fetch an answer just now. Try again in a moment?</string>
+    <string name="ask_off">I’m not ready to answer yet. Please try again another day.</string>
+    <string name="ask_lost">I can’t reach the internet. Try again when you’re back online?</string>
+    <string-array name="ask_boops"><item>Woof!</item><item>Hihi, that tickles</item><item>I love you too</item><item>Again!</item><item>Whoa, dizzy</item></string-array>
+    <string-array name="ask_start_pregnant"><item>What helps against nausea?</item><item>What should I not eat?</item><item>Is spotting normal?</item></string-array>
+    <string-array name="ask_start_conceive"><item>How do I notice ovulation?</item><item>How long does it usually take?</item><item>What can I do to help it?</item></string-array>
+    <string-array name="ask_start_pill"><item>I forgot a pill. What now?</item><item>Can I skip the break?</item><item>Why do I spot on the pill?</item></string-array>
+    <string-array name="ask_start_late"><item>Why is my period late?</item><item>When should I take a test?</item><item>When should I worry?</item></string-array>
+    <string-array name="ask_start_period"><item>What helps against cramps?</item><item>Is my flow normal?</item><item>Can I do sports now?</item></string-array>
+    <string-array name="ask_start_luteal"><item>Why am I so moody?</item><item>Why do I crave sweets?</item><item>What helps before a period?</item></string-array>
+    <string-array name="ask_start_other"><item>What is a normal cycle?</item><item>What does my discharge mean?</item><item>How do I notice ovulation?</item></string-array>
     <!-- end of the cycle diary -->
 </resources>

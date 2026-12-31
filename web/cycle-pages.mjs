@@ -106,9 +106,11 @@ export function checkPage(k,seen,answers,hormonal,{keep,report}){
  show()
 }
 // ---- learn
+/** The way to Whity's answers: ask.mjs. */
+export const askCard=()=>'<button type="button" class="read askcard" data-tone="pink" data-act="ask">'+whity('whity_hi')+'<span><strong>Ask Whity</strong><small>About your cycle, your mood or your body.</small></span></button>'
 export function learn(today,extras,goal,shelf,now){
  const chips=[['','For you'],...content.shelves,['saved','Kept']],list=shown(today,extras,goal,shelf)
- return '<div class="filters shelf" role="group" aria-label="What to read">'+chips.map(([k,n])=>'<button type="button" data-act="shelf:'+k+'" aria-pressed="'+(k===shelf)+'">'+n+'</button>').join('')+'</div><div class="reads">'+
+ return '<div class="filters shelf" role="group" aria-label="What to read">'+chips.map(([k,n])=>'<button type="button" data-act="shelf:'+k+'" aria-pressed="'+(k===shelf)+'">'+n+'</button>').join('')+'</div>'+(shelf?'':askCard())+'<div class="reads">'+
   (list.map((s,i)=>'<button type="button" class="read" data-tone="'+s.tone+'" data-act="read:'+i+'">'+whity(s.art)+'<span><strong>'+s.picture+' '+esc(s.title)+'</strong><small>'+esc(s.cards[0][0])+(extras.read?.[s.id]?' · ✓ read':'')+'</small></span></button>').join('')||'<p class="empty">Tap the heart in a story to keep it here.</p>')+'</div>'+
   (shelf?'':'<h2 class="onsky">Courses</h2><div class="reads">'+content.journeys.filter(j=>!j.goals.length||j.goals.includes(goal)).map(j=>{const s=E.journey(j.sessions.length,extras.journeys?.[j.id]||[],now);return line('course:'+j.id,j.picture,j.title,s.done?s.done+' of '+j.sessions.length+' done':j.intro)}).join('')+'</div>'+
   '<button type="button" class="read calm" data-tone="lilac" data-act="calm"><span><strong>🎧 A calm minute</strong><small>Breathe along, with rain, waves or a heartbeat.</small></span></button>')
