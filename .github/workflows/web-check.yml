@@ -9,7 +9,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,18 +24,9 @@ jobs:
           npm install --no-save --ignore-scripts --no-audit playwright@1.56.1
           python3 -m http.server 4173 --bind 127.0.0.1 -d web >/dev/null 2>&1 &
           node scripts/test_web_ui.mjs & main=$!
-          node scripts/test_web_screens.mjs
-          node scripts/test_web_chat.mjs
-          node scripts/test_web_install.mjs
-          node scripts/test_web_calendar.mjs
-          node scripts/test_web_cycle.mjs
-          node scripts/test_web_ask.mjs
-          node scripts/test_web_media.mjs
-          node scripts/test_web_old_phone.mjs
-          node scripts/test_web_together.mjs
-          node scripts/test_web_pet.mjs
-          node scripts/test_web_google.mjs
-          node scripts/test_web_invite.mjs
-          node scripts/test_web_pin.mjs
+          # Two groups side by side; each test has its own browser. A failure in either one fails the check.
+          (set -e; for t in cycle ask media old_phone together pet; do node scripts/test_web_$t.mjs; done) & side=$!
+          for t in screens chat install calendar google invite pin; do node scripts/test_web_$t.mjs; done
           sudo -E env "PATH=$PATH" NET=1 node scripts/test_web_calls.mjs
           wait $main
+          wait $side
