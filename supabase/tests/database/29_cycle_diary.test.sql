@@ -12,7 +12,7 @@ create function pg_temp.marked(ago integer) returns boolean language sql as $$
   select exists (select 1 from jsonb_array_elements(public.cycle_get() -> 'days') d where (d ->> 'day')::date = current_date - ago) $$;
 set local role authenticated;
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
-select is(public.cycle_diary(), '{"goal":"track","since":null,"logs":[]}'::jsonb, 'an empty diary');
+select is(public.cycle_diary(), '{"goal":"track","since":null,"extras":{},"logs":[]}'::jsonb, 'an empty diary');
 select is(pg_temp.write(3, '{"flow":"heavy","symptoms":["cramps","tired"],"feelings":["sad"],"sex":["protected"],"temperature":36.61,"water":6,"pill":true,"note":"Stayed in bed 🐶"}'), 'ok', 'a full page');
 select ok(pg_temp.marked(3), 'bleeding is a period day');
 select is(pg_temp.write(9, '{"flow":"spotting"}'), 'ok', 'spotting can be written down');
@@ -43,6 +43,6 @@ select is(public.cycle_diary() -> 'logs', '[]'::jsonb, 'and his own is empty');
 select throws_ok('select * from public.cycle_logs', '42501', null, 'the table itself is closed');
 select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
 select public.cycle_forget();
-select is(public.cycle_diary(), '{"goal":"track","since":null,"logs":[]}'::jsonb, 'deleting the cycle deletes the diary');
+select is(public.cycle_diary(), '{"goal":"track","since":null,"extras":{},"logs":[]}'::jsonb, 'deleting the cycle deletes the diary');
 select * from finish();
 rollback;

@@ -219,4 +219,51 @@ class CycleEngineTest {
         // Promised 80 %.
         assertThat(inside * 100 / n).isIn(74..90)
     }
+
+    @Test
+    fun `one forgotten pill needs nothing more once the next was taken, two in a row do`() {
+        val start = LocalDate.of(2026, 12, 1)
+        fun day(n: Int) = start.plusDays(n - 1L)
+        fun trouble(today: Int, vararg gone: Int, method: Method = Method.Pill21) =
+            CycleMethods.trouble(method, start, (1 until today).filter { it !in gone.toList() }.map(::day).toSet(), day(today))
+        // Yesterday's is missing: it can still be taken.
+        trouble(12, 11)!!.let { assertThat(it.now).isTrue(); assertThat(it.late).isEqualTo(24); assertThat(CycleMethods.missed(Method.Pill21, it.late, it.week, true)).containsExactly(MissedStep.TakeNow) }
+        // Three days ago, and taken again since: nothing to do.
+        assertThat(trouble(12, 9)).isNull()
+        // Two in a row: condoms until seven were taken.
+        trouble(12, 8, 9)!!.let { assertThat(it.days).containsExactly(day(8), day(9)); assertThat(it.now).isFalse(); assertThat(it.week).isEqualTo(2); assertThat(CycleMethods.missed(Method.Pill21, it.late, it.week, false)).contains(MissedStep.TakeNowAndBackup) }
+        assertThat(trouble(18, 8, 9)).isNull()
+        // In the third week the break is left out.
+        trouble(19, 17, 18)!!.let { assertThat(CycleMethods.missed(Method.Pill21, it.late, it.week, false)).contains(MissedStep.SkipBreak) }
+        // The days without are not missed pills, and neither is a diary without ticks.
+        assertThat(CycleMethods.trouble(Method.Pill21, start, (1..21).map(::day).toSet(), day(27))).isNull()
+        assertThat(CycleMethods.trouble(Method.Pill21, start, emptySet(), day(12))).isNull()
+        // Ticking off began later: what was before doesn't count.
+        assertThat(CycleMethods.trouble(Method.Pill21, start, setOf(day(10), day(11)), day(12))).isNull()
+        // A mini-pill has less room.
+        assertThat(trouble(12, 10, method = Method.MiniPill)!!.now).isFalse()
+        assertThat(trouble(12, 8, method = Method.MiniPill)).isNull()
+        assertThat(CycleMethods.trouble(Method.Ring, start, emptySet(), day(12))).isNull()
+    }
+
+    @Test
+    fun `everything there is to read fits the engine`() {
+        val content = CycleContent.read(java.io.File("../../feature/cycle/src/main/assets/cycle/content.json").readText())
+        assertThat(content.checks.keys).containsExactlyElementsIn(Condition.entries.map { it.wire })
+        assertThat(content.signs.keys).containsExactlyElementsIn(Condition.entries.flatMap { it.signs }.toSet())
+        assertThat(content.methods.keys).containsExactlyElementsIn(Method.entries.map { it.wire })
+        assertThat(content.weeks.keys).containsExactlyElementsIn((4..41).map { it.toString() })
+        assertThat(content.partner.keys).containsExactlyElementsIn(CyclePhase.entries.map { it.name.lowercase() })
+        assertThat(content.stories.map { it.id }).containsNoDuplicates()
+        assertThat(content.stories.map { it.shelf }.toSet()).isEqualTo(content.shelves.map { it[0] }.toSet())
+        for (s in content.stories) {
+            assertThat(s.id).matches("[a-z_]{2,24}")
+            assertThat(s.cards).hasSize(3)
+            for (c in s.cards) assertThat(c).hasSize(2)
+            assertThat(CycleWords.goals).containsAtLeastElementsIn(s.goals)
+        }
+        for (j in content.journeys) for (x in j.sessions) assertThat(x.words).hasSize(2)
+        // Every day has something to read, whatever she tracks for.
+        for (goal in CycleWords.goals) assertThat(CycleDaily.stories(content.asStories, LocalDate.of(2026, 12, 31), goal, null, null, emptyList(), emptyMap())).hasSize(5)
+    }
 }

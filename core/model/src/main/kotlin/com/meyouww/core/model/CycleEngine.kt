@@ -191,12 +191,12 @@ enum class SignState { Noticed, Confirmed, Rejected, Unknown }
 /** [None]: not enough answered. A match is a reason to talk to a doctor, never a diagnosis, and no match rules nothing out. */
 enum class Match { None, No, Some, Strong }
 
-enum class Condition(val signs: List<String>) {
-    Pcos(listOf("irregular", "extra_hair", "acne_lasting", "hair_thinning", "scan_ovaries")),
-    Endometriosis(listOf("period_pain_stops_me", "pelvic_pain_long", "pain_sex", "pain_bowel", "pain_bladder", "trying_long")),
-    Fibroids(listOf("heavy", "long_period", "pressure_belly", "pee_often", "back_or_bowel", "told_fibroids")),
-    Pmdd(listOf("mood_before", "mood_strong", "body_before", "gone_after", "gets_in_way", "most_cycles")),
-    HeavyPeriods(listOf("heavy", "clots_large", "soaks_hourly", "long_period", "worn_out", "breathless")),
+enum class Condition(val signs: List<String>, val wire: String) {
+    Pcos(listOf("irregular", "extra_hair", "acne_lasting", "hair_thinning", "scan_ovaries"), "pcos"),
+    Endometriosis(listOf("period_pain_stops_me", "pelvic_pain_long", "pain_sex", "pain_bowel", "pain_bladder", "trying_long"), "endometriosis"),
+    Fibroids(listOf("heavy", "long_period", "pressure_belly", "pee_often", "back_or_bowel", "told_fibroids"), "fibroids"),
+    Pmdd(listOf("mood_before", "mood_strong", "body_before", "gone_after", "gets_in_way", "most_cycles"), "pmdd"),
+    HeavyPeriods(listOf("heavy", "clots_large", "soaks_hourly", "long_period", "worn_out", "breathless"), "heavy_periods"),
 }
 
 data class CheckResult(val condition: Condition, val match: Match, val signs: Map<String, SignState>, val answered: Int, val soon: Boolean)
@@ -278,11 +278,16 @@ object CycleChecks {
 enum class Method(val on: Int, val off: Int) {
     Pill21(21, 7), Pill24(24, 4), Pill28(28, 0), Pill91(84, 7), MiniPill(28, 0), Ring(21, 7), Patch(21, 7), Injection(91, 0);
 
+    /** Its name on the server and the website. */
+    val wire: String get() = if (this == MiniPill) "mini_pill" else name.lowercase()
     val round: Int get() = on + off
     val daily: Boolean get() = name.startsWith("Pill") || this == MiniPill
 }
 
 data class MethodDay(val day: Int, val resting: Boolean, val nextRound: LocalDate, val changeToday: Boolean)
+
+/** Pills left out in a row, how many hours that makes, in which week of the pack, and whether it is still going on. */
+data class MissedPills(val days: List<LocalDate>, val late: Int, val week: Int, val now: Boolean)
 enum class MissedStep { TakeNow, TakeNowAndBackup, SkipBreak, AskAboutEmergency }
 
 object CycleMethods {
@@ -298,6 +303,29 @@ object CycleMethods {
             else -> at == 0
         }
         return MethodDay(at + 1, at >= method.on, today.plusDays((method.round - at).toLong()), change)
+    }
+
+    /**
+     * The last time pills were left out, if it still matters: since yesterday and not made up for, or so many that extra
+     * protection goes on until seven (a mini-pill: two) were taken in a row. One forgotten pill, then the next on time,
+     * needs nothing. Null too while she hasn't ticked any off: a diary without ticks isn't a pack of missed pills.
+     */
+    fun trouble(method: Method, start: LocalDate, taken: Set<LocalDate>, today: LocalDate): MissedPills? {
+        if (!method.daily) return null
+        val due = (21L downTo 1L).map { today.minusDays(it) }.filter { it >= start && day(method, start, it)?.resting == false }
+        val from = due.indexOfFirst { it in taken }
+        if (from < 0) return null
+        val end = due.indexOfLast { it !in taken }
+        if (end < from) return null
+        var first = end
+        while (first > from + 1 && due[first - 1] !in taken) first--
+        val days = due.subList(first, end + 1)
+        val since = due.size - 1 - end + if (today in taken) 1 else 0
+        val now = since == 0
+        // Every pill left out makes the gap a day longer.
+        val late = days.size * 24
+        val matters = now || (if (method == Method.MiniPill) since < 2 else days.size >= 2 && since < 7)
+        return if (matters) MissedPills(days, late, ((day(method, start, days.first())?.day ?: 1) - 1) / 7 + 1, now) else null
     }
 
     /**

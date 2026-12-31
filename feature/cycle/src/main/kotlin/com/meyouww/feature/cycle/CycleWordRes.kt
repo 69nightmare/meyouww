@@ -7,7 +7,7 @@ import com.meyouww.core.model.CycleSign
 internal class LogWord(val word: String, val name: Int, val picture: String)
 
 /** A row of the log: [one] when only one of them can be true. */
-internal class LogGroup(val field: String, val title: Int, val one: Boolean, val words: List<LogWord>)
+internal data class LogGroup(val field: String, val title: Int, val one: Boolean, val words: List<LogWord>)
 
 /** Made by scripts/cycle_words.py together with web/cycle-log.mjs. Change it there. */
 internal object CycleWordRes {
@@ -34,6 +34,13 @@ internal object CycleWordRes {
             LogWord("hot_flushes", R.string.cw_symptoms_hot_flushes, "🔥"),
             LogWord("constipation", R.string.cw_symptoms_constipation, "🐢"),
             LogWord("diarrhoea", R.string.cw_symptoms_diarrhoea, "🚽"),
+            LogWord("pelvic_pain", R.string.cw_symptoms_pelvic_pain, "⚡"),
+            LogWord("joint_pain", R.string.cw_symptoms_joint_pain, "🦵"),
+            LogWord("night_sweats", R.string.cw_symptoms_night_sweats, "💦"),
+            LogWord("swollen_legs", R.string.cw_symptoms_swollen_legs, "🦶"),
+            LogWord("heartburn", R.string.cw_symptoms_heartburn, "🌶️"),
+            LogWord("itching", R.string.cw_symptoms_itching, "🐜"),
+            LogWord("dry", R.string.cw_symptoms_dry, "🏜️"),
         )),
         LogGroup("feelings", R.string.cw_feelings, false, listOf(
             LogWord("calm", R.string.cw_feelings_calm, "😌"),
@@ -47,6 +54,10 @@ internal object CycleWordRes {
             LogWord("mood_swings", R.string.cw_feelings_mood_swings, "🎭"),
             LogWord("low_energy", R.string.cw_feelings_low_energy, "🔋"),
             LogWord("foggy", R.string.cw_feelings_foggy, "🌫️"),
+            LogWord("confident", R.string.cw_feelings_confident, "🦁"),
+            LogWord("angry", R.string.cw_feelings_angry, "😠"),
+            LogWord("lonely", R.string.cw_feelings_lonely, "🥺"),
+            LogWord("numb", R.string.cw_feelings_numb, "😶"),
         )),
         LogGroup("discharge", R.string.cw_discharge, true, listOf(
             LogWord("none", R.string.cw_discharge_none, "🚫"),
@@ -88,6 +99,8 @@ internal object CycleWordRes {
             LogWord("ill", R.string.cw_life_ill, "🤒"),
             LogWord("alcohol", R.string.cw_life_alcohol, "🍷"),
             LogWord("meditation", R.string.cw_life_meditation, "🕯️"),
+            LogWord("smoking", R.string.cw_life_smoking, "🚬"),
+            LogWord("late_night", R.string.cw_life_late_night, "🌃"),
         )),
     )
 

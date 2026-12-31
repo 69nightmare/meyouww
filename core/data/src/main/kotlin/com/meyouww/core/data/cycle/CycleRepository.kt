@@ -9,12 +9,15 @@ import com.meyouww.core.data.common.rpcBody
 import com.meyouww.core.data.common.statusOf
 import com.meyouww.core.data.di.SupabaseProvider
 import com.meyouww.core.model.CycleDiary
+import com.meyouww.core.model.CycleExtras
 import com.meyouww.core.model.CycleInfo
 import com.meyouww.core.model.CycleLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -59,6 +62,15 @@ class CycleRepository @Inject constructor(
     suspend fun goal(goal: String, since: LocalDate?): Outcome<Boolean> = outcomeOf {
         statusOf(supabase.rpcBody("cycle_goal", buildJsonObject { put("p_goal", goal); put("p_since", since?.toString()) })) == "ok"
     }.also { if (it is Outcome.Success) refreshDiary() }
+
+    /** Keeps one part of [CycleExtras], whole; null takes it away. Shown at once, and taken back if it doesn't go through. */
+    suspend fun keep(key: String, value: JsonElement?, shown: (CycleExtras) -> CycleExtras): Outcome<Boolean> {
+        val before = diaryState.value
+        diaryState.value = before?.copy(extras = shown(before.extras))
+        val result = outcomeOf { statusOf(supabase.rpcBody("cycle_keep", buildJsonObject { put("p_key", key); put("p_value", value ?: JsonNull) })) == "ok" }
+        if (!(result is Outcome.Success && result.value)) diaryState.value = diaryState.value?.copy(extras = before?.extras ?: CycleExtras())
+        return result
+    }
 
     suspend fun refreshMine(): Outcome<CycleInfo> = outcomeOf {
         RpcJson.decodeFromString<CycleInfo>(supabase.rpcBody("cycle_get", buildJsonObject { put("p_owner", null as String?) }))
@@ -126,7 +138,7 @@ class CycleRepository @Inject constructor(
         /** Signing out: no reminder of hers stays booked, and her choices on this phone go. */
         fun forgetOnPhone(context: Context) {
             runCatching { WorkManager.getInstance(context).cancelUniqueWork(REMINDER_WORK) }
-            for (kind in listOf("fertile", "late", "log", "pill")) runCatching { WorkManager.getInstance(context).cancelUniqueWork("cycle-nudge-$kind") }
+            for (kind in listOf("fertile", "late", "log", "pill", "water")) runCatching { WorkManager.getInstance(context).cancelUniqueWork("cycle-nudge-$kind") }
             runCatching { context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply() }
         }
     }

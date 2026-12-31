@@ -130,17 +130,24 @@ internal fun PageCard(log: CycleLog?, onOpen: () -> Unit) {
         if (log == null || log.isEmpty) {
             Text(stringResource(R.string.cycle_log_body), style = CycleType.body, color = MeyouwwTheme.crayon.textSoft)
         } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                CycleWordRes.groups.forEach { g -> log.words(g.field).forEach { w -> CycleWordRes.word(g.field, w)?.let { Tag(it.picture, stringResource(it.name)) } } }
-                log.water?.let { Tag("💧", pluralStringResource(R.plurals.cycle_glasses, it, it)) }
-                log.sleep?.let { Tag("😴", stringResource(R.string.cycle_hours, short(it))) }
-                log.temperature?.let { Tag("🌡️", String.format(Locale.US, "%.2f °C", it)) }
-                log.weight?.let { Tag("⚖️", short(it) + " kg") }
-                if (log.pill) Tag("💊", stringResource(R.string.cycle_log_medicine))
-                log.note?.let { Tag("📝", if (it.length > 40) it.take(39) + "…" else it) }
-            }
+            PageTags(log)
         }
         CycleButton(stringResource(if (log == null || log.isEmpty) R.string.cycle_log_open else R.string.cycle_log_change), onClick = onOpen, icon = SkyIcons.Pencil, block = true)
+    }
+}
+
+/** What is on a page, as little tags. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PageTags(log: CycleLog) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        CycleWordRes.groups.forEach { g -> log.words(g.field).forEach { w -> CycleWordRes.word(g.field, w)?.let { Tag(it.picture, stringResource(it.name)) } } }
+        log.water?.let { Tag("💧", pluralStringResource(R.plurals.cycle_glasses, it, it)) }
+        log.sleep?.let { Tag("😴", stringResource(R.string.cycle_hours, short(it))) }
+        log.temperature?.let { Tag("🌡️", String.format(Locale.US, "%.2f °C", it)) }
+        log.weight?.let { Tag("⚖️", short(it) + " kg") }
+        if (log.pill) Tag("💊", stringResource(R.string.cycle_log_medicine))
+        log.note?.let { Tag("📝", if (it.length > 40) it.take(39) + "…" else it) }
     }
 }
 
@@ -151,17 +158,16 @@ private fun Tag(picture: String, text: String) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.background(CycleColors.periodSoft.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier = Modifier.background(Color(0xFFFFE9F0), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         Text(picture, style = CycleType.tiny)
-        Text(text, style = CycleType.tiny)
+        Text(text, style = CycleType.tiny, color = CycleColors.ink)
     }
 }
 
 /** Little cards to flick through: the chance of pregnancy, what she may feel, and a tip for the day. */
 @Composable
-internal fun DayCards(info: CycleInfo, outlook: CycleOutlook, diary: CycleDiary, today: LocalDate) {
-    val feels = remember(info, diary, outlook, today) { CycleInsights.expected(info.dates, diary.logs, outlook, today) }
+internal fun DayCards(outlook: CycleOutlook, diary: CycleDiary, today: LocalDate) {
     val tips = CycleWordRes.tips.getValue(outlook.phase)
     val tip = tips[Math.floorMod(today.toEpochDay(), tips.size)]
     Row(
@@ -171,13 +177,6 @@ internal fun DayCards(info: CycleInfo, outlook: CycleOutlook, diary: CycleDiary,
         if (diary.goal != "contraception") {
             val chance = CycleInsights.chance(outlook, today)
             DayCard(SkyTone.Lilac, "🌷", stringResource(R.string.cycle_chance), stringResource(chanceName(chance)), stringResource(if (outlook.ovulationSeen) R.string.cycle_chance_seen else R.string.cycle_chance_note))
-        }
-        if (feels.isNotEmpty()) {
-            DayCard(
-                SkyTone.Butter, "🔮", stringResource(R.string.cycle_feels),
-                feels.mapNotNull { CycleWordRes.felt(it.name) }.map { stringResource(it.name) }.joinToString(", "),
-                stringResource(R.string.cycle_feels_note, feels.first().times, feels.first().of),
-            )
         }
         if (!outlook.hormonal) DayCard(SkyTone.Mint, "💡", stringResource(R.string.cycle_tip), stringResource(tip), null)
     }
@@ -365,7 +364,7 @@ internal fun PregnancyCard(since: LocalDate, today: LocalDate) {
     val p = CycleInsights.pregnancy(since, today)
     CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            Text(CycleWordRes.sizes[p.week.coerceIn(4, 40)]!!.second, style = CycleType.huge)
+            WhityArt("whity_burrito", Modifier.size(150.dp))
             Text(stringResource(R.string.cycle_week, p.week), style = CycleType.big, modifier = Modifier.semantics { heading() })
             Text(pluralStringResource(R.plurals.cycle_week_days, p.day, p.day) + " · " + stringResource(R.string.cycle_trimester, p.trimester), style = CycleType.body, color = MeyouwwTheme.crayon.textSoft)
             CycleWordRes.sizes[p.week]?.let { Text(stringResource(R.string.cycle_size, stringResource(it.first)), style = CycleType.item, textAlign = TextAlign.Center) }

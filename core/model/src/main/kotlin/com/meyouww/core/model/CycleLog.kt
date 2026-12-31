@@ -3,6 +3,8 @@ package com.meyouww.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -40,18 +42,45 @@ data class CycleLog(
 /** What can be written down, in the order it is shown. */
 object CycleWords {
     val flow = listOf("spotting", "light", "medium", "heavy")
-    val feelings = listOf("calm", "happy", "energetic", "playful", "loved", "sad", "anxious", "irritable", "mood_swings", "low_energy", "foggy")
+    val feelings = listOf("calm", "happy", "energetic", "playful", "loved", "sad", "anxious", "irritable", "mood_swings", "low_energy", "foggy", "confident", "angry", "lonely", "numb")
     val symptoms = listOf(
         "fine", "cramps", "headache", "backache", "tender_breasts", "bloating", "acne", "tired", "nausea", "cravings", "poor_sleep", "dizzy",
-        "hot_flushes", "constipation", "diarrhoea",
+        "hot_flushes", "constipation", "diarrhoea", "pelvic_pain", "joint_pain", "night_sweats", "swollen_legs", "heartburn", "itching", "dry",
     )
     val discharge = listOf("none", "sticky", "creamy", "watery", "egg_white", "unusual")
     val sex = listOf("none", "protected", "unprotected", "high_drive", "low_drive")
     val ovulation = listOf("positive", "negative")
     val pregnancy = listOf("positive", "faint", "negative")
     val activity = listOf("rest", "walk", "yoga", "gym", "run", "dance", "swim", "cycling")
-    val life = listOf("travel", "stress", "ill", "alcohol", "meditation")
+    val life = listOf("travel", "stress", "ill", "alcohol", "meditation", "smoking", "late_night")
     val goals = listOf("track", "conceive", "contraception", "pregnant")
+}
+
+/** Her pill, ring or patch: which one, the day this round began and the time she wants to be reminded at. */
+@Serializable
+data class CyclePlan(val type: String, val start: String, val at: String = "21:00") {
+    val method: Method? get() = Method.entries.firstOrNull { it.wire == type }
+    val from: LocalDate? get() = runCatching { LocalDate.parse(start) }.getOrNull()
+    val time: LocalTime get() = runCatching { LocalTime.parse(at) }.getOrDefault(LocalTime.of(21, 0))
+}
+
+/** What the cycle pages keep besides the diary. Hers alone, too. */
+@Serializable
+data class CycleExtras(
+    val method: CyclePlan? = null,
+    /** Her answers in the self-checks: yes, no or unsure for each sign. */
+    val checks: Map<String, String> = emptyMap(),
+    /** The day she read a story last. */
+    val read: Map<String, String> = emptyMap(),
+    val saved: List<String> = emptyList(),
+    /** When she finished the sessions of a course, on her clock. */
+    val journeys: Map<String, List<String>> = emptyMap(),
+    /** Parts of the page she doesn't want to see. */
+    val hidden: List<String> = emptyList(),
+) {
+    val answers: Map<String, Answer> get() = checks.mapNotNull { (k, v) -> Answer.entries.firstOrNull { it.name.lowercase() == v }?.let { k to it } }.toMap()
+    val lastRead: Map<String, LocalDate> get() = read.mapNotNull { (k, v) -> runCatching { k to LocalDate.parse(v) }.getOrNull() }.toMap()
+    fun finished(journey: String): List<LocalDateTime> = journeys[journey].orEmpty().mapNotNull { runCatching { LocalDateTime.parse(it) }.getOrNull() }
 }
 
 /** Everything she keeps besides the period days, as the server returns it. */
@@ -62,6 +91,7 @@ data class CycleDiary(
     /** Pregnant: the first day of her last period, which weeks are counted from. */
     val since: String? = null,
     val logs: List<CycleLog> = emptyList(),
+    val extras: CycleExtras = CycleExtras(),
 ) {
     val pregnantSince: LocalDate? get() = since?.takeIf { goal == "pregnant" }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 }

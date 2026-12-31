@@ -47,6 +47,10 @@ object CycleReminders {
         if (!on) cancel(context)
     }
 
+    /** Quiet: reminders only say it is time for her, also on an open phone. */
+    fun quiet(context: Context): Boolean = prefs(context).getBoolean("quiet", false)
+    fun setQuiet(context: Context, on: Boolean) = prefs(context).edit().putBoolean("quiet", on).apply()
+
     /** True once she has answered the setup that asks for her last period's start and end (here). */
     fun setupV2Done(context: Context): Boolean = prefs(context).getBoolean(KEY_SETUP_V2, false)
 
@@ -97,8 +101,8 @@ object CycleReminders {
             .build()
         val notification = NotificationCompat.Builder(context, ChannelIds.REMINDERS)
             .setSmallIcon(com.meyouww.core.notifications.R.drawable.ic_stat_meyouww)
-            .setContentTitle(title)
-            .setContentText(body)
+            .setContentTitle(if (quiet(context)) context.getString(R.string.quiet_title) else title)
+            .setContentText(if (quiet(context)) null else body)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(public)

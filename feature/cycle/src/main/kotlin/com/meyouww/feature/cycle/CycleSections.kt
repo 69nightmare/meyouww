@@ -1,12 +1,7 @@
 package com.meyouww.feature.cycle
 
-import com.meyouww.core.designsystem.component.SideBySide
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -37,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -44,11 +41,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -67,15 +66,21 @@ import com.meyouww.core.designsystem.component.CardLevel
 import com.meyouww.core.designsystem.component.CrayonCard
 import com.meyouww.core.designsystem.component.PastelSwitch
 import com.meyouww.core.designsystem.component.PersonAvatar
+import com.meyouww.core.designsystem.component.SideBySide
 import com.meyouww.core.designsystem.component.SkyIcons
 import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkyPill
+import com.meyouww.core.designsystem.component.SkySegmented
 import com.meyouww.core.designsystem.component.SkyTone
 import com.meyouww.core.designsystem.component.SkyType
 import com.meyouww.core.designsystem.component.WhityLoading
 import com.meyouww.core.designsystem.component.fill
 import com.meyouww.core.designsystem.component.skySurface
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
+import com.meyouww.core.model.Condition
+import com.meyouww.core.model.CycleChecks
+import com.meyouww.core.model.CycleDaily
+import com.meyouww.core.model.CycleForecast
 import com.meyouww.core.model.CycleInfo
 import com.meyouww.core.model.CycleInsights
 import com.meyouww.core.model.CycleLog
@@ -83,10 +88,17 @@ import com.meyouww.core.model.CycleMath
 import com.meyouww.core.model.CycleOutlook
 import com.meyouww.core.model.CyclePhase
 import com.meyouww.core.model.Friend
+import com.meyouww.core.model.StoryPage
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** The phase colours (the boards'): the same in every look, so the ring reads the same everywhere. */
 internal object CycleColors {
@@ -105,6 +117,9 @@ internal object CycleColors {
     val expected = Color(0xFFE0567F)
     val expectedInk = Color(0xFF7E1F45)
     val markedBy = Color(0xFFCFF0DC)
+    /** Fertile days as a line, and its words on white. */
+    val go = Color(0xFF3DA27E)
+    val goInk = Color(0xFF1F7355)
     val ink = Color(0xFF3A2A32)
     val inkSoft = Color(0xFF5E4853)
 }
@@ -128,8 +143,21 @@ internal object CycleType {
 // ---------------------------------------------------------------------------------------------
 // Hers, in her own Space (set up; the setup has its own page)
 
+/** The four parts of My cycle. */
+internal enum class CycleTab(val title: Int) { Today(R.string.tab_today), Calendar(R.string.tab_calendar), Insights(R.string.tab_insights), Learn(R.string.tab_learn) }
+
+/** A page over the tab. */
+private sealed interface Over {
+    data object Forecast : Over
+    data object Plan : Over
+    data object Calm : Over
+    data class Check(val condition: Condition) : Over
+    data class Follow(val id: String) : Over
+    data class Read(val stories: List<StoryPage>, val at: Int) : Over
+}
+
 @Composable
-internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState, viewModel: CycleActions) {
+internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState, viewModel: CycleActions, onNudge: (CycleNudge, Boolean) -> Unit = { _, _ -> }) {
     val info = section.info
     var marking by rememberSaveable { mutableStateOf(false) }
     when {
@@ -144,29 +172,32 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
             val logs = diary?.logs.orEmpty()
             val outlook = remember(info, diary, today) { CycleMath.outlook(info.dates, info.cycleDays, info.periodDays, today, logs)?.let { if (diary?.goal == "contraception") it.hormonal(today) else it } }
             var writing by rememberSaveable { mutableStateOf<Long?>(null) }
-            val pregnant = diary?.pregnantSince
-            if (diary != null) {
-                WeekStrip(info, outlook, diary, today) { writing = it.toEpochDay() }
-                writing?.let { at ->
-                    val day = LocalDate.ofEpochDay(at)
-                    val before = logs.filter { it.date?.isAfter(day) == false }
-                    LogSheet(
-                        log = logs.firstOrNull { it.date == day } ?: CycleLog(day.toString(), flow = "medium".takeIf { day in info.dates }),
-                        last = CycleLog(day.toString(), temperature = before.lastOrNull { it.temperature != null }?.temperature, weight = before.lastOrNull { it.weight != null }?.weight),
-                        pill = diary.goal == "contraception",
-                        busy = state.busy,
-                        onDismiss = { writing = null },
-                    ) {
-                        viewModel.write(it)
-                        writing = null
-                    }
+            var tab by rememberSaveable { mutableStateOf(CycleTab.Today) }
+            var over by remember { mutableStateOf<Over?>(null) }
+            writing?.takeIf { diary != null }?.let { at ->
+                val day = LocalDate.ofEpochDay(at)
+                val before = logs.filter { it.date?.isAfter(day) == false }
+                LogSheet(
+                    log = logs.firstOrNull { it.date == day } ?: CycleLog(day.toString(), flow = "medium".takeIf { day in info.dates }),
+                    last = CycleLog(day.toString(), temperature = before.lastOrNull { it.temperature != null }?.temperature, weight = before.lastOrNull { it.weight != null }?.weight),
+                    pill = diary!!.goal == "contraception",
+                    busy = state.busy,
+                    onDismiss = { writing = null },
+                ) {
+                    viewModel.write(it)
+                    writing = null
                 }
             }
-            if (diary != null && pregnant != null) {
-                PregnancyCard(pregnant, today)
-                PageCard(logs.firstOrNull { it.date == today }) { writing = today.toEpochDay() }
-                ChartsCard(info, diary, today)
-            } else if (outlook == null) {
+            val pregnant = diary?.pregnantSince
+            val cycles = remember(info, logs, today) { CycleInsights.history(info.dates, logs, today) }
+            val content = rememberContent()
+            val context = LocalContext.current
+            val felt = remember(info, diary, outlook, today) { if (outlook == null || pregnant != null) emptyList() else CycleForecast.felt(info.dates, logs, outlook, today) }
+            val stories = remember(content, diary, outlook, today) {
+                if (diary == null) emptyList() else CycleDaily.stories(content.asStories, today, diary.goal, outlook?.phase?.takeIf { pregnant == null }, logs.firstOrNull { it.date == today }, felt, diary.extras.lastRead)
+                    .mapNotNull { s -> content.stories.firstOrNull { it.id == s.id } }
+            }
+            if (outlook == null && pregnant == null) {
                 // Set up, but no day marked (she unmarked them all): start from the calendar.
                 CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised) {
                     Text(stringResource(R.string.cycle_q_start), style = CycleType.title)
@@ -174,44 +205,113 @@ internal fun ColumnScope.MyCycle(section: CycleSection.Mine, state: CycleUiState
                     CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
                 }
             } else {
-                // On top when this was a period day already. Marked just now, she comes below the calendar: it must not jump away under a finger.
-                val careFirst = rememberSaveable { WhityCare.due(outlook) }
-                val care = state.care && WhityCare.due(outlook)
-                if (care && careFirst) WhityCareCard(outlook.day, today)
-                SideBySide(
-                    first = {
-                        TodayCard(outlook)
+                if (diary != null) SkySegmented(CycleTab.entries.map { stringResource(it.title) }, tab.ordinal, { tab = CycleTab.entries[it] }, Modifier.fillMaxWidth())
+                val write = { writing = today.toEpochDay() }
+                val report = outlook?.takeIf { diary != null }?.let { o -> { runCatching { CycleReport.share(context, info, diary!!, o) }; Unit } }
+                when (if (diary == null) CycleTab.Today else tab) {
+                    CycleTab.Today -> {
                         if (diary != null) {
-                            PageCard(logs.firstOrNull { it.date == today }) { writing = today.toEpochDay() }
-                            DayCards(info, outlook, diary, today)
+                            WeekStrip(info, outlook, diary, today) { writing = it.toEpochDay() }
+                            StoriesRow(stories, diary.extras.lastRead.filterValues { it == today }) { over = Over.Read(stories, it) }
                         }
-                    },
-                    second = {
-                        NextPeriodCard(outlook, title = stringResource(R.string.cycle_next), learnedPill = true)
-                        CyclePad(info, outlook, ownerId = null, canEdit = true, actions = viewModel)
-                        // Several days at once, or "started" and "ended today".
-                        CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
-                        if (care && !careFirst) WhityCareCard(outlook.day, today)
-                    },
-                )
-                val cycles = remember(info, logs, today) { CycleInsights.history(info.dates, logs, today) }
-                val context = LocalContext.current
-                SideBySide(
-                    first = {
-                        RhythmCard(outlook, info)
-                        if (diary != null) HistoryCard(cycles, outlook, showFertile = diary.goal != "contraception") { runCatching { CycleReport.share(context, info, diary, outlook) } }
-                    },
-                    second = {
-                        if (diary != null) {
-                            PatternsCard(info, diary, outlook)
-                            ChartsCard(info, diary, today)
-                            SignsCard(remember(cycles, logs, today) { CycleInsights.signs(cycles, logs, outlook, today) })
+                        if (pregnant != null) {
+                            SideBySide(first = { PregnancyCard(pregnant, today); PageCard(logs.firstOrNull { it.date == today }, write) }, second = { PregnancyCards(pregnant, today) })
+                        } else if (outlook != null) {
+                            // On top when this was a period day already. Marked just now, she comes below the calendar: it must not jump away under a finger.
+                            val careFirst = rememberSaveable { WhityCare.due(outlook) }
+                            val care = state.care && WhityCare.due(outlook)
+                            if (care && careFirst) WhityCareCard(outlook.day, today)
+                            SideBySide(
+                                first = {
+                                    if (diary?.goal == "contraception") MethodCard(diary.extras.method, diary, today, state.busy, onTaken = { day, on -> viewModel.write((logs.firstOrNull { it.date == day } ?: CycleLog(day.toString())).copy(pill = on)) }, onSetup = { over = Over.Plan })
+                                    TodayCard(outlook, sure = diary != null && !outlook.hormonal)
+                                    if (diary == null) CyclePad(info, outlook, ownerId = null, canEdit = true, actions = viewModel)
+                                },
+                                second = {
+                                    if (diary != null) {
+                                        if (diary.goal == "conceive") TryingCard(outlook, diary, today, write)
+                                        FeltCard(felt) { over = Over.Forecast }
+                                        PageCard(logs.firstOrNull { it.date == today }, write)
+                                        DayCards(outlook, diary, today)
+                                    }
+                                    NextPeriodCard(outlook, title = stringResource(R.string.cycle_next), learnedPill = true)
+                                    if (care && !careFirst) WhityCareCard(outlook.day, today)
+                                },
+                            )
                         }
-                        if (!outlook.hormonal) PhaseCard(outlook)
-                    },
-                )
+                    }
+                    CycleTab.Calendar -> {
+                        var chosen by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+                        SideBySide(
+                            first = { CyclePad(info, outlook.takeIf { pregnant == null }, ownerId = null, canEdit = true, actions = viewModel, onDay = { chosen = it.toEpochDay() }) },
+                            second = {
+                                val day = LocalDate.ofEpochDay(chosen)
+                                DayCard(day, logs.firstOrNull { it.date == day }, outlook, quiet = pregnant != null, onOpen = if (day.isAfter(today) || day.isBefore(today.minusDays(730))) null else ({ writing = chosen }))
+                                // Several days at once, or "started" and "ended today".
+                                CycleButton(stringResource(R.string.cycle_mark), onClick = { marking = true }, icon = SkyIcons.Plus, block = true)
+                            },
+                        )
+                    }
+                    CycleTab.Insights -> if (diary != null) {
+                        val signs = remember(cycles, logs, today) { if (pregnant != null) emptyList() else CycleInsights.signs(cycles, logs, outlook, today) }
+                        val noticed = remember(cycles, logs, today) { CycleChecks.noticed(cycles, logs, today) }
+                        SideBySide(
+                            first = {
+                                TrendCard(cycles, logs)
+                                if (cycles.count { it.length != null } < 2) CrayonCard(modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.insights_soon), style = CycleType.body) }
+                                if (felt.isNotEmpty()) FeltCard(felt) { over = Over.Forecast }
+                                MonthCard(info, diary, today)
+                                if (outlook != null) PatternsCard(info, diary, outlook)
+                            },
+                            second = {
+                                SignsCard(signs)
+                                ChecksCard(noticed, diary.extras.answers, outlook?.hormonal == true) { over = Over.Check(it) }
+                                ChartsCard(info, diary, today)
+                                if (outlook != null && report != null) HistoryCard(cycles, outlook, showFertile = diary.goal != "contraception" && pregnant == null, onReport = report)
+                                if (outlook != null && !outlook.hormonal && pregnant == null) PhaseCard(outlook)
+                            },
+                        )
+                    }
+                    CycleTab.Learn -> if (diary != null) LearnPage(content, stories, diary.extras, diary.goal, onStories = { all, at -> over = Over.Read(all, at) }, onCourse = { over = Over.Follow(it.id) }, onCalm = { over = Over.Calm })
+                }
+                val extras = diary?.extras
+                if (extras != null) when (val page = over) {
+                    null -> Unit
+                    Over.Forecast -> ForecastPage(felt, today) { over = null }
+                    Over.Calm -> CalmPage(content) { over = null }
+                    Over.Plan -> MethodPage(extras.method, CycleNudge.Pill in state.nudges, state.busy, onRemind = { onNudge(CycleNudge.Pill, it) }, onSave = { plan ->
+                        viewModel.keep("method", plan?.let { buildJsonObject { put("type", it.type); put("start", it.start); put("at", it.at) } }) { it.copy(method = plan) }
+                        over = null
+                    }) { over = null }
+                    is Over.Check -> CheckPage(
+                        page.condition, remember(cycles, logs, today) { CycleChecks.noticed(cycles, logs, today) }, extras.answers, outlook?.hormonal == true,
+                        onAnswer = { sign, answer ->
+                            val next = if (answer == null) extras.checks - sign else extras.checks + (sign to answer.name.lowercase())
+                            viewModel.keep("checks", JsonObject(next.mapValues { JsonPrimitive(it.value) })) { it.copy(checks = next) }
+                        },
+                        onOther = { over = Over.Check(it) }, onReport = report,
+                    ) { over = null }
+                    is Over.Follow -> content.journeys.firstOrNull { it.id == page.id }?.let { course ->
+                        fun keep(times: List<String>) {
+                            val next = extras.journeys + (course.id to times)
+                            viewModel.keep("journeys", JsonObject(next.mapValues { (_, v) -> JsonArray(v.map(::JsonPrimitive)) })) { it.copy(journeys = next) }
+                        }
+                        CoursePage(course, extras, onFinish = { keep(extras.journeys[course.id].orEmpty() + LocalDateTime.now().withSecond(0).withNano(0).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))) }, onAgain = { keep(emptyList()) }) { over = null }
+                    }
+                    is Over.Read -> StoryViewer(
+                        page.stories, page.at, extras.saved,
+                        onRead = { id ->
+                            val next = extras.read + (id to today.toString())
+                            viewModel.keep("read", JsonObject(next.mapValues { JsonPrimitive(it.value) })) { it.copy(read = next) }
+                        },
+                        onSave = { id, on ->
+                            val next = if (on) extras.saved + id else extras.saved - id
+                            viewModel.keep("saved", JsonArray(next.map(::JsonPrimitive))) { it.copy(saved = next) }
+                        },
+                    ) { over = null }
+                }
             }
-            section.partner?.let { partner ->
+            section.partner?.takeIf { tab == CycleTab.Today || diary == null }?.let { partner ->
                 val shared = info.sharedWith?.id == partner.id
                 ShareCard(
                     partner = partner,
@@ -319,6 +419,7 @@ internal fun ColumnScope.HerCycle(
     }
     if (outlook != null) {
         NextPeriodCard(outlook, title = stringResource(R.string.cycle_her_next), learnedPill = false)
+        PartnerCards(outlook, today)
         CyclePad(info, outlook, ownerId = friend.id, canEdit = info.partnerEdits, actions = viewModel)
         CareCard(outlook, today, onDoodle = { onDoodleFor(friend.id) }, onPlan = onPlan)
     }
@@ -336,6 +437,7 @@ internal fun ColumnScope.HerCycle(
             Text(stringResource(R.string.cycle_her_choice, name), style = CycleType.body, color = SkyInk.onSkySoft)
         }
     }
+    PartnerNever(name)
     if (state.failed) Failed()
     if (marking && info.partnerEdits) {
         MarkSheet(info = info, outlook = outlook, herName = name, busy = state.busy, onDismiss = { marking = false }) { add, remove ->
@@ -386,7 +488,7 @@ private fun CareCard(outlook: CycleOutlook, today: LocalDate, onDoodle: () -> Un
 
 /** The board's "Today" card: the ring, what the colours mean, and what's coming next. */
 @Composable
-private fun TodayCard(outlook: CycleOutlook) {
+private fun TodayCard(outlook: CycleOutlook, sure: Boolean = false) {
     val locale = LocalConfiguration.current.locales[0]
     CrayonCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -394,6 +496,7 @@ private fun TodayCard(outlook: CycleOutlook) {
             Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEE d MMM", locale)), style = CycleType.label, color = MeyouwwTheme.crayon.textSoft)
         }
         RingWithDetails(outlook, forecast = forecast(outlook))
+        if (sure) SureLine(outlook, LocalDate.now())
     }
 }
 

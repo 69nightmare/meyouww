@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +83,14 @@ internal fun LogPage(log: CycleLog, last: CycleLog?, pill: Boolean, busy: Boolea
                 Text(log.date?.let { longDate(it) }.orEmpty(), style = CycleType.big, modifier = Modifier.semantics { heading() })
                 Text(stringResource(R.string.cycle_log_private), style = CycleType.small, color = crayon.textSoft)
             }
-            CycleWordRes.groups.forEach { group -> Group(group, page.words(group.field)) { word, on -> page = page.with(group.field, choose(group, page.words(group.field), word, on)) } }
+            // Typing finds a word anywhere on the page.
+            var search by rememberSaveable { mutableStateOf("") }
+            Field(search, { search = it.take(24) }, stringResource(R.string.log_search), Modifier.fillMaxWidth(), hint = "🔍  " + stringResource(R.string.log_search))
+            val looking = search.trim().lowercase()
+            CycleWordRes.groups.forEach { group ->
+                val found = if (looking.isEmpty()) group else group.copy(words = group.words.filter { looking in stringResource(it.name).lowercase() || looking in stringResource(group.title).lowercase() })
+                if (found.words.isNotEmpty()) Group(found, page.words(group.field), all = looking.isNotEmpty()) { word, on -> page = page.with(group.field, choose(group, page.words(group.field), word, on)) }
+            }
             Numbers(page, last) { change -> page = change(page) }
             SwitchRow(title = stringResource(if (pill) R.string.cycle_log_pill else R.string.cycle_log_medicine), checked = page.pill, onCheckedChange = { page = page.copy(pill = it) })
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -97,14 +105,22 @@ internal fun LogPage(log: CycleLog, last: CycleLog?, pill: Boolean, busy: Boolea
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Group(group: LogGroup, chosen: List<String>, onChange: (String, Boolean) -> Unit) {
+private fun Group(group: LogGroup, chosen: List<String>, all: Boolean = false, onChange: (String, Boolean) -> Unit) {
+    var more by rememberSaveable(group.field) { mutableStateOf(false) }
+    // A long list starts with its first words and what is chosen; the rest is one tap away.
+    val shown = if (all || more || group.words.size <= FEW + 2) group.words else group.words.filterIndexed { i, w -> i < FEW || w.word in chosen }
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text(stringResource(group.title), style = CycleType.item, modifier = Modifier.semantics { heading() })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            group.words.forEach { word -> LogChip(word, word.word in chosen) { on -> onChange(word.word, on) } }
+            shown.forEach { word -> LogChip(word, word.word in chosen) { on -> onChange(word.word, on) } }
+            val rest = group.words.size - shown.size
+            if (rest > 0) LogChip(LogWord("more", group.title, "➕"), false, stringResource(R.string.log_more, rest)) { more = true }
         }
     }
 }
+
+/** How many words of a long list show at first. */
+private const val FEW = 9
 
 /** "None" and "Everything's fine" don't go together with anything else. */
 internal fun choose(group: LogGroup, chosen: List<String>, word: String, on: Boolean): List<String> {
@@ -121,7 +137,7 @@ internal fun choose(group: LogGroup, chosen: List<String>, word: String, on: Boo
 }
 
 @Composable
-internal fun LogChip(word: LogWord, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun LogChip(word: LogWord, on: Boolean, text: String = stringResource(word.name), onChange: (Boolean) -> Unit) {
     val crayon = MeyouwwTheme.crayon
     val shape = RoundedCornerShape(22.dp)
     Row(
@@ -135,7 +151,7 @@ internal fun LogChip(word: LogWord, on: Boolean, onChange: (Boolean) -> Unit) {
             .padding(horizontal = 13.dp, vertical = 8.dp),
     ) {
         Text(word.picture, style = CycleType.item)
-        Text(stringResource(word.name), style = CycleType.label, color = if (on) CycleColors.ink else MaterialTheme.colorScheme.onSurface)
+        Text(text, style = CycleType.label, color = if (on) CycleColors.ink else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -178,7 +194,7 @@ private fun NumberRow(picture: String, name: String, value: Double?, from: Doubl
 }
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, name: String, modifier: Modifier, number: Boolean = false, lines: Int = 1) {
+private fun Field(value: String, onChange: (String) -> Unit, name: String, modifier: Modifier, number: Boolean = false, lines: Int = 1, hint: String? = null) {
     val crayon = MeyouwwTheme.crayon
     BasicTextField(
         value = value,
@@ -195,6 +211,7 @@ private fun Field(value: String, onChange: (String) -> Unit, name: String, modif
                 contentAlignment = if (number) Alignment.Center else Alignment.TopStart,
             ) {
                 if (number && value.isEmpty()) Text("–", style = CycleType.item, color = crayon.textSoft)
+                if (hint != null && value.isEmpty()) Text(hint, style = CycleType.label, color = crayon.textSoft)
                 field()
             }
         },

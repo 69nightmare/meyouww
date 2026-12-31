@@ -24,7 +24,7 @@ import java.time.YearMonth
  * fertile ones are lilac. Tap a day to log it or take it off ([canEdit]).
  */
 @Composable
-internal fun CyclePad(info: CycleInfo, outlook: CycleOutlook?, ownerId: String?, canEdit: Boolean, actions: CycleActions) {
+internal fun CyclePad(info: CycleInfo, outlook: CycleOutlook?, ownerId: String?, canEdit: Boolean, actions: CycleActions, onDay: ((LocalDate) -> Unit)? = null) {
     val today = LocalDate.now()
     var selected by rememberSaveable { mutableStateOf(today.toEpochDay()) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
@@ -58,7 +58,7 @@ internal fun CyclePad(info: CycleInfo, outlook: CycleOutlook?, ownerId: String?,
         today = today,
         day = ::day,
         onMonth = { month = it.toString() },
-        onSelect = { selected = it.toEpochDay() },
+        onSelect = { selected = it.toEpochDay(); onDay?.invoke(it) },
         accent = CycleColors.pad,
         count = if (count > 0) pluralStringResource(R.plurals.cycle_pad_logged, count, count) else null,
         pinLabel = stringResource(R.string.cycle_pad_log),

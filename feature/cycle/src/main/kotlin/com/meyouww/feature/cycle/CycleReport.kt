@@ -7,10 +7,13 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import com.meyouww.core.model.Condition
+import com.meyouww.core.model.CycleChecks
 import com.meyouww.core.model.CycleDiary
 import com.meyouww.core.model.CycleInfo
 import com.meyouww.core.model.CycleInsights
 import com.meyouww.core.model.CycleOutlook
+import com.meyouww.core.model.SignState
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -60,6 +63,17 @@ internal object CycleReport {
             tests.forEach { l ->
                 l.ovulation?.let { w -> add(1 to written(l.date!!) + ": " + context.getString(R.string.cw_ovulation) + ", " + context.getString(CycleWordRes.word("ovulation", w)!!.name)) }
                 l.pregnancy?.let { w -> add(1 to written(l.date!!) + ": " + context.getString(R.string.cw_pregnancy) + ", " + context.getString(CycleWordRes.word("pregnancy", w)!!.name)) }
+            }
+        }
+        // The self-checks she answered: what she said, and never a verdict.
+        val answers = diary.extras.answers
+        val noticed = CycleChecks.noticed(cycles, diary.logs, today)
+        Condition.entries.filter { c -> c.signs.any { it in answers } }.forEach { c ->
+            val content = CycleShelf.of(context)
+            val r = CycleChecks.result(c, noticed, answers, outlook.hormonal)
+            add(2 to context.getString(R.string.checks_title) + ": " + content.checks[c.wire]?.title.orEmpty())
+            r.signs.filterValues { it != SignState.Unknown }.forEach { (sign, state) ->
+                add(1 to "•  " + content.signs[sign]?.name.orEmpty() + ": " + context.getString(when (state) { SignState.Noticed -> R.string.report_noticed; SignState.Confirmed -> R.string.report_yes; else -> R.string.report_no }))
             }
         }
         add(0 to context.getString(R.string.cycle_report_note))

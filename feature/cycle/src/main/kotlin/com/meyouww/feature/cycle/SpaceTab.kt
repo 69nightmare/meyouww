@@ -1,6 +1,5 @@
 package com.meyouww.feature.cycle
 
-import com.meyouww.core.designsystem.component.contentWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -57,6 +57,7 @@ import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkySegmented
 import com.meyouww.core.designsystem.component.SkyType
 import com.meyouww.core.designsystem.component.SwitchRow
+import com.meyouww.core.designsystem.component.contentWidth
 import com.meyouww.core.designsystem.component.skyHalo
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.CycleMath
@@ -140,9 +141,15 @@ fun SpaceTab(
     }
     // Two columns only where there is enough to fill them.
     val full = section is CycleSection.Mine && section.info?.setUp == true && section.info.days.isNotEmpty() && state.diary?.pregnantSince == null
+    val context = LocalContext.current
+    if (section is CycleSection.Mine && CycleLock.shut(context)) {
+        SpaceScaffold(subtitle, switcher, null) { Locked { } }
+        return
+    }
     SpaceScaffold(subtitle, switcher, trailing, wide = full) {
+        if (section is CycleSection.Mine) Locked { }
         when (section) {
-            is CycleSection.Mine -> MyCycle(section, state, viewModel)
+            is CycleSection.Mine -> MyCycle(section, state, viewModel, onNudge = viewModel::setNudge)
             is CycleSection.Hers -> HerCycle(section, state, viewModel, onDoodleFor, onPlan)
         }
     }
@@ -154,6 +161,11 @@ fun SpaceTab(
             onNudge = viewModel::setNudge,
             care = state.care,
             onCare = viewModel::setCare,
+            locked = state.locked,
+            onLock = { on -> if (on) viewModel.setLocked(true) else CycleLock.ask(context, context.getString(R.string.lock_title)) { viewModel.setLocked(false) } },
+            quiet = state.quiet,
+            onQuiet = viewModel::setQuiet,
+            onExport = (section as? CycleSection.Mine)?.info?.let { info -> { runCatching { CycleExport.share(context, info, state.diary) }; Unit } },
             goal = state.diary?.goal,
             lastStart = (section as? CycleSection.Mine)?.info?.let { CycleMath.periods(it.dates).lastOrNull()?.start },
             busy = state.busy,
@@ -207,6 +219,11 @@ private fun CycleSettingsSheet(
     onNudge: (CycleNudge, Boolean) -> Unit,
     care: Boolean,
     onCare: (Boolean) -> Unit,
+    locked: Boolean,
+    onLock: (Boolean) -> Unit,
+    quiet: Boolean,
+    onQuiet: (Boolean) -> Unit,
+    onExport: (() -> Unit)?,
     goal: String?,
     lastStart: LocalDate?,
     busy: Boolean,
@@ -238,6 +255,10 @@ private fun CycleSettingsSheet(
             )
             nudges?.let { on -> CycleNudge.entries.forEach { n -> SwitchRow(title = stringResource(n.title), detail = stringResource(n.detail), checked = n in on, onCheckedChange = { onNudge(n, it) }) } }
             SwitchRow(title = stringResource(R.string.care_setting), detail = stringResource(R.string.care_setting_detail), checked = care, onCheckedChange = onCare)
+            Text(stringResource(R.string.private_title), style = CycleType.item, modifier = Modifier.semantics { heading() })
+            if (CycleLock.possible(LocalContext.current)) SwitchRow(title = stringResource(R.string.lock_setting), detail = stringResource(R.string.lock_setting_detail), checked = locked, onCheckedChange = onLock)
+            SwitchRow(title = stringResource(R.string.quiet_setting), detail = stringResource(R.string.quiet_setting_detail), checked = quiet, onCheckedChange = onQuiet)
+            if (onExport != null) CycleButton(stringResource(R.string.export_all), onClick = onExport, kind = CycleButtonKind.Quiet, icon = SkyIcons.Share, block = true)
             CycleButton(stringResource(R.string.cycle_change), onClick = onChange, kind = CycleButtonKind.Quiet, icon = CycleIcons.Sliders, block = true)
             CycleButton(stringResource(R.string.cycle_forget), onClick = onForget, kind = CycleButtonKind.Danger, icon = SkyIcons.Trash, block = true)
         }
