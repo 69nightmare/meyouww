@@ -197,20 +197,22 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.46.1 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.47.0 ]]; then
             cat > notes.md <<'NOTES'
-          ### What's new: clear video calls, and your chats on every device
+          ### What's new: Whity joins your video calls, and calls that stay sharp
 
-          - **Video calls stay sharp and smooth.** One short hiccup used to hold the picture at 240p and a few frames a second for the rest of the call, on any connection. Now it recovers within seconds, starts at 720p sooner, and "Weak signal" shows only when something is really wrong. The camera also stays smooth in dim rooms. **Update both phones.**
-          - **Warm camera colours:** your picture in video calls gets a softer, warmer look, and the other person sees it too. Choose Natural, Warm or Golden under ⋯ in a call or in Settings → Calls.
-          - Answering a video call from the notification turns your **camera on**. (Settings → Calls → Start video with camera on.)
-          - The **ringing** you hear while you call someone is much louder, and the website has one now too. The phone **buzzes** when a call connects and when it ends.
-          - A second phone or **tablet follows your chats** through your Google Drive backup, not just once. No device can save over another's chats any more.
-          - Photos you send appear properly on your other devices and the website, instead of a tiny preview.
+          - **Whity filters for video calls.** Be Whity, have her on your shoulder, napping on your head or bringing a kiss, or put on a beanie, a flower crown, a bow, shades, a party hat or a Santa hat. There is a garden to sit in and a soft blurred room, and **"Let it snow"** works with all of them. The other person sees them too, on the website as well. Your face is only looked at on your own phone.
+          - **Photo booth:** take four photos together in a call as one strip.
+          - **Video calls stay sharp and smooth.** One short hiccup used to hold the picture at 240p and a few frames a second for the rest of the call. Now it recovers within seconds. **Update both phones.**
+          - **Warm camera colours**, which the other person sees too: Natural, Warm or Golden.
+          - Answering a video call from the notification turns your **camera on**. The **ringing** you hear while you call is much louder, and the phone **buzzes** when a call connects and ends.
+          - **Your chats on every phone and tablet:** they now follow your Google Drive backup all the time, and no device can save over another's chats. A phone that lost its chats can't replace a good backup with an empty one any more.
+          - **On period days Whity shares her own treats** with you, with a little tip. You can turn it off in the cycle settings.
+          - **It snows all winter**, from December to February.
 
-          Back up your chats and install **meyouww-v0.46.1.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+          Back up your chats and install **meyouww-v0.47.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
 
-          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.46.1/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.46.1/docs/legal/PRIVACY.md)
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.47.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.47.0/docs/legal/PRIVACY.md)
           NOTES
           printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
           elif [[ "$GITHUB_REF_NAME" == v0.46.0 ]]; then

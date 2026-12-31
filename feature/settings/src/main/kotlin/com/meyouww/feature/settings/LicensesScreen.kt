@@ -56,6 +56,7 @@ private val libraries = listOf(
     "SQLCipher for Android (Zetetic)" to "BSD-style licence",
     "Room, SQLite (Android Jetpack)" to "Apache License 2.0",
     "ZXing" to "Apache License 2.0",
+    "LiteRT, MediaPipe face and person models" to "Apache License 2.0",
 )
 
 @Composable

@@ -22,8 +22,14 @@ _Updated 30 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
-## v0.47.0: Whity in video calls, a cycle tracker that learns, and winter
+## v0.47.0: Whity in video calls, backups that can't be emptied, and winter
 
+- Filters in video calls (`WhityScene`, `WhityStage`, `FaceReader`, `Matte`): the face or the person is found on the phone with MediaPipe's open models, and the finished picture is sent, so older versions and the website see it too. Not on the website: it can't put on a filter itself.
+- `ChatBackup` keeps what it knows in the chat database, so a phone whose database was emptied reads the copies in Drive before it writes. Before, it could replace a full backup with an empty one. Unreadable copies are left alone.
+- `ColourTuner`: its shader had a name twice and was refused, so the warm colours of v0.46.1 never showed.
+- Period days: `WhityCare`, `web/care.mjs`. Whity gives from her own jar.
+- `CycleEngine` (chances for each day, forecasts, trends) is in the code and tested, but no screen uses it yet.
+- Nothing of this has been tried on real phones yet.
 - It snows from 1 December to the last day of February, in the app (`isSnowSeason`) and on the website (`snowSeason`).
 - Easter egg, on purpose not mentioned in the app, on the website or in release notes: snow swept along an edge rolls into a ball (`Rolling`). Let go, it drops onto the snowy edge below (`Flight`) and stays there: any card, room row or bar. A lone ball can be pushed on, grows and can go to another card. The next balls on the same edge stack up; three make a snowman. He is silent until the second one, his belly, is there (`Snowman.secret`). A tap then opens his page: hats, scarves, a picture to share, or let him melt.
 - At most one snowman on each edge and twelve in all, kept on the device only (`SnowmanStore`, `mw-snowmen`). A lone ball melts after twelve hours. In the app an edge is known by its page (`LocalSnowPage`, `LocalSnowTab`) and its number on it, so when cards are added he can end up on the next one.
@@ -31,6 +37,8 @@ _Updated 30 December 2026._
 - While snow lies, the website pans up and down only (`touch-action`): a sideways sweep turned the browser back a page.
 
 ## v0.46.1: video that recovers, and chats on every device
+
+Never published on its own: it came with v0.47.0.
 
 - Calls held themselves down: the limit for the picture followed WebRTC's measured speed, and WebRTC can't measure much more than it may send, so one dip meant 240p at 8 fps for good. The limit now depends only on the choice and the number of people (`ceiling`); the measured speed picks the picture's size, never a limit (`chooseQuality`, `web/callpolicy.mjs`). Replayed with two real WebRTC peers and an 8 second dip to 150 kbit/s: 8 fps became 15 to 19 during it, and 720p came back after it.
 - `SteadyCapturer`: WebRTC picks the camera's widest range (7 to 30 fps), and phones drop to 7 in a dim room. This asks for one that stays at 20 or more.
