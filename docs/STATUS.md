@@ -22,6 +22,15 @@ _Updated 30 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.49.1: the camera in calls gives up later, and says why
+
+- Seen on a phone: "Camera unavailable. Close other camera apps and retry." over a running camera, with no other app open. The words were never taken back once the camera ran again, and they named a cause nobody had checked.
+- `CallMedia.flip` opened the other lens twice, and a tap on Switch meanwhile counted as a broken camera; four of those within 30 seconds switched it off. Taps are ignored while it turns, and the chosen lens stays when the camera is opened again.
+- `CameraCare` decides when to try again (six times, about 20 seconds, from the third with WebRTC's plain settings) and `whyStopped` what is said: another app is named only when Android's `AvailabilityCallback` says so.
+- Lost while the call isn't on the screen, the camera waits (`CallUi.away`) and comes back with it. More options shows why it last stopped (`CallUi.trouble`).
+- The real cause on that phone isn't known yet; `MediaTest.impatientTapsOnSwitchAreNoFailure` covers the quick taps on an emulator with two cameras.
+- Website on phones: Cycle is in the bottom bar, Calendar under More.
+
 ## v0.49.0: Ask Whity
 
 - `ask-whity` (edge function; rules in `_shared/ask.ts`) passes a question to OpenAI (`gpt-6-luna`, `store: false`) with the secret `OPENAI_API_KEY`. The app has `AskPage.kt`, the website `ask.mjs`; both show the same moods as her stickers.

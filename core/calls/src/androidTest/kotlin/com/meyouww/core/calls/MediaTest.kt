@@ -23,7 +23,7 @@ class MediaTest {
             val scope=CoroutineScope(job+Dispatchers.Main)
             val frames=AtomicInteger()
             val lost=AtomicInteger()
-            val media=CallMedia(context,Options(),{},{},{})
+            val media=CallMedia(context,Options(),{},{},{},{})
             lateinit var a:PeerLink
             lateinit var b:PeerLink
             try {
@@ -45,6 +45,46 @@ class MediaTest {
             } finally { media.close() }
         }
     }
+    /** Each tap while it was still turning once counted as a broken camera. After a few, the call switched it off and blamed another app. */
+    @Test fun impatientTapsOnSwitchAreNoFailure() = runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        withContext(Dispatchers.Main) {
+            val lost=mutableListOf<String>()
+            var runs=0
+            var front:Boolean?=null
+            val frames=AtomicInteger()
+            val media=CallMedia(context,Options(),{ lost+=it },{ runs++ },{},{ front=it })
+            suspend fun moving(what:String) {
+                val before=frames.get()
+                withTimeoutOrNull(20000) { while(frames.get()<before+10) delay(50) }?:error("No picture $what. Stopped: $lost")
+            }
+            try {
+                media.preview.add { frames.incrementAndGet() }
+                media.resize(CameraTarget(Quality.Medium,30))
+                media.capture()
+                moving("at the start")
+                check(runs>0) { "Nobody was told that it runs" }
+                val first=front
+                media.flip()
+                delay(4000)
+                moving("after one switch")
+                val both=org.webrtc.Camera2Enumerator(context).deviceNames.map { org.webrtc.Camera2Enumerator(context).isFrontFacing(it) }.toSet().size==2
+                check(both) { "This test needs a front and a back camera" }
+                check(front!=first) { "It didn't switch" }
+                repeat(6) { media.flip();delay(130) }
+                delay(4000)
+                moving("after quick taps")
+                check(lost.isEmpty()) { "Counted as a failure: $lost" }
+                // Opened again after a real failure, it is still the lens they chose.
+                val chosen=front
+                media.capture(plain=true)
+                moving("after opening again")
+                check(front==chosen) { "Another lens" }
+                media.stopCapture()
+                withTimeoutOrNull(5000) { while(media.taken) delay(100) }?:error("Our own closed camera counts as another app's")
+            } finally { media.close() }
+        }
+    }
     @Test fun receivesCameraFramesAndReactionTwice() = runBlocking {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         repeat(2) {
@@ -54,7 +94,7 @@ class MediaTest {
                 val frames=AtomicInteger()
                 val emoji=CompletableDeferred<String>()
                 val failure=CompletableDeferred<String>()
-                val media=CallMedia(context,Options(),{failure.complete("Camera unavailable")},{},{})
+                val media=CallMedia(context,Options(),{failure.complete("Camera stopped: "+it)},{},{},{})
                 lateinit var a:PeerLink
                 lateinit var b:PeerLink
                 try {

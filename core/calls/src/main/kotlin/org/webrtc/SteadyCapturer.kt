@@ -65,9 +65,11 @@ private class SteadySession(
                 override fun onOpened(camera:CameraDevice) { device=camera;if(over) close() else start(camera) }
                 override fun onDisconnected(camera:CameraDevice) {
                     val was=running
+                    // Already stopped: a late word about an old session must not open a new one beside it.
+                    val stopped=over
                     close()
                     if(was) events.onCameraDisconnected(this@SteadySession)
-                    else created.onFailure(CameraSession.FailureType.DISCONNECTED,"Camera disconnected / evicted.")
+                    else if(!stopped) created.onFailure(CameraSession.FailureType.DISCONNECTED,"Camera disconnected / evicted.")
                 }
                 override fun onError(camera:CameraDevice,code:Int)=fail("Camera error $code")
                 override fun onClosed(camera:CameraDevice)=events.onCameraClosed(this@SteadySession)

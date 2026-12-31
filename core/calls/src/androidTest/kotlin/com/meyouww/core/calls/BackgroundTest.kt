@@ -36,7 +36,7 @@ class BackgroundTest {
         val theirs=Feed()
         device.runOnMainSync {
             scope=CoroutineScope(SupervisorJob()+Dispatchers.Main)
-            media=CallMedia(device.targetContext,Options(),{},{},{})
+            media=CallMedia(device.targetContext,Options(),{},{},{},{})
             media.resize(CameraTarget(Quality.Medium,30));media.capture()
             a=PeerLink(media.factory,emptyList(),true,media.audio,media.video,scope,{b.receive(it)},{},{},{},{},{})
             b=PeerLink(media.factory,emptyList(),false,media.audio,media.video,scope,{a.receive(it)},{},

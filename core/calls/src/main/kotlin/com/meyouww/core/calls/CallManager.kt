@@ -31,6 +31,10 @@ internal data class CallUi(
     val filter:Filter=Filter.None,val snow:Boolean=false,val treats:Int=0,val theirTreats:Int=0,
     /** The photo booth: they asked; and while it runs, what to show in the middle: 3, 2, 1. */
     val boothAsked:Boolean=false,val booth:String="",
+    /** The phone took the camera while the call wasn't on the screen: it comes back with it. */
+    val away:Boolean=false,
+    /** Why the camera last stopped by itself, in the phone's own words. */
+    val trouble:String="",
     val quality:Quality=Quality.Balanced,val poor:Boolean=false,val relayReady:Boolean=false
 ) {
     val active get()=id.isNotEmpty()&&!finished
@@ -56,8 +60,10 @@ class CallManager @Inject internal constructor(
     private var resumeCamera=false
     private var answered=false
     private var busy=false
-    private var cameraFaults=0
-    private var cameraFaultAt=0L
+    private val care=CameraCare()
+    private var reopening:Job?=null
+    /** The call is on the screen, also as the small window. */
+    private var shown=false
     private fun change(block:(CallUi)->CallUi) { ui.update(block) }
     internal fun note(message:String)=change { it.copy(note=message) }
     private fun session(block:suspend CoroutineScope.()->Unit) {
@@ -98,7 +104,7 @@ class CallManager @Inject internal constructor(
                     mesh?.flags()
                 }
             }).also { it.start(now.options.enabled("speaker",now.video)) }
-            media=CallMedia(app,now.options,::cameraLost,
+            media=CallMedia(app,now.options,::cameraLost,::cameraRuns,
                 ::stopShare,{ front->change { it.copy(front=front) } },owner<now.peer,::happened)
             change { it.copy(preview=media?.preview) }
             media?.mute(now.muted||now.interrupted)
@@ -237,6 +243,9 @@ class CallManager @Inject internal constructor(
         app.alerts.cancel(s.id,INVITE)
         if(s.incoming && reason=="missed") runCatching { app.missed(s.id) }
         resumeCamera=false
+        reopening?.cancel()
+        reopening=null
+        care.fresh()
     }
     internal fun mute() {
         if(!now.active || now.incoming)return
@@ -329,34 +338,67 @@ class CallManager @Inject internal constructor(
             } finally { change { it.copy(booth="") } }
         }
     }
-    internal fun flip() { runCatching { media?.flip() }.onFailure { note("Camera unavailable") } }
+    internal fun flip() { runCatching { media?.flip() }.onFailure { cameraLost("switch: "+it.javaClass.simpleName) } }
     internal fun camera(on:Boolean) {
         if(now.sharing||!now.video||!now.active)return
+        reopening?.cancel()
+        reopening=null
+        care.fresh()
         try {
             if(on) {
                 service?.show(now,true,false)
                 media?.capture()
             } else media?.stopCapture()
-            change { it.copy(camera=on) }
-        } catch(_:Exception) {
+            change { it.copy(camera=on,away=false,note=if(aboutCamera(it.note)) "" else it.note) }
+        } catch(e:Exception) {
             media?.stopCapture()
-            change { it.copy(camera=false,note="Camera unavailable. Check permissions or close other camera apps.") }
+            change { it.copy(camera=false,away=false,note=CameraWord.Refused.text,trouble=e.javaClass.simpleName) }
         }
         mesh?.flags()
         refresh()
     }
-    /** A stalled encoder or another app can interrupt the camera for a moment. Reopen it before giving up. */
-    private fun cameraLost() {
+    /** It stopped by itself: a stalled phone, a call on another line, another app. Open it again, with patience. */
+    private fun cameraLost(why:String) {
+        if(!now.active || !now.camera || now.sharing || now.away || reopening?.isActive==true)return
+        change { it.copy(trouble=why.take(80)) }
+        val wait=care.stopped(elapsedRealtime())
+        // Phones may take the camera from what isn't on the screen. Then it waits for the call to be seen again.
+        if(wait==null) { if(shown) giveUp() else rest();return }
+        if(care.worthAWord) note(CameraWord.Again.text)
         val id=now.id
-        if(!now.active || !now.camera || now.sharing)return
-        if(elapsedRealtime()-cameraFaultAt>30000) cameraFaults=0
-        cameraFaultAt=elapsedRealtime()
-        val giveUp={ camera(false);note("Camera unavailable. Close other camera apps and retry.") }
-        if(++cameraFaults>3) { giveUp();return }
-        scope.launch {
-            delay(500L*cameraFaults)
-            if(now.id==id && now.active && now.camera && !now.sharing) runCatching { media?.capture() }.onFailure { giveUp() }
+        reopening=scope.launch {
+            delay(wait)
+            reopening=null
+            if(now.id!=id || !now.active || !now.camera || now.sharing || now.away)return@launch
+            runCatching { media?.capture(plain=care.plain) }.onFailure { cameraLost(it.javaClass.simpleName) }
         }
+    }
+    private fun rest() {
+        runCatching { media?.stopCapture() }
+        change { it.copy(away=true) }
+        mesh?.flags()
+    }
+    private fun giveUp() {
+        camera(false)
+        val id=now.id
+        scope.launch {
+            // Ours is closed now. A moment later the phone knows whether somebody else has it.
+            delay(700)
+            if(now.id!=id || !now.active || now.camera)return@launch
+            val heat=if(android.os.Build.VERSION.SDK_INT>=29) app.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus?:0 else 0
+            note(whyStopped(media?.taken==true,heat).text)
+        }
+    }
+    /** Its first picture is here: whatever was said about it is over. */
+    private fun cameraRuns() { if(now.camera && aboutCamera(now.note)) note("") }
+    /** From the call's window: whether it can be seen. */
+    internal fun shown(on:Boolean) {
+        shown=on
+        if(on) care.fresh()
+        if(!on || !now.away || !now.active || !now.camera || now.sharing)return
+        change { it.copy(away=false) }
+        runCatching { media?.capture() }.onFailure { cameraLost(it.javaClass.simpleName) }
+        mesh?.flags()
     }
     internal fun share(result:Intent) {
         if(now.since==0L||!now.video||now.sharing)return

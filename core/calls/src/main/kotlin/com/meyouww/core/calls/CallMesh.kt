@@ -55,7 +55,7 @@ internal class CallMesh(
     fun broadcast(text:String) { links.values.forEach { it.send(text) } }
     fun flags() {
         val s=ui()
-        broadcast("flags:"+listOf(s.muted||s.interrupted,s.camera||s.sharing,s.sharing).joinToString(","))
+        broadcast("flags:"+listOf(s.muted||s.interrupted,(s.camera&&!s.away)||s.sharing,s.sharing).joinToString(","))
     }
     private fun receive(id:String,text:String) {
         val m=members[id]?:return

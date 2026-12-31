@@ -27,7 +27,7 @@ internal class Feed: VideoSink {
 }
 
 internal class CallMedia(private val app:Context, private val options:Options,
-    private val lostCamera:()->Unit,private val finishShare:()->Unit,private val facing:(Boolean)->Unit,
+    private val lostCamera:(String)->Unit,private val cameraRuns:()->Unit,private val finishShare:()->Unit,private val facing:(Boolean)->Unit,
     private val leftHalf:Boolean=true,private val happening:(Happening)->Unit={}) {
     companion object {
         val egl by lazy { EglBase.create() }
@@ -43,6 +43,18 @@ internal class CallMedia(private val app:Context, private val options:Options,
     private var cameraId:String?=null
     private var captureFps=0
     private var sharing=false
+    /** The lens they chose. It stays, also when the camera has to be opened again. */
+    private var wantFront=true
+    private var flipping=false
+    private val cameras=app.getSystemService(android.hardware.camera2.CameraManager::class.java)
+    /** Cameras the phone says are in use, by us or by another app. */
+    private val inUse=java.util.Collections.synchronizedSet(HashSet<String>())
+    private val watch=object:android.hardware.camera2.CameraManager.AvailabilityCallback() {
+        override fun onCameraAvailable(id:String) { inUse.remove(id) }
+        override fun onCameraUnavailable(id:String) { inUse.add(id) }
+    }
+    /** Ask only while ours is closed. */
+    val taken get()=inUse.isNotEmpty()
     /** Read for every frame on the camera's thread, so a change shows at once. */
     @Volatile var look=options.look
     private var tuner:ColourTuner?=null
@@ -83,11 +95,13 @@ internal class CallMedia(private val app:Context, private val options:Options,
         video=factory.createVideoTrack("picture",source)
         video.setEnabled(false)
         video.addSink(preview)
+        runCatching { cameras?.registerAvailabilityCallback(watch,handler) }
     }
     fun mute(muted:Boolean) { audio.setEnabled(!muted) }
     fun stopCapture() {
         val old=capturer
         cameraId=null
+        flipping=false
         fastFormats=emptySet()
         capturer=null
         video.setEnabled(false)
@@ -100,7 +114,8 @@ internal class CallMedia(private val app:Context, private val options:Options,
         helper=null
         sharing=false
     }
-    fun capture(screen:Intent?=null) {
+    /** [plain]: leave the camera's settings to WebRTC. */
+    fun capture(screen:Intent?=null,plain:Boolean=false) {
         stopCapture()
         sharing=screen!=null
         lateinit var next:VideoCapturer
@@ -110,16 +125,16 @@ internal class CallMedia(private val app:Context, private val options:Options,
             })
         } else {
             val cameras=Camera2Enumerator(app)
-            val id=cameras.deviceNames.firstOrNull { cameras.isFrontFacing(it) }?:cameras.deviceNames.first()
+            val id=cameras.deviceNames.firstOrNull { cameras.isFrontFacing(it)==wantFront }?:cameras.deviceNames.first()
             selectFormats(cameras,id)
             facing(cameras.isFrontFacing(id))
-            next=SteadyCapturer(app,id,::steadyRange,object:CameraVideoCapturer.CameraEventsHandler {
-                fun fail() { handler.post { if(!closed && capturer===next) lostCamera() } }
-                override fun onCameraError(s:String)=fail()
-                override fun onCameraDisconnected()=fail()
-                override fun onCameraFreezed(s:String)=fail()
+            next=SteadyCapturer(app,id,if(plain) { _,_->null } else ::steadyRange,object:CameraVideoCapturer.CameraEventsHandler {
+                fun fail(why:String) { handler.post { if(!closed && capturer===next) lostCamera(why) } }
+                override fun onCameraError(s:String)=fail(s)
+                override fun onCameraDisconnected()=fail("disconnected")
+                override fun onCameraFreezed(s:String)=fail("no picture for 4 seconds")
                 override fun onCameraOpening(name:String) {}
-                override fun onFirstFrameAvailable() {}
+                override fun onFirstFrameAvailable() { handler.post { if(!closed && capturer===next) cameraRuns() } }
                 override fun onCameraClosed() {}
             })
         }
@@ -154,16 +169,22 @@ internal class CallMedia(private val app:Context, private val options:Options,
     fun flip() {
         val cameras=Camera2Enumerator(app)
         val previous=cameraId?:return
+        // A tap while the last one is still turning is no failure.
+        if(flipping) return
         val id=cameras.deviceNames.firstOrNull { cameras.isFrontFacing(it)!=cameras.isFrontFacing(previous) }?:return
-        (capturer as? CameraVideoCapturer)?.switchCamera(object:CameraVideoCapturer.CameraSwitchHandler {
-            override fun onCameraSwitchDone(front:Boolean) { handler.post { if(!closed && cameraId==previous) {
+        val turning=capturer as? CameraVideoCapturer?:return
+        flipping=true
+        turning.switchCamera(object:CameraVideoCapturer.CameraSwitchHandler {
+            override fun onCameraSwitchDone(front:Boolean) { handler.post { if(!closed && capturer===turning && cameraId==previous) {
+                flipping=false
+                wantFront=front
                 selectFormats(cameras,id)
                 facing(front)
-                size=0 to 0
-                captureFps=0
-                resize(target)
+                // The other lens opened with the same size and speed already. Opening it a second time only costs a second.
+                resize(target,cooling)
+                cameraRuns()
             } } }
-            override fun onCameraSwitchError(s:String) { handler.post { if(!closed) lostCamera() } }
+            override fun onCameraSwitchError(s:String) { handler.post { if(!closed && capturer===turning) { flipping=false;lostCamera("switch: "+s) } } }
         },id)
     }
     private fun fps()=when {
@@ -203,6 +224,7 @@ internal class CallMedia(private val app:Context, private val options:Options,
     }
     fun close() {
         closed=true
+        runCatching { cameras?.unregisterAvailabilityCallback(watch) }
         stopCapture()
         video.removeSink(preview)
         video.dispose()

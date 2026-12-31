@@ -197,7 +197,24 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.49.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.49.1 ]]; then
+            cat > notes.md <<'NOTES'
+          ### Fixed: "Camera unavailable" in video calls
+
+          - **The message is gone once your camera runs again.** It used to stay on the screen over a working camera.
+          - **Switching between front and back camera is faster**, and tapping Switch several times no longer turns your camera off.
+          - **Your camera gets more chances:** if it stops by itself, Meyouww keeps trying for about 20 seconds, and keeps the camera you chose.
+          - **If your phone takes the camera while you're not looking at the call**, it comes back when you return.
+          - **It says what is really wrong.** Another app is only blamed when your phone says so.
+
+          Ask Whity came with v0.49.0: you find her under **Space → My cycle**.
+
+          Back up your chats and install **meyouww-v0.49.1.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.49.1/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.49.1/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.49.0 ]]; then
             cat > notes.md <<'NOTES'
           ### What's new: ask Whity
 

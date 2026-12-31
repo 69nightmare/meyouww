@@ -97,6 +97,8 @@ private val glass=Color(0xd0382b50)
     val local=if(s.camera)s.preview else null
     val grid=s.group && s.members.isNotEmpty() && !pip
     LaunchedEffect(s.since) { while(true) {time=elapsedRealtime();delay(1000)} }
+    // Said and read. What is about the camera stays until the camera runs; what waits for an answer, until it comes.
+    LaunchedEffect(s.note,s.asking) { if(s.note.isNotBlank() && !s.asking && !aboutCamera(s.note)) { delay(8000);calls.note("") } }
     LaunchedEffect(controls,remote?.id,s.since,menu,tray) {
         if(controls&&remote!=null&&s.since>0&&menu.isEmpty()&&!tray) { delay(5500);controls=false }
     }
@@ -212,6 +214,7 @@ private val glass=Color(0xd0382b50)
                         }
                         Text("Connection",style=MaterialTheme.typography.titleMedium)
                         if(s.video) Text("Target · "+s.quality.height+"p")
+                        if(s.trouble.isNotBlank()) Text("Your camera last stopped: "+s.trouble,style=MaterialTheme.typography.bodySmall)
                         if(!s.relayReady) Text("Relay unavailable. Direct connections only.")
                         s.members.forEach { m->m.stats?.let { st->
                             Text(m.name+" · "+(if(st.relay)"Relayed" else "Direct")+" · "+st.bytes/1000000+" MB")

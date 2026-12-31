@@ -161,6 +161,8 @@ class CallActivity:ComponentActivity() {
                 button(android.R.drawable.sym_call_missed,"end","End call")))
             .apply { if(Build.VERSION.SDK_INT>=31)setAutoEnterEnabled(eligible()) }.build()
     }
+    override fun onStart() { super.onStart();calls.shown(true) }
+    override fun onStop() { calls.shown(false);super.onStop() }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if(Build.VERSION.SDK_INT<31 && eligible()) runCatching { enterPictureInPictureMode(params()) }
