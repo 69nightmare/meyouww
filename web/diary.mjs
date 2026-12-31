@@ -2,7 +2,7 @@
 // days and notes say, and a report to print. planner.mjs puts them on the page. Only its owner ever gets any of this.
 import {btn,ib,icon,esc,modal,sheet,toggle,$,$$} from './ui.mjs'
 import {groups,tips,signWords,sizes,trimesters,nameOf,pictureOf} from './cycle-log.mjs'
-import {num,day,history,chance,expected,patterns,signs,pregnancy} from './cycle.mjs'
+import {num,day,history,chance,patterns,signs,pregnancy} from './cycle.mjs'
 const at=s=>new Date(s+'T12:00:00'),many=(n,one,more=one+'s')=>n+' '+(n===1?one:more)
 export const long=s=>at(s).toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})
 const short=s=>at(s).toLocaleDateString([],{day:'numeric',month:'short'})
@@ -21,16 +21,20 @@ export function week(o,marked,diary,today){
  }).join('')+'</section>'
 }
 const tag=(p,t)=>'<span class="tag">'+p+' '+esc(t)+'</span>'
+/** What is on a page, as little tags. */
+export function tagsOf(log){
+ const numbers=[log.water&&tag('💧',many(log.water,'glass','glasses')),log.sleep!=null&&tag('😴',log.sleep+' h'),log.temperature&&tag('🌡️',log.temperature.toFixed(2)+' °C'),log.weight&&tag('⚖️',log.weight+' kg'),log.pill&&tag('💊','Took my medicine'),log.note&&tag('📝',log.note.length>40?log.note.slice(0,39)+'…':log.note)]
+ return '<div class="tags">'+groups.flatMap(([f])=>listOf(log[f]).filter(w=>nameOf(f,w)).map(w=>tag(pictureOf(f,w),nameOf(f,w)))).join('')+numbers.filter(Boolean).join('')+'</div>'
+}
 export function pageCard(log,today){
- const none=blank(log),numbers=none?[]:[log.water&&tag('💧',many(log.water,'glass','glasses')),log.sleep!=null&&tag('😴',log.sleep+' h'),log.temperature&&tag('🌡️',log.temperature.toFixed(2)+' °C'),log.weight&&tag('⚖️',log.weight+' kg'),log.pill&&tag('💊','Took my medicine'),log.note&&tag('📝',log.note.length>40?log.note.slice(0,39)+'…':log.note)]
+ const none=blank(log)
  return '<section class="stack"><h2>How are you today?</h2>'+(none?'<p>Flow, mood, symptoms, sleep and more. The more you note, the better Meyouww knows your rhythm.</p>':
-  '<div class="tags">'+groups.flatMap(([f])=>listOf(log[f]).map(w=>tag(pictureOf(f,w),nameOf(f,w)))).join('')+numbers.filter(Boolean).join('')+'</div>')+
+  tagsOf(log))+
   btn('page:'+today,icon('draw')+(none?' Write it down':' Change today’s page'),'primary')+'</section>'
 }
-export function dayCards(o,days,diary,today){
- const feels=expected(days,diary.logs,o,today).filter(f=>felt(f.name)),t=tips[o.phase],card=(tone,p,title,big,small)=>'<article class="mini" data-tone="'+tone+'"><small>'+p+' '+title+'</small><strong>'+esc(big)+'</strong>'+(small?'<small>'+esc(small)+'</small>':'')+'</article>'
+export function dayCards(o,diary,today){
+ const t=tips[o.phase],card=(tone,p,title,big,small)=>'<article class="mini" data-tone="'+tone+'"><small>'+p+' '+title+'</small><strong>'+esc(big)+'</strong>'+(small?'<small>'+esc(small)+'</small>':'')+'</article>'
  return '<div class="minis">'+(diary.goal==='contraception'?'':card('lilac','🌷','Chance of pregnancy',chances[chance(o,today)],(o.ovulationSeen?'From the ovulation you noted.':'An estimate from your dates.')+' Never use it as birth control.'))+
-  (feels.length?card('butter','🔮','You may feel today',feels.map(f=>felt(f.name)[1]).join(', '),'Noted at this point in '+feels[0].times+' of your last '+feels[0].of+' cycles.'):'')+
   (diary.goal==='contraception'?'':card('mint','💡','Good to know',t[((num(today)%t.length)+t.length)%t.length]))+'</div>'
 }
 export function historyCard(o,days,diary,today,all){
@@ -80,9 +84,9 @@ export function choose(field,one,chosen,word,on){
 const numbers=[['water','💧','Glasses of water',1,1,30,1,0],['sleep','😴','Hours of sleep',.5,0,24,8,1],['temperature','🌡️','Waking temperature (°C)',.05,34,42,36.5,2],['weight','⚖️','Weight (kg)',.1,20,400,55,1]]
 /** One day's page. `last`: her latest numbers, so weight and temperature start near where they were. */
 export function writePage(log,last,pill,save){
- const has=(f,w)=>listOf(log[f]).includes(w)
+ const has=(f,w)=>listOf(log[f]).includes(w),FEW=9
  modal(long(log.day),'<form class="diary"><small>Only you can see this. Your partner never can, even if you share your dates.</small>'+
-  groups.map(([f,t,one,words])=>'<fieldset data-field="'+f+'"'+(one?' data-one':'')+'><legend>'+t+'</legend><div class="tags">'+words.map(([w,n,p])=>'<button type="button" class="tag" data-word="'+w+'" aria-pressed="'+has(f,w)+'">'+p+' '+esc(n)+'</button>').join('')+'</div></fieldset>').join('')+
+  '<label class="find"><span class="sr">Search</span><input type="search" placeholder="🔍 Search: cramps, sleep, pill…"></label>'+groups.map(([f,t,one,words])=>'<fieldset data-field="'+f+'"'+(one?' data-one':'')+'><legend>'+t+'</legend><div class="tags">'+words.map(([w,n,p],i)=>'<button type="button" class="tag'+(words.length>FEW+2&&i>=FEW&&!has(f,w)?' later':'')+'" data-word="'+w+'" aria-pressed="'+has(f,w)+'">'+p+' '+esc(n)+'</button>').join('')+(words.length>FEW+2?'<button type="button" class="tag rest">➕ '+words.filter(([w],i)=>i>=FEW&&!has(f,w)).length+' more</button>':'')+'</div></fieldset>').join('')+
   '<fieldset><legend>Numbers</legend>'+numbers.map(([k,p,n,step,lo,hi,from,digits])=>'<label class="number">'+p+' <span class="grow">'+n+'</span>'+'<button type="button" class="icon" data-act="less" aria-label="Less: '+n+'"><b>−</b></button>'+'<input name="'+k+'" type="number" inputmode="decimal" min="'+lo+'" max="'+hi+'" step="any" data-step="'+step+'" data-from="'+(last[k]??from)+'" data-digits="'+digits+'" value="'+(log[k]??'')+'" placeholder="–">'+ib('more','plus','More: '+n)+'</label>').join('')+'</fieldset>'+
   toggle('pill',pill?'Took my pill':'Took my medicine',log.pill)+'<label>Note<textarea name="note" maxlength="500" rows="3">'+esc(log.note||'')+'</textarea></label><button class="primary">Save</button></form>',(a,...r)=>{
    const input=$('input',r.at(-1).closest('label')),step=+input.dataset.step,has=input.value!==''
@@ -97,14 +101,19 @@ export function writePage(log,last,pill,save){
    const words=String(f.get('note')).trim();if(words)page.note=words
    await save(page)
   })
+ // Typing finds a word anywhere on the page. A long list starts with its first words.
+ const find=$('.find input',sheet);find.oninput=()=>{const q=find.value.trim().toLowerCase();for(const set of $$('fieldset[data-field]',sheet)){const whole=q&&$('legend',set).textContent.toLowerCase().includes(q);set.classList.toggle('open',!!q);let any=false;for(const b of $$('[data-word]',set)){b.hidden=!!q&&!whole&&!b.textContent.toLowerCase().includes(q);any||=!b.hidden}set.hidden=!any}}
+ find.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()}
  for(const set of $$('fieldset[data-field]',sheet))set.onclick=e=>{
+  if(e.target.closest('.rest'))return set.classList.add('open')
   const b=e.target.closest('[data-word]');if(!b)return
   const all=$$('[data-word]',set),on=choose(set.dataset.field,'one' in set.dataset,all.filter(x=>x.getAttribute('aria-pressed')==='true').map(x=>x.dataset.word),b.dataset.word,b.getAttribute('aria-pressed')!=='true')
   for(const x of all)x.setAttribute('aria-pressed',on.includes(x.dataset.word))
  }
 }
-/** A plain page about her last cycles, for the printer or a PDF. It never leaves the browser by itself. */
-export function report(o,days,diary,today){
+/** A plain page about her last cycles, for the printer or a PDF. It never leaves the browser by itself.
+ *  `more`: what the pages add, the self-checks she answered. */
+export function report(o,days,diary,today,more=''){
  const cycles=history(days,diary.logs,today),whole=cycles.filter(c=>c.length!=null).slice(-12),lengths=whole.map(c=>c.length),mean=a=>+(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1),full=s=>at(s).toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'})
  const found=signs(cycles,diary.logs,o,today),tests=diary.logs.filter(l=>(l.ovulation||l.pregnancy)&&num(today)-num(l.day)<=180)
  const box=document.createElement('article');box.id='report'
@@ -114,6 +123,6 @@ export function report(o,days,diary,today){
   (whole.length?'<h2>Cycles</h2><table><tr><th>Start</th><th>Cycle</th><th>Period</th><th>Ovulation seen</th></tr>'+[...whole].reverse().map(c=>'<tr><td>'+full(c.start)+'</td><td>'+many(c.length,'day')+'</td><td>'+many(c.period,'day')+'</td><td>'+(c.ovulation?full(c.ovulation):'–')+'</td></tr>').join('')+'</table>':'')+
   (patterns(days,diary.logs,o).length?'<h2>Symptoms and moods</h2><ul>'+patterns(days,diary.logs,o).filter(p=>felt(p.name)).map(p=>'<li>'+esc(felt(p.name)[1])+': '+many(p.total,'time')+'</li>').join('')+'</ul>':'')+
   (tests.length?'<h2>Tests in the last six months</h2><ul>'+tests.flatMap(l=>['ovulation','pregnancy'].filter(k=>l[k]).map(k=>'<li>'+full(l.day)+': '+(k==='ovulation'?'ovulation':'pregnancy')+' test, '+nameOf(k,l[k]).toLowerCase()+'</li>')).join('')+'</ul>':'')+
-  '<small>These are personal notes and estimates, not a medical record or a diagnosis.</small>'
+  more+'<small>These are personal notes and estimates, not a medical record or a diagnosis.</small>'
  $('#report')?.remove();document.body.append(box);addEventListener('afterprint',()=>box.remove(),{once:true});print()
 }

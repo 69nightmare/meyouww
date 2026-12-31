@@ -157,7 +157,7 @@ internal fun StoriesRow(stories: List<StoryPage>, read: Map<String, LocalDate>, 
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(74.dp).border(3.dp, if (seen) MeyouwwTheme.crayon.line else CycleColors.periodInk, RoundedCornerShape(26.dp)).padding(6.dp).background(toneOf(s.tone).fill(), RoundedCornerShape(20.dp)),
                 ) { Text(s.picture, style = CycleType.big) }
-                Text(s.title, style = CycleType.tiny, color = com.meyouww.core.designsystem.component.SkyInk.onSky, textAlign = TextAlign.Center, maxLines = 2)
+                Text(s.title, style = CycleType.tiny, color = com.meyouww.core.designsystem.component.SkyInk.onSky, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
             }
         }
     }
@@ -242,7 +242,10 @@ internal fun MethodCard(plan: CyclePlan?, diary: CycleDiary, today: LocalDate, b
         val forgotten = trouble.days
         val sex = diary.logs.any { l -> "unprotected" in l.sex && l.date?.let { ChronoUnit.DAYS.between(it, today) in 0..5 } == true }
         // Once the next ones were taken, only the protection counts.
-        val steps = CycleMethods.missed(method, trouble.late, trouble.week, sex).let { if (trouble.now) it else it - MissedStep.TakeNow }
+        var steps = CycleMethods.missed(method, trouble.late, trouble.week, sex)
+        if (!trouble.now) steps = steps - MissedStep.TakeNow
+        // The break it speaks of is over when a new pack has begun.
+        if (at != null && forgotten.first().isBefore(today.minusDays(at.day - 1L))) steps = steps - MissedStep.SkipBreak
         ToneCard(SkyTone.Peach) {
             Text(pluralStringResource(R.plurals.method_missed, forgotten.size, forgotten.size), style = CycleType.title, modifier = Modifier.semantics { heading() })
             Text(forgotten.map { shortDate(it) }.joinToString(", "), style = CycleType.label, color = CycleColors.inkSoft)

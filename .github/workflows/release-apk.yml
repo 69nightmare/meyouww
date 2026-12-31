@@ -197,7 +197,26 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.47.0 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.48.0 ]]; then
+            cat > notes.md <<'NOTES'
+          ### What's new: your whole cycle, all of it free
+
+          - **My cycle has four parts now:** Today, Calendar, Insights and Learn. The website has them, too.
+          - **See what is coming:** the days your period is most likely to start and how sure that is, and what you may feel over the next two weeks, from your own notes.
+          - **Insights:** your last cycles side by side, each month in short, and five **self-checks** (PCOS, endometriosis, fibroids, PMDD, heavy periods) with the questions doctors ask. They never diagnose anything, and you can take them along in the report.
+          - **Stories and courses:** 42 short reads chosen for your day, and five courses with a few minutes a day. Plus a **calm minute** with rain, waves or a heartbeat.
+          - **Pill, ring and patch:** your pack at a glance, a reminder at your time, and what to do if you forgot one.
+          - **Trying for a baby:** a percentage for every day. **Pregnant:** every week for you and your baby, with counters for movements and contractions.
+          - **Private:** lock it with your fingerprint, let reminders only say "Time for you", and take everything out as a table. Your partner sees only the dates you share, and now some ideas how to help.
+
+          Estimates are never birth control, and nothing here replaces a doctor.
+
+          Back up your chats and install **meyouww-v0.48.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.48.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.48.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.47.0 ]]; then
             cat > notes.md <<'NOTES'
           ### What's new: Whity joins your video calls, and calls that stay sharp
 

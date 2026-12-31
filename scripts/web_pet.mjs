@@ -8,11 +8,14 @@ const pets='core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/pet/
 const cycle='feature/cycle/src/main/res/'
 export const reactions=['watch','tap','pet','treat','dizzy','sleepy','love']
 const outfits=['bow','party_hat','flower_crown','cool_shades','beanie','santa_hat','diyas','holi','kite'],treats=['cookie','momo','ice_cream','bone','laddoo','gujiya','cupcake']
+/** Whity's pictures in the stories and courses about her cycle. */
+const storyArt=(({stories,journeys})=>[...new Set([...stories,...journeys].map(x=>x.art))])(JSON.parse(read('feature/cycle/src/main/assets/cycle/content.json')))
 /** [from, to] for every picture. */
 export const pictures=[
  ...reactions.flatMap(r=>[[res+'raw/whity_react_'+r+'.webp','web/assets/pet/'+r+'.webp'],[res+'drawable-nodpi/whity_react_'+r+'_still.webp','web/assets/pet/'+r+'_still.webp']]),
  ...outfits.map(o=>[res+'drawable-nodpi/whity_outfit_'+o+'.webp','web/assets/pet/wear_'+o+'.webp']),
- ...treats.map(t=>[res+'drawable-nodpi/whity_treat_'+t+'.webp','web/assets/pet/treat_'+t+'.webp'])
+ ...treats.map(t=>[res+'drawable-nodpi/whity_treat_'+t+'.webp','web/assets/pet/treat_'+t+'.webp']),
+ ...storyArt.filter(n=>!/_treat_|_react_/.test(n)).map(n=>[res+'drawable-nodpi/'+n+'.webp','web/assets/'+n+'.webp'])
 ]
 const snake=s=>s.replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase()
 /** How long an animated WebP plays, from its own frame headers. */
@@ -57,6 +60,8 @@ export function manData(){
   face:pieces(kotlin.slice(kotlin.indexOf('val face'))),scarf:['SCARF','SCARF_FOLD','SCARF_END','SCARF_FRINGE'].map(art),arms:['ARM_LEFT','ARM_RIGHT'].map(art),
   words:Object.fromEntries(['title','ball','belly','done','more','how','scarf','share','melt'].map(n=>[n,one('snowman_'+n)]))}
 }
+/** Everything there is to read on the cycle pages. */
+export const contentModule=()=>'// Made by scripts/web_pet.mjs from the Android app’s content.json. Run it again instead of editing this file.\nexport default '+JSON.stringify(JSON.parse(read('feature/cycle/src/main/assets/cycle/content.json')))+'\n'
 export const manModule=d=>'// Made by scripts/web_pet.mjs from the Android app. Run it again instead of editing this file.\n'+Object.entries(d).map(([k,v])=>'export const '+k+'='+JSON.stringify(v,null,1)+'\n').join('')
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  mkdirSync(new URL('web/assets/pet/',root),{recursive:true})
@@ -64,4 +69,5 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  writeFileSync(new URL('web/pet-data.mjs',root),petModule(petData()))
  writeFileSync(new URL('web/care-data.mjs',root),careModule(careData()))
  writeFileSync(new URL('web/snowman-data.mjs',root),manModule(manData()))
+ writeFileSync(new URL('web/cycle-content.mjs',root),contentModule())
 }

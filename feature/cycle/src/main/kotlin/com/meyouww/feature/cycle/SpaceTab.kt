@@ -142,6 +142,7 @@ fun SpaceTab(
     // Two columns only where there is enough to fill them.
     val full = section is CycleSection.Mine && section.info?.setUp == true && section.info.days.isNotEmpty() && state.diary?.pregnantSince == null
     val context = LocalContext.current
+    val lockTitle = stringResource(R.string.lock_title)
     if (section is CycleSection.Mine && CycleLock.shut(context)) {
         SpaceScaffold(subtitle, switcher, null) { Locked { } }
         return
@@ -162,7 +163,7 @@ fun SpaceTab(
             care = state.care,
             onCare = viewModel::setCare,
             locked = state.locked,
-            onLock = { on -> if (on) viewModel.setLocked(true) else CycleLock.ask(context, context.getString(R.string.lock_title)) { viewModel.setLocked(false) } },
+            onLock = { on -> if (on) viewModel.setLocked(true) else CycleLock.ask(context, lockTitle) { viewModel.setLocked(false) } },
             quiet = state.quiet,
             onQuiet = viewModel::setQuiet,
             onExport = (section as? CycleSection.Mine)?.info?.let { info -> { runCatching { CycleExport.share(context, info, state.diary) }; Unit } },

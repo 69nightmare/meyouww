@@ -1,11 +1,11 @@
 import {earn} from './pet.mjs'
 import {me,rpc,run} from './api.mjs'
-import {outlook} from './cycle.mjs'
+import {outlook,history} from './cycle.mjs'
 import {tearOff} from './pad.mjs'
 import * as diaries from './diary.mjs'
 import {careCard,careOn,due,setCare,tell} from './care.mjs'
 import {words as careWords} from './care-data.mjs'
-import {$,btn,ib,icon,choices,esc,empty,form,guard,handle,modal,note,opt,page,sheet,title,toggle,when,whity} from './ui.mjs'
+import {$,btn,ib,icon,choices,esc,empty,form,guard,handle,modal,note,opt,page,sheet,title,toggle,when,whity,$$} from './ui.mjs'
 const pad=n=>String(n).padStart(2,'0')
 const date=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
 const local=s=>new Date(s+'T12:00:00')
@@ -130,48 +130,75 @@ async function events({friends,alive,remind},day){
 }
 async function tracker({friends,alive}){
  const today=date(new Date())
- let owner=null,settled=false,info,shared,now,marked,pad,diary=null,all=false,chart='',first
+ let owner=null,settled=false,info,shared,now,marked,pad,diary=null,all=false,chart='',first,tab='today',shelf='',back=0,chosen=today,pages,list=[],felts=[],count
  async function load(){
   const [i,list,d]=await Promise.all([rpc('cycle_get',{p_owner:owner}),rpc('cycle_shared_with_me'),owner?null:rpc('cycle_diary').catch(()=>null)])
   if(!alive())return false
   if(i.status==='not_shared'){owner=null;return load()}
   // As in the app: someone who doesn't track their own cycle lands on the one shared with them.
   if(!settled){settled=true;if(me.gender!=='female'&&!i.days.length&&list.length){owner=list[0].owner.id;return load()}}
-  info=i;shared=list;marked=new Set(i.days.map(x=>x.day));diary=i.mine&&Array.isArray(d?.logs)?d:null;now=ring(i,today,diary);return true
+  info=i;shared=list;marked=new Set(i.days.map(x=>x.day));diary=i.mine&&Array.isArray(d?.logs)?d:null;now=ring(i,today,diary);if(diary)diary.extras||={}
+  // The pages and all there is to read come only to who needs them.
+  if(diary||!i.mine)pages||=await import('./cycle-pages.mjs');return alive()
  }
  const can=()=>info.mine||info.partner_edits,expecting=()=>diary?.goal==='pregnant'&&diary.since
  const state=s=>marked.has(s)?'logged':now.o&&s>today&&now.o.expectedOn(s)?'expected':diary?.goal!=='contraception'&&now.o?.phaseOn(s)==='fertile'?'fertile':''
  const says={logged:'Period',expected:'Period expected',fertile:'Fertile window'}
+ const days=()=>info.days.map(x=>x.day),hormonal=()=>diary?.goal==='contraception',cycles=()=>history(days(),diary.logs,today),seen=()=>pages.engine.noticed(cycles(),diary.logs,today)
+ /** Keeps a part of what the pages remember, at once here and then on the server. */
+ const keep=async(key,value)=>{const was=diary.extras;diary.extras={...was,[key]:value};if(value==null)delete diary.extras[key];try{await run('cycle_keep',{p_key:key,p_value:value})}catch(e){diary.extras=was;throw e}finally{if(alive())extras()}}
+ const report=()=>diaries.report(now.o,days(),diary,today,pages.checksIn(cycles(),diary,today))
  /** Everything the diary adds, drawn again after each change. */
  function extras(){
   if(!diary)return
-  const d=info.days.map(x=>x.day),o=now.o,put=(q,h)=>{const e=$(q,page);if(e)e.innerHTML=h}
-  put('.x-week',diaries.week(o,marked,diary,today))
-  put('.x-today',diaries.pageCard(diary.logs.find(l=>l.day===today),today)+(o&&!expecting()?diaries.dayCards(o,d,diary,today):''))
-  put('.x-left',o&&!expecting()?diaries.historyCard(o,d,diary,today,all)+diaries.signCard(o,d,diary,today):'')
-  put('.x-right',(o&&!expecting()?diaries.patternCard(o,d,diary):'')+diaries.chartCard(d,diary,today,chart))
+  const d=days(),o=now.o,x=diary.extras,put=(q,h)=>{const e=$(q,page);if(e)e.innerHTML=h},some=o&&!expecting(),log=diary.logs.find(l=>l.day===today)
+  felts=some?pages.engine.felt(d,diary.logs,o,today):[];list=pages.engine.stories(pages.content.stories,today,diary.goal,some?o.phase:null,log,felts,x.read||{})
+  put('.x-tabs',pages.tabBar(tab))
+  put('.x-week',diaries.week(o,marked,diary,today));put('.x-stories',pages.storiesRow(list,x,today))
+  put('.x-goal',some&&hormonal()?pages.methodCard(x.method,diary,today):some&&diary.goal==='conceive'?pages.tryingCard(o,diary,today):'')
+  put('.x-today',(some?pages.feltCard(felts):'')+diaries.pageCard(log,today)+(some?diaries.dayCards(o,diary,today):expecting()?pages.pregnancyCards(diary.since,today):''))
+  if(expecting())count=pages.counters(page,diary.since,today)
+  put('.x-day',pages.dayPage(chosen,diary.logs.find(l=>l.day===chosen),o,!!expecting()||hormonal(),today,diaries.tagsOf))
+  const c=cycles()
+  put('.x-left',pages.trendCard(c,diary.logs)+(some?pages.feltCard(felts):'')+pages.monthCard(d,diary,c,today,back)+(some?diaries.patternCard(o,d,diary):''))
+  put('.x-right',(some?diaries.signCard(o,d,diary,today):'')+pages.checksCard(seen(),x.checks||{},hormonal())+diaries.chartCard(d,diary,today,chart)+(some?diaries.historyCard(o,d,diary,today,all):''))
+  put('.x-learn',pages.learn(list,x,diary.goal,shelf,pages.clock()))
+  for(const part of $$('.cytab',page))part.hidden=part.dataset.tab!==tab
  }
- function details(){
+ const key='<small class="toc-key"><i class="logged"></i>Logged <i class="expected"></i>Expected <i class="fertile"></i>Fertile</small>'
+ /** Draws it all again. For a moment the page is shorter: it goes back to where it was, so nothing jumps under a finger. */
+ function details(){const top=page.scrollTop;parts();page.scrollTop=top}
+ function parts(){
   extras()
   if(info.mine){const o=expecting()?null:now.o;tell(o)
    // On top when this was a period day already. Marked just now, she comes below the calendar: it must not jump away under a finger.
    first??=due(o);careCard($(first?'.x-care':'.x-care-later',page),o,today)}
   if(expecting()){$('.petals',page).outerHTML=diaries.pregnancyCard(diary.since,today);return}
-  $('.petals',page).innerHTML=now.html+'<h2>'+esc(info.mine?'My cycle':info.owner.display_name)+'</h2>'+now.text+(can()?'<div class="row quick">'+btn('begin','Started today')+btn('finish','Ended today')+'</div>':'')+
-   '<small class="toc-key"><i class="logged"></i>Logged <i class="expected"></i>Expected <i class="fertile"></i>Fertile</small>'
+  $('.petals',page).innerHTML=now.html+'<h2>'+esc(info.mine?'My cycle':info.owner.display_name)+'</h2>'+now.text+(diary&&now.o&&!hormonal()?pages.sureLine(now.o,today):'')+(can()?'<div class="row quick">'+btn('begin','Started today')+btn('finish','Ended today')+'</div>':'')+
+   (diary?'':key)
+  const p=$('.x-partner',page);if(p)p.innerHTML=now.o?pages.partnerCards(now.o,today)+pages.never(info.owner.display_name):''
  }
  async function mark(list,on){
   if(info.set_up===false&&info.mine)throw Error('Save your cycle settings first.')
-  await run('cycle_mark',{p_owner:owner,p_days:list,p_on:on});if(await load()){details();pad.refresh()}
+  await run('cycle_mark',{p_owner:owner,p_days:list,p_on:on});if(await load()){details();pad?.refresh()}
  }
  async function show(){
   if(!await load())return
   page.innerHTML=title('Cycle tracker')+(shared.length?'<select aria-label="Choose cycle" id="owner">'+opt('','My cycle',!owner)+shared.map(i=>opt(i.owner.id,i.owner.display_name,owner===i.owner.id)).join('')+'</select>':'')+
-   '<div class="x-care"></div>'+(diary?'<div class="x-week"></div><div class="split"><section class="petals"></section><div class="col x-today"></div></div><div class="pad-host"></div><div class="x-care-later"></div><div class="split"><div class="col x-left"></div><div class="col x-right"></div></div><div class="split">':'<div class="pad-host"></div><div class="x-care-later"></div><div class="split"><section class="petals"></section>')+
+   (diary?'<div class="x-tabs"></div><div class="cytab" data-tab="today"><div class="x-care"></div><div class="x-week"></div><div class="x-stories"></div><div class="split"><div class="col"><div class="col x-goal"></div><section class="petals"></section></div><div class="col x-today"></div></div><div class="x-care-later"></div></div>'+
+     '<div class="cytab" data-tab="calendar"><div class="pad-host"></div><div class="x-key">'+key+'</div><div class="x-day"></div></div><div class="cytab" data-tab="insights"><div class="split"><div class="col x-left"></div><div class="col x-right"></div></div></div><div class="cytab x-learn" data-tab="learn"></div><div class="cytab" data-tab="settings"><div class="split">':
+    '<div class="x-care"></div><div class="pad-host"></div><div class="x-care-later"></div><div class="split"><section class="petals"></section>')+(info.mine?'':'<div class="col x-partner"></div>')+
    (info.mine?'<div class="col"><section><h2>Cycle settings</h2><form><label>Cycle length in days<input name="cycle" type="number" required min="18" max="60" value="'+info.cycle_days+'"></label><label>Period length in days<input name="period" type="number" min="1" max="14" required value="'+info.period_days+'"></label><button class="primary">Save</button></form></section><section class="stack">'+toggle('care',careWords.setting,careOn())+'<small>'+careWords.setting_detail+'.</small></section>'+(diary?'<section class="stack goals"><h2>What do you track for?</h2>'+Object.entries(diaries.goals).filter(([k])=>k!=='pregnant'||now.o).map(([k,n])=>'<button type="button" data-act="goal:'+k+'" aria-pressed="'+(k===diary.goal)+'">'+n+'</button>').join('')+'</section>':'')+
-    (diary?'</div><div class="col">':'')+'<section class="stack"><h2>Sharing</h2><p>'+esc(info.shared_with?'Shared with '+info.shared_with.display_name+(info.partner_edits?' · Can edit':' · View only'):'Only you can see this.')+'</p>'+btn('share',icon('people')+' Change sharing')+btn('erase',icon('trash')+' Delete cycle data','plain')+'</section></div>':'')+'</div>'
-  details()
-  pad=tearOff($('.pad-host',page),{accent:'#c7386b',today,picked:today,cell:state,say:s=>says[state(s)]||'',
+    (diary?'</div><div class="col">':'')+'<section class="stack"><h2>Sharing</h2><p>'+esc(info.shared_with?'Shared with '+info.shared_with.display_name+(info.partner_edits?' · Can edit':' · View only'):'Only you can see this.')+'</p>'+btn('share',icon('people')+' Change sharing')+(diary?btn('takeout',icon('download')+' Take it all out (table)','light'):'')+btn('erase',icon('trash')+' Delete cycle data','plain')+'</section></div>':'')+'</div>'+(diary?'</div>':'')
+  pad=null;details();if(!diary||tab==='calendar')openPad()
+  const care=$('[name=care]',page);if(care)care.onchange=()=>{setCare(care.checked);details()}
+  if($('#owner'))$('#owner').onchange=e=>{owner=e.target.value||null;tab='today';guard(show)}
+  act()
+ }
+ // Drawn when it is first looked at: hidden, it couldn't measure itself.
+ function openPad(){
+  if(pad)return pad.refresh()
+  pad=tearOff($('.pad-host',page),{accent:'#c7386b',today,picked:today,cell:state,pick:s=>{chosen=s;if(diary)extras()},say:s=>says[state(s)]||'',
    notes:s=>marked.has(s)?[{id:s,text:'Period',color:'pink',remove:can()&&s<=today&&s>=shift(today,-730)}]:[],
    can:s=>can()&&!marked.has(s)&&s<=today&&s>=shift(today,-730),
    panel(ym){
@@ -181,8 +208,8 @@ async function tracker({friends,alive}){
    },
    pinWords:{ghost:'Log period',button:s=>'Log period on the '+ +s.slice(8)},
    pin:s=>mark([s],true),drop:s=>mark([s],false)})
-  const care=$('[name=care]',page);if(care)care.onchange=()=>{setCare(care.checked);details()}
-  if($('#owner'))$('#owner').onchange=e=>{owner=e.target.value||null;guard(show)}
+  }
+ function act(){
   const apply=async(n,args)=>{await run(n,args);if(!alive())return;sheet.close();await show()}
   form(page,async f=>{await apply('cycle_setup',{p_cycle_days:+f.get('cycle'),p_period_days:+f.get('period')});note('Saved')})
   handle(page,async(a,id)=>{
@@ -190,13 +217,25 @@ async function tracker({friends,alive}){
     const before=diary.logs.filter(l=>l.day<=id),latest=k=>before.findLast(l=>l[k]!=null)?.[k]
     return diaries.writePage(diary.logs.find(l=>l.day===id)||{day:id,...(marked.has(id)?{flow:'medium'}:{})},{temperature:latest('temperature'),weight:latest('weight')},diary.goal==='contraception',async words=>{
      await run('cycle_write',{p_day:id,p_data:words});if(!alive())return
-     sheet.close();if(await load()){details();pad.refresh()}note('Saved')
+     sheet.close();if(await load()){details();pad?.refresh()}note('Saved')
     })
    }
+   if(a==='tab'){tab=id;extras();page.scrollTop=0;if(id==='calendar')openPad();$('.cytabs [aria-pressed=true]',page)?.focus({preventScroll:true});return}
+   if(a==='story'||a==='read'){const all=a==='story'?list:pages.shown(list,diary.extras,diary.goal,shelf);return pages.story(all,+id,()=>diary.extras,{read:s=>guard(()=>keep('read',{...diary.extras.read,[s]:today})),save:s=>guard(()=>keep('saved',s))})}
+   if(a==='forecast')return pages.forecast(felts,today)
+   if(a==='method')return pages.methodPage(diary.extras.method,today,async plan=>{await keep('method',plan);if(alive())sheet.close()})
+   if(a==='took'){for(const day of id.split('_')){const {day:_,...old}=diary.logs.find(l=>l.day===day)||{},{pill,...rest}=old;await run('cycle_write',{p_day:day,p_data:pill&&!id.includes('_')&&day===today?rest:{...rest,pill:true}})}if(alive()&&await load())details();return}
+   if(a==='check')return pages.checkPage(id,seen(),diary.extras.checks||{},hormonal(),{keep:c=>guard(()=>keep('checks',c)),report:now.o?report:null})
+   if(a==='month'){back=+id;return extras()}
+   if(a==='shelf'){shelf=id;return extras()}
+   if(a==='course')return pages.course(id,()=>diary.extras.journeys?.[id]||[],times=>keep('journeys',{...diary.extras.journeys,[id]:times}))
+   if(a==='calm')return pages.calm()
+   if(a==='takeout')return pages.takeOut(days(),diary.logs,today)
+   if(['kick','kicksover','contraction','labourover'].includes(a))return count?.(a)
    if(a==='goal'){await run('cycle_goal',{p_goal:id,p_since:id==='pregnant'?now.o.lastStart:null});if(alive())await show();return}
    if(a==='allcycles'){all=!all;return extras()}
    if(a==='chart'){chart=id;return extras()}
-   if(a==='report')return diaries.report(now.o,info.days.map(x=>x.day),diary,today)
+   if(a==='report')return report()
    if(a==='begin'||a==='finish'){
     // "Ended today" fills any gap back to the day this period started.
     let list=[today]

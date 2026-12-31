@@ -25,7 +25,7 @@ Choose **Profile → Back up now** and pick the Google account you use for Andro
 | Wallpapers | Send a sketch or photo from **Create**. The Android app applies it on your friend’s phone, following their permissions. The chat shows the picture if this browser sent it, the server still has it or your Drive backup includes it. Backups include wallpapers from Android v0.39.0. |
 | Time together | Android phones count it once both friends say yes. See it, stop it or clear it in either place. |
 | Profile photo, name, friends and permissions | One account. Change them in either place. |
-| Cycle, calendar and alarms | One database and the same cycle calculation. |
+| Cycle, calendar and alarms | One database and the same cycle calculation. The cycle has the same four parts as in the app (Today, Calendar, Insights, Learn), with stories, self-checks, courses, the pill and pregnancy. Reminders and the fingerprint lock are in the app only. |
 | Online and typing | Shared both ways. |
 
 Videos sent from a phone show a preview, and play once your Drive backup has brought them here. Still Android only: sending videos, documents, poll timers, reminders for everyone, nicknames, applying wallpapers, full-screen alarms and the home-screen widget.

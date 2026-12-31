@@ -22,13 +22,24 @@ _Updated 30 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.48.0: the whole cycle, in four parts
+
+- My cycle has four parts, on the website too: Today, Calendar, Insights and Learn (`CycleTab`, `cycle-pages.mjs`). Pages on top: what may come, self-checks, courses, stories, a calm minute, the pill.
+- `CycleEngine` works it out on the device; `web/cycle-engine.mjs` does the same. `scripts/cycle_cases.json` holds 60 made-up women and 320 packs that both must agree on (`node scripts/cycle_cases.mjs` writes it, read the difference first).
+- All there is to read is in one file, `feature/cycle/src/main/assets/cycle/content.json`; `node scripts/web_pet.mjs` copies it to the website. Words for the diary come from `scripts/cycle_words.py`.
+- `cycle_settings.extras` keeps the pill, self-check answers, read and kept stories and courses (`cycle_keep`, only known fields). A partner gets none of it.
+- One forgotten pill, then the next on time, needs nothing; two or more in a row need protection until seven were taken (`CycleMethods.trouble`).
+- App only: reminders for the pill at her time (again after 30 minutes) and for water, quiet reminders, the lock behind the phone's fingerprint, face or PIN (`CycleLock`).
+- Ask Whity isn't in it: it needs an AI provider's key, kept on the server. Nothing in the app mentions it.
+- Medical words were written from public guidance (NHS, WHO, NICE, FSRH, ACOG) and not checked by a doctor. Not tried on real phones yet.
+
 ## v0.47.0: Whity in video calls, backups that can't be emptied, and winter
 
 - Filters in video calls (`WhityScene`, `WhityStage`, `FaceReader`, `Matte`): the face or the person is found on the phone with MediaPipe's open models, and the finished picture is sent, so older versions and the website see it too. Not on the website: it can't put on a filter itself.
 - `ChatBackup` keeps what it knows in the chat database, so a phone whose database was emptied reads the copies in Drive before it writes. Before, it could replace a full backup with an empty one. Unreadable copies are left alone.
 - `ColourTuner`: its shader had a name twice and was refused, so the warm colours of v0.46.1 never showed.
 - Period days: `WhityCare`, `web/care.mjs`. Whity gives from her own jar.
-- `CycleEngine` (chances for each day, forecasts, trends) is in the code and tested, but no screen uses it yet.
+- `CycleEngine` (chances for each day, forecasts, trends) came with this version; its pages follow in v0.48.0.
 - Nothing of this has been tried on real phones yet.
 - It snows from 1 December to the last day of February, in the app (`isSnowSeason`) and on the website (`snowSeason`).
 - Easter egg, on purpose not mentioned in the app, on the website or in release notes: snow swept along an edge rolls into a ball (`Rolling`). Let go, it drops onto the snowy edge below (`Flight`) and stays there: any card, room row or bar. A lone ball can be pushed on, grows and can go to another card. The next balls on the same edge stack up; three make a snowman. He is silent until the second one, his belly, is there (`Snowman.secret`). A tap then opens his page: hats, scarves, a picture to share, or let him melt.

@@ -221,9 +221,10 @@ test('Living Sky has the app’s colours, hours and moon',async()=>{
  }
 })
 test('Whity on the web moves, dresses, eats and talks like the phone’s',async()=>{
- const {petData,petModule,pictures,careData,careModule,manData,manModule}=await import('./web_pet.mjs'),rules=await import('../web/pet-rules.mjs')
+ const {petData,petModule,pictures,careData,careModule,manData,manModule,contentModule}=await import('./web_pet.mjs'),rules=await import('../web/pet-rules.mjs')
  const bytes=p=>readFileSync(new URL('../'+p,import.meta.url))
  assert.equal(bytes('web/pet-data.mjs').toString(),petModule(petData()),'run node scripts/web_pet.mjs')
+ assert.equal(bytes('web/cycle-content.mjs').toString(),contentModule(),'run node scripts/web_pet.mjs')
  assert.equal(bytes('web/snowman-data.mjs').toString(),manModule(manData()),'run node scripts/web_pet.mjs')
  assert.equal(bytes('web/care-data.mjs').toString(),careModule(careData()),'run node scripts/web_pet.mjs')
  for(const [from,to] of pictures)assert.ok(bytes(from).equals(bytes(to)),to+': run node scripts/web_pet.mjs')
@@ -385,15 +386,21 @@ test('Drive fetch restricts scope, never follows redirects and rejects oversized
 
 // Same cases as core/model CycleMathTest, so the phone and the web can't disagree about a date.
 import {outlook,periods,history,chance,expected,patterns,signs,pregnancy} from '../web/cycle.mjs'
+import * as E from '../web/cycle-engine.mjs'
+import {engine} from './cycle_cases.mjs'
 const run=(start,n)=>Array.from({length:n},(_,i)=>new Date(Date.parse(start+'T00:00:00Z')+i*864e5).toISOString().slice(0,10))
 test('cycles, logs and what they say: the cases the app is checked against',()=>{
- const {cases,weeks}=JSON.parse(readFileSync(new URL('./cycle_cases.json',import.meta.url),'utf8'))
+ const {cases,weeks,packs}=JSON.parse(readFileSync(new URL('./cycle_cases.json',import.meta.url),'utf8'))
  assert.ok(cases.length>=60&&cases.filter(c=>c.says.ovulationSeen).length>=8&&cases.filter(c=>c.says.learned).length>=25)
  for(const [i,c] of cases.entries()){
   const o=outlook(c.days,...c.setup,c.today,c.logs),h=history(c.days,c.logs,c.today)
   assert.deepEqual({...JSON.parse(JSON.stringify(o)),history:h,signs:signs(h,c.logs,o,c.today),patterns:patterns(c.days,c.logs,o),days:c.says.days.map(({day})=>({day,phase:o.phaseOn(day),expected:o.expectedOn(day),chance:chance(o,day),feels:expected(c.days,c.logs,o,day)}))},c.says,'case '+i)
  }
  for(const {since,today,...w} of weeks)assert.deepEqual(pregnancy(since,today),w)
+ // The engine on the same cycles: chances, forecasts, checks, stories, and packs with gaps of every kind.
+ for(const [i,c] of cases.entries())assert.deepEqual(engine(c),c.engine,'engine, case '+i)
+ for(const {type,start,today,taken,says} of packs){const d=E.methodDay(type,start,today),t=E.trouble(type,start,new Set(taken),today);assert.equal([d.day,d.resting,d.nextRound,d.changeToday,...t?[t.days.join(),t.late,t.week,t.now]:[]].join('|'),says.split('|').slice(0,t?8:4).join('|'))}
+ assert.ok(packs.filter(p=>p.says.split('|').length>4).length>=20)
 })
 test('cycle dates follow the Android calculations',()=>{
  assert.equal(outlook([],28,5,'2026-12-08'),null)

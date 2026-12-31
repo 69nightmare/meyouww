@@ -49,6 +49,52 @@ class CycleCasesTest {
         }
     }
 
+    @Test
+    fun `the engine makes the same of them`() {
+        val content = CycleContent.read(File("../../feature/cycle/src/main/assets/cycle/content.json").readText())
+        fun six(n: Double) = Math.round(n * 1e6)
+        file.list("cases").forEachIndexed { i, case ->
+            val days = case.list("days").map { LocalDate.parse(it.jsonPrimitive.content) }
+            val logs = case.list("logs").map { Json.decodeFromJsonElement<CycleLog>(it) }
+            val today = LocalDate.parse(case.s("today"))
+            val (cycle, period) = case.list("setup").map { it.jsonPrimitive.int }
+            val o = CycleMath.outlook(days, cycle, period, today, logs)!!
+            val h = CycleInsights.history(days, logs, today)
+            val says = case.jsonObject.getValue("engine").jsonObject
+            fun same(what: String, got: List<Any?>) = assertWithMessage("case $i: $what").that(got.map { it?.toString() }).isEqualTo((says.getValue(what) as? JsonArray).orEmpty().map { it.jsonPrimitive.contentOrNull })
+            val f = CycleForecast.start(o, today)
+            // The last of six digits may round either way.
+            assertWithMessage("case $i: start").that(listOf(f.from, f.to, f.sureness.name.lowercase()).map { it.toString() }).isEqualTo(says.list("start").take(3).map { it.jsonPrimitive.content })
+            assertWithMessage("case $i: first day").that(six(f.days[0].chance).toDouble()).isWithin(1.0).of(says.list("start")[3].jsonPrimitive.double)
+            same("fertile", CycleForecast.fertile(o)?.let { listOf(it.start, it.endInclusive) }.orEmpty())
+            same("conception", listOf(-2L, 0L, 1L, 2L, 3L, 5L, 8L, 12L).map { CycleForecast.conception(o, today.plusDays(it)) })
+            val felt = CycleForecast.felt(days, logs, o, today)
+            assertWithMessage("case $i: felt").that(felt.map { listOf(it.name, it.seen, it.cycles, it.peak.date).joinToString() }).isEqualTo(says.list("felt").map { x -> x.jsonArray.take(4).joinToString { it.jsonPrimitive.content } })
+            felt.zip(says.list("felt")).forEach { (a, b) -> assertWithMessage("case $i: ${a.name}").that(six(a.peak.chance).toDouble()).isWithin(1.0).of(b.jsonArray[4].jsonPrimitive.double) }
+            val t = CycleForecast.trend(h)
+            same("trend", t?.let { listOf((it.middle * 2).toInt(), it.spread, (it.periodMiddle * 2).toInt()) + it.points.map { p -> "${p.from}${p.stands.name.lowercase()}${p.outside}" } }.orEmpty())
+            val noticed = CycleChecks.noticed(h, logs, today)
+            same("noticed", noticed.toList())
+            val answers = mapOf("extra_hair" to Answer.Yes, "mood_strong" to Answer.Yes, "gets_in_way" to Answer.No, "pee_often" to Answer.Yes, "pain_sex" to Answer.Unsure)
+            same("checks", Condition.entries.map { c -> CycleChecks.result(c, noticed, answers).let { r -> (listOf(r.match.name.lowercase(), r.answered, r.soon) + r.signs.values.map { it.name.lowercase() }).joinToString(",") } })
+            val m = CycleDaily.month(java.time.YearMonth.from(today), days, logs, h)
+            same("month", listOf(m.pages, m.periodDays, m.top.joinToString(",") { "${it.first},${it.second}" }, m.feelings.joinToString(",") { "${it.first},${it.second}" }, m.cycle?.start, m.before?.start))
+            val read = mapOf("cramps" to today.minusDays(3), "tired" to today, "pcos" to today.minusDays(40))
+            same("stories", CycleWords.goals.map { g -> CycleDaily.stories(content.asStories, today, g, o.phase.takeIf { g != "pregnant" }, logs.firstOrNull { it.date == today }, felt, read).joinToString(",") { it.id } })
+        }
+        file.list("packs").forEachIndexed { i, p ->
+            val method = Method.entries.first { it.wire == p.s("type") }
+            val start = LocalDate.parse(p.s("start"))
+            val today = LocalDate.parse(p.s("today"))
+            val taken = p.list("taken").map { LocalDate.parse(it.jsonPrimitive.content) }.toSet()
+            val at = CycleMethods.day(method, start, today)!!
+            val t = CycleMethods.trouble(method, start, taken, today)
+            val sex = i % 40 % 2 == 0
+            val got = listOf(at.day, at.resting, at.nextRound, at.changeToday) + (t?.let { listOf(it.days.joinToString(","), it.late, it.week, it.now) + CycleMethods.missed(method, it.late, it.week, sex).map { s -> s.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), "_").lowercase() } }.orEmpty())
+            assertWithMessage("pack $i").that(got.joinToString("|")).isEqualTo(p.s("says"))
+        }
+    }
+
     private fun d(text: String) = LocalDate.parse(text)
     private fun period(start: String, length: Int = 5) = (0 until length).map { d(start).plusDays(it.toLong()) }
 
