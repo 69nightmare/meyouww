@@ -26,6 +26,8 @@ internal data class Face(
 ) {
     /** A spot measured from between the eyes, in face widths: to the right, and up along the head. */
     fun at(right:Float,up:Float)=Pt(eyes.x+(cos(angle)*right+sin(angle)*up)*size,eyes.y+(sin(angle)*right-cos(angle)*up)*size)
+    /** The other way round: how far to the right and up a spot lies, in face widths from between the eyes. */
+    fun on(p:Pt):Pt { val d=p-eyes;return Pt((cos(angle)*d.x+sin(angle)*d.y)/size,(sin(angle)*d.x-cos(angle)*d.y)/size) }
     fun moved(by:Pt)=copy(eyes=eyes+by,nose=nose+by,lips=lips+by,chin=chin+by,brow=brow.map { it+by })
     /** Between this one and the next, so nothing jumps. */
     fun towards(n:Face,k:Float):Face {
@@ -40,6 +42,8 @@ internal object FaceMath {
     const val FIND=128
     const val POINTS=256
     private const val ANCHORS=896
+    /** The width from temple to temple for one [spread], on MediaPipe's average face. */
+    private const val KEYRATIO=2.337f
 
     /** Where the finder looks: a grid of 16 by 16 with two boxes each, then one of 8 by 8 with six. */
     private val anchors:Array<Pt> by lazy {
@@ -81,20 +85,39 @@ internal object FaceMath {
         val y=(top+bottom)/2
         return Crop(Pt(x*cos(angle)-y*sin(angle),x*sin(angle)+y*cos(angle)),max(right-left,bottom-top)*1.5f,angle)
     }
+    /** Eyes, brows, forehead, temples, cheekbones and the bridge of the nose: they keep their distances whatever the mouth does. */
+    private val FIRM=intArrayOf(33,133,159,145,263,362,386,374,70,105,107,300,334,336,10,109,338,67,297,103,332,54,284,21,251,162,389,127,356,234,454,93,323,116,345,123,352,168,6,197,195,5,4)
+    /**
+     * How big the head is, from how far those spread, with their depth: turning the head doesn't make it smaller. One
+     * distance alone, such as from temple to temple, jumps by a tenth when the head moves.
+     */
+    fun spread(raw:FloatArray,crop:Crop):Float {
+        var sum=0.0
+        for(axis in 0..2) {
+            var m=0.0
+            var q=0.0
+            for(i in FIRM) { val v=raw[i*3+axis].toDouble()*(if(axis==2) .9 else 1.0);m+=v;q+=v*v }
+            m/=FIRM.size
+            sum+=q/FIRM.size-m*m
+        }
+        return (sqrt(max(sum,0.0))*crop.side/POINTS).toFloat()
+    }
     private val BROW=intArrayOf(127,162,21,54,103,67,109,10,338,297,332,284,251,389,356)
 
-    /** [rest]: how wide this person's mouth usually is, see [Rest]. */
-    fun face(p:List<Pt>,rest:Rest):Face {
-        val eyes=(p[33]+p[263])*.5f
+    /** [rest]: what this person's face is usually like, see [Rest]. [spread]: see there; without it the width is taken as it is. */
+    fun face(p:List<Pt>,rest:Rest,spread:Float=0f):Face {
+        val eyes=(p[33]+p[133]+p[362]+p[263])*.25f
         val apart=p[33].to(p[263]).coerceAtLeast(1f)
-        val size=p[234].to(p[454]).coerceAtLeast(1f)
+        val wideness=p[234].to(p[454]).coerceAtLeast(1f)
         val tall=p[10].to(p[152]).coerceAtLeast(1f)
         val gap=p[13].to(p[14])/tall
         val wide=p[61].to(p[291])/apart/rest.next(p[61].to(p[291])/apart,gap)
         val open=((gap-.035f)/.13f).coerceIn(0f,1f)
         val middle=(p[234]+p[454])*.5f
+        val turn=(p[4].x-middle.x)/wideness
+        val size=if(spread>0) rest.size(spread,wideness,turn) else wideness
         return Face(eyes,atan2(p[263].y-p[33].y,p[263].x-p[33].x),size,p[4],(p[13]+p[14])*.5f,p[152],BROW.map(p::get),open,
-            ((wide-1.08f)/.2f).coerceIn(0f,1f),if(open>.5f) 0f else ((.87f-wide)/.13f).coerceIn(0f,1f),(p[4].x-middle.x)/size)
+            ((wide-1.08f)/.2f).coerceIn(0f,1f),if(open>.5f) 0f else ((.87f-wide)/.13f).coerceIn(0f,1f),turn)
     }
     /** People's mouths differ. The usual width is learned slowly from quiet moments. */
     class Rest {
@@ -102,6 +125,12 @@ internal object FaceMath {
         fun next(width:Float,gap:Float):Float {
             if(gap<.04f && width in usual*.88f..usual*1.12f) usual+=(width-usual)*.02f
             return usual.coerceIn(.42f,.72f)
+        }
+        private var ratio=KEYRATIO
+        /** Faces are wider or narrower for their size: learned slowly, while they look into the camera. */
+        fun size(spread:Float,wide:Float,turn:Float):Float {
+            if(kotlin.math.abs(turn)<.07f && wide/spread in ratio*.85f..ratio*1.15f) ratio+=(wide/spread-ratio)*.02f
+            return spread*ratio
         }
     }
 }

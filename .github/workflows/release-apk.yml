@@ -199,7 +199,12 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
           if [[ "$GITHUB_REF_NAME" == v0.49.1 ]]; then
             cat > notes.md <<'NOTES'
-          ### Fixed: "Camera unavailable" in video calls
+          ### Steady filters, and a camera that doesn't give up
+
+          - **Whity's filters sit still now.** Hats, ears and glasses no longer tremble in a dim room, stay on when you turn your head quickly, and don't disappear for a moment and come back.
+          - **Soft room and Whity's garden have a calmer edge** around you, also in the dark.
+
+          Also fixed: "Camera unavailable" in video calls.
 
           - **The message is gone once your camera runs again.** It used to stay on the screen over a working camera.
           - **Switching between front and back camera is faster**, and tapping Switch several times no longer turns your camera off.

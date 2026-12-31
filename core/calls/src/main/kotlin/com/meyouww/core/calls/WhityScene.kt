@@ -67,12 +67,15 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
     private var step=0f
     private var before:Face?=null
     private val out=ArrayList<Sprite>()
-    private fun put(art:Int,p:Pt,w:Float,h:Float,angle:Float=0f,alpha:Float=1f,shadow:Float=0f,behind:Boolean=false) { if(alpha>.01f && abs(w)>1f) out+=Sprite(art,p.x,p.y,w,h,angle,alpha.coerceAtMost(1f),shadow,behind) }
+    private fun put(art:Int,p:Pt,w:Float,h:Float,angle:Float=0f,alpha:Float=1f,shadow:Float=0f,behind:Boolean=false) { if(alpha*veil>.01f && abs(w)>1f) out+=Sprite(art,p.x,p.y,w,h,angle,alpha.coerceAtMost(1f)*veil,shadow,behind) }
     /** A picture in its own shape. */
     private fun lay(art:Int,p:Pt,w:Float,angle:Float=0f,shadow:Float=.34f,behind:Boolean=false,alpha:Float=1f)=put(art,p,w,w*Art.shapes.getValue(art),angle,alpha,shadow,behind)
 
-    fun frame(now:Long,f:Face?,w:Float,h:Float):List<Sprite> {
+    /** How well the face is seen, for what sits on it: that fades instead of popping off and on. */
+    private var veil=1f
+    fun frame(now:Long,f:Face?,w:Float,h:Float,seen:Float=1f):List<Sprite> {
         out.clear()
+        veil=1f
         if(began<0) { began=now;last=now }
         step=((now-last).coerceIn(0,100))/1000f
         last=now
@@ -82,7 +85,7 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
             Filter.Treats -> treats(now,f,w,h)
             Filter.Kiss -> kiss(now,f,w,h)
             Filter.Hearts -> hearts(now,f,w,h)
-            else -> if(f!=null) when(filter) {
+            else -> if(f!=null) { veil=seen;when(filter) {
                 Filter.Shades -> lay(filter.art,f.at(-f.turn*.10f,-.035f),f.size*1.13f,f.angle,.30f)
                 // The cuff sits on the forehead, the rest over the hair.
                 Filter.Beanie -> lay(filter.art,f.at(-f.turn*.08f,.32f+.5f*1.36f*.897f),f.size*1.36f,f.angle,.42f)
@@ -94,9 +97,10 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
                 Filter.Nap -> nap(now,f,w,h)
                 Filter.Shoulder -> shoulder(now,f)
                 else -> Unit
-            }
+            } }
         }
-        if(snowing) snow(now,f,w,h) else if(flakes.isNotEmpty() || pile>0f) { flakes.clear();pile=0f }
+        veil=1f
+        if(snowing) snow(now,f,w,h,seen) else if(flakes.isNotEmpty() || pile>0f) { flakes.clear();pile=0f }
         before=f
         return out
     }
@@ -106,7 +110,7 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
     private var flopSpeed=0f
     private fun whity(f:Face) {
         // The ears hang behind when the head tilts, and swing back.
-        val swing=before?.let { (f.angle-it.angle)/step.coerceAtLeast(.016f) }?:0f
+        val swing=before?.let { (f.angle-it.angle)/step.coerceAtLeast(.016f) }?.let { if(abs(it)<.15f) 0f else it-.15f*sign(it) }?:0f
         flopSpeed+=(-flop*90f-flopSpeed*9f-swing.coerceIn(-6f,6f)*5f)*step
         flop=(flop+flopSpeed*step).coerceIn(-.6f,.6f)
         val e=f.size*.62f
@@ -255,7 +259,7 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
     private var shaken=0
     private var shakeWay=0
     private var shakeFrom=0L
-    private fun snow(now:Long,f:Face?,w:Float,h:Float) {
+    private fun snow(now:Long,f:Face?,w:Float,h:Float,seen:Float) {
         // Three depths: far ones are small and fall behind the person, a few are so near that they are only a soft glow.
         while(flakes.count { it.art==Art.DOT }<4) flakes+=Spark(Pt(dice.nextFloat()*w,-h*(.05f+.6f*dice.nextFloat())),Pt((dice.nextFloat()-.5f)*w*.10f,h*(.26f+dice.nextFloat()*.10f)),Art.DOT,w*(.07f+dice.nextFloat()*.06f),1f)
         while(flakes.size<50) flakes+=Spark(Pt(dice.nextFloat()*w,if(now-began<200) dice.nextFloat()*h else -h*.04f*dice.nextFloat()),Pt((dice.nextFloat()-.5f)*w*.05f,h*(.08f+dice.nextFloat()*.12f)),Art.FLAKE,w*(.012f+dice.nextFloat()*.026f),1f)
@@ -286,6 +290,7 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
                 shaken=0
             }
         }
+        veil=seen
         if(pile>.04f) {
             // It gets higher as it falls: the cap's lower edge stays on the hair.
             val high=.30f+.70f*pile
@@ -302,6 +307,7 @@ internal class WhityScene(val filter:Filter,private val leftHalf:Boolean=true,pr
                 put(R.drawable.fx_snow_drift,Pt(f.chin.x+side*f.size*.80f,f.chin.y+f.size*.30f),across*side,across*.467f*high,0f,min(1f,pile*3),.18f*pile)
             }
         }
+        veil=1f
         burst(h*1.6f)
     }
 

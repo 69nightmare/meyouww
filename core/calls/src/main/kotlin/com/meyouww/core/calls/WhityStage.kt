@@ -16,7 +16,8 @@ import org.webrtc.PictureArtist
  * The camera's frames lie on their side: `turn` says by how many degrees, clockwise, they have to be turned to be upright.
  * Scenes and models only know the upright picture, so every corner goes through [side] on its way to the frame.
  *
- * What is shown is one frame late, so that a hat or an outline belongs to exactly the picture it lies on.
+ * What is shown is a few frames late ([Lag]), so that there is a reading before and after it: a hat or an outline belongs
+ * to exactly the picture it lies on, and is never guessed ahead.
  */
 internal class WhityStage(private val app:Context,private val make:(Filter)->WhityScene,private val clock:()->Long,private val night:()->Boolean,private val moon:()->Double):PictureArtist {
     @Volatile var filter=Filter.None
@@ -35,13 +36,18 @@ internal class WhityStage(private val app:Context,private val make:(Filter)->Whi
     private val shadows=HashMap<Int,Int>()
     /** Pictures to draw into: frame buffer, texture, width and height. */
     private val small=IntArray(4)
-    private val kept=Array(2) { IntArray(4) }
-    private val keptAt=LongArray(2)
+    private val kept=Array(KEPT) { IntArray(4) }
+    private val keptAt=LongArray(KEPT)
+    private val lag=Lag()
+    private val track=FaceTrack()
+    private var shift=Long.MIN_VALUE
+    private var shownLast=0L
     private var newest=0
     private val cut=IntArray(4)
     private val soft=Array(2) { IntArray(4) }
-    private var lines=0
-    private var mean=0
+    /** The last outlines, each with the picture's time: two small pictures from [Matte]. */
+    private class Outline(val lines:Int,val mean:Int) { var at=0L }
+    private val outlines=ArrayList<Outline>()
     private var masks=0
     private var garden=0
     private var air=0
@@ -51,6 +57,7 @@ internal class WhityStage(private val app:Context,private val make:(Filter)->Whi
 
     override fun paint(frameBuffer:Int,texture:Int,width:Int,height:Int,turn:Int,atNs:Long) {
         val now=clock()
+        val taken=moment(now,atNs)
         val f=filter
         val s=scene?.takeIf { it.filter==f }?:make(f).also { scene=it }
         s.snowing=snow
@@ -59,51 +66,48 @@ internal class WhityStage(private val app:Context,private val make:(Filter)->Whi
         val h=(if(turn%180==0) height else width).toFloat()
         try {
             GLES20.glDisable(GLES20.GL_BLEND)
-            newest=1-newest
+            newest=(newest+1)%KEPT
             into(kept[newest],width,height)
             full()
             show("copy",texture)
-            keptAt[newest]=now
-            look(texture,w,h,turn,needs,now)
-            val before=1-newest
-            val shown=if(kept[before][2]==width && kept[before][3]==height && now-keptAt[before] in 1..200) before else newest
+            keptAt[newest]=taken
+            look(texture,w,h,turn,needs,taken)
+            val shown=late(taken,width,height)
             val picture=kept[shown][1]
-            val outlined=(needs==Needs.Person || needs==Needs.Both) && outline(picture,width,height,turn,w,h)
+            val outlined=(needs==Needs.Person || needs==Needs.Both) && outline(shown,width,height,turn,w,h)
             if(outlined && f.room) { surroundings(width,height);room(f,frameBuffer,width,height,turn,w,h) }
             else { target(frameBuffer,width,height);full();show("copy",picture) }
             GLES20.glEnable(GLES20.GL_BLEND)
             GLES20.glBlendFunc(GLES20.GL_ONE,GLES20.GL_ONE_MINUS_SRC_ALPHA)
             val light=light(now)
-            val sprites=s.frame(now,steady(keptAt[shown]),w,h)
+            val head=track.at(keptAt[shown])
+            val sprites=s.frame(now,head?.face,w,h,head?.seen?:1f)
             if(outlined) for(p in sprites) if(p.behind) draw(p,w,h,turn,light,true)
             for(p in sprites) if(!p.behind) draw(p,w,h,turn,light,false)
         } catch(_:RuntimeException) { broken=true } finally { GLES20.glDisable(GLES20.GL_BLEND) }
         if(GLES20.glGetError()!=GLES20.GL_NO_ERROR && ++errors>3) broken=true
     }
 
-    // ---------------------------------------------------------------- where the face is, in the picture that is shown
-    private var last:FaceReader.Reading?=null
-    private var speed=Pt(0f,0f)
-    private var shownFace:Face?=null
-    private var shownAt=0L
-    /** [time]: when the picture on show was taken. Heads that hold still stay still; quick ones are not followed late. */
-    private fun steady(time:Long):Face? {
-        val r=reader?.reading?.takeIf { time-it.at<700 }?:run { shownFace=null;last=null;return null }
-        val old=last
-        if(r!==old) {
-            val apart=if(old==null) 0 else r.at-old.at
-            speed=if(old!=null && apart in 1..160) (r.face.eyes-old.face.eyes)*(1f/apart) else Pt(0f,0f)
-            last=r
-        }
-        val now=r.face.moved(speed*((time-r.at).coerceIn(-70,90)*.85f))
-        val was=shownFace
-        val dt=(time-shownAt).coerceIn(1,200)
-        shownAt=time
-        if(was==null) return now.also { shownFace=it }
-        val far=was.eyes.to(now.eyes)/now.size+abs(was.angle-now.angle)*.6f+abs(was.size-now.size)/now.size*.6f
-        val quick=((far-.006f)/.045f).coerceIn(0f,1f)
-        return was.towards(now,1f-exp(-dt/(90f-82f*quick))).also { shownFace=it }
+    // ---------------------------------------------------------------- which picture is shown, and what is known about it
+    /** When the camera took this picture, on our clock. The time of drawing it would add its own unevenness. */
+    private fun moment(now:Long,atNs:Long):Long {
+        val at=atNs/1_000_000
+        if(atNs<=0) shift=Long.MIN_VALUE else if(shift==Long.MIN_VALUE || abs(at+shift-now)>120) shift=now-at
+        return max(if(atNs<=0) now else at+shift,if(now-keptAt[newest] in -500L..5000L) keptAt[newest]+1 else 0L)
     }
+    /** The kept picture that is about [lag] old, never one before the last one shown. */
+    private fun late(taken:Long,width:Int,height:Int):Int {
+        reader?.reading?.let { r-> if(r!==last) { last?.let { lag.reading(taken-it.at) };last=r;track.add(r.face,r.at) } }
+        val want=taken-lag.next()
+        var best=newest
+        for(i in 0 until KEPT) {
+            if(kept[i][2]!=width || kept[i][3]!=height || taken-keptAt[i] !in 0..400 || keptAt[i]<shownLast) continue
+            if(abs(keptAt[i]-want)<abs(keptAt[best]-want)) best=i
+        }
+        shownLast=keptAt[best]
+        return best
+    }
+    private var last:FaceReader.Reading?=null
     private var lit=RoomLight()
     private var litAt=0L
     private fun light(now:Long):RoomLight {
@@ -120,7 +124,7 @@ internal class WhityStage(private val app:Context,private val make:(Filter)->Whi
         val r=reader?:FaceReader(app).also { reader=it }
         if(r.broken) { broken=true;return }
         if(!r.idle) return
-        val l=r.look(w,h,needs)
+        val l=r.look(w,h,needs,now)
         val n=l.pixels
         into(small,256,256)
         GLES20.glViewport(0,0,n,n)
@@ -146,25 +150,43 @@ internal class WhityStage(private val app:Context,private val make:(Filter)->Whi
         r.read(l,out,now)
     }
     /** The picture with the person's exact outline as its alpha, in [cut]. */
-    private fun outline(picture:Int,width:Int,height:Int,turn:Int,w:Float,h:Float):Boolean {
+    private fun outline(shown:Int,width:Int,height:Int,turn:Int,w:Float,h:Float):Boolean {
         val r=reader?:return false
         if(r.masks==0) return false
-        if(lines==0) { lines=texture();mean=texture() }
         if(masks!=r.masks) {
-            masks=r.masks
+            val o=if(outlines.size<4) Outline(texture(),texture()) else outlines.removeAt(0)
             synchronized(r.lines) {
-                for((id,from) in listOf(lines to r.lines,mean to r.mean)) {
+                masks=r.masks
+                o.at=r.maskAt
+                for((id,from) in listOf(o.lines to r.lines,o.mean to r.mean)) {
                     from.rewind()
                     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,id)
                     GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,256,256,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,from)
                 }
             }
+            // Without a face to read, outlines say how late the picture has to be.
+            outlines.lastOrNull()?.let { lag.reading(keptAt[newest]-it.at) }
+            outlines+=o
         }
+        // Between the outline before this picture and the one after it, the edge flows instead of stepping.
+        val time=keptAt[shown]
+        val a=outlines.lastOrNull { it.at<=time }?:outlines.first()
+        val b=outlines.firstOrNull { it.at>time }?:a
+        val between=if(a===b || b.at-a.at>400) 0f else ((time-a.at).toFloat()/(b.at-a.at)).coerceIn(0f,1f)
         into(cut,width,height)
         val m=maxOf(w,h)
         quad { x,y-> val p=side(x,y,turn);floatArrayOf(p.x*2-1,1-p.y*2,p.x,1-p.y,.5f+(x-.5f)*w/m,.5f+(y-.5f)*h/m) }
-        show("outline",picture,"lines" to lines,"mean" to mean)
+        val program=program("outline")
+        GLES20.glUseProgram(program)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program,"between"),between)
+        show("outline",kept[shown][1],"lines" to a.lines,"mean" to a.mean,"lines2" to b.lines,"mean2" to b.mean,"earlier" to beside(shown,-1),"later" to beside(shown,1))
         return true
+    }
+    /** The picture taken just before or after [shown], or that one itself. */
+    private fun beside(shown:Int,step:Int):Int {
+        val i=(shown+step+KEPT)%KEPT
+        val apart=(keptAt[i]-keptAt[shown])*step
+        return (if(apart in 1..120 && kept[i][2]==kept[shown][2] && kept[i][3]==kept[shown][3]) kept[i] else kept[shown])[1]
     }
     /** What is around the person, out of focus like behind a portrait lens, and without any of the person in it: in [soft]. */
     private fun surroundings(width:Int,height:Int) {
@@ -341,14 +363,16 @@ internal class WhityStage(private val app:Context,private val make:(Filter)->Whi
         reader=null
         programs.values.forEach(GLES20::glDeleteProgram)
         val drawn=listOf(small,cut)+kept+soft
-        val every=(textures.values+shadows.values+listOf(lines,mean,garden,air)+drawn.map { it[1] }).filter { it!=0 }.toIntArray()
+        val every=(textures.values+shadows.values+outlines.flatMap { listOf(it.lines,it.mean) }+listOf(garden,air)+drawn.map { it[1] }).filter { it!=0 }.toIntArray()
         if(every.isNotEmpty()) GLES20.glDeleteTextures(every.size,every,0)
         for(t in drawn) { if(t[0]!=0) GLES20.glDeleteFramebuffers(1,t,0);t.fill(0) }
         programs.clear();textures.clear();shadows.clear()
-        lines=0;mean=0;garden=0;air=0;masks=0
-        last=null;shownFace=null;litAt=0
+        outlines.clear();garden=0;air=0;masks=0
+        last=null;track.clear();shownLast=0;shift=Long.MIN_VALUE;litAt=0
     }
     private companion object {
+        /** Pictures to keep: as many as [Lag] can ask for at 30 a second, and one on each side. */
+        const val KEPT=6
         val SQUARE=listOf(0f to 0f,1f to 0f,0f to 1f,1f to 1f)
         const val VERTEX="attribute vec2 at;attribute vec2 pc;attribute vec2 qc;varying vec2 p;varying vec2 q;void main(){gl_Position=vec4(at,0.,1.);p=pc;q=qc;}"
         const val HEAD="""#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -367,14 +391,22 @@ void main(){
   gl_FragColor=vec4(c*.25*i.x*i.y,1.);
 }""",
             // Each pixel's own colour decides how much of it is the person: see Matte.
-            "outline" to """uniform sampler2D lines;uniform sampler2D mean;
+            "outline" to """uniform sampler2D lines;uniform sampler2D mean;uniform sampler2D lines2;uniform sampler2D mean2;uniform sampler2D earlier;uniform sampler2D later;uniform float between;
+float part(vec4 l,vec4 m,vec3 g){return dot((l.rgb-128./255.)*16.,g-m.rgb)+l.a;}
 void main(){
   vec3 c=texture2D(picture,p).rgb;
+  // A camera's grain is new in every picture, a person's edge is not: ask three of them, where they agree.
+  vec3 x=texture2D(earlier,p).rgb-c;
+  vec3 y=texture2D(later,p).rgb-c;
+  float u=exp(-dot(x,x)*50.);
+  float v=exp(-dot(y,y)*50.);
+  vec3 g=c+(x*u+y*v)/(1.+u+v);
   vec4 l=texture2D(lines,q);
-  vec4 m=texture2D(mean,q);
-  float a=dot((l.rgb-128./255.)*16.,c-m.rgb)+l.a;
+  vec4 k=texture2D(lines2,q);
+  float a=mix(part(l,texture2D(mean,q),g),part(k,texture2D(mean2,q),g),between);
+  float s=mix(l.a,k.a,between);
   a=smoothstep(.08,.92,a);
-  a=max(a,smoothstep(.95,.995,l.a))*smoothstep(.012,.06,l.a);
+  a=max(a,smoothstep(.95,.995,s))*smoothstep(.012,.06,s);
   gl_FragColor=vec4(c,a);
 }""",
             "around" to """uniform vec2 part;

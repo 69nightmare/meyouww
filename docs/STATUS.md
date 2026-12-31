@@ -22,13 +22,18 @@ _Updated 30 December 2026._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
-## v0.49.1: the camera in calls gives up later, and says why
+## v0.49.1: steady filters, and a camera that gives up later
 
 - Seen on a phone: "Camera unavailable. Close other camera apps and retry." over a running camera, with no other app open. The words were never taken back once the camera ran again, and they named a cause nobody had checked.
 - `CallMedia.flip` opened the other lens twice, and a tap on Switch meanwhile counted as a broken camera; four of those within 30 seconds switched it off. Taps are ignored while it turns, and the chosen lens stays when the camera is opened again.
 - `CameraCare` decides when to try again (six times, about 20 seconds, from the third with WebRTC's plain settings) and `whyStopped` what is said: another app is named only when Android's `AvailabilityCallback` says so.
 - Lost while the call isn't on the screen, the camera waits (`CallUi.away`) and comes back with it. More options shows why it last stopped (`CallUi.trouble`).
 - The real cause on that phone isn't known yet; `MediaTest.impatientTapsOnSwitchAreNoFailure` covers the quick taps on an emulator with two cameras.
+- Filters: `FaceTrack` places things between two readings of the head instead of guessing ahead from the last two, which doubled the noise of a dim room. The picture on show is 60 to 135 ms old for that (`Lag`), it was 33 before.
+- The head's size comes from how far 42 firm points spread, with their depth (`FaceMath.spread`). The width from temple to temple jumped by up to 11% in motion and shrank when the head turned.
+- `FaceReader` looks where the head will be, and forgives two missed readings. When a face is really gone, things fade.
+- Outlines (`WhityStage`, shader `outline`) flow between the one before and the one after the picture, and ask three pictures about each pixel, so the camera's grain doesn't move the edge.
+- Measured on films of a drawn face, dim and noisy, with fast and slow phones: trembling at rest 1.4 to 0.3 pixels on a face of 200, the worst slip in a quick turn 58 to 16. `FaceTrackTest` holds this.
 - Website on phones: Cycle is in the bottom bar, Calendar under More.
 
 ## v0.49.0: Ask Whity
