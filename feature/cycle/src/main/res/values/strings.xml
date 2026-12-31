@@ -508,7 +508,7 @@
     <string name="lock_setting">Lock with fingerprint</string>
     <string name="lock_setting_detail">Or your face or PIN. Locks again when Meyouww was closed for a minute.</string>
     <string name="quiet_setting">Quiet reminders</string>
-    <string name="quiet_setting_detail">They only say "Time for you", also on an open phone</string>
+    <string name="quiet_setting_detail">They only say “Time for you”, also on an open phone</string>
     <string name="quiet_title">Time for you 🌸</string>
     <string name="export_all">Take it all out (table)</string>
     <string name="nudge_water">To drink water</string>
