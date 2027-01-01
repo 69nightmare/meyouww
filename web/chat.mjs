@@ -1,5 +1,6 @@
-import {me,rpc} from './api.mjs'
-import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity,burst,bondPill,calm} from './ui.mjs'
+import {me,rpc,run} from './api.mjs'
+import {$,$$,esc,btn,ib,icon,guard,handle,form,note,avatar,empty,modal,sheet,page,title,when,stickerGrid,whity,burst,bondOf,calm} from './ui.mjs'
+import {about,bond,callLine,callsWith,pastCalls} from './contact.mjs'
 import {seal,openBox} from './boxes.mjs'
 import {recent,recentPreviews,combine,saveRecent,inkLabel} from './transfer.mjs'
 import {inkSheet,sketch,stickerAt} from './ink.mjs'
@@ -34,26 +35,25 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const who=uid=>uid===me.id?'You':peer.members?.find(m=>m.user_id===uid)?.name||friends.find(f=>f.id===uid)?.display_name||'Member'
  const action=(op,arg={})=>rpc('web_chat',{op,peer:peer.id,is_group:!!peer.group,arg})
  const past=recalled.get(peer.id),pictures=past?.pictures||new Map()
- let peeking,overlays=[],rows=past?.rows||[],walls=past?.walls||[],archive=[],stamp,reply,replyId,edit,painting,recording,busy=false,again=false,cache=past?.cache||new Map()
+ let peeking,overlays=[],rows=past?.rows||[],walls=past?.walls||[],calls=past?.calls||[],pinAt=0,archive=[],stamp,reply,replyId,edit,painting,recording,busy=false,again=false,cache=past?.cache||new Map()
  const subtitle=p=>p.id===me.id?'Only you':p.group?p.members.length+' members':p.username?'@'+p.username:''
  const face=p=>p.id===me.id?'<span class="avatar notes" data-tone="butter">'+icon('draw')+'</span>':p.group?'<span class="avatar group" data-tone="butter">'+icon('people')+'</span>':avatar(p)
  const history=recent(me.id,peer.id).then(r=>{archive=r}).catch(()=>note('Couldn’t open local chat history.'))
  const everyone=all.map(p=>p.id).join(' ')
- const listed=()=>'<section class="threads" data-people="'+everyone+'">'+title('Your people','','<span class="perch"></span>'+ib('people','personAdd','Friends and requests'))+
+ const listed=()=>'<section class="threads" data-people="'+everyone+'">'+title('Your people','',ib('seek','search','Search your people')+ib('people','plus','Add a friend or make a group'))+
   '<label class="room-search">'+icon('search')+'<input type="search" placeholder="Search your people" aria-label="Search chats"></label>'+
-  '<div class="coins" aria-label="Online now">'+friends.map((p,i)=>'<button type="button" data-act="room:'+p.id+'" data-person="'+p.id+'" style="--i:'+i%5+'">'+avatar(p)+'<span>'+esc(p.display_name)+'</span></button>').join('')+'</div>'+
   '<div class="filters" role="group" aria-label="Filter chats">'+btn('filter:all','All')+btn('filter:unread','Unread')+btn('filter:groups','Groups')+'</div>'+
-  '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong>'+bondPill(p)+'<i class="pin-mark" hidden>'+icon('pin')+'</i><time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':'')).replace('<button ','<button data-person="'+p.id+'" ')).join('')+'</div>'+
+  '<div class="roomlist">'+all.map(p=>btn('room:'+p.id,face(p)+'<span class="grow"><span class="room-name"><strong>'+esc(p.display_name)+'</strong>'+(bondOf(p)?'<span class="sr-only">'+esc(bondOf(p))+'</span>':'')+'<i class="pin-mark" hidden>'+icon('pin')+'</i><time></time></span><small>'+esc(subtitle(p))+'</small></span>','contact '+(p.id===peer.id?'chosen':'')).replace('<button ','<button data-person="'+p.id+'" ')).join('')+'<div class="closest" hidden></div></div>'+
   '<div class="no-rooms" hidden><p role="status"></p>'+btn('reset','Show all chats','plain')+'</div>'+
   '<p class="offline" role="status" hidden>Couldn’t refresh messages. Reconnecting…</p></section>'
- const threaded=()=>'<section class="thread"><header class="row" data-person="'+peer.id+'">'+ib('back','back','All chats')+face(peer)+'<div class="grow"><div class="named"><h2>'+esc(name)+'</h2>'+(self?'':bondPill(peer))+'</div><small>'+esc(subtitle(peer))+'</small></div>'+
-  (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+ib('find','search','Search messages and pins')+'</header>'+
-  '<button type="button" class="pin-strip" data-act="pins" hidden>'+icon('pin')+'<strong></strong><span></span>'+icon('next')+'</button>'+
+ const threaded=()=>'<section class="thread"><header class="row" data-person="'+peer.id+'">'+ib('back','back','All chats')+'<button type="button" class="whois" data-act="about" aria-label="About '+esc(name)+'">'+face(peer)+'<span class="grow"><strong class="named">'+esc(name)+'</strong><small>'+esc(subtitle(peer))+'</small></span></button>'+
+  (self?'':ib('call','calls','Voice call')+ib('video','video','Video call'))+'</header>'+
+  '<div class="pin-strip" hidden><button type="button" data-act="pins" aria-label="Go to the pinned message">'+icon('pin')+'<span></span><small></small></button>'+ib('unpin','close','Unpin')+'</div>'+
   '<div class="timeline" tabindex="0" aria-label="Chat history"></div>'+
   '<button type="button" class="latest icon" aria-label="Jump to latest message" data-act="latest" hidden>'+icon('next')+'</button><div class="peek"></div><div class="reply" hidden></div>'+
-  '<form class="composer">'+ib('add','plus','Add a photo, sticker or poll')+'<div class="compose-field">'+
+  '<form class="composer"><div class="compose-field">'+ib('add','plus','Send something')+
   '<textarea rows="1" maxlength="4000" name="msg" placeholder="Message" aria-label="Your message"></textarea>'+
-  ib('stickers','smile','Send a Whity sticker')+'</div>'+ib('ink','draw','Draw over a message')+ib('mic','mic','Record a voice note')+'<button class="primary icon" aria-label="Send">'+icon('send')+'</button></form>'+
+  ib('stickers','smile','Whity stickers')+'</div>'+ib('mic','mic','Record a voice note')+'<button class="primary icon" aria-label="Send">'+icon('send')+'</button></form>'+
   '<input type="file" accept="image/jpeg,image/png,image/webp" hidden></section>'
  // Opening another chat keeps the list as it is: nothing blinks, and it stays where it was scrolled.
  const old=page.classList.contains('chats')&&$('.threads',page)?.dataset.people===everyone?$('.thread:not(.ghost)',page):null
@@ -101,9 +101,12 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    b.hidden=!match||(tab==='groups'&&!u.group)||(tab==='unread'&&!b.classList.contains('unread'))
    if(!b.hidden)count++
   }
+  if(closest.dataset.id)closest.hidden=contacts.get(closest.dataset.id)?.hidden!==false
   none.hidden=count>0
   if(!count)$('p',none).textContent=needle?'No chats match your search.':tab==='unread'?'You’re all caught up.':'No group chats yet.'
  }
+ const threads=$('.threads',page)
+ if(roomFilter.query||roomFilter.tab!=='all')threads.classList.add('seeking')
  const list=$('.roomlist',page)
  const offline=$('.offline',page)
  if(!list.held){
@@ -113,7 +116,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  list.menu=id=>chatMenu(id)
  const lastSync=Number(localStorage.getItem('mw-sync:'+me.id))
  const people=new Map(all.map(p=>[p.id,p]))
- const stamps=list.stamps??={},seen=new Map(),contacts=new Map(all.map((p,i)=>[p.id,list.children[i]]))
+ const stamps=list.stamps??={},seen=new Map(),contacts=new Map($$('.contact',list).map(b=>[b.dataset.person,b])),closest=$('.closest',list)
  filterRooms()
  // How far your messages have come: in every chat for the list, and in this one for each message.
  const reached=new Map(),last=new Map();let marks=[],toldRead=0
@@ -141,6 +144,16 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   if(!el)return
   el.style.order=up?-2e9-(at?Math.floor((at/1000-17e8)/10):0):-Math.floor(at/1000)
   el.classList.toggle('pinned',up);$('.pin-mark',el).hidden=!up
+  nearest()
+ }
+ /** The newest pinned person comes first, larger, with a way to call them. */
+ function nearest(){
+  const ids=pinned().filter(x=>contacts.has(x)&&people.get(x).level).sort((a,b)=>(stamps[b]||0)-(stamps[a]||0)),id=ids[0],el=contacts.get(id)
+  for(const [k,b] of contacts)b.classList.toggle('closest-one',k===id)
+  closest.hidden=!el||el.hidden;if(!el)return
+  closest.style.order=el.style.order
+  if(closest.dataset.id!==id){const p=people.get(id);closest.dataset.id=id;closest.innerHTML=btn('bond:'+id,icon('hearts')+' '+esc(bondOf(p)||'You two'))+ib('ring:'+id,'calls','Call '+p.display_name)+ib('ring:'+id+':video','video','Video call '+p.display_name)}
+  if(el.nextElementSibling!==closest)el.after(closest)
  }
  for(const id of contacts.keys())place(id)
  /** Holding a chat in the list. */
@@ -187,16 +200,17 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const s=Math.round((f.ms||0)/1000)
   return '<button type="button" class="shot'+(url?'':' soft')+'" data-act="shot:'+id+'"'+shape+' aria-label="'+(film?'Play video':'Open picture')+'">'+(url||thumb?'<img alt="" decoding="async" src="'+(url||esc(thumb))+'">':'')+(film?'<b aria-hidden="true"></b>'+(s?'<small>'+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'</small>':''):'')+'</button>'
  }
- function message(row,joined){
+ function message(row,joined,tail,newest){
   const f=fileOf(row),o=f&&/ · (preview|attachment on Android)$/.test(row.content.text||'')?{...row.content,text:''}:row.content
   const poll=Array.isArray(o.options)?'<b>'+esc(o.poll)+'</b>'+o.options.slice(0,8).map((s,i)=>btn('vote:'+row.id+':'+i,esc(s)+' · '+Object.values(row.votes).filter(v=>v===i).length,row.votes[me.id]===i?'light':'')).join(''):''
   const picture=f&&!/^audio/.test(f.mime)?shot(row.id,f,o):/^data:image\/(jpeg|png|webp);base64,/.test(o.photo)?'<img alt="Shared photo" decoding="async" src="'+esc(o.photo)+'">':''
   const audio=f&&/^audio/.test(f.mime)?mediaUrl(row.id)?'<audio controls preload="metadata" src="'+mediaUrl(row.id)+'"></audio>':btn('shot:'+row.id,icon('mic')+' Voice note','soft-note'):/^data:audio\/(webm|ogg|mp4)[^,]*;base64,/.test(o.audio)?'<audio controls preload="metadata" src="'+esc(o.audio)+'"></audio>':''
   const simple=o.text&&!o.reply&&!picture&&!poll&&!audio&&!o.sticker
   return '<article class="bubble '+(simple?'simple ':'')+(row.by===me.id?'mine ':'')+(row.sending?'sending ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
-   ((!joined||row.pinned)?'<small class="author'+(row.pinned?' pinned':'')+'">'+esc(who(row.by))+(row.pinned?' · Pinned':'')+'</small>':'')+
+   (peer.group&&!joined&&row.by!==me.id?'<small class="author">'+esc(who(row.by))+'</small>':'')+
    (o.reply?'<blockquote>'+esc(o.reply)+'</blockquote>':'')+(o.text?'<div class="words">'+esc(o.text)+'</div>':'')+
-   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+'<div class="stamp"><small>'+esc(Object.values(row.reactions).join(' '))+(row.edited?' · edited ':' ')+clock.format(new Date(row.at))+'</small>'+(row.by===me.id&&!self?light(stateOf(row,marks,answered)):'')+(row.sending?'':ib('actions:'+row.id,'more','Message actions'))+'</div></article>'
+   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+(Object.keys(row.reactions).length?'<small class="felt">'+esc([...new Set(Object.values(row.reactions))].join(' '))+(Object.keys(row.reactions).length>1?' '+Object.keys(row.reactions).length:'')+'</small>':'')+
+   '<div class="stamp'+(tail?'':' quiet')+'">'+(row.pinned?'<i class="pin-mark" title="Pinned">'+icon('pin')+'</i>':'')+(tail?'<small>'+(row.edited?'edited · ':'')+clock.format(new Date(row.at))+'</small>'+(row.by===me.id&&!self?light(stateOf(row,marks,answered),newest):''):'')+(row.sending?'':ib('actions:'+row.id,'more','Message actions'))+'</div></article>'
  }
  /** Replaces only the rows that changed, and keeps the row being read in place. */
  function paint(parts){
@@ -236,34 +250,37 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const pins=rows.filter(r=>r.pinned),strip=$('.pin-strip',page)
   strip.hidden=!pins.length
   if(pins.length){
-   $('strong',strip).textContent=pins.length>1?pins.length+' pinned':'Pinned'
-   $('span',strip).textContent=brief(pins.at(-1).content)
+   const at=pins[pins.length-1-pinAt%pins.length]
+   strip.dataset.id=at.id;$('span',strip).textContent=brief(at.content);$('small',strip).textContent=pins.length>1?(pinAt%pins.length+1)+' of '+pins.length:''
   }
   const today=new Date(),yesterday=new Date()
   yesterday.setDate(today.getDate()-1)
   const prevId=[...timeline.children].findLast(n=>n.dataset.part)?.dataset.id
   // Wallpapers sit between the messages, as they do on the phone.
   const oldest=rows.length>=100?Date.parse(rows[0].at):0
-  base.push(...walls.filter(w=>Date.parse(w.at)>=oldest));base.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))
+  base.push(...walls.filter(w=>Date.parse(w.at)>=oldest),...calls.filter(c=>Date.parse(c.at)>=(oldest||Date.parse(rows[0]?.at||0))));base.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at))
   // If the message under a drawing is gone or too old to be here, use the one that came just before it.
-  const here=new Set(base.map(r=>(r.wallpaper?'w:':'m:')+r.id))
+  const words=base.filter(r=>!r.call),here=new Set(words.map(r=>(r.wallpaper?'w:':'m:')+r.id))
   const settle=(key,at)=>{
    if(key==null||key==='e2ee'||here.has(key))return key
-   const near=base.findLast(b=>Date.parse(b.at)<=Date.parse(at))||base[0]
+   const near=words.findLast(b=>Date.parse(b.at)<=Date.parse(at))||words[0]
    return near?(near.wallpaper?'w:':'m:')+near.id:'e2ee'
   }
   const inked=drawn.map(r=>({row:r,side:['left','right'].includes(r.content.side)?r.content.side:null,marks:r.content.drawing.marks.map(m=>({...m,anchor:settle(root(m.anchor),r.at)}))}))
+  const follows=(r,p)=>!!p&&!r.call&&!p.call&&p.by===r.by&&!p.content.art&&new Date(p.at).toDateString()===new Date(r.at).toDateString()&&Date.parse(r.at)-Date.parse(p.at)<300000
+  const newest=base.findLast(r=>r.by===me.id&&!r.call&&!r.wallpaper)?.id,lastCall=calls.at(-1)?.id
   const parts=[]
   if(labels)parts.push(['ink-note','<div class="ink-note"><span>'+(labels===1?'1 older drawing is':labels+' older drawings are')+' still on your phone.</span>'+btn('restore','Bring back from Drive','plain')+btn('sync','Sync from phone','plain')+'</div>'])
   base.forEach((r,i)=>{
    const d=new Date(r.at),day=d.toDateString(),previous=base[i-1]
    const newDay=!previous||day!==new Date(previous.at).toDateString()
    const label=day===today.toDateString()?'Today':day===yesterday.toDateString()?'Yesterday':dayLabel.format(d)
-   const joined=!newDay&&previous.by===r.by&&!previous.content.art&&d-Date.parse(previous.at)<300000
+   const joined=!newDay&&follows(r,previous),tail=!base[i+1]||!follows(base[i+1],r)
    if(newDay)parts.push(['day '+day,'<div class="day-label"><span>'+esc(label)+'</span></div>'])
+   if(r.call)return parts.push(['c:'+r.id,callLine(r.call,r.id===lastCall)])
    if(r.wallpaper)return parts.push(['w:'+r.id,'<div class="line'+(inked.some(d=>d.marks.some(m=>m.anchor==='w:'+r.id))?' inked':'')+'" data-key="w:'+r.id+'"><article class="bubble wall '+(r.by===me.id?'mine':'')+'">'+(pictures.has(r.id)?'<button type="button" class="wallpic" data-act="wall:'+r.id+'" aria-label="View wallpaper"><img alt="Wallpaper" src="'+pictures.get(r.id)+'"></button>':'<div class="wallpic" title="This picture is only on your phone">🎨</div>')+'<div class="stamp"><small>'+esc(r.wallpaper)+' · '+clock.format(new Date(r.at))+'</small></div></article></div>'])
    const layers=art.filter(t=>t.id===r.id||t.content.anchor===r.id)
-   parts.push(['m:'+r.id,'<div class="line'+(joined?' follow':'')+(inked.some(d=>d.marks.some(m=>m.anchor==='m:'+r.id))?' inked':'')+'" data-id="'+r.id+'" data-key="m:'+r.id+'">'+(r.content.art?'':message(r,joined))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
+   parts.push(['m:'+r.id,'<div class="line'+(joined?' follow':'')+(tail?' tail':'')+(inked.some(d=>d.marks.some(m=>m.anchor==='m:'+r.id))?' inked':'')+'" data-id="'+r.id+'" data-key="m:'+r.id+'">'+(r.content.art?'':message(r,joined,tail,r.id===newest))+layers.map(t=>'<img class="layer" src="'+esc(t.content.art)+'" alt="Drawing from '+esc(who(t.by))+'">').join('')+
     '</div>'])
   })
   if(!base.length)parts.push(['first','<div class="first-page">'+whity(self?'flowers':'hi')+'<h2>'+esc(self?'A page of your own':'Say hi to '+name)+'</h2><p>'+(self?'Keep an idea, a photo or a quick sketch here.':'Write a message or send a little drawing.')+'</p><div class="row">'+(self?'':btn('wave','Send Whity','light'))+btn('blank',icon('draw')+' Draw')+'</div>'+(!self&&!lastSync?btn('restore','Restore earlier messages','plain'):'')+'</div>'])
@@ -279,7 +296,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   overlays=[...art.map(t=>({row:t,on:'m:'+(t.content.anchor||t.id)})),...inked.map(d=>({row:d.row,on:d.marks[0].anchor}))]
   preview(peer,rows.at(-1))
   follow()
-  recalled.set(peer.id,{rows,cache,walls,pictures})
+  recalled.set(peer.id,{rows,cache,walls,calls,pictures})
   knowFiles().then(()=>{if(alive())reveal(rows)})
  }
  async function read(){
@@ -393,21 +410,33 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  function drawings(){
   modal('Drawings on this chat',layerButtons([...overlays].sort((a,b)=>Date.parse(b.row.at)-Date.parse(a.row.at)))||empty('Nothing is drawn on this chat yet.'),(_,id)=>options(cache.get(id)))
  }
+ const pin=(row,on)=>row.archive?saveRecent(me.id,peer.id,archive.map(r=>r.id===row.id?{...r,pinned:on}:r),{pin:{id:row.id,on}}).then(()=>{archive=archive.map(r=>r.id===row.id?{...r,pinned:on}:r);stamp=undefined;return read()}):
+  rpc('message_pins',{p_peer:peer.id,p_group:!!peer.group,p_message:row.id,p_on:on}).then(()=>{pinAt=0;return read()})
+ /** What you can do with a message. It stays lit while the chat behind it goes dark. */
  function options(row){
+  const flat=row.content.art||row.content.drawing,own=row.by===me.id
   const over=overlays.filter(o=>o.on==='m:'+row.id&&o.row.id!==row.id)
-  const own=row.by===me.id
-  const actions=row.archive?'<p>Restored history. Pins and removals here apply to this browser.</p>':'<div class="row">'+['❤️','😂','👍','😮','🥹'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'light':'')).join('')+'</div>'
-  modal(row.content.art||row.content.drawing?'Drawing':'Message',actions+
-   '<div class="row">'+btn('pin',icon('pin')+(row.pinned?' Unpin':' Pin for me'),'primary')+btn('reply','Reply')+(row.content.text?btn('copy','Copy text'):'')+
-   (!row.content.art&&!row.content.drawing?btn('draw','Draw here'):'')+(!row.archive&&own&&row.content.text?btn('edit','Edit'):'')+
-   btn('hide',row.archive?'Remove copy':'Delete for me')+(!row.archive&&own?btn('delete','Delete for everyone','plain'):'')+'</div>'+(over.length?'<h3>On this message</h3>'+layerButtons(over):''),
+  const at=$('#m'+row.id),spot=at?.getBoundingClientRect(),copy=at?.cloneNode(true)
+  if(copy){copy.removeAttribute('id');copy.inert=true;copy.querySelector('.stamp')?.remove();copy.classList.remove('held')}
+  const state=own&&!self&&!row.archive?stateOf(row,marks,answered):''
+  const quick=(a,i,l)=>btn(a,icon(i)+'<span>'+l+'</span>')
+  const line=(a,i,l,cls='')=>btn(a,icon(i)+'<span class="grow">'+l+'</span>',cls)
+  modal(flat?'Drawing':'Message','<div class="lift'+(own?' mine':'')+'">'+
+   (row.archive?'':'<div class="feel" role="group" aria-label="React">'+['❤️','😂','😮','😢','👍','🙏'].map(x=>btn('react:'+x,x,row.reactions[me.id]===x?'chosen':'')).join('')+'</div>')+
+   (copy?'<div class="copy">'+copy.outerHTML+'</div>':'')+
+   '<div class="menu"><div class="acts">'+quick('reply','reply','Reply')+(row.content.text?quick('copy','copy','Copy'):'')+quick('pin','pin',row.pinned?'Unpin':'Pin')+(!flat?quick('draw','draw','Draw'):'')+(!row.archive&&own&&row.content.text?quick('edit','edit','Edit'):'')+'</div>'+
+   (state?'<p class="how">'+light(state,true)+'</p>':'')+
+   over.map(({row:t})=>line('actions:'+t.id,t.content.drawing?.marks?.every(m=>m.sticker)?'sticker':'draw',(t.content.drawing?.marks?.every(m=>m.sticker)?'Sticker':'Drawing')+' from '+esc(who(t.by)))).join('')+
+   line('hide','trash',row.archive?'Remove copy':'Delete for me')+(!row.archive&&own?line('delete','trash','Delete for everyone','danger'):'')+
+   (row.archive?'<p class="how">Restored history. Pins and removals here apply to this browser.</p>':'')+'</div></div>',
    async(a,param,el)=>{
     if(a==='actions')return options(cache.get(param))
     if(a==='react'&&row.reactions[me.id]!==param)burst(el)
-    if(row.archive&&['pin','hide'].includes(a)){
-     if(a==='hide'&&!confirm('Remove the copy on this browser?'))return
-     const changed=a==='hide'?archive.filter(r=>r.id!==row.id):archive.map(r=>r.id===row.id?{...r,pinned:!r.pinned}:r)
-     return saveRecent(me.id,peer.id,changed,a==='hide'?{hide:row.id}:{pin:{id:row.id,on:!row.pinned}}).then(()=>{archive=changed;stamp=undefined;sheet.close();return read()})
+    if(a==='pin'){const on=!row.pinned;await pin(row,on);sheet.close();return note(on?self?'Pinned to the top of your notes':'Pinned for everyone in this chat':'Unpinned')}
+    if(row.archive&&a==='hide'){
+     if(!confirm('Remove the copy on this browser?'))return
+     const changed=archive.filter(r=>r.id!==row.id)
+     return saveRecent(me.id,peer.id,changed,{hide:row.id}).then(()=>{archive=changed;stamp=undefined;sheet.close();return read()})
     }
     if(['edit','reply'].includes(a)){sheet.close();clear();if(a==='reply')return answer(row)
      edit=row.id;replyId=row.content.replyId;text.value=row.content.text;reply=row.content.reply
@@ -415,7 +444,6 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
     if(a==='copy'){await navigator.clipboard.writeText(row.content.text);sheet.close();return note('Copied')}
     if(a==='draw'){sheet.close();draw(row.id);return}
     if(['hide','delete'].includes(a)&&!confirm(a==='delete'?'Delete for everyone?':'Hide this message from your account?'))return
-    const was=row.pinned
     if(a==='react'){
      // Yours shows at once. If the server says no, it goes away again.
      const before=row.reactions,emoji=before[me.id]===param?'':param
@@ -423,8 +451,26 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
      sheet.close();show()
      return action('react',{id:row.id,emoji}).then(read,e=>{row.reactions=before;if(alive())show();throw e})
     }
-    return refresh(a,{id:row.id,...(a==='pin'?{on:!row.pinned}:{})}).then(()=>{if(a==='pin')note(was?'Unpinned':'Pinned for you. It’s at the top of this chat.')})
-   })
+    return refresh(a,{id:row.id})
+   },null,'lifted')
+  // The copy lies where the message is, unless the menu needs the room.
+  const lift=$('.lift',sheet),feel=$('.feel',lift)
+  if(spot){
+   const tall=lift.offsetHeight,want=spot.top-(feel?feel.offsetHeight+10:0)
+   lift.style.top=Math.max(12,Math.min(want,innerHeight-tall-12))+'px'
+   if(own)lift.style.right=Math.max(10,innerWidth-spot.right)+'px';else lift.style.left=Math.max(10,Math.min(spot.left,innerWidth-lift.offsetWidth-10))+'px'
+  }
+ }
+ function jump(id){
+  const target=$('#m'+id)||$('.line[data-id="'+id+'"]')
+  if(target){target.scrollIntoView({block:'center'});target.classList.add('jumped');setTimeout(()=>target.classList.remove('jumped'),1800)}
+  else if(cache.has(id))options(cache.get(id))
+ }
+ function find(){
+  modal('Search this chat','<input type="search" placeholder="Search these messages" aria-label="Search messages"><label><input type="checkbox"> Pinned only</label><div class="stack results"></div>',(_,id)=>{sheet.close();jump(id)})
+  const filter=()=>$('.results',sheet).innerHTML=rows.filter(r=>(!$('[type=checkbox]',sheet).checked||r.pinned)&&String(r.content.text||brief(r.content)).toLowerCase().includes($('input',sheet).value.toLowerCase())).reverse().map(r=>btn('jump:'+r.id,esc(brief(r.content)),'contact')).join('')||empty('No matching messages.')
+  for(const el of $$('input',sheet))el.oninput=filter
+  filter()
  }
  async function record(){
   if(recording)return
@@ -461,42 +507,44 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   }
   if(a==='wall')return modal('Wallpaper','<img class="wallbig" alt="Wallpaper" src="'+pictures.get(p)+'">')
   if(a==='vote')return refresh('vote',{id:p,choice:+q})
-  if(a==='ink')return draw([...rows].reverse().find(r=>!r.content.art&&!r.content.drawing)?.id)
   if(a==='clear'){if(edit)text.value='';clear()}
-  if(a==='find'||a==='pins'){
-   modal('Search this chat','<input type="search" placeholder="Search these messages" aria-label="Search messages"><label><input type="checkbox"> Pinned only</label><div class="stack results"></div>',(_,id)=>{
-    sheet.close()
-    const target=$('#m'+id)||$('.line[data-id="'+id+'"]')
-    if(target){
-     target.scrollIntoView({block:'center'})
-     target.classList.add('jumped')
-     setTimeout(()=>target.classList.remove('jumped'),1800)
-    }else if(cache.has(id))options(cache.get(id))
-   })
-   const filter=()=>$('.results',sheet).innerHTML=rows.filter(r=>(!$('[type=checkbox]',sheet).checked||r.pinned)&&String(r.content.text||brief(r.content)).toLowerCase().includes($('input',sheet).value.toLowerCase())).reverse().map(r=>btn('jump:'+r.id,esc(brief(r.content)),'contact')).join('')||empty('No matching messages.')
-   for(const el of $$('input',sheet))el.oninput=filter
-   $('[type=checkbox]',sheet).checked=a==='pins'
-   filter()
+  if(a==='seek'){
+   const on=threads.classList.toggle('seeking')
+   if(on)search.focus();else{roomFilter.query=search.value='';roomFilter.tab='all';filterRooms()}
+   return
   }
-  if(a==='stickers')return modal('Whity stickers','<small class="drag-hint">Tap to send, or drag one onto the chat</small>'+stickerGrid(),async (op,value,el)=>{
+  if(a==='bond')return bond(people.get(p),{go})
+  if(a==='ring')return startCall(people.get(p),q==='video')
+  if(a==='callagain')return startCall(peer,p==='video')
+  if(a==='calls')return callsWith(peer,name,startCall)
+  if(a==='about')return about(peer,{name,self,rows,go,find,jump,startCall,pinned:pinned().includes(peer.id),pinChat(on){pinChat(peer.id,on,contacts);place(peer.id)}})
+  if(a==='pins'){const id=$('.pin-strip',page).dataset.id;pinAt++;jump(id);return show()}
+  if(a==='unpin'){const row=cache.get($('.pin-strip',page).dataset.id);return row&&pin(row,false).then(()=>note('Unpinned'))}
+  if(a==='stickers')return modal('Whity stickers',stickerGrid()+'<small class="drag-hint">Tap to send, or hold one and drag it onto the chat</small>',async (op,value,el)=>{
    if(op!=='sticker')return
    burst(el)
    if(await send({sticker:value}))sheet.close()
-  })
-  if(a==='add')modal('Share','<div class="row">'+btn('photo',icon('photo')+' Photo')+btn('poll','Poll')+btn('blank',icon('draw')+' New sketch')+(overlays.length?btn('drawings',icon('eraser')+' Drawings here'):'')+(self||peer.group?'':btn('wallpaper',icon('phone')+' Wallpaper'))+(peer.group?'':btn('alarm',icon('alarms')+' Set alarm'))+'</div>'+stickerGrid()+(peer.group?'<h3>Mention</h3><div class="row">'+peer.members.map(m=>btn('at:'+m.username,'@'+esc(m.username))).join('')+'</div>':''),async (op,value)=>{
+  },null,'rise')
+  if(a==='add'){
+   const big=(act,i,l,tone)=>'<button type="button" class="tile main-one" data-act="'+act+'" data-tone="'+tone+'">'+icon(i)+'<span>'+l+'</span></button>',round=(act,i,l)=>'<button type="button" class="round-one" data-act="'+act+'"><i>'+icon(i)+'</i><span>'+l+'</span></button>'
+   modal('Send something','<div class="bigs">'+big('photo','photo','Photo','blue')+big('blank','draw','Draw on chat','pink')+big('poll','bars','Poll','butter')+'</div>'+
+    (self||peer.group?'':'<h3>On '+esc(name)+'’s phone</h3><div class="rounds">'+round('wallpaper','wallpaper','Wallpaper')+round('alarm','alarms','Alarm')+(peer.level==='partner'?round('sound','sound','Sound'):'')+'</div>')+
+    (overlays.length||self?'<div class="rounds">'+(overlays.length?round('drawings','eraser','Drawings here'):'')+(self?round('alarm','alarms','Alarm'):'')+'</div>':'')+
+    (peer.group?'<h3>Mention</h3><div class="row">'+peer.members.map(m=>btn('at:'+m.username,'@'+esc(m.username))).join('')+'</div>':''),async (op,value)=>{
    if(op==='wallpaper')return go('draw',peer.id)
    if(op==='alarm')return setAlarm({friends,to:self?null:peer.id})
+   if(op==='sound')return modal('Sound on '+name+'’s phone','<div class="segments" role="group">'+[['ring','Ring'],['vibrate','Vibrate'],['mute','Mute']].map(([m,l])=>btn('mode:'+m,l)).join('')+'</div><p>It works when they allow it for you.</p>',async(_,m)=>{await run('set_ringer',{p_recipient:peer.id,p_mode:m});sheet.close();note('Sent to '+name+'’s phone')},null,'rise')
    if(op==='photo'){sheet.close();file.click()}
-   if(op==='blank'){sheet.close();draw()}
+   if(op==='blank'){sheet.close();draw([...rows].reverse().find(r=>!r.content.art&&!r.content.drawing)?.id)}
    if(op==='drawings')return drawings()
    if(op==='at'){sheet.close();text.value+='@'+value+' ';text.focus()}
-   if(op==='sticker'&&await send({sticker:value}))sheet.close()
    if(op==='poll')modal('New poll','<form><label>Question<input name="q" required maxlength="200"></label><label>Options, one per line<textarea rows="5" name="options" required maxlength="800"></textarea></label><small>Members can see votes.</small><button class="primary">Send poll</button></form>',null,async d=>{
     const options=d.get('options').split('\n').map(x=>x.trim()).filter(Boolean)
     if(options.length<2||options.length>8)throw Error('Add 2 to 8 options.')
     if(await send({poll:d.get('q'),options}))sheet.close()
    })
-  })
+   },null,'rise')
+  }
  })
  if(past)show()
  else history.then(()=>{
@@ -523,12 +571,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   const shown=petState().shown,dots=shown&&here!=='web'?'':'<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>',art=here==='web'?'type_laptop':'phone_typing'+(document.documentElement.dataset.motion==='full'&&!calm()?'':'_still')
   box.innerHTML=here?'<div class="typist '+here+'" role="status">'+dots+(shown?'<img src="assets/'+art+'.webp" alt="'+said+'">':'<span class="sr-only">'+said+'</span>')+'</div>':''
  }
- // Heart eyes while a chat has something new.
- const perch=$('.perch',page)
- if(perch)perch.whity??=whityPet(perch,{chatty:true})
- const swoon=()=>perch?.whity.idle($('.roomlist .unread',page)?'love':null)
- setTimeout(swoon,700)
- const line=$('.thread header small',page),direct=!self&&!peer.group
+ const line=$('.whois small',page),direct=!self&&!peer.group
  async function status(){
   if(!direct||document.hidden)return
   const r=await presence(peer.id)
@@ -537,6 +580,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   peek(r.typing?r.typing_on==='web'?'web':'phone':r.in_chat?'here':'')
   line.textContent=r.typing?'typing…':r.in_chat?'In this chat now':r.online?'Online':lastSeen(r.last_seen)||subtitle(peer)
  }
+ if(!self&&id)pastCalls(peer).then(list=>{if(!alive()||!list.length)return;calls=list;if(!painting)show()}).catch(()=>{})
  if(direct&&id){
   rpc('open_conversation',{p_user:peer.id}).then(r=>{if(alive()&&r?.conversation_id)looking(r.conversation_id)}).catch(()=>{})
   status()
@@ -553,7 +597,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
  const online=()=>{if(!document.hidden&&alive())markOnline($('.threads',page),friends)}
  online()
  const circle=setInterval(online,45000)
- const update=()=>{if(!document.hidden){read().catch(()=>{});status();swoon()}}
+ const update=()=>{if(!document.hidden){read().catch(()=>{});status()}}
  const timer=setInterval(update,4500)
  // While they are here, look more often: typing comes and goes quickly.
  const close=setInterval(()=>{if($('.peek',page)?.dataset.here)status()},1800)

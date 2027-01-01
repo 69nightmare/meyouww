@@ -156,7 +156,7 @@ try{
   await p.waitForSelector('#sheet:not([open])',{state:'attached'});await pet.focus();const was=(await state()).totalPets;await p.keyboard.press('Enter');await p.waitForFunction(([u,n])=>JSON.parse(localStorage['mw-pet:'+u]).totalPets===n+1,[me.id,was])
   console.log('Petting, treats and outfits passed')
   // She sits in Chats, and peeks over the message box while they have the chat open.
-  await go('chat');await p.waitForSelector('.perch .pet');await p.locator('.roomlist [data-act="room:'+mira.id+'"]').click();await p.waitForSelector('.peek .pet');assert.match(await p.locator('.peek .pet').getAttribute('aria-label'),/Mira has this chat open/)
+  await go('chat');await p.waitForSelector('.roomlist .contact');await p.locator('.roomlist [data-act="room:'+mira.id+'"]').click();await p.waitForSelector('.peek .pet');assert.match(await p.locator('.peek .pet').getAttribute('aria-label'),/Mira has this chat open/)
   if(shots){await p.waitForTimeout(900);await p.screenshot({path:shots+'/pet-chat.png'})}
   // In the right corner, above the message box. She types on what they use, and is gone when they are.
   // Measured once she has slid into place.
@@ -184,7 +184,7 @@ try{
   // The menu floats over the page. What is last on it still comes out from under it, and so does the button for a plan.
   const under=await p.evaluate(()=>{const page=document.querySelector('#page'),menu=document.querySelector('#rail').getBoundingClientRect(),plan=document.querySelector('.fab').getBoundingClientRect();page.scrollTop=1e6;const last=document.querySelector('.recent-list').closest('section').getBoundingClientRect();return [page.getBoundingClientRect().bottom,innerHeight-menu.bottom>=8,plan.bottom<=menu.top,last.bottom<=menu.top]})
   assert.deepEqual(under,[844,true,true,true])
-  await go('chat');await p.waitForSelector('.perch .pet');if(shots){await p.waitForTimeout(400);await p.screenshot({path:shots+'/pet-phone-chats.png'})}
+  await go('chat');await p.waitForSelector('.roomlist .contact');if(shots){await p.waitForTimeout(400);await p.screenshot({path:shots+'/pet-phone-chats.png'})}
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);await context.close()
   console.log('Phone, festival and motion off passed')
  }

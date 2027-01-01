@@ -1,5 +1,5 @@
 // The drawing sheet over a chat. Where marks go is decided in marks.mjs.
-import {$,btn,icon,modal,handle,note,sheet,stickerGrid,whity} from './ui.mjs'
+import {$,btn,icon,modal,handle,note,sheet,stickerGrid,whity,ib} from './ui.mjs'
 import {PHONE,EDGE,clamp,place,hang,segments,packets,across,validWide,forPhone} from './marks.mjs'
 import {pictureOf,phoneName} from './whity.mjs'
 const pictures=new Map()
@@ -128,12 +128,23 @@ export function sketch(ink,timeline,tools,send,exit){
   if(chosen){size.value=chosen.stickerSize;angle.value=chosen.rotation>180?chosen.rotation-360:chosen.rotation}
  }
  const keep=()=>{undo.push(marks.slice());if(undo.length>30)undo.shift()}
- tools.className='brushes row'
- tools.innerHTML='<input aria-label="Ink color" type="color" value="#be326c"><input type="range" min="1" max="12" value="4" aria-label="Brush width">'+
-  btn('pen',icon('draw')+' Pen','chosen')+btn('erase',icon('eraser')+' Eraser')+btn('scroll','Scroll')+btn('undo','Undo')+btn('reset','Reset')+btn('stick',icon('sticker')+' Whity')+
+ // One slim bar with the colours, and above the chat the ways out. Two fingers move the chat underneath.
+ const inks=['#ff6f9c','#ffffff','#ffc72c','#4fc38a','#5aa9ff'];let ink1=inks[0]
+ tools.className='brushes slim'
+ tools.innerHTML='<div class="draw-top">'+ib('exit','close','Leave without sending')+'<span class="grow"></span>'+ib('undo','undo','Undo. Hold to clear everything')+btn('send','Send','primary')+'</div>'+
+  '<label class="nib"><input type="range" min="1" max="12" value="4" aria-label="Pen width"></label>'+
   '<div class="adjust row" hidden><input aria-label="Sticker size" type="range" min="24" max="240"><input aria-label="Rotate sticker" type="range" min="-180" max="180"></div>'+
-  btn('exit','Cancel')+btn('send','Send drawing','primary')
+  '<div class="inks">'+inks.map((c,i)=>'<button type="button" class="ink-dot" data-act="colour:'+i+'" style="--c:'+c+'" aria-label="'+['Pink','White','Yellow','Green','Blue'][i]+'" aria-pressed="'+!i+'"></button>').join('')+
+  '<label class="ink-dot any" title="Any colour"><input type="color" value="#a06bff" aria-label="Any colour"></label><span class="bar"></span>'+ib('erase','eraser','Eraser')+ib('stick','sticker','Stickers')+'</div>'
+ const marked=()=>{for(const b of tools.querySelectorAll('[data-act^=colour]'))b.setAttribute('aria-pressed',String(mode==='pen'&&inks[b.dataset.act.split(':')[1]]===ink1))
+  $('.any',tools).classList.toggle('chosen',mode==='pen'&&!inks.includes(ink1));$('[data-act=erase]',tools).setAttribute('aria-pressed',String(mode==='erase'))}
  const color=$('[type=color]',tools),width=$('[type=range]',tools),adjust=$('.adjust',tools),[size,angle]=adjust.querySelectorAll('input')
+ color.oninput=()=>{ink1=color.value;mode='pen';marked()}
+ let waitClear=0
+ const undoer=$('[data-act=undo]',tools)
+ undoer.onpointerdown=()=>{waitClear=setTimeout(()=>{waitClear=-1;if(marks.length){keep();marks=[];held=-1;show();navigator.vibrate?.(18)}},520)}
+ undoer.onpointerup=undoer.onpointerleave=()=>{if(waitClear>0)clearTimeout(waitClear)}
+ undoer.oncontextmenu=e=>e.preventDefault()
  size.oninput=angle.oninput=()=>{if(marks[held]){marks[held]={...marks[held],stickerSize:+size.value,rotation:(+angle.value+360)%360};ink.draft({whole:true,marks})}}
  const local=e=>{const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
  const point=(x,y)=>{const p=page();return {x:Math.min(1000,Math.max(0,(x-p.left)*1000/p.width)),y:clamp(y*1000/p.height,0,1000)}}
@@ -143,17 +154,20 @@ export function sketch(ink,timeline,tools,send,exit){
   const m=marks[held]
   marks[held]=hung({points:[point(x,y)],sticker:m.sticker,stickerSize:m.stickerSize,rotation:m.rotation})
  }
+ const fingers=new Map()
  canvas.onpointerdown=e=>{
+  if(e.pointerType==='touch'){fingers.set(e.pointerId,e.clientY);if(fingers.size===2){current=null;grip=null;return show()}}
   if(!e.isPrimary||e.button)return
   const [x,y]=local(e)
   const hit=marks.findLastIndex(m=>{const at=m.sticker&&spot(m),half=(m.stickerSize||60)/2;return at&&Math.abs(at[0]-x)<=half&&Math.abs(at[1]-y)<=half})
   if(hit>=0){keep();held=hit;const at=spot(marks[hit]);grip=[at[0]-x,at[1]-y];canvas.setPointerCapture(e.pointerId);show();return}
   held=-1
   canvas.setPointerCapture(e.pointerId)
-  current={points:[point(x,y)],width:+width.value,color:parseInt(color.value.slice(1),16)|0xff000000,eraser:mode==='erase',free:true}
+  current={points:[point(x,y)],width:+width.value,color:parseInt(ink1.slice(1),16)|0xff000000,eraser:mode==='erase',free:true}
   show()
  }
  canvas.onpointermove=e=>{
+  if(fingers.size>1&&fingers.has(e.pointerId)){timeline.scrollTop-=(e.clientY-fingers.get(e.pointerId))/fingers.size;fingers.set(e.pointerId,e.clientY);return show()}
   if(!e.isPrimary)return
   if(grip){const [x,y]=local(e);put(x+grip[0],y+grip[1]);show();return}
   if(!current)return
@@ -163,14 +177,14 @@ export function sketch(ink,timeline,tools,send,exit){
   }
   show()
  }
- canvas.onpointerup=()=>{
-  grip=null
+ canvas.onpointerup=e=>{
+  fingers.delete(e.pointerId);grip=null
   if(!current)return show()
   keep()
   const {free,...stroke}=current;current=null
   marks=[...marks,...segments(stroke).map(hung)];show()
  }
- canvas.onpointercancel=()=>{grip=null;current=null;show()}
+ canvas.onpointercancel=e=>{fingers.delete(e.pointerId);grip=null;current=null;show()}
  // The wheel still moves the chat underneath, so a drawing can span more than one screen.
  canvas.onwheel=e=>{e.preventDefault();timeline.scrollTop+=e.deltaMode?e.deltaY*24:e.deltaY}
  const resized=new ResizeObserver(show);resized.observe(timeline)
@@ -179,19 +193,15 @@ export function sketch(ink,timeline,tools,send,exit){
   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onwheel=null
   exit()
  }
- handle(tools,async a=>{
-  if(['pen','erase','scroll'].includes(a)){
-   mode=a
-   for(const n of ['pen','erase','scroll']){const b=$('[data-act='+n+']',tools);b.classList.toggle('chosen',n===a);b.setAttribute('aria-pressed',String(n===a))}
-   canvas.classList.toggle('drawing',a!=='scroll');return
-  }
-  if(a==='undo'&&undo.length){marks=undo.pop();held=-1;return show()}
-  if(a==='reset'&&marks.length){keep();marks=[];held=-1;return show()}
+ handle(tools,async (a,i)=>{
+  if(a==='colour'){ink1=inks[i];mode='pen';return marked()}
+  if(a==='erase'){mode=mode==='erase'?'pen':'erase';return marked()}
+  if(a==='undo'){if(waitClear===-1){waitClear=0;return}if(undo.length){marks=undo.pop();held=-1;show()}return}
   if(a==='stick')return modal('Place Whity',stickerGrid(),(_,s)=>{
    const p=page()
    keep();marks=[...marks,hung({points:[point(p.left+p.width/2,p.height/2)],sticker:'whity:'+phoneName(s),stickerSize:90,rotation:0})]
    held=marks.length-1;sheet.close();show();note('Drag Whity into place. Use the sliders to resize or turn.')
-  })
+  },null,'rise')
   if(a==='exit')return end()
   if(a==='send'){
    if(!marks.some(m=>!m.eraser))throw Error('Make a mark or place Whity first.')

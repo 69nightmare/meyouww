@@ -1,4 +1,4 @@
-// How far a message of yours has come, as the app's tiny traffic light: red until it arrives, yellow once it has,
+// How far a message of yours has come, as one small lamp: red until it arrives, yellow once it has,
 // green when it was read. The server keeps only two times for each person and chat (web_rooms.marks).
 const words={sent:'Not delivered yet',delivered:'Delivered',read:'Read'}
 /**
@@ -12,4 +12,5 @@ export function stateOf(row,marks=[],answered=0){
  if(have('delivered'))return 'delivered'
  return row.archive?row.light||'':'sent'
 }
-export const light=state=>state?'<span class="signal" data-on="'+state+'" role="img" aria-label="'+words[state]+'" title="'+words[state]+'"><i></i><i></i><i></i></span>':''
+/** One lamp: red, yellow or green. Beside your newest message it also says it in a word. */
+export const light=(state,said)=>state?'<span class="signal" data-on="'+state+'" '+(said?'':'role="img" aria-label="'+words[state]+'" ')+'title="'+words[state]+'"><i></i>'+(said?'<b>'+words[state]+'</b>':'')+'</span>':''

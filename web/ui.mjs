@@ -29,13 +29,17 @@ export async function guard(fn,b){
  if(b)b.disabled=true
  try{return await fn()}catch(e){note(e.message||'Please try again.')}finally{if(b)b.disabled=false}
 }
-export function modal(title,html,fn,submit){
+/** `look`: 'lifted' for a held message, 'rise' for something that comes up from below, 'fullpage' for a page of its own. */
+export function modal(title,html,fn,submit,look=''){
+ sheet.className=look
  if(sheet.contains($('#toast')))document.body.append($('#toast'))
  sheet.innerHTML='<header class="row between"><h2>'+esc(title)+'</h2>'+ib('close','close','Close')+'</header>'+html
  handle(sheet,(a,...p)=>a==='close'?sheet.close():fn?.(a,...p))
  if(submit)form(sheet,submit);else sheet.onsubmit=null
  if(!sheet.open)sheet.showModal()
 }
+// A touch beside a held message or a tray puts it away.
+sheet.addEventListener('click',e=>{if(e.target===sheet&&/lifted|rise/.test(sheet.className))sheet.close()})
 for(const d of $$('dialog'))d.addEventListener('close',()=>{if(d.contains($('#toast'))){$('#toast').hidden=true;document.body.append($('#toast'))}})
 export const title=(s,detail='',right='')=>'<header class="row between heading"><div><h1>'+esc(s)+'</h1>'+(detail?'<p>'+esc(detail)+'</p>':'')+'</div>'+right+'</header>'
 export const empty=t=>'<p class="empty">'+esc(t)+'</p>'

@@ -10,7 +10,7 @@ import {removeRecent,recentPreviews,lacksInk} from './transfer.mjs'
 import {dropMedia} from './media.mjs'
 import {latest,older} from './latest.mjs'
 import {conversation} from './chat.mjs'
-import {timeTogether} from './together.mjs'
+import {friendSheet} from './contact.mjs'
 import {studio} from './draw.mjs'
 import {spill} from './spill.mjs'
 import {planner,alarms,setAlarm,reminders,week,upNext,addEvent,cancelEvent} from './planner.mjs'
@@ -325,48 +325,8 @@ async function people({alive,refresh}){
    },d=>apply(g?'add_group_members':'create_group',{...(g?{p_group:g.id}:{}),p_members:d.getAll('members')}))
    return
   }
-  const p=friends.find(x=>x.id===id),inv=p.invite
-  modal(p.display_name,'<p>@'+esc(p.username)+' · '+esc(p.label||p.level.replace('_',' '))+'</p><div class="row">'+btn('voice',icon('calls')+' Call')+btn('video',icon('video')+' Video')+'</div>'+
-   (inv?'<p>'+esc(inv.label||inv.level)+' invite</p><div class="row">'+(inv.direction==='in'?btn('accept','Accept')+btn('decline','Decline'):btn('cancel','Cancel invite'))+'</div>':
-   '<form><label>Relationship<select name="relation"><option value="best_friend">Best friend</option><option value="girlfriend">Girlfriend</option><option value="boyfriend">Boyfriend</option></select></label><button>Send invitation</button></form>')+
-   (p.level==='partner'?'<div class="row">Ringer '+['ring','vibrate','mute'].map(m=>btn('ring:'+m,m)).join('')+'</div>':'')+
-   btn('allow',icon('lock')+' What '+esc(p.display_name)+' may do on my phone')+btn('wallpaper',icon('photo')+' Send a wallpaper')+btn('together',icon('hearts')+' Time together')+
-   (p.level!=='friend'?btn('friend','Go back to just friends','plain'):'')+
-   '<div class="row">'+btn('remove','Remove friend')+btn('block','Block','plain')+'</div>',
-   (op,param)=>{
-    if(['voice','video'].includes(op)){sheet.close();return startCall(p,op==='video')}
-    if(op==='allow')return permissions(p)
-    if(op==='together')return timeTogether(p)
-    if(op==='wallpaper')return go('draw',id)
-    if(op==='friend'){if(confirm('Go back to just friends with '+p.display_name+'? Automatic permissions turn off.'))return apply('set_relationship_level',{p_user:id,p_level:'friend',p_label:null});return}
-    if(op==='ring')return apply('set_ringer',{p_recipient:id,p_mode:param})
-    if(['remove','block'].includes(op)){if(confirm((op==='block'?'Block ':'Remove ')+p.display_name+'?'))return apply(op==='block'?'block_user':'remove_friend',{p_user:id});return}
-    if(op==='cancel')return apply('cancel_relationship_invite',{p_request_id:inv.id})
-    return apply('respond_relationship_invite',{p_request_id:inv.id,p_accept:op==='accept'})
-   },d=>{const value=d.get('relation'),best=value==='best_friend';return apply('send_relationship_invite',{p_user:id,p_level:best?value:'partner',p_label:best?null:value})})
+  return friendSheet(friends.find(x=>x.id===id),{go,refresh})
  })
-}
-// The same switches as Android's "What they may do on my phone".
-const allowed=[['wallpaper_lock','Change my lock screen'],['wallpaper_home','Change my home screen'],['doodle_wallpapers','Send doodle wallpapers'],['receipts','See when a wallpaper is applied'],['alarm_requests','Ask to set alarms'],['alarm_auto','Set alarms by themselves'],['reminder_suggestions','Suggest reminders'],['ringer_allowed','Switch my phone to ring, vibrate or mute'],['share_screen_specs','See my screen size for previews']]
-async function permissions(p){
- const r=await rpc('get_contact_permissions',{p_contact:p.id}),v=r.permissions
- if(!v)throw Error('Couldn’t load these permissions.')
- const near={alarm_auto:p.level!=='friend',ringer_allowed:p.level==='partner'},rows=allowed.filter(([k])=>near[k]!==false)
- const modes=[['ask','Ask me every time'],...(p.level==='partner'?[['auto','Put it on automatically']]:[]),...(v.wallpaper_mode==='paused'?[['paused','Paused']]:[]),['never','Never allow']]
- modal('What '+p.display_name+' may do','<form><p>These apply on your phone with the Android app.</p><label>When they send a wallpaper<select name="wallpaper_mode">'+modes.map(([k,l])=>opt(k,l,v.wallpaper_mode===k)).join('')+'</select></label>'+
-  rows.map(([k,label])=>toggle(k,label,v[k])).join('')+'<label>Wallpapers a day, at most<input type="number" name="wallpaper_daily_limit" min="1" max="20" required value="'+v.wallpaper_daily_limit+'"></label><button class="primary">Save</button></form>',null,async f=>{
-   const changes={}
-   if(f.get('wallpaper_mode')!==v.wallpaper_mode)changes.wallpaper_mode=f.get('wallpaper_mode')
-   if(+f.get('wallpaper_daily_limit')!==v.wallpaper_daily_limit)changes.wallpaper_daily_limit=+f.get('wallpaper_daily_limit')
-   for(const [k] of rows)if(!!f.get(k)!==!!v[k])changes[k]=!!f.get(k)
-   if(Object.keys(changes).length){
-    const saved=await rpc('update_contact_permissions',{p_contact:p.id,p_changes:changes,p_expected_version:v.version})
-    if(saved.status==='needs_notifications')throw Error('Turn on Meyouww notifications on your phone first.')
-    if(saved.status==='conflict')throw Error('These changed on your phone. Open them again.')
-    check(saved)
-   }
-   sheet.close();note('Saved')
-  })
 }
 function changePhoto(refresh){
  const pick=document.createElement('input')

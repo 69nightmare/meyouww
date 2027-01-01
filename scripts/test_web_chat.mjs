@@ -116,7 +116,7 @@ drops=1;await write('Three');await until(async()=>sentRows.length===3,'sent agai
 // The server says no: the words come back to the box.
 refuse=true;await write('Four');await until(async()=>await p.inputValue('.composer textarea')==='Four','back in the box');assert.equal(await mine('Four').count(),0);refuse=false;await p.fill('.composer textarea','')
 // A heart shows before the server has it, and goes if it can't.
-const heart=async()=>{await click('#m'+last+' [data-act^=actions]');await click('#sheet [data-act="react:❤️"]')},hearts=()=>p.locator('#m'+last+' .stamp:has-text("❤️")').count()
+const heart=async()=>{await click('#m'+last+' [data-act^=actions]');await click('#sheet [data-act="react:❤️"]')},hearts=()=>p.locator('#m'+last+' .felt:has-text("❤️")').count()
 wait=new Promise(ok=>{go=ok});await heart();await until(async()=>await hearts()===1,'at once');assert.equal(reacted.length,0);refuse=true;go();wait=null;await until(async()=>await hearts()===0,'taken back');refuse=false
 sentRows.length=0;keep=false;console.log('Sent messages and hearts show at once, in order, and never twice')
 // Low voices move the bars on the left, high ones on the right.
@@ -215,7 +215,7 @@ for(const [where,part] of [['l',.12],['l',.55],['r',.95]]){
 if(shots)await p.screenshot({path:shots+'/stick-c.png'})
 assert.equal(await p.locator('.bubble').count(),stickerCount,'none of them became a message')
 // The pen reaches the whole width too.
-await click('.composer [data-act=ink]');await p.waitForSelector('.brushes');const inkFrame=await box('.ink-frame'),lineBox=await p.evaluate(()=>{const r=[...document.querySelectorAll('.timeline .line')].at(-1).getBoundingClientRect();return [r.left,r.right]})
+await click('.composer [data-act=add]');await click('#sheet [data-act=blank]');await p.waitForSelector('.brushes');const inkFrame=await box('.ink-frame'),lineBox=await p.evaluate(()=>{const r=[...document.querySelectorAll('.timeline .line')].at(-1).getBoundingClientRect();return [r.left,r.right]})
 assert.ok(inkFrame.x<=lineBox[0]&&inkFrame.x+inkFrame.width>=lineBox[1],'the sheet covers every message')
 await click('.brushes [data-act=exit]')
 // Fingers: hold to pick up, a flick still scrolls the picker.

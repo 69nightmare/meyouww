@@ -104,6 +104,7 @@ await p.route('https://*.supabase.co/**',async route=>{
   case 'claim_username':renamed=args;username=args.p_username;me.display_name=args.p_display_name;json={status:'ok'};break
   case 'open_conversation':json={status:'ok',conversation_id:'cc444444-4444-4444-8444-444444444444'};break
   case 'peer_presence':json={status:'ok',online:args.p_user===pal,last_seen:new Date()};break
+  case 'message_pins':{const m=[...rows,...shared].find(r=>r.id===args.p_message);if(m)m.pinned=args.p_on;json=[];break}
   case 'web_chat':
     if(args.op==='enroll')identity={...args.arg,owner:uid}
     if(args.op==='keys')json=args.peer===pal?[identity,{...identity,device:'abababab-abab-4bab-8bab-abababababab',owner:pal}]:[identity]
@@ -111,7 +112,6 @@ await p.route('https://*.supabase.co/**',async route=>{
      const {id,payload}=args.arg
      ;(args.peer===pal?shared:rows).push({id,...payload,key:payload.keys[identity.device],by:uid,at:new Date(),votes:{},reactions:{}})
     }
-    if(args.op==='pin')rows.find(r=>r.id===args.arg.id).pinned=true
     if(args.op==='read')json={rows:args.peer===uid?rows:args.peer===pal?shared:[],stamp:'rows'+rows.length+shared.length}
     break
   case 'cycle_get':json={mine:true,cycle_days:28,period_days:5,days:periods};break
@@ -169,7 +169,7 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
  if(name==='people')assert.equal(await p.locator('.friendsGrid section').count(),3)
  if(name==='stickers'){await click('.packs button:has-text("On the phone")');await p.waitForFunction(()=>{const i=document.querySelector('.p0 img');return /\/stickers\/live\/p23_01/.test(i.src)&&i.naturalWidth>200});await click('.packs button:has-text("Classic")');await click('[data-act="turn:1"]');await p.waitForSelector('.deckctrl b:text-is("2 / 19")')}
  if(name==='chat'){
-  await click('[data-act="filter:groups"]')
+  await click('.heading [data-act=seek]');await click('[data-act="filter:groups"]')
   assert.equal(await p.locator('.roomlist .contact:visible').count(),1)
   await p.waitForSelector('.roomlist .group:visible')
   await click('[data-act="filter:unread"]')
@@ -180,12 +180,12 @@ for(const name of ['people','calendar','alarms','calls','stickers','settings','i
   await click('.roomlist [data-act="room:'+uid+'"]')
   await p.fill('textarea','hello from web');await click('.composer .primary')
   await p.waitForSelector('.words');await click('.bubble .icon');await click('[data-act=pin]')
-  await p.waitForSelector('text=You · Pinned')
-  await click('.pin-strip')
-  assert.ok(await p.locator('#sheet input[type=checkbox]').isChecked())
+  await p.waitForSelector('.bubble .stamp .pin-mark')
+  await click('.pin-strip [data-act=pins]');await p.waitForSelector('.jumped')
+  await click('[data-act=about]');await click('#sheet [data-act=find]');await p.locator('#sheet input[type=checkbox]').check()
   await click('#sheet .results button')
   console.log('Search, inbox tabs and pin shortcut passed')
-  await click('[data-act=ink]')
+  await click('.composer [data-act=add]');await click('#sheet [data-act=blank]')
   const b=await p.locator('.bubble').first().boundingBox()
   const right=b.x+b.width
   await p.mouse.move(right-70,b.y+8);await p.mouse.down();await p.mouse.move(right-20,b.y+8,{steps:12});await p.mouse.up()
@@ -382,8 +382,8 @@ console.log('Placed and sent stickers match the phone')
 // No labels between the messages. Drawings are listed in the message's menu and in Share.
 assert.doesNotMatch(await p.locator('.timeline').innerText(),/Drawing/)
 await p.locator('#m'+over+' [data-act^=actions]').click()
-assert.equal(await p.locator('#sheet .contact').count(),3)
-await click('#sheet .contact:has-text("Sticker")');await p.waitForSelector('#sheet h2:text-is("Drawing")')
+assert.equal(await p.locator('#sheet .menu [data-act^=actions]').count(),3)
+await click('#sheet .menu [data-act^=actions]:has-text("Sticker")');await p.waitForSelector('#sheet h2:text-is("Drawing")')
 await click('#sheet [data-act=close]');await click('.composer [data-act=add]');await click('#sheet [data-act=drawings]')
 await p.waitForSelector('#sheet h2:text-is("Drawings on this chat")');assert.equal(await p.locator('#sheet .contact').count(),3)
 if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/layers.png'})
@@ -450,8 +450,7 @@ assert.equal(await p.locator('.sync-notice').count(),0)
 assert.ok(closed)
 assert.equal(await p.locator('.bubble').count(),101)
 assert.equal(claims,1)
-await click('.pin-strip')
-await click('#sheet .results button')
+await click('.pin-strip [data-act=pins]')
 await p.waitForSelector('#mold-1.jumped')
 await click('.thread .latest')
 await p.waitForFunction(()=>document.querySelector('.thread .latest').hidden)

@@ -3,7 +3,7 @@
 import {$,$$} from './ui.mjs'
 import {rolling,snowball,send,stand,melt} from './snowman.mjs'
 export const STEP=5,REACH=26,REFILL=100
-const TICK=1.2,PAGE='#page:not(.chats) :is(section,.tile):not(#page section *,.tile *,.ghosts *),.roomlist>.contact',BARS='#rail,.thread header,.thread .composer'
+const TICK=1.2,PAGE='#page:not(.chats) :is(section,.tile):not(#page section *,.tile *,.ghosts *),.roomlist>.closest-one',BARS='#rail,.thread .compose-field'
 /** The snow on one edge. Lengths are CSS pixels. */
 export function pile(seed,height){
  let snow=new Float32Array(0)

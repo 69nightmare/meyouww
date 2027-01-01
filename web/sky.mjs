@@ -129,6 +129,8 @@ const scale=w=>Math.min(1.7,Math.max(.8,w/390))
 /** With a chat open, the sun and moon stand in its open part, so the light falls past the messages. */
 function beside(at){
  const box=document.querySelector('.chats .thread .timeline')?.getBoundingClientRect(),w=innerWidth,tall=390*scale(w)
+ // On the list of chats it stands beside the title, never behind it.
+ if(w<=800&&document.querySelector('#page.chats:not(.opened)'))return {...at,x:.585,y:Math.max(.17,Math.min(.2,at.y))}
  if(!box?.width)return at
  return {...at,x:(box.left+box.width*(.1+.8*at.x))/w,y:Math.max(at.y*tall,box.top+46*scale(w))/tall}
 }

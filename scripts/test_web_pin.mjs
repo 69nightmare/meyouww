@@ -22,12 +22,12 @@ async function open({touch,width=393,height=852}={}){
   if(name==='unread_activity_count')json=0
   if(name==='set_presence'||name==='peer_presence')json={status:'ok'}
   if(name==='chat_previews')json=people.map((x,i)=>({peer:x.id,by:mineLast?me.id:x.id,at:mineLast?'2026-12-26T09:00:00Z':at(i+1)}))
+  if(name==='message_pins'){calls.push({pinned:[a.p_peer,a.p_group,a.p_message,a.p_on]});for(const m of rows)if(m.id===a.p_message)m.pinned=a.p_on;version++}
   if(name==='web_chat'){
    calls.push(a);json=[]
    if(a.op==='marks')json=a.peer?(marks[a.peer]||[]):Object.entries(marks).flatMap(([,l])=>l)
    if(a.op==='mark')json={ok:true}
    if(a.op==='enroll'){sealed=a.arg;json={ok:true}}
-   if(a.op==='pin'){for(const m of rows)if(m.id===a.arg.id)m.pinned=a.arg.on;version++;json={ok:true}}
    if(a.op==='read'){
     if(!boxed)boxed=await p.evaluate(async([list,device])=>{const {seal}=await import('/boxes.mjs');return Promise.all(list.map(async m=>{const s=await seal(m.content,m.id,m.by,[device]);return {id:m.id,by:m.by,at:m.at,iv:s.iv,box:s.box,key:s.keys[device.device]}}))},[rows,{...sealed}]).catch(()=>null)
     if(!boxed)return
@@ -69,8 +69,8 @@ try{
   await p.locator(room(0)).tap();await p.waitForSelector('#page.opened')
   console.log('Holding a chat to pin it passed')
   // A message: held, pinned, shown at the top of the chat, unpinned.
-  const words='#m'+rows[0].id+' .words';await p.waitForSelector(words);await hold(words);await p.waitForSelector('#sheet [data-act=pin]:has-text("Pin for me")');if(shots){await p.waitForTimeout(400);await p.screenshot({path:shots+'/pin-message.png'})}
-  await p.locator('#sheet [data-act=pin]').tap();await p.waitForSelector('.pin-strip:not([hidden]):has-text("Dinner at 8?")');await p.waitForSelector('#toast:has-text("Pinned for you")');assert.deepEqual(calls.filter(c=>c.op==='pin').map(c=>c.arg),[{id:rows[0].id,on:true}]);await shut(p)
+  const words='#m'+rows[0].id+' .words';await p.waitForSelector(words);await hold(words);await p.waitForSelector('#sheet [data-act=pin]:has-text("Pin")');if(shots){await p.waitForTimeout(400);await p.screenshot({path:shots+'/pin-message.png'})}
+  await p.locator('#sheet [data-act=pin]').tap();await p.waitForSelector('.pin-strip:not([hidden]):has-text("Dinner at 8?")');await p.waitForSelector('#toast:has-text("Pinned for everyone")');assert.deepEqual(calls.filter(c=>c.pinned).map(c=>c.pinned),[[people[0].id,false,rows[0].id,true]]);await shut(p)
   await hold(words);await p.locator('#sheet [data-act=pin]:has-text("Unpin")').tap();await p.waitForSelector('.pin-strip',{state:'hidden'});await context.close()
   console.log('Holding a message to pin it passed')
  }
@@ -79,7 +79,7 @@ try{
   const {p,context,go,names}=await open({width:1280,height:840});await go('chat');await p.waitForSelector(room(2)+' time:not(:empty)');await p.locator(room(2)).click({button:'right'});await p.locator('#sheet [data-act=pin]').click();await shut(p);assert.equal((await names())[0],'Asha')
   // Opening another chat keeps the order, and the menu is about the chat that was clicked.
   await p.locator(room(0)).click();await p.waitForSelector('#m'+rows[1].id);assert.equal((await names())[0],'Asha');await p.locator(room(4)).click({button:'right'});assert.equal(await p.locator('#sheet h2').textContent(),'Neel');await p.keyboard.press('Escape')
-  await p.locator('#m'+rows[1].id+' .words').click({button:'right'});await p.waitForSelector('#sheet [data-act=pin]:has-text("Pin for me")');await p.keyboard.press('Escape');await shut(p)
+  await p.locator('#m'+rows[1].id+' .words').click({button:'right'});await p.waitForSelector('#sheet [data-act=pin]:has-text("Pin")');await p.keyboard.press('Escape');await shut(p)
   await p.locator(room(0)).focus();await p.keyboard.press('Shift+F10').catch(()=>{});await context.close()
   console.log('Right click passed')
  }
@@ -91,12 +91,12 @@ try{
   const {p,context,go}=await open({width:1280,height:840}),lit=q=>p.waitForFunction(([q,want])=>document.querySelector(q+' .signal')?.dataset.on===want,q),mine='#m'+rows[1].id
   marks={[people[1].id]:[{by:people[1].id,delivered:'2026-12-26T10:00:00Z',read:null}]};await go('chat')
   await lit([room(1),'delivered']);await lit([room(3),'sent']);await p.locator(room(0)).click();await lit([mine,'sent'])
-  assert.equal(await p.locator('#m'+rows[0].id+' .signal').count(),0,'only on your own');assert.equal(await p.locator(mine+' .signal').getAttribute('aria-label'),'Not delivered yet')
+  assert.equal(await p.locator('#m'+rows[0].id+' .signal').count(),0,'only on your own');assert.equal(await p.locator(mine+' .signal').innerText(),'Not delivered yet')
   await p.waitForFunction(()=>true);assert.ok(calls.some(c=>c.op==='mark'&&c.arg.read===true&&c.peer===people[0].id),'and theirs is reported as read')
   const theirs=(delivered,read)=>{marks={...marks,[people[0].id]:[{by:people[0].id,delivered,read,of:1}]}}
   theirs('2026-12-26T09:00:01Z',null);await lit([mine,'delivered']);if(shots)await p.screenshot({path:shots+'/lights.png'})
   theirs('2026-12-26T09:00:01Z','2026-12-26T09:05:00Z');await lit([mine,'read']);await lit([room(0),'read'])
-  const lamp=await p.locator(mine+' .signal').boundingBox();assert.ok(lamp.width>20&&lamp.width<40&&lamp.height<16,JSON.stringify(lamp))
+  const lamp=await p.locator(mine+' .signal').boundingBox();assert.ok(lamp.width>8&&lamp.width<160&&lamp.height<24,JSON.stringify(lamp));assert.equal(await p.locator(mine+' .signal i').count(),1,'one lamp');assert.equal(await p.locator(mine+' .signal').innerText(),'Read')
   await context.close()
   // The same for one the phone sent long before there were lights, and a chat read on the phone isn't new here.
   boxed=null;version=20;rows=[{id:id(9),by:me.id,at:'2026-11-02T09:00:00Z',native:true,content:{text:'From the phone'},pinned:false}];marks={[people[0].id]:[{by:people[0].id,delivered:'2026-11-02T09:00:00Z',read:null,of:1}]}
