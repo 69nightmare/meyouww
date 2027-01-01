@@ -84,7 +84,7 @@ const flatQuad=`#version 300 es
 in vec2 p;out vec2 at;void main(){at=p*.5+.5;gl_Position=vec4(p,0.,1.);}`
 export const programs={
  sky:[flatQuad,head+tone+`in vec2 at;out vec4 o;
-uniform sampler2D shafts;uniform vec3 top,middle,bottom,sunface,beam;uniform vec4 sunglow,sunat,moonat;uniform vec2 size;uniform float starry,unit,veil,deep;
+uniform sampler2D shafts;uniform vec3 top,middle,bottom,sunface,beam;uniform vec4 sunglow,sunat,moonat;uniform vec2 size;uniform float starry,unit,veil,deep,gone;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 // One field of stars, a grid of cells apart; a share of them is empty.
 vec3 stars(vec2 px,float grid,float rare,float big,float seed){
@@ -107,10 +107,10 @@ void main(){
   // The Milky Way: a band across the sky, with its dark lanes. Around it the screen stays off.
   vec2 q=(px-size*vec2(.55,.33))/size.x;float across=dot(q,normalize(vec2(.62,.78))),along=dot(q,normalize(vec2(.78,-.62)));
   float cloudy=textureLod(map,vec2(along*.55,across*.8)+.1,0.).b,fine=textureLod(map,vec2(along*1.7,across*2.1)+.4,0.).a,band=exp(-across*across*13.),low=smoothstep(.8,.45,y);
-  float milk=band*smoothstep(.32,.78,cloudy)*(.55+.6*fine),lane=smoothstep(.13,.0,abs(across+.03-.16*(cloudy-.5)))*.5;milk*=1.-lane;
+  float milk=band*smoothstep(.32,.78,cloudy)*(.55+.6*fine),lane=smoothstep(.13,.0,abs(across+.03-.16*(cloudy-.5)))*.5;milk*=(1.-lane)*(1.-gone);
   c+=deep*low*smoothstep(.06,.7,milk)*mix(vec3(.15,.14,.33),vec3(.42,.30,.44),smoothstep(.45,.85,cloudy))*.6;
   vec3 field=stars(px,41.,.62,1.25,0.)+stars(px,23.,.66-.2*band,.8,31.)*.8+stars(px,12.,.76-.34*band,.52,77.)*.55;
-  c+=deep*field*smoothstep(.83,.5,y);
+  c+=deep*field*smoothstep(.83,.5,y)*(1.-.45*gone);
   // Now and then one falls.
   float turn=floor(time/9.),t=fract(time/9.)*9.;vec2 from=size*vec2(.15+.6*hash(vec2(turn,1.)),.06+.2*hash(vec2(turn,2.))),way=normalize(vec2(.86,.5));
   vec2 rel=px-from-way*t*size.x*.95;float back=-dot(rel,way),off=abs(dot(rel,vec2(-way.y,way.x)));
@@ -122,7 +122,7 @@ void main(){
  vec2 ray=texture(shafts,at).rg;c=c*(1.-veil*ray.g)+beam*ray.r;
  c=mix(c,vec3(1.),.14*sunat.w*smoothstep(50.*unit+1.,50.*unit,disc));c=mix(c,sunface,sunat.w*smoothstep(sunat.z+1.,sunat.z,disc));
  // Below a whisper of light the pixels stay off. The horizon keeps a breath of blue.
- c=max(vec3(0.),c-.022*deep)+deep*vec3(.012,.02,.062)*smoothstep(.6,.76,y);
+ c=max(vec3(0.),c-.022*deep)+deep*(1.-gone)*vec3(.012,.02,.062)*smoothstep(.6,.76,y);
  o=vec4(c+(hash(px)-.5)/255.*(1.-deep),1.);
 }`],
  moon:[head+`in vec3 p;uniform vec4 place;uniform vec2 size;uniform vec2 turn;out vec3 at;out vec3 facing;
@@ -130,7 +130,7 @@ void main(){
  mat3 r=mat3(turn.y,0.,-turn.x,0.,1.,0.,turn.x,0.,turn.y);at=r*p;facing=p;
  float h=triplanar(at*.42,at).r;vec3 q=p*(1.+(h-.5)*.075);
  vec2 px=place.xy+vec2(q.x,-q.y)*place.z;gl_Position=vec4(px/size*2.-1.,-q.z*.1,1.);gl_Position.y*=-1.;
-}`,head+tone+`in vec3 at;in vec3 facing;uniform vec4 place;uniform vec3 light;uniform vec2 turn;out vec4 o;
+}`,head+tone+`in vec3 at;in vec3 facing;uniform vec4 place;uniform vec3 light;uniform vec2 turn;uniform float deep;out vec4 o;
 float high(vec3 p){return triplanar(p*.42,normalize(p)).r;}
 void main(){
  vec3 n=normalize(at),m=vec3(high(n+vec3(.02,0.,0.)),high(n+vec3(0.,.02,0.)),high(n+vec3(0.,0.,.02)))-high(n);
@@ -139,7 +139,7 @@ void main(){
  float sun=dot(normalize(facing),light),shown=smoothstep(-.05,.2,sun),lit=shown*clamp(dot(bumped,light)*1.05+.1,0.,1.1);
  vec3 dust=linear(mix(vec3(1.,.95,.83),vec3(.62,.59,.63),rock.g*.85))*(.5+.75*rock.r)*(.9+.2*rock.a);
  vec3 c=film(dust*lit*1.25+dust*vec3(.05,.05,.11));
- float body=mix(.45,1.,clamp(lit*1.6,0.,1.))*smoothstep(0.,.16,normalize(facing).z)*place.w;
+ float body=mix(mix(.45,.94,deep),1.,clamp(lit*1.6,0.,1.))*smoothstep(0.,.16,normalize(facing).z)*place.w;
  o=vec4(c*body,body);
 }`],
  ground:[lit+`in vec2 p;uniform float casting;out vec3 at;void main(){float z=4.3-p.y*11.8;vec2 q=vec2(p.x*half_width(z),z);at=vec3(q.x,land(q),q.y);gl_Position=casting>.5?toLight*vec4(at,1.):view*vec4(at,1.);}`,
@@ -191,22 +191,27 @@ void main(){
  o=vec4(vec3(clamp(sum/slices,0.,1.)),1.);
 }`],
  // R: lit air. G: how much of the light's path is blocked by something on the page.
- rays:[flatQuad,head+`in vec2 at;out vec4 o;uniform sampler2D mask,plants;uniform vec2 size,source;uniform float strip,steps,power,deep;
+ rays:[flatQuad,head+`in vec2 at;out vec4 o;uniform sampler2D mask,plants;uniform vec2 size,source;uniform float strip,steps,power,deep,wide;
 float blocked(vec2 uv){float m=textureLod(mask,uv,0.).a;float y=1.-uv.y;if(y<strip)m=max(m,textureLod(plants,vec2(uv.x,y/strip),0.).a);return m;}
 void main(){
  vec2 uv=vec2(at.x,1.-at.y),to=source-uv;float far=length(to*size),jitter=dither(gl_FragCoord.xy),open=0.,all=0.,weight=1.;
- vec2 stride=to*min(1.,.96)/steps;
- for(float i=0.;i<steps;i++){vec2 q=uv+stride*(i+jitter);open+=weight*(1.-blocked(q));all+=weight;weight*=.975;}
+ // The moon is a round lamp, not a point: each step looks at another spot of it, so shadows get softer the further they fall.
+ for(float i=0.;i<steps;i++){float a=(i+jitter)*2.4;vec2 lamp=to+vec2(cos(a),sin(a))*sqrt(fract(i*.618+jitter))*wide/size,q=uv+lamp*.96*(i+jitter)/steps;open+=weight*(1.-blocked(q));all+=weight;weight*=.975;}
  float clear=open/all;vec2 way=normalize(to*size+1e-4);
  // Streaks are read around a circle, so they have no beginning and no end.
  float beams=.5+1.*textureLod(map,way*.31+time*.004,0.).b*textureLod(map,way*.83+vec2(.4,-time*.006),0.).b*2.2;
- // On the black of the night only the streaks are left, or the whole sky would glow.
- beams=mix(beams,(beams-.5)*1.25,deep);
- float reach=exp(-far/(length(size)*.42)),dust=.85+.3*textureLod(map,uv*vec2(1.6,.9)+time*.004,0.).b;
+ // On the black of the night the moon's light comes down in long, soft shafts with dark air between them.
+ float fall=0.,air=far/length(size);
+ for(float k=-2.;k<3.;k++){vec2 side=normalize(way+vec2(-way.y,way.x)*k*(.028+.07*air));fall+=textureLod(map,side*.29+time*.003,0.).b*(.45+1.1*textureLod(map,side*.78+vec2(.4,-time*.004),0.).b);}
+ fall=smoothstep(.34,.80,fall*.2*1.15);
+ // A glow of lit haze close to the moon, and broad shafts that thin out on their way down.
+ float haze=.17*exp(-air/.13),shafts=(.03+1.3*fall)*exp(-air/.80)*smoothstep(-.03,.20,air)*mix(.5,1.,smoothstep(-.5,.5,way.y));
+ beams=mix(beams,1.,deep);
+ float reach=mix(exp(-air/.42),haze+shafts,deep),dust=.85+.3*textureLod(map,uv*vec2(1.6,.9)+time*.004,0.).b;
  // B: how much stands between here and the light, for the ground.
  o=vec4(clear*beams*reach*dust*power,(1.-clear)*exp(-far/(length(size)*.8)),(1.-clear)*exp(-far/(length(size)*1.3)),1.);
 }`],
- finish:[flatQuad,head+tone+`in vec2 at;out vec4 o;uniform sampler2D plants,closed,depth,shafts;uniform vec3 beam;uniform vec2 texel;uniform float strip,occluded,veil,deep,pool;
+ finish:[flatQuad,head+tone+`in vec2 at;out vec4 o;uniform sampler2D plants,closed,depth,shafts;uniform vec3 beam;uniform vec2 texel;uniform float strip,occluded,veil,deep,pool,gone;
 void main(){
  vec4 c=texture(plants,at);if(c.a<.004)discard;
  float open=1.;
@@ -219,7 +224,7 @@ void main(){
  float clear=1.-smoothstep(.05,.42,ray.b),near=exp(-pow((at.x-pool)*1.7,2.));
  lit*=mix(1.,(.035+.44*clear)*(.3+1.*near)*(.5+.6*(1.-at.y)),deep);
  lit=lit*(1.-veil*ray.g*(1.-deep))+beam*ray.r*mix(.7,.35,deep);
- o=vec4(lit*c.a,c.a);
+ o=vec4(lit*c.a*(1.-gone),c.a);
 }`]
 }
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)
@@ -330,7 +335,7 @@ export function createScene(canvas,force){
   get level(){return level},
   /** What is on the page right now, as a small see-through picture. */
   occluders(picture){bind(2,mask);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,picture);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)},
-  draw({w,h,dpr,ms,on,phases,colours,phase,faces,sun,moon,shape,unit,day,deep=0}){
+  draw({w,h,dpr,ms,on,phases,colours,phase,faces,sun,moon,shape,unit,day,deep=0,gone=0}){
    const time=ms/1000,pw=Math.round(w*dpr),ph=Math.round(h*dpr),tall=Math.min(h*.34,230),strip=tall/h
    if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}
    resize(pw,ph,Math.max(8,Math.round(tall*dpr)))
@@ -369,23 +374,23 @@ export function createScene(canvas,force){
     const near=.1,far=40;bind(5,depth);gl.bindFramebuffer(gl.FRAMEBUFFER,shut);gl.viewport(0,0,GW>>1,GH>>1)
     use('gtao',{lens,texel:[1/GW,1/GH],reach:[(far+near)/(near-far),2*far*near/(near-far)],slices:3},{depth:5});fill()
    }
-   const origin=[from.x,from.y*390*unit/h],beam=blend(p=>rgb(({dawn:'#fff0dc',day:'#ffffff',gold:'#fff0c4',dusk:'#ffd9ec',night:'#cfd8ff'})[p])),power=from.alpha*(lunar?.05+.2*shape.lit:({dawn:.2,day:.17,gold:.24,dusk:.18,night:.1})[phase]),veil=from.alpha*(lunar?.1+.34*shape.lit:.2)
+   const origin=[from.x,from.y*390*unit/h],beam=blend(p=>rgb(({dawn:'#fff0dc',day:'#ffffff',gold:'#fff0c4',dusk:'#ffd9ec',night:'#cfd8ff'})[p])),power=from.alpha*(1-gone)*(lunar?(.05+.2*shape.lit)*(1-deep)+(.22+.38*Math.sqrt(shape.lit))*deep:({dawn:.2,day:.17,gold:.24,dusk:.18,night:.1})[phase]),veil=from.alpha*(lunar?.1+.34*shape.lit:.2)
    bind(6,plants);gl.bindFramebuffer(gl.FRAMEBUFFER,air);gl.viewport(0,0,RW,RH)
-   if(level){use('rays',{size:[w,h],source:origin,strip,steps:level>2?40:22,power,time,deep},{mask:2,plants:6});bind(2,mask);fill()}else{gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}
+   if(level){use('rays',{size:[w,h],source:origin,strip,steps:level>2?40:22,power,time,deep,wide:58*unit*deep},{mask:2,plants:6});bind(2,mask);fill()}else{gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);bind(7,shafts)
    const glow=faces[phase][1]
-   use('sky',{top,middle,bottom,beam,veil,sunface:rgb(faces[phase][0]),sunglow:[...rgb(glow),parseInt(glow.slice(7),16)/255],size:[w,h],time,unit,deep,starry:dark*(.3+.45*nightish),
-    sunat:[sun.x*w,sun.y*390*unit,36*unit,sun.alpha],moonat:[moon.x*w,moon.y*390*unit,34*unit,moon.alpha*(.25+.75*shape.lit)]},{shafts:7});fill()
+   use('sky',{top,middle,bottom,beam,veil,sunface:rgb(faces[phase][0]),sunglow:[...rgb(glow),parseInt(glow.slice(7),16)/255],size:[w,h],time,unit,deep,gone,starry:dark*(.3+.45*nightish),
+    sunat:[sun.x*w,sun.y*390*unit,36*unit,sun.alpha],moonat:[moon.x*w,moon.y*390*unit,34*unit,moon.alpha*(1-gone)*(.25+.75*shape.lit)]},{shafts:7});fill()
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
-   if(moon.alpha>.01){
+   if(moon.alpha*(1-gone)>.01){
     // Tonight's phase: the light circles the moon once a month. New moon: from behind. Full: from the front.
     const angle=2*Math.PI*shape.age/29.530588853,rock=.35+.12*Math.sin(day/4.35)
     gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK)
-    use('moon',{place:[moon.x*w,moon.y*390*unit,34*unit,moon.alpha],size:[w,h],light:unitise([Math.sin(angle),.12,-Math.cos(angle)]),turn:[Math.sin(rock),Math.cos(rock)],time})
+    use('moon',{place:[moon.x*w,moon.y*390*unit,34*unit,moon.alpha*(1-gone)],size:[w,h],light:unitise([Math.sin(angle),.12,-Math.cos(angle)]),turn:[Math.sin(rock),Math.cos(rock)],time,deep})
     gl.bindVertexArray(shapes.moon.vao);gl.drawElements(gl.TRIANGLES,shapes.moon.count,gl.UNSIGNED_SHORT,0);gl.disable(gl.CULL_FACE)
    }
    bind(4,closed);bind(5,depth);gl.viewport(0,0,GW,GH)
-   use('finish',{beam,strip,veil,deep,pool:from.x,occluded:level>2?1:0,texel:[2/GW,2/GH]},{plants:6,closed:4,depth:5,shafts:7});fill();gl.bindVertexArray(null)
+   use('finish',{beam,strip,veil,deep,gone,pool:from.x,occluded:level>2?1:0,texel:[2/GW,2/GH]},{plants:6,closed:4,depth:5,shafts:7});fill();gl.bindVertexArray(null)
   }
  }
 }

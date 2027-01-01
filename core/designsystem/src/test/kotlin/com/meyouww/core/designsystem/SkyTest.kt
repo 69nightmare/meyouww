@@ -53,6 +53,15 @@ class SkyTest {
         assertThat(SkyMath.moon(1200f).x).isLessThan(SkyMath.moon(300f).x)
     }
 
+    @Test
+    fun `a night without a moon is black, three nights a month`() {
+        val dark = (1..31).filter { SkyMath.gone(moonOn("2027-01-%02dT17:30:00Z".format(it)).lit, 1f) > 0.5f }
+        assertThat(dark).containsExactly(6, 7, 8).inOrder()
+        // The moon still shines before the sky goes black, and on any other night.
+        assertThat(SkyMath.gone(0.0, 0f)).isEqualTo(0f)
+        assertThat(SkyMath.gone(0.3, 1f)).isEqualTo(0f)
+    }
+
     private fun moonOn(iso: String) = SkyMath.moonAt(Instant.parse(iso).toEpochMilli())
 
     @Test

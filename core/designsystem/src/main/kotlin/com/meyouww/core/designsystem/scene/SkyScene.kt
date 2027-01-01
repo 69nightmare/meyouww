@@ -17,6 +17,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 /** Everything one picture of the sky needs. Lengths are dp; [sun] and [moon] are as in SkyMath. */
@@ -34,6 +35,8 @@ internal class SkyFrame(
     val day: Double,
     /** How far the night has gone (SkyMath.deep): black, starry and lit by the moon alone. */
     val deep: Float = 0f,
+    /** A moonless night (SkyMath.gone): nothing but black and the stars. */
+    val gone: Float = 0f,
 ) {
     /** One design unit: a phone's width, growing a little on big screens. */
     val unit: Float get() = (width / 390f).coerceIn(0.8f, 1.7f)
@@ -326,7 +329,9 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>, private var 
             fill()
         }
         val beam = blend { BEAMS[it] }
-        val power = from.alpha * if (lunar) 0.05f + 0.2f * lit else SUN_POWER[phase]
+        val shines = 1f - frame.gone
+        // Before ten the moon only tints the air. On the black of the night its light comes down in shafts.
+        val power = from.alpha * shines * if (lunar) (0.05f + 0.2f * lit) * (1f - frame.deep) + (0.22f + 0.38f * sqrt(lit)) * frame.deep else SUN_POWER[phase]
         val veil = from.alpha * if (lunar) 0.1f + 0.34f * lit else 0.2f
         bind(6, plants)
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, air)
@@ -341,6 +346,7 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>, private var 
                 set("strip", strip)
                 set("steps", if (level > 2) 40f else 22f)
                 set("power", power)
+                set("wide", 58f * unit * frame.deep)
                 set("deep", frame.deep)
                 set("time", time)
             }
@@ -360,6 +366,7 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>, private var 
             set("beam", beam)
             set("veil", veil)
             set("deep", frame.deep)
+            set("gone", frame.gone)
             set("sunface", SUN_FACE[phase])
             set("sunglow", SUN_GLOW[phase])
             set("size", vec(w, h))
@@ -367,23 +374,24 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>, private var 
             set("unit", unit)
             set("starry", dark * (0.3f + 0.45f * nightish))
             set("sunat", vec(frame.sun.x * w, frame.sun.y * 390f * unit, 36f * unit, frame.sun.alpha))
-            set("moonat", vec(frame.moon.x * w, frame.moon.y * 390f * unit, 34f * unit, frame.moon.alpha * (0.25f + 0.75f * lit)))
+            set("moonat", vec(frame.moon.x * w, frame.moon.y * 390f * unit, 34f * unit, frame.moon.alpha * shines * (0.25f + 0.75f * lit)))
         }
         fill()
         GL.glEnable(GL.GL_BLEND)
         GL.glBlendFunc(GL.GL_ONE, GL.GL_ONE_MINUS_SRC_ALPHA)
-        if (frame.moon.alpha > 0.01f) {
+        if (frame.moon.alpha * shines > 0.01f) {
             // Tonight's phase: the light circles the moon once a month. New moon: from behind. Full: from the front.
             val angle = 2 * PI * shape.age / 29.530588853
             val rock = 0.35 + 0.12 * sin(frame.day / 4.35)
             GL.glEnable(GL.GL_CULL_FACE)
             GL.glCullFace(GL.GL_BACK)
             use("moon").apply {
-                set("place", vec(frame.moon.x * w, frame.moon.y * 390f * unit, 34f * unit, frame.moon.alpha))
+                set("place", vec(frame.moon.x * w, frame.moon.y * 390f * unit, 34f * unit, frame.moon.alpha * shines))
                 set("size", vec(w, h))
                 set("light", vec(sin(angle), 0.12, -cos(angle)).unit())
                 set("turn", vec(sin(rock), cos(rock)))
                 set("time", time)
+                set("deep", frame.deep)
             }
             elements(ball)
             GL.glDisable(GL.GL_CULL_FACE)
@@ -400,6 +408,7 @@ internal class SkyScene(shaders: Map<String, Pair<String, String>>, private var 
             set("strip", strip)
             set("veil", veil)
             set("deep", frame.deep)
+            set("gone", frame.gone)
             set("pool", from.x)
             set("occluded", if (shaded) 1f else 0f)
             set("texel", vec(2f / fullW, 2f / gardenH))

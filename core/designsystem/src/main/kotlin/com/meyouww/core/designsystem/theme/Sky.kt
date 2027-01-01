@@ -98,6 +98,9 @@ object SkyMath {
         else -> 0f
     }
 
+    /** A night without a moon, about three a month: only black and the stars, so the screen's pixels are off. As goneAt in web/sky.mjs. */
+    fun gone(lit: Double, deep: Float): Float = deep * (1f - ramp(lit.toFloat(), 0.015f, 0.045f))
+
     /** A point on the arc across the sky, [progress] 0 at one edge and 1 at the other. */
     private fun arc(progress: Float): SkyOrb {
         val q = progress.coerceIn(-0.06f, 1.06f)
@@ -118,12 +121,19 @@ object SkyMath {
         return SkyOrb(orb.x, orb.y, arc(progress).alpha)
     }
 
-    /** The moon's real shape at [epochMillis]: worked out from the date alone, no internet or location. */
+    /**
+     * The moon's real shape at [epochMillis]: worked out from the date alone, no internet or location.
+     * Its angle from the sun, with the orbit's main wobbles (Meeus, ch. 48), as moonAt in web/sky.mjs.
+     */
     fun moonAt(epochMillis: Long): MoonShape {
-        val days = (epochMillis - NEW_MOON_MS) / 86_400_000.0
-        val age = ((days % SYNODIC) + SYNODIC) % SYNODIC
-        val lit = (1 - cos(2 * PI * age / SYNODIC)) / 2
-        return MoonShape(age, lit, age < SYNODIC / 2)
+        val t = (epochMillis - 946_728_000_000L) / 86_400_000.0 / 36_525
+        fun wave(degrees: Double) = sin(degrees * PI / 180)
+        val d = 297.8501921 + 445_267.1114034 * t
+        val s = 357.5291092 + 35_999.0502909 * t
+        val m = 134.9633964 + 477_198.8675055 * t
+        val angle = d + 6.289 * wave(m) - 2.1 * wave(s) + 1.274 * wave(2 * d - m) + 0.658 * wave(2 * d) + 0.214 * wave(2 * m) + 0.11 * wave(d)
+        val turn = ((angle % 360) + 360) % 360
+        return MoonShape(turn / 360 * SYNODIC, (1 - cos(turn * PI / 180)) / 2, turn < 180)
     }
 }
 

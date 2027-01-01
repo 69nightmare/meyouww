@@ -250,6 +250,11 @@ test('Whity on the web moves, dresses, eats and talks like the phone’s',async(
  // The same treat as the phone on an ordinary day: the days since 1970, by four.
  assert.equal(rules.treatOn(at(10)),['cookie','momo','ice_cream','bone'][Math.floor(Date.UTC(2026,11,10)/864e5)%4])
 })
+test('a night without a moon is black, three nights a month',async()=>{
+ const {moonAt,goneAt}=await import('../web/sky.mjs'),dark=[]
+ for(let d=1;d<32;d++)if(goneAt(moonAt(Date.UTC(2027,0,d,17,30)).lit,1)>.5)dark.push(d)
+ assert.deepEqual(dark,[6,7,8]);assert.equal(goneAt(0,0),0);assert.equal(goneAt(.3,1),0)
+})
 test('Android draws its sky with the web’s shaders and garden colours',async()=>{
  const {shaderText,target}=await import('./sky_shaders.mjs'),{greens}=await import('../web/garden.mjs')
  assert.equal(readFileSync(target,'utf8'),shaderText(),'run node scripts/sky_shaders.mjs')

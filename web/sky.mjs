@@ -16,6 +16,8 @@ export const phaseAt=m=>m<300?'night':m<480?'dawn':m<960?'day':m<1110?'gold':m<1
 const ramp=(m,a,b)=>Math.min(1,Math.max(0,(m-a)/(b-a)))
 /** How far the night has gone: black from ten until the first light. */
 export const deepAt=m=>m>=1200?ramp(m,1200,1320):m<300?1-ramp(m,250,300):0
+/** A night without a moon, about three a month: only black and the stars, so the screen's pixels are off. */
+export const goneAt=(lit,deep)=>deep*(1-ramp(lit,.015,.045))
 /** How strongly each phase's sky shows, painted in order over the night. */
 export const layers=m=>[ramp(m,270,330)*(1-ramp(m,640,641)),ramp(m,435,525)*(1-ramp(m,1100,1101)),ramp(m,915,1005)*(1-ramp(m,1215,1216)),ramp(m,1080,1140)*(1-ramp(m,1330,1331)),ramp(m,1170,1230)]
 function arc(p){
@@ -57,7 +59,7 @@ function paint(){
   root.style.setProperty('--card-soft',c.cardSoft||c.soft);root.style.setProperty('--card-link',c.cardLink||c.link);root.style.setProperty('--sunx',c.sunX+'px')
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',c.top)
  }
- const deep=deepAt(minute());root.style.setProperty('--deep',deep.toFixed(3));root.classList.toggle('deep',deep>.01);if(phase==='night')document.querySelector('meta[name=theme-color]')?.setAttribute('content',deep>.5?'#000000':palettes.night.top)
+ const deep=deepAt(minute());root.style.setProperty('--deep',deep.toFixed(3));root.classList.toggle('deep',deep>.01);root.style.setProperty('--shine',(1-.7*goneAt(moonAt(Date.now()).lit,deep)).toFixed(2));if(phase==='night')document.querySelector('meta[name=theme-color]')?.setAttribute('content',deep>.5?'#000000':palettes.night.top)
  restart()
 }
 const wave=(ms,period,offset=0)=>(1-Math.cos(2*Math.PI*((ms+offset)%period)/period))/2
@@ -133,7 +135,7 @@ function beside(at){
 function drawScene(ms){
  const w=innerWidth,m=minute(),now=Date.now()
  if(scene.level)shadows(w,innerHeight)
- scene.draw({w,h:innerHeight,dpr:Math.min(devicePixelRatio||1,w<700?2:1.5),ms,on:layers(m),phases,colours:palettes,phase:phaseAt(m),faces,sun:beside(sun(m)),moon:beside(moon(m)),shape:moonAt(now),unit:scale(w),day:now/864e5,deep:deepAt(m)})
+ scene.draw({w,h:innerHeight,dpr:Math.min(devicePixelRatio||1,w<700?2:1.5),ms,on:layers(m),phases,colours:palettes,phase:phaseAt(m),faces,sun:beside(sun(m)),moon:beside(moon(m)),shape:moonAt(now),unit:scale(w),day:now/864e5,deep:deepAt(m),gone:goneAt(moonAt(now).lit,deepAt(m))})
  light(w,m)
 }
 /** The page is lit from where the moon stands: each thing gets the way the light comes to it. */
@@ -141,10 +143,10 @@ let litAt=0
 function light(w,m){
  if(!deepAt(m)||performance.now()-litAt<400)return
  litAt=performance.now()
- const o=beside(moon(m)),x=o.x*w,y=o.y*390*scale(w)
+ const o=beside(moon(m)),x=o.x*w,y=o.y*390*scale(w),shines=1-goneAt(moonAt(Date.now()).lit,deepAt(m))
  for(const el of document.querySelectorAll('.bubble,.contact,.composer,.day-label span,.thread header,#page section,.morning h1,.morning em,.coins .avatar,#rail,.heading h1')){
   const b=el.getBoundingClientRect();if(!b.width||b.bottom<0||b.top>innerHeight)continue
-  const dx=b.left+b.width/2-x,dy=b.top+b.height/2-y,l=Math.hypot(dx,dy)||1,near=Math.exp(-l/(innerHeight*.55))
+  const dx=b.left+b.width/2-x,dy=b.top+b.height/2-y,l=Math.hypot(dx,dy)||1,near=shines*Math.exp(-l/(innerHeight*.55))
   el.style.setProperty('--dx',(dx/l).toFixed(2));el.style.setProperty('--dy',(dy/l).toFixed(2));el.style.setProperty('--near',near.toFixed(2))
  }
 }
@@ -175,20 +177,20 @@ function paintAir(ms){
   const [x,y]=orb(day,36*u,faces[phase][1],100*u)
   g.fillStyle='#ffffff24';g.beginPath();g.arc(x,y,50*u,0,7);g.fill();g.fillStyle=faces[phase][0];g.beginPath();g.arc(x,y,36*u,0,7);g.fill()
  }
- const night=beside(moon(m))
+ const gone=goneAt(moonAt(Date.now()).lit,deep),night=beside(moon(m));night.alpha*=1-gone
  if(night.alpha>.01){
   const r=26*u,[x,y]=orb(night,r,'#fff0c94d',r*2.2)
   g.fillStyle='#ffffff1a';g.strokeStyle='#fff0c959';g.lineWidth=1.5*u;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke()
   g.save();g.translate(x,y);g.fillStyle='#fff0c9';g.fill(lit(r,moonAt(Date.now())));g.restore()
  }
  flatGarden(w,h,u,ms,daylight<.5)
- if(deep>.01){g.globalAlpha=.62*deep;g.fillStyle='#000';g.fillRect(0,h-110*u,w,110*u)}
+ if(deep>.01){g.globalAlpha=.62*deep+.38*gone;g.fillStyle='#000';g.fillRect(0,h-110*u,w,110*u)}
  }
  for(const [left,top,width,period,back,strength] of w>900?[...clouds,...wider]:clouds){
   if(top*u>h*.62)continue
   const swing=wave(ms,period*2),shape=cloud(width*u,34*u),fill=g.createLinearGradient(0,-17*u,0,34*u)
   fill.addColorStop(0,c.cloud);fill.addColorStop(1,c.cloudBelly)
-  const thin=1-.82*deepAt(m)
+  const thin=(1-.82*deepAt(m))*(1-goneAt(moonAt(Date.now()).lit,deepAt(m)))
   g.save();g.translate(left/390*w+(-26+56*(back?1-swing:swing))*u,top*u)
   g.save();g.translate(c.sunX*u*2,12*u);g.globalAlpha=.35*strength;g.fillStyle=c.shadow;g.fill(shape);g.restore()
   g.globalAlpha=strength*thin;g.fillStyle=fill;g.fill(shape);g.restore()

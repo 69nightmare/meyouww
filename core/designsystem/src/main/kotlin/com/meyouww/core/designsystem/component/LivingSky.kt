@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.meyouww.core.designsystem.theme.MoonShape
 import com.meyouww.core.designsystem.theme.SkyColors
 import com.meyouww.core.designsystem.theme.SkyMath
+import com.meyouww.core.designsystem.theme.SkyOrb
 import com.meyouww.core.designsystem.theme.SkyPalette
 import com.meyouww.core.designsystem.theme.SkyPhase
 import com.meyouww.core.designsystem.theme.SkyState
@@ -219,6 +220,8 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState, scene: Boolean = false, g
     onDrawBehind {
         val minute = sky.minute
         val ms = sky.millis
+        // A night without a moon keeps nothing but black and the stars.
+        val gone = SkyMath.gone(sky.moon.lit, SkyMath.deep(minute))
         if (!scene) {
         drawRect(base)
         SkyMath.layers(minute, weights)
@@ -256,7 +259,7 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState, scene: Boolean = false, g
             drawCircle(sunFace, 36f * u, c, alpha = sun.alpha)
         }
         // The moon on its arc, in tonight's shape.
-        val moon = SkyMath.moon(minute)
+        val moon = SkyMath.moon(minute).let { SkyOrb(it.x, it.y, it.alpha * (1f - gone)) }
         if (moon.alpha > 0.01f) {
             val c = Offset(moon.x * w, moon.y * w)
             drawCircle(Brush.radialGradient(listOf(Color(0x4DFFF0C9), Color.Transparent), center = c, radius = moonR * 2.2f), moonR * 2.2f, c, alpha = moon.alpha)
@@ -277,7 +280,7 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState, scene: Boolean = false, g
                 drawLine(blade, Offset(x * u, y + 4f * u), Offset((x + lean) * u, y - top * u), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
                 x += 9f
             }
-            if (deep > 0.01f) drawRect(Color.Black, Offset(0f, h - 110f * u), Size(w, 110f * u), alpha = 0.62f * deep)
+            if (deep > 0.01f) drawRect(Color.Black, Offset(0f, h - 110f * u), Size(w, 110f * u), alpha = 0.62f * deep + 0.38f * gone)
         }
         }
 
@@ -286,8 +289,8 @@ internal fun Modifier.livingSkyBackdrop(sky: SkyState, scene: Boolean = false, g
             val swing = pingPong(ms, spot.periodMs * 2)
             val drift = (-26f + 56f * (if (spot.reverse) 1f - swing else swing)) * u
             translate(spot.left * u + drift, spot.top * u) {
-                translate(colors.sunX * u * 2f, 12f * u) { drawPath(clouds[i], cloudShadow, alpha = 0.35f * spot.alpha) }
-                drawPath(clouds[i], cloudBrushes[i], alpha = spot.alpha)
+                translate(colors.sunX * u * 2f, 12f * u) { drawPath(clouds[i], cloudShadow, alpha = 0.35f * spot.alpha * (1f - gone)) }
+                drawPath(clouds[i], cloudBrushes[i], alpha = spot.alpha * (1f - gone))
             }
         }
 
