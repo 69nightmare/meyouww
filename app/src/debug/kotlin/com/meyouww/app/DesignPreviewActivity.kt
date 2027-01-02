@@ -57,8 +57,18 @@ class DesignPreviewActivity : ComponentActivity() {
             check(self.allowed() && self.isOurs(file, newer = false) && !self.isOurs(file))
             kotlinx.coroutines.MainScope().launch {
                 if (how == "fetch") {
-                    val release = checkNotNull(self.newest("0.0.1"))
-                    val fetched = self.fetch(release)
+                    // A download may break off: SelfUpdateWorker tries again a little later, and so does this.
+                    var left = 3
+                    suspend fun tryIt(): Pair<NewVersion, File> = try {
+                        val release = self.newest("0.0.1") ?: throw java.io.IOException("No release seen")
+                        release to self.fetch(release)
+                    } catch (e: java.io.IOException) {
+                        if (--left == 0) throw e
+                        android.util.Log.w("SelfUpdate", "Later, then: ${e.message}")
+                        kotlinx.coroutines.delay(5_000)
+                        tryIt()
+                    }
+                    val (release, fetched) = tryIt()
                     check(fetched.length() > 1_000_000 && !self.isOurs(fetched, newer = false))
                     android.util.Log.i("SelfUpdate", "Fetched ${release.version} and refused it")
                     return@launch

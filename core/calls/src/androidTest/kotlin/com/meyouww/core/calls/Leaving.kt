@@ -2,6 +2,7 @@ package com.meyouww.core.calls
 
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityManager
+import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,9 +18,16 @@ internal object Leaving {
         val end=System.currentTimeMillis()+10_000
         while(!done()) { check(System.currentTimeMillis()<end) { what };Thread.sleep(50) }
     }
+    /** A virtual phone that has just started may swallow the button. A person presses it again, and so does this, twice. */
     fun home() {
-        check(device.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
-        until("Home was pressed but the app is still showing") { !state().isAtLeast(Lifecycle.State.STARTED) }
+        fun left()=!state().isAtLeast(Lifecycle.State.STARTED)
+        repeat(3) { press->
+            check(device.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME))
+            val end=System.currentTimeMillis()+10_000
+            while(System.currentTimeMillis()<end) { if(left())return;Thread.sleep(50) }
+            Log.w("Leaving","Home ${press+1} did nothing. In front: ${device.uiAutomation.rootInActiveWindow?.packageName}")
+        }
+        error("Home was pressed three times but the app is still showing. In front: ${device.uiAutomation.rootInActiveWindow?.packageName}")
     }
     fun back() {
         device.targetContext.getSystemService(ActivityManager::class.java)!!.appTasks.first().moveToFront()
