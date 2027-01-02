@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -185,9 +187,9 @@ internal fun DayCards(outlook: CycleOutlook, diary: CycleDiary, today: LocalDate
 @Composable
 private fun DayCard(tone: SkyTone, picture: String, title: String, big: String, small: String?) {
     CrayonCard(modifier = Modifier.width(214.dp).fillMaxHeight(), fill = tone.fill(), level = CardLevel.Flat, contentPadding = PaddingValues(14.dp)) {
-        Text("$picture  $title", style = CycleType.label, color = CycleColors.inkSoft)
-        Text(big, style = CycleType.item, color = CycleColors.ink)
-        if (small != null) Text(small, style = CycleType.tiny, color = CycleColors.inkSoft)
+        Text("$picture  $title", style = CycleType.label, color = CycleColors.onToneSoft)
+        Text(big, style = CycleType.item, color = CycleColors.onTone)
+        if (small != null) Text(small, style = CycleType.tiny, color = CycleColors.onToneSoft)
     }
 }
 
@@ -274,10 +276,12 @@ internal fun PatternsCard(info: CycleInfo, diary: CycleDiary, outlook: CycleOutl
                 Text(word.picture + " " + name, style = CycleType.tiny, modifier = Modifier.weight(1.5f), maxLines = 2)
                 phases.forEach { phase ->
                     val n = p.parts[phase] ?: 0
+                    val face = phaseColor(phase).copy(alpha = if (n == 0) 0.10f else 0.30f + 0.70f * n / p.parts.values.max()).compositeOver(MeyouwwTheme.crayon.card)
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.weight(1f).height(30.dp).background(phaseColor(phase).copy(alpha = if (n == 0) 0.10f else 0.30f + 0.70f * n / p.parts.values.max()), RoundedCornerShape(10.dp)),
-                    ) { if (n > 0) Text(n.toString(), style = CycleType.tiny, color = CycleColors.ink) }
+                        modifier = Modifier.weight(1f).height(30.dp).background(face, RoundedCornerShape(10.dp)),
+                        // A faint one lets a dark card through: its number is light then.
+                    ) { if (n > 0) Text(n.toString(), style = CycleType.tiny, color = if (face.luminance() > 0.2f) CycleColors.ink else Color.White) }
                 }
             }
         }
@@ -346,15 +350,15 @@ private fun shortName(name: Int) = when (name) {
 internal fun SignsCard(signs: List<CycleSign>) {
     if (signs.isEmpty()) return
     CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Peach.fill(), level = CardLevel.Flat) {
-        Text("🩺  " + stringResource(R.string.cycle_signs), style = CycleType.title, color = CycleColors.ink, modifier = Modifier.semantics { heading() })
+        Text("🩺  " + stringResource(R.string.cycle_signs), style = CycleType.title, color = CycleColors.onTone, modifier = Modifier.semantics { heading() })
         signs.forEach { sign ->
             val (title, body) = CycleWordRes.signs.getValue(sign)
             Column {
-                Text(stringResource(title), style = CycleType.item, color = CycleColors.ink)
-                Text(stringResource(body), style = CycleType.body, color = CycleColors.ink)
+                Text(stringResource(title), style = CycleType.item, color = CycleColors.onTone)
+                Text(stringResource(body), style = CycleType.body, color = CycleColors.onTone)
             }
         }
-        Text(stringResource(R.string.cycle_signs_note), style = CycleType.small, color = CycleColors.inkSoft)
+        Text(stringResource(R.string.cycle_signs_note), style = CycleType.small, color = CycleColors.onToneSoft)
     }
 }
 

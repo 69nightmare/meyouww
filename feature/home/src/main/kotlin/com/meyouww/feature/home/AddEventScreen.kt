@@ -463,7 +463,7 @@ private fun PlanTile(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(icon, contentDescription = null, tint = SkyInk.onPastel, modifier = Modifier.size(22.dp))
             Column {
-                Text(label, style = SkyType.cap.copy(fontSize = 12.sp, lineHeight = 16.sp), color = Color(0xFF5E4853))
+                Text(label, style = SkyType.cap.copy(fontSize = 12.sp, lineHeight = 16.sp), color = SkyInk.onPastelSoft)
                 Text(value, style = SkyType.t.copy(fontSize = 17.sp), color = SkyInk.onPastel, maxLines = 1)
             }
         }

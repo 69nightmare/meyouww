@@ -454,6 +454,12 @@ class ChatRepository @Inject constructor(
 
     suspend fun setMuted(conversationId: String, muted: Boolean): Unit = io { messages.setMuted(conversationId, muted) }
 
+    /** The messages pinned at the top of a chat, newest first. With [messageId], pins that one for everyone or takes it down. */
+    suspend fun messagePins(conversationId: String, messageId: String? = null, on: Boolean = false): List<String> = io {
+        val chat = messages.conversation(conversationId) ?: return@io emptyList()
+        platform.pins(chat, messageId, on)
+    }
+
     /** Pins a chat to the top of the list, or lets it go. False when three are pinned already. */
     suspend fun setPinned(conversationId: String, pinned: Boolean): Boolean = io {
         val row = messages.conversation(conversationId) ?: return@io false

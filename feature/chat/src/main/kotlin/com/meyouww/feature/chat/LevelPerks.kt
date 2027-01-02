@@ -122,6 +122,10 @@ private fun perksOf(level: RelationshipLevel): List<Perk> {
 @Composable
 internal fun LevelPerksSheet(name: String, friend: Friend, onDismiss: () -> Unit) {
     val crayon = MeyouwwTheme.crayon
+    if (crayon.living) {
+        BondSheet(name, friend, onDismiss)
+        return
+    }
     val level = friend.levelValue
     val tone = skyLevelTone(level).fill()
     ModalBottomSheet(

@@ -92,12 +92,12 @@ internal fun LearnPage(content: CycleContent, today: List<StoryPage>, extras: Cy
     if (shown.isEmpty()) CrayonCard(modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.learn_saved_none), style = CycleType.body) }
     shown.forEachIndexed { i, s ->
         val read = s.id in extras.read
-        CrayonCard(modifier = Modifier.fillMaxWidth(), fill = toneOf(s.tone).fill(), contentColor = CycleColors.ink, level = CardLevel.Flat, onClick = { onStories(shown, i) }) {
+        CrayonCard(modifier = Modifier.fillMaxWidth(), fill = toneOf(s.tone).fill(), contentColor = CycleColors.onTone, level = CardLevel.Flat, onClick = { onStories(shown, i) }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 WhityArt(s.art, Modifier.size(64.dp))
                 Column(Modifier.weight(1f)) {
                     Text(s.picture + "  " + s.title, style = CycleType.item)
-                    Text(s.cards.first()[0] + if (read) "  ·  ✓ " + stringResource(R.string.story_read) else "", style = CycleType.small, color = CycleColors.inkSoft)
+                    Text(s.cards.first()[0] + if (read) "  ·  ✓ " + stringResource(R.string.story_read) else "", style = CycleType.small, color = CycleColors.onToneSoft)
                 }
             }
         }
@@ -108,7 +108,7 @@ internal fun LearnPage(content: CycleContent, today: List<StoryPage>, extras: Cy
             val state = CycleDaily.journey(c.asJourney, extras.finished(c.id), LocalDateTime.now())
             Line(c.picture, c.title, if (state.done == 0) c.intro else stringResource(R.string.journey_at, state.done, c.sessions.size)) { onCourse(c) }
         }
-        CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Lilac.fill(), contentColor = CycleColors.ink, level = CardLevel.Flat, onClick = onCalm) {
+        CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Lilac.fill(), contentColor = CycleColors.onTone, level = CardLevel.Flat, onClick = onCalm) {
             Text("🎧  " + stringResource(R.string.calm_title), style = CycleType.title)
             Text(stringResource(R.string.calm_body), style = CycleType.body)
         }
@@ -153,9 +153,9 @@ internal fun StoryViewer(stories: List<StoryPage>, first: Int, saved: List<Strin
                         .verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 24.dp),
                 ) {
                     WhityArt(story.art, Modifier.size(190.dp))
-                    Text(heading, style = CycleType.big, color = CycleColors.ink, textAlign = TextAlign.Center)
-                    Text(words, style = CycleType.sub, color = CycleColors.ink, textAlign = TextAlign.Center)
-                    if (card == story.cards.lastIndex && story.source.isNotEmpty()) Text(stringResource(R.string.story_source, story.source), style = CycleType.small, color = CycleColors.inkSoft, textAlign = TextAlign.Center)
+                    Text(heading, style = CycleType.big, color = CycleColors.onTone, textAlign = TextAlign.Center)
+                    Text(words, style = CycleType.sub, color = CycleColors.onTone, textAlign = TextAlign.Center)
+                    if (card == story.cards.lastIndex && story.source.isNotEmpty()) Text(stringResource(R.string.story_source, story.source), style = CycleType.small, color = CycleColors.onToneSoft, textAlign = TextAlign.Center)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CycleButton(stringResource(R.string.story_back), onClick = ::back, kind = CycleButtonKind.Quiet, small = true, enabled = card > 0 || at > 0, modifier = Modifier.weight(1f))

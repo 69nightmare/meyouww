@@ -255,6 +255,17 @@ test('a night without a moon is black, three nights a month',async()=>{
  for(let d=1;d<32;d++)if(goneAt(moonAt(Date.UTC(2027,0,d,17,30)).lit,1)>.5)dark.push(d)
  assert.deepEqual(dark,[6,7,8]);assert.equal(goneAt(0,0),0);assert.equal(goneAt(.3,1),0)
 })
+test('every colour has a partner that reads on it, the same here and on the phone',()=>{
+ const css=readFileSync(new URL('../web/sky.css',import.meta.url),'utf8'),kt=readFileSync(new URL('../core/designsystem/src/main/kotlin/com/meyouww/core/designsystem/theme/Palette.kt',import.meta.url),'utf8')
+ const lum=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.03928?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]}
+ const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)},all=(k)=>[...css.matchAll(new RegExp('--'+k+':(#[0-9a-f]{6})','g'))].map(m=>m[1])
+ const names={pink:'Strawberry',butter:'Butter',mint:'Mint',blue:'Cloud',lilac:'Lavender',peach:'Apricot'}
+ for(const [k,K] of Object.entries(names)){
+  const [day,night]=all(k),[dayInk,nightInk]=all(k+'-ink')
+  assert.ok(ratio(day,dayInk)>=4.5&&ratio(night,nightInk)>=4.5,k)
+  const row=new RegExp('Partners\\('+K+', 0xFF(\\w{6}), 0xFF(\\w{6})').exec(kt);assert.deepEqual([row[1],row[2]].map(x=>'#'+x.toLowerCase()),[dayInk,night],k+' is the same in the app')
+ }
+})
 test('Android draws its sky with the web’s shaders and garden colours',async()=>{
  const {shaderText,target}=await import('./sky_shaders.mjs'),{greens}=await import('../web/garden.mjs')
  assert.equal(readFileSync(target,'utf8'),shaderText(),'run node scripts/sky_shaders.mjs')

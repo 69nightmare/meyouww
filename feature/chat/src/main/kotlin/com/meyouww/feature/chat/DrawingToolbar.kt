@@ -134,10 +134,10 @@ internal fun DrawingToolbar(tool: String?, color: Int, width: Int, count: Int, b
     }
 }
 
-private val wheelColours = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+internal val wheelColours = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
 
 @Composable
-private fun InkWheel(initial: Int, onDismiss: () -> Unit, onApply: (Int) -> Unit) {
+internal fun InkWheel(initial: Int, onDismiss: () -> Unit, onApply: (Int) -> Unit) {
     val hsv = remember(initial) { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
     var hue by rememberSaveable { mutableFloatStateOf(hsv[0]) }
     var saturation by rememberSaveable { mutableFloatStateOf(hsv[1]) }

@@ -75,7 +75,7 @@ internal fun SureLine(outlook: CycleOutlook, today: LocalDate) {
             stringResource(R.string.sure_range, if (f.from == f.to) shortDate(f.from) else dateRange(f.from, f.to)),
             style = CycleType.label, textAlign = TextAlign.Center,
         )
-        Text(stringResource(words), style = CycleType.tiny, color = CycleColors.ink, modifier = Modifier.background(tone.fill(), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 5.dp))
+        Text(stringResource(words), style = CycleType.tiny, color = CycleColors.onTone, modifier = Modifier.background(tone.fill(), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 5.dp))
     }
 }
 
@@ -175,7 +175,7 @@ internal fun TryingCard(outlook: CycleOutlook, diary: CycleDiary, today: LocalDa
     }
     val best = days.zip(curve).filter { it.second >= curve.max() * 0.8 }.map { it.first }
     ToneCard(SkyTone.Pink) {
-        Text(stringResource(R.string.cycle_when_today).replaceFirstChar(Char::uppercase), style = CycleType.label, color = CycleColors.inkSoft)
+        Text(stringResource(R.string.cycle_when_today).replaceFirstChar(Char::uppercase), style = CycleType.label, color = CycleColors.onToneSoft)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(if (chance < 1) R.string.trying_under else R.string.trying_percent, chance.coerceAtLeast(1)), style = CycleType.huge)
             Column(Modifier.weight(1f)) {
@@ -198,7 +198,7 @@ internal fun TryingCard(outlook: CycleOutlook, diary: CycleDiary, today: LocalDa
             Curve(warm, CycleColors.period, Modifier.fillMaxWidth().height(70.dp).clearAndSetSemantics { }, top = warm.max() + 0.05, floor = warm.min() - 0.05)
         }
         val seen = remember(diary, outlook) { CycleInsights.seenOvulation(diary.logs, outlook.lastStart, today.plusDays(1)) }
-        if (seen != null) Text("✓ " + stringResource(R.string.trying_seen, shortDate(seen)), style = CycleType.label, color = CycleColors.goInk)
+        if (seen != null) Text("✓ " + stringResource(R.string.trying_seen, shortDate(seen)), style = CycleType.label, color = if (MeyouwwTheme.crayon.isDark) Color(0xFF7FD9B4) else CycleColors.goInk)
         CycleButton(stringResource(R.string.trying_add), onClick = onWrite, kind = CycleButtonKind.Quiet, small = true, block = true)
     }
     ToneCard(SkyTone.Butter) { Text(stringResource(R.string.trying_help), style = CycleType.body) }
@@ -223,7 +223,7 @@ internal fun MethodCard(plan: CyclePlan?, diary: CycleDiary, today: LocalDate, b
     ToneCard(SkyTone.Lilac) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(content.methods[method.wire]?.first().orEmpty(), style = CycleType.label, color = CycleColors.inkSoft)
+                Text(content.methods[method.wire]?.first().orEmpty(), style = CycleType.label, color = CycleColors.onToneSoft)
                 Text(if (at == null) stringResource(R.string.method_from, shortDate(start)) else stringResource(R.string.method_day, at.day), style = CycleType.big, modifier = Modifier.semantics { heading() })
                 if (at?.resting == true) Text(stringResource(R.string.method_rest), style = CycleType.body)
             }
@@ -234,7 +234,7 @@ internal fun MethodCard(plan: CyclePlan?, diary: CycleDiary, today: LocalDate, b
         }
         if (at != null && method.daily) Pack(method.on, method.round, at.day, today, taken)
         if (at?.changeToday == true && !method.daily) Text("🔔 " + stringResource(R.string.method_change), style = CycleType.item)
-        if (at != null) Text(stringResource(if (method.off > 0 || !method.daily) R.string.method_next else R.string.method_next_pack, longDate(at.nextRound)), style = CycleType.small, color = CycleColors.inkSoft)
+        if (at != null) Text(stringResource(if (method.off > 0 || !method.daily) R.string.method_next else R.string.method_next_pack, longDate(at.nextRound)), style = CycleType.small, color = CycleColors.onToneSoft)
         CycleButton(stringResource(R.string.method_edit), onClick = onSetup, kind = CycleButtonKind.Quiet, small = true, block = true)
     }
     val trouble = remember(plan, taken, today) { CycleMethods.trouble(method, start, taken, today) }
@@ -248,7 +248,7 @@ internal fun MethodCard(plan: CyclePlan?, diary: CycleDiary, today: LocalDate, b
         if (at != null && forgotten.first().isBefore(today.minusDays(at.day - 1L))) steps = steps - MissedStep.SkipBreak
         ToneCard(SkyTone.Peach) {
             Text(pluralStringResource(R.plurals.method_missed, forgotten.size, forgotten.size), style = CycleType.title, modifier = Modifier.semantics { heading() })
-            Text(forgotten.map { shortDate(it) }.joinToString(", "), style = CycleType.label, color = CycleColors.inkSoft)
+            Text(forgotten.map { shortDate(it) }.joinToString(", "), style = CycleType.label, color = CycleColors.onToneSoft)
             MissedStep.entries.filter { it in steps }.forEach { step -> content.missed[wire(step)]?.let { Text("•  $it", style = CycleType.body) } }
             Text(stringResource(R.string.method_leaflet), style = CycleType.item)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -291,7 +291,7 @@ private fun Pack(on: Int, round: Int, day: Int, today: LocalDate, taken: Set<Loc
                     modifier = Modifier.weight(1f).aspectRatio(1f)
                         .background(if (had) CycleColors.ovulation else if (now) CycleColors.periodInk else if (rest) Color.Transparent else Color.White.copy(alpha = 0.85f), CircleShape)
                         .then(if (rest) Modifier.drawBehind { drawCircle(CycleColors.ovulation, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))) } else if (n < day && !had) Modifier.border(2.dp, CycleColors.expected, CircleShape) else Modifier),
-                ) { Text(if (had) "✓" else n.toString(), style = CycleType.label, color = if (had || now) Color.White else CycleColors.ink) }
+                ) { Text(if (had) "✓" else n.toString(), style = CycleType.label, color = if (had || now) Color.White else if (rest) CycleColors.onTone else CycleColors.ink) }
             }
         }
     }
@@ -339,7 +339,7 @@ internal fun DayCard(day: LocalDate, log: CycleLog?, outlook: CycleOutlook?, qui
         Text(shortDate(day) + (n?.let { " · " + stringResource(R.string.day_of_cycle, it) } ?: ""), style = CycleType.title, modifier = Modifier.semantics { heading() })
         if (log != null && !log.isEmpty) PageTags(log) else if (onOpen != null) Text(stringResource(R.string.day_empty), style = CycleType.body)
         val chance = if (quiet || outlook == null || day.isBefore(outlook.lastStart) || day.isAfter(outlook.nextStart)) null else CycleForecast.conception(outlook, day)
-        if (chance != null) Text(if (chance < 1) stringResource(R.string.day_chance_low) else stringResource(R.string.day_chance, chance), style = CycleType.small, color = CycleColors.inkSoft)
+        if (chance != null) Text(if (chance < 1) stringResource(R.string.day_chance_low) else stringResource(R.string.day_chance, chance), style = CycleType.small, color = CycleColors.onToneSoft)
         if (onOpen != null) CycleButton(stringResource(if (log == null || log.isEmpty) R.string.cycle_log_open else R.string.cycle_log_change), onClick = onOpen, kind = CycleButtonKind.Quiet, small = true, block = true)
     }
 }

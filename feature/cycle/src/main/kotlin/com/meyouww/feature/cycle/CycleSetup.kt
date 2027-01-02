@@ -345,9 +345,9 @@ private fun ExpectedCard(outlook: com.meyouww.core.model.CycleOutlook) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconCoin(CycleIcons.Drop, face = Color.White, edge = CycleColors.periodSoft, tint = CycleColors.periodInk)
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.cycle_expected_next), style = CycleType.label, color = CycleColors.inkSoft)
-                Text(dateRange(outlook.nextStart, outlook.nextEnd), style = CycleType.big, color = CycleColors.ink)
-                Text(stringResource(R.string.cycle_expected_remind, shortDate(outlook.nextStart.minusDays(CycleMath.REMIND_BEFORE.toLong()))), style = CycleType.body, color = CycleColors.ink)
+                Text(stringResource(R.string.cycle_expected_next), style = CycleType.label, color = CycleColors.onToneSoft)
+                Text(dateRange(outlook.nextStart, outlook.nextEnd), style = CycleType.big, color = CycleColors.onTone)
+                Text(stringResource(R.string.cycle_expected_remind, shortDate(outlook.nextStart.minusDays(CycleMath.REMIND_BEFORE.toLong()))), style = CycleType.body, color = CycleColors.onTone)
             }
         }
     }

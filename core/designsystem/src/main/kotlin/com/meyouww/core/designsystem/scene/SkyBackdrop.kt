@@ -175,7 +175,7 @@ private fun BoxScope.SceneView(sky: SkyState, shade: SkyShade, touched: LongArra
                 val unit = (w / 390f).coerceIn(0.8f, 1.7f)
                 val stage = shade.stagePlace()
                 fun place(orb: SkyOrb, last: Offset?): Offset {
-                    val to = onStage(orb.x, orb.y, stage, 390f * unit, h, unit)
+                    val to = if (shade.titles > 0) Offset(0.585f, orb.y.coerceIn(0.17f, 0.2f)) else onStage(orb.x, orb.y, stage, 390f * unit, h, unit)
                     // It glides over when a chat opens or closes.
                     return if (last == null || !moving) to else Offset(ease(last.x, to.x, 0.14f), ease(last.y, to.y, 0.14f))
                 }

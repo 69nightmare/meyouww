@@ -125,6 +125,27 @@ class ChatViewModel @Inject constructor(
     private val serverWalls = MutableStateFlow<Map<String, TimelineItem.Wallpaper>>(emptyMap())
     private var opened = false
 
+    /** The messages pinned at the top of this chat for everyone in it, the newest first. */
+    private val _pins = MutableStateFlow<List<String>>(emptyList())
+    val pins: StateFlow<List<String>> = _pins.asStateFlow()
+
+    fun refreshPins() {
+        val id = _state.value.conversation?.id ?: return
+        viewModelScope.launch { runCatching { chat.messagePins(id) }.onSuccess { _pins.value = it } }
+    }
+
+    /** Pins a message for everyone here, or takes it down. */
+    fun pinMessage(message: String, on: Boolean) {
+        val id = _state.value.conversation?.id ?: return
+        val before = _pins.value
+        _pins.value = if (on) (listOf(message) + before).distinct().take(3) else before - message
+        viewModelScope.launch {
+            runCatching { chat.messagePins(id, message, on) }
+                .onSuccess { now -> _pins.value = now; _state.update { it.copy(note = if (on) R.string.pin_done else R.string.pin_gone) } }
+                .onFailure { _pins.value = before; _state.update { it.copy(note = R.string.pin_failed) } }
+        }
+    }
+
     /** In a group: who is in it, admins first (empty in a 1:1 chat). */
     @OptIn(ExperimentalCoroutinesApi::class)
     val members: StateFlow<List<ChatGroupMember>> = _state
@@ -287,6 +308,7 @@ class ChatViewModel @Inject constructor(
         if (presenceJob?.isActive == true) return
         val conversation = _state.value.conversation ?: return
         val peerId = conversation.peerId
+        refreshPins()
         if (conversation.isGroup) {
             // No "online" in a group; only keep the lights fresh while my messages aren't seen.
             presenceJob = viewModelScope.launch {
@@ -310,7 +332,10 @@ class ChatViewModel @Inject constructor(
                 }
                 delay(PRESENCE_POLL_MS)
                 // Keep "online" and "has the chat open" alive on the other side.
-                if (++beats % HEARTBEAT_EVERY == 0) presence.heartbeat(conversationId)
+                if (++beats % HEARTBEAT_EVERY == 0) {
+                    presence.heartbeat(conversationId)
+                    refreshPins()
+                }
             }
         }
     }

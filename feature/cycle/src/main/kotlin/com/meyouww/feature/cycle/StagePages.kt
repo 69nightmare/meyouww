@@ -146,7 +146,7 @@ internal fun PregnancyCards(since: LocalDate, today: LocalDate) {
         }
     }
     PregnancyTools.size(p.week)?.let { (cm, grams) ->
-        ToneCard(SkyTone.Mint) { Text(stringResource(R.string.baby_size, short(cm), if (grams < 1000) "$grams g" else String.format(java.util.Locale.US, "%.1f kg", grams / 1000.0)), style = CycleType.title); Text(stringResource(R.string.baby_size_note), style = CycleType.small, color = CycleColors.inkSoft) }
+        ToneCard(SkyTone.Mint) { Text(stringResource(R.string.baby_size, short(cm), if (grams < 1000) "$grams g" else String.format(java.util.Locale.US, "%.1f kg", grams / 1000.0)), style = CycleType.title); Text(stringResource(R.string.baby_size_note), style = CycleType.small, color = CycleColors.onToneSoft) }
     }
     if (p.week >= 24) Kicks()
     if (p.week >= 36) Contractions()
@@ -201,7 +201,7 @@ private fun Contractions() {
             },
             block = true,
         )
-        all.takeLast(4).asReversed().forEach { c -> Text(c.start.atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5) + "  ·  " + clock(c.seconds.toLong()), style = CycleType.label, color = CycleColors.inkSoft) }
+        all.takeLast(4).asReversed().forEach { c -> Text(c.start.atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5) + "  ·  " + clock(c.seconds.toLong()), style = CycleType.label, color = CycleColors.onToneSoft) }
         if (all.isNotEmpty() && b == null) CycleButton(stringResource(R.string.labour_reset), onClick = { all = emptyList(); PregnancyCounts.contractions(context, all) }, kind = CycleButtonKind.Quiet, small = true, block = true)
     }
 }

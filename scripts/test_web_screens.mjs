@@ -155,7 +155,7 @@ console.log('Profile photo passed')
 // A sticker chosen on its own page lands in the chosen chat
 await click('#rail [data-act=stickers]');await p.waitForSelector('.largeDeck');await p.keyboard.press('ArrowRight');await p.waitForSelector('.deckctrl b:text-is("2 / 19")')
 await click('.largeDeck .primary');await click('#sheet [data-act="to:'+mira.id+'"]')
-await p.waitForSelector('.thread h2:text-is("Mira")')
+await p.waitForSelector('.thread .named:text-is("Mira")')
 // The chat shows the wallpaper this browser sent and one still on the server. One already deleted there keeps the app's placeholder.
 await p.waitForFunction(()=>document.querySelectorAll('.wall .wallpic img').length===2)
 assert.equal(await p.locator('.wall').count(),3);assert.equal(await p.locator('.wall div.wallpic').textContent(),'🎨')

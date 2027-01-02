@@ -22,7 +22,8 @@ import java.io.File
  * design preview shows it so CI can screenshot the chat without signing in.
  */
 @Composable
-fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
+fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?, drawing: Boolean = false) {
+    val living = com.meyouww.core.designsystem.theme.MeyouwwTheme.crayon.living
     val now = remember { System.currentTimeMillis() }
     val peer = remember(level) {
         Friend(
@@ -62,13 +63,15 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
             msg("8", true, "Bring the umbrella, it might rain", 2, ChatRepository.STATUS_DELIVERED),
         )
     }
-    var tool by remember { mutableStateOf<String?>(null) }
-    var ink by remember { mutableStateOf(com.meyouww.core.chat.ChatArt.DEFAULT_INK) }
+    val calls = remember(now) { listOf(com.meyouww.core.calls.PastCall("c1", now - 12 * 60_000, outgoing = true, video = true, state = "ended", seconds = 64)) }
+    var tool by remember { mutableStateOf(if (drawing) PEN else null) }
+    var ink by remember { mutableStateOf(if (living) skyInks.first().first else com.meyouww.core.chat.ChatArt.DEFAULT_INK) }
     var width by remember { mutableStateOf(4) }
     val draft = remember { androidx.compose.runtime.mutableStateListOf<com.meyouww.core.chat.ChatArt>() }
     val mood = chatMood(level)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        ChatHeader(
+        if (living && tool != null) DrawTop(draft.size, draft.isNotEmpty(), false, { tool = null }, { draft.removeLastOrNull() }, { draft.clear() }, { draft.clear(); tool = null }, null)
+        else ChatHeader(
             name = "Riya",
             peer = peer,
             peerId = peer.id,
@@ -80,8 +83,13 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
             onSafety = {},
             onToggleMute = {},
             onOpenProfile = {},
+            status = if (living) "Online" else null,
+            online = living,
         )
+        if (living) PinnedBar("They made amazing croissants though", 1, 2, {}, {})
         ChatTimeline(
+            calls = calls,
+            pinned = listOf("4"),
             timeline = timeline,
             artTool = tool,
             ink = ink,
@@ -102,7 +110,8 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?) {
             onSave = {},
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
-        if (tool != null) DrawingToolbar(tool, ink, width, draft.size, false, { tool = it }, { ink = it }, { width = it },
+        if (tool != null && living) DrawBar(tool, ink, false, { tool = it }, { ink = it }, { tool = ARRANGE })
+        else if (tool != null) DrawingToolbar(tool, ink, width, draft.size, false, { tool = it }, { ink = it }, { width = it },
             { draft.clear() }, { tool = null }, { draft.clear(); tool = null })
         else Composer(
             peerName = "Riya",

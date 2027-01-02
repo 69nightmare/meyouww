@@ -105,7 +105,7 @@ internal fun WhityCareCard(dayOfPeriod: Int, today: LocalDate) {
                 }
             }
         }
-        // White by night, too, like her bubble: the card stays pink. Her jar: three each morning, up to six with what you do together.
+        // White by night, too, like her bubble. Her jar: three each morning, up to six with what you do together.
         val left = pluralStringResource(PetR.plurals.whity_treats_left, pet.treats, pet.treats)
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp).clearAndSetSemantics { contentDescription = left },

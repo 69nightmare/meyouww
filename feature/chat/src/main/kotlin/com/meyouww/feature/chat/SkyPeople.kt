@@ -1,20 +1,20 @@
 package com.meyouww.feature.chat
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
@@ -28,15 +28,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -49,26 +49,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.meyouww.core.chat.ChatConversation
-import com.meyouww.core.designsystem.component.CardLevel
 import com.meyouww.core.designsystem.component.MAX_CONTENT_WIDTH
 import com.meyouww.core.designsystem.component.PersonAvatar
 import com.meyouww.core.designsystem.component.SkyBadge
-import com.meyouww.core.designsystem.component.SkyCard
 import com.meyouww.core.designsystem.component.SkyField
 import com.meyouww.core.designsystem.component.SkyIconButton
-import com.meyouww.core.designsystem.component.SkyIconSize
 import com.meyouww.core.designsystem.component.SkyIconTone
 import com.meyouww.core.designsystem.component.SkyIcons
 import com.meyouww.core.designsystem.component.SkyInk
-import com.meyouww.core.designsystem.component.SkyPill
 import com.meyouww.core.designsystem.component.SkyTone
 import com.meyouww.core.designsystem.component.SkyType
 import com.meyouww.core.designsystem.component.StickerMessage
 import com.meyouww.core.designsystem.component.WhityLoading
 import com.meyouww.core.designsystem.component.WhitySticker
 import com.meyouww.core.designsystem.component.fill
-import com.meyouww.core.designsystem.component.skyBob
+import com.meyouww.core.designsystem.component.ink
+import com.meyouww.core.designsystem.component.liquidGlass
+import com.meyouww.core.designsystem.component.snowLedge
 import com.meyouww.core.designsystem.component.skyHalo
 import com.meyouww.core.designsystem.component.skySurface
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
@@ -82,10 +81,9 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 
 /**
- * Your people in the Living Sky look, laid out as its design board: the title on the sky with
- * the friends button; a search well; the friends who are online right now as bobbing coins in
- * green rings; your chats as cards (pinned in pink, unread raised, read ones flat); the lock line;
- * and the round button to make a group.
+ * Your people in the Living Sky look: the title on the sky with search and one + (a friend or a group); the
+ * closest person first on a larger rose glass with a way to call them; and everyone else on a card of glass,
+ * with a ring in the colour of what you are to each other. As on the website (web/chat.mjs).
  */
 @Composable
 internal fun SkyPeopleScreen(
@@ -100,6 +98,8 @@ internal fun SkyPeopleScreen(
     onManageFriends: () -> Unit,
     onPin: (ChatConversation) -> Unit,
 ) {
+    var searching by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(query.isNotBlank()) }
+    com.meyouww.core.designsystem.scene.SkyBesideTitle()
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -122,23 +122,43 @@ internal fun SkyPeopleScreen(
                     color = SkyInk.onSky,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                SkyIconButton(SkyIcons.AddPerson, stringResource(R.string.people_sky_friends), onManageFriends)
+                PlainSkyIcon(SkyIcons.Search, stringResource(if (searching) R.string.people_search_close else R.string.people_sky_search)) {
+                    searching = !searching
+                    if (!searching) onQuery("")
+                }
+                Box {
+                    var adding by remember { mutableStateOf(false) }
+                    SkyIconButton(SkyIcons.Plus, stringResource(R.string.people_sky_add), { adding = true }, tone = SkyIconTone.Accent)
+                    DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.people_sky_friends)) }, leadingIcon = { Icon(SkyIcons.AddPerson, null) }, onClick = {
+                            adding = false
+                            onManageFriends()
+                        })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.people_sky_new_group)) }, leadingIcon = { Icon(SkyIcons.NewGroup, null) }, onClick = {
+                            adding = false
+                            onNewGroup()
+                        })
+                    }
+                }
             }
-            SkyField(
-                value = query,
-                onValueChange = onQuery,
-                placeholder = stringResource(R.string.people_sky_search),
-                leading = SkyIcons.Search,
-                minHeight = 50.dp,
-                corner = 26.dp,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            if (searching) {
+                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                SkyField(
+                    value = query,
+                    onValueChange = onQuery,
+                    placeholder = stringResource(R.string.people_sky_search),
+                    leading = SkyIcons.Search,
+                    minHeight = 50.dp,
+                    corner = 26.dp,
+                    modifier = Modifier.padding(horizontal = 16.dp).focusRequester(focus),
+                )
+            }
             val list = conversations
             val term = query.trim()
             when {
                 list == null -> WhityLoading(stringResource(R.string.chat_loading), Modifier.fillMaxWidth().padding(top = 32.dp))
                 else -> {
-                    if (term.isEmpty()) OnlineCoinRow(list, friends, online, onOpenChat, onStartChat)
                     val matches = peopleMatching(list, friends, term = term)
                     if (matches.isEmpty && term.isEmpty()) {
                         StickerMessage(
@@ -156,8 +176,13 @@ internal fun SkyPeopleScreen(
                         )
                     }
                     Column(Modifier.padding(top = 4.dp)) {
+                        // The newest pinned person is the closest one.
+                        val closest = matches.chats.firstOrNull { (c, f) -> c.pinned && !c.isGroup && f != null }?.first?.id
                         matches.chats.forEach { (conversation, friend) ->
-                            ChatCard(conversation, friend, onClick = { onOpenChat(conversation.id) }, onPin = { onPin(conversation) })
+                            ChatCard(
+                                conversation, friend, online = friend != null && friend.id in online, closest = conversation.id == closest,
+                                onClick = { onOpenChat(conversation.id) }, onPin = { onPin(conversation) },
+                            )
                         }
                         matches.newFriends.forEach { friend -> NewFriendCard(friend) { onStartChat(friend.id) } }
                     }
@@ -178,89 +203,43 @@ internal fun SkyPeopleScreen(
                 )
             }
         }
-        // The round button: make a group.
-        SkyIconButton(
-            SkyIcons.NewGroup,
-            stringResource(R.string.group_new),
-            onNewGroup,
-            size = SkyIconSize.Large,
-            tone = SkyIconTone.Accent,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 16.dp),
-        )
     }
 }
 
 /** The green of "online": the same as the dot on a chat's header coin. */
 internal val OnlineGreen = Color(0xFF2FA866)
 
-/**
- * Only the friends who are online right now, as 60 dp coins on the sky in green rings, bobbing.
- * Those with a chat come first, in chat order. Tap to open the chat (or start one). Nothing
- * shows while nobody is online.
- */
+/** An icon straight on the sky, in the sky's own ink. */
 @Composable
-private fun OnlineCoinRow(
-    conversations: List<ChatConversation>,
-    friends: List<Friend>,
-    online: Set<String>,
-    onOpenChat: (String) -> Unit,
-    onStartChat: (String) -> Unit,
-) {
-    val people = remember(conversations, friends, online) { onlinePeople(conversations, friends, online) }
-    if (people.isEmpty()) return
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(13.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 4.dp),
-    ) {
-        people.forEachIndexed { i, (friend, conversation) ->
-            val name = conversation?.let { conversationName(it, friend) } ?: friend.card.name
-            val onlineLabel = stringResource(R.string.chat_status_online)
-            CoinWithName(
-                name,
-                i,
-                onClickLabel = stringResource(R.string.chat_list_open, name),
-                onClick = { if (conversation != null) onOpenChat(conversation.id) else onStartChat(friend.id) },
-            ) {
-                // The board's coin (52 dp) with its ring 3 dp out (.a3.ring), green for online.
-                Box(
-                    Modifier
-                        .padding(6.dp)
-                        .semantics { contentDescription = "$name, $onlineLabel" }
-                        .drawBehind {
-                            val w = 3.dp.toPx()
-                            drawCircle(OnlineGreen, radius = size.minDimension / 2 + 3.dp.toPx() + w / 2, style = Stroke(w))
-                        },
-                ) {
-                    PersonAvatar(name.take(1).uppercase(), friend.id.hashCode(), size = 52.dp, photo = friend.card.avatar, tint = skyLevelTone(friend.levelValue).fill())
-                }
-            }
-        }
-    }
+internal fun PlainSkyIcon(icon: ImageVector, label: String, modifier: Modifier = Modifier, tint: Color = SkyInk.onSky, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
+    ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp)) }
 }
 
+/** Their photo or letter in a ring of your relationship's colour; a green dot while they are here. */
 @Composable
-private fun CoinWithName(name: String, index: Int, onClickLabel: String?, onClick: () -> Unit, coin: @Composable () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
-            .widthIn(min = 64.dp)
-            .skyBob(index)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
-            .padding(top = 6.dp),
-    ) {
-        coin()
-        Text(
-            name,
-            style = SkyType.cap.copy(shadow = skyHalo()),
-            color = SkyInk.onSky,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+internal fun RingedCoin(name: String, id: String, tone: SkyTone?, photo: String?, size: Dp, icon: ImageVector? = null, online: Boolean = false) {
+    val crayon = MeyouwwTheme.crayon
+    val ring = when {
+        tone == null -> crayon.edge
+        crayon.isDark -> tone.ink()
+        else -> crayon.pressShadowFor(tone.fill())
+    }
+    Box {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(size).clip(CircleShape).background(tone?.fill() ?: crayon.card),
+        ) {
+            when {
+                icon != null -> Icon(icon, contentDescription = null, tint = tone?.ink() ?: crayon.onFill, modifier = Modifier.size(size * 0.46f))
+                photo != null -> PersonAvatar(name.take(1).uppercase(), id.hashCode(), size = size, photo = photo, tint = tone?.fill())
+                else -> Text(name.take(1).uppercase(), style = SkyType.h2.copy(fontSize = (size.value * 0.42f).sp, lineHeight = (size.value * 0.5f).sp), color = tone?.ink() ?: crayon.onFill)
+            }
+            Box(Modifier.matchParentSize().border(3.dp, ring, CircleShape))
+        }
+        if (online) OnlineDot(Modifier.align(Alignment.BottomEnd))
     }
 }
 
@@ -287,68 +266,57 @@ private fun conversationName(conversation: ChatConversation, friend: Friend?): S
         ?: conversation.peerName.ifBlank { stringResource(if (conversation.isGroup) R.string.group_default_name else R.string.chat_friend) }
 
 /**
- * One chat as a card (.cv): coin, name with the relationship pill, the last message, and on the
- * right the time (with a pin) over the unread count. Pinned chats are pink, unread ones float
- * higher, read ones lie flat. Press and hold to pin or unpin.
+ * One chat on a card of glass: their coin in its ring, the name, what was said last, and on the right the time over
+ * the unread count. The [closest] person has a larger rose card with the way to you two and to call them.
+ * Press and hold to pin or unpin.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatCard(conversation: ChatConversation, friend: Friend?, onClick: () -> Unit, onPin: () -> Unit) {
+private fun ChatCard(conversation: ChatConversation, friend: Friend?, online: Boolean, closest: Boolean, onClick: () -> Unit, onPin: () -> Unit) {
     val crayon = MeyouwwTheme.crayon
     val name = conversationName(conversation, friend)
     var menu by remember { mutableStateOf(false) }
+    var two by remember { mutableStateOf(false) }
     val pinLabel = stringResource(if (conversation.pinned) R.string.chat_unpin else R.string.chat_pin)
     val unread = conversation.unread > 0
-    val pink = conversation.pinned && unread
-    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
-        SkyCard(
-            modifier = Modifier
+    val tone = if (conversation.isGroup) SkyTone.Butter else friend?.let { skyLevelTone(it.levelValue) }
+    val ink = if (closest) SkyTone.Pink.ink() else MaterialTheme.colorScheme.onSurface
+    val soft = if (closest) ink else crayon.textSoft
+    val radius = if (closest) 32.dp else 30.dp
+    if (two && friend != null) LevelPerksSheet(name, friend, onDismiss = { two = false })
+    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = if (closest) 12.dp else 10.dp)) {
+        Column(
+            Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
+                .then(if (closest) Modifier.snowLedge(radius, 10f) else Modifier)
+                .liquidGlass(radius, if (closest) SkyTone.Pink.fill().copy(alpha = if (crayon.isDark) 0.86f else 0.9f) else null)
+                .clip(RoundedCornerShape(radius))
                 .combinedClickable(
                     onClickLabel = stringResource(R.string.chat_list_open, name),
                     onLongClickLabel = pinLabel,
                     onLongClick = { menu = true },
                     onClick = onClick,
-                ),
-            tone = if (pink) SkyTone.Pink else null,
-            level = when {
-                unread && !conversation.muted -> CardLevel.Raised
-                unread || conversation.pinned -> CardLevel.Normal
-                else -> CardLevel.Flat
-            },
-            padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            corner = 26.dp,
+                )
+                .padding(start = if (closest) 14.dp else 11.dp, end = 16.dp, top = if (closest) 18.dp else 10.dp, bottom = if (closest) 14.dp else 10.dp),
         ) {
-            val ink = if (pink) SkyInk.onPastel else MaterialTheme.colorScheme.onSurface
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (conversation.isGroup) {
-                    IconCoin(SkyIcons.Group, SkyTone.Butter.fill(), 52.dp)
-                } else {
-                    PersonAvatar(
-                        name.take(1).uppercase(),
-                        conversation.peerId.hashCode(),
-                        size = 52.dp,
-                        photo = friend?.card?.avatar,
-                        tint = friend?.let { skyLevelTone(it.levelValue).fill() },
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                RingedCoin(
+                    name, conversation.peerId, tone, friend?.card?.avatar.takeIf { !conversation.isGroup }, if (closest) 62.dp else 50.dp,
+                    icon = if (conversation.isGroup) SkyIcons.Group else null, online = online,
+                )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(name, style = SkyType.tt, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (friend != null && !conversation.isGroup) {
-                            SkyLevelPill(friend, name, tone = if (pink) null else skyLevelTone(friend.levelValue))
-                        }
+                        Text(name, style = if (closest) SkyType.h3 else SkyType.tt, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (conversation.muted) {
-                            Icon(SkyIcons.Mute, contentDescription = stringResource(R.string.people_sky_muted), tint = crayon.textSoft, modifier = Modifier.size(16.dp))
+                            Icon(SkyIcons.Mute, contentDescription = stringResource(R.string.people_sky_muted), tint = soft, modifier = Modifier.size(16.dp))
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         if (conversation.lastStatus != null) ListLight(conversation.lastStatus, name)
                         Text(
                             conversationPreview(conversation.lastText, conversation.lastKind, conversation.lastFromMe),
-                            style = SkyType.sb,
-                            color = if (pink) SkyInk.berryOnPink else crayon.textSoft,
+                            style = if (unread) SkyType.sb.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold) else SkyType.sb,
+                            color = if (unread) ink else soft,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -357,15 +325,30 @@ private fun ChatCard(conversation: ChatConversation, friend: Friend?, onClick: (
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (conversation.pinned) {
-                            Icon(SkyIcons.Pin, contentDescription = stringResource(R.string.people_sky_pinned), tint = ink.copy(alpha = 0.75f), modifier = Modifier.size(14.dp))
+                            Icon(SkyIcons.Pin, contentDescription = stringResource(R.string.people_sky_pinned), tint = ink, modifier = Modifier.size(15.dp))
                         }
                         if (conversation.lastKind != null) {
-                            Text(whenText(conversation.lastAt), style = SkyType.cap, color = ink.copy(alpha = 0.75f), maxLines = 1)
+                            Text(whenText(conversation.lastAt), style = SkyType.cap, color = ink, maxLines = 1)
                         }
                     }
                     if (unread) {
                         if (conversation.muted) MutedBadge(conversation.unread) else SkyBadge(conversation.unread)
                     }
+                }
+            }
+            if (closest && friend != null) {
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val face = ink.copy(alpha = 0.13f)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(face)
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.perks_open)) { two = true }.padding(horizontal = 12.dp),
+                    ) {
+                        Icon(SkyIcons.Heart, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+                        Text(skyLevelLabel(friend), style = SkyType.cap.copy(fontSize = 15.sp), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    com.meyouww.core.calls.CallCoins(friend.id, name, ink, face)
                 }
             }
         }
@@ -398,20 +381,21 @@ private fun MutedBadge(count: Int) {
 @Composable
 private fun NewFriendCard(friend: Friend, onClick: () -> Unit) {
     val card = friend.card
-    SkyCard(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).fillMaxWidth(),
-        level = CardLevel.Flat,
-        padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        corner = 26.dp,
-        onClick = onClick,
-        onClickLabel = stringResource(R.string.chat_list_open, card.name),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+            .fillMaxWidth()
+            .liquidGlass(30.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.chat_list_open, card.name), onClick = onClick)
+            .padding(start = 11.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PersonAvatar(card.initial, friend.id.hashCode(), size = 52.dp, photo = card.avatar, tint = skyLevelTone(friend.levelValue).fill())
-            Column(Modifier.weight(1f)) {
-                Text(card.name, style = SkyType.tt, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(R.string.chat_list_empty_preview), style = SkyType.sb, color = MeyouwwTheme.crayon.textSoft)
-            }
+        RingedCoin(card.name, friend.id, skyLevelTone(friend.levelValue), card.avatar, 50.dp)
+        Column(Modifier.weight(1f)) {
+            Text(card.name, style = SkyType.tt, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.chat_list_empty_preview), style = SkyType.sb, color = MeyouwwTheme.crayon.textSoft)
         }
     }
 }

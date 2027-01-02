@@ -91,6 +91,20 @@ internal class PlatformSync(
         command("pin", chat.peerId, chat.isGroup, buildJsonObject { put("id", id); put("on", on) })
     }
 
+    /**
+     * What is pinned at the top of this chat for everyone in it, the newest first. With [message], pins it or takes it
+     * down. The server knows only which messages they are, never what they say.
+     */
+    suspend fun pins(chat: ConversationRow, message: String? = null, on: Boolean = false): List<String> =
+        api.call("message_pins", buildJsonObject {
+            put("p_peer", chat.peerId)
+            put("p_group", chat.isGroup)
+            if (message != null) {
+                put("p_message", message)
+                put("p_on", on)
+            }
+        }).jsonArray.map { it.obj.s("id") }
+
     /** One setting for all of a person's devices. */
     suspend fun receipts(owner: String, on: Boolean) {
         command("receipts", owner, false, buildJsonObject { put("on", on) })

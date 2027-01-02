@@ -298,7 +298,7 @@ internal fun TogetherPage(
         }
         Text(stringResource(R.string.together_how), style = SkyType.sb, color = crayon.textSoft, modifier = Modifier.padding(vertical = 8.dp))
         if (summary.days.isNotEmpty()) {
-            TextButton(onClick = onForget, enabled = !state.busy) { Text(stringResource(R.string.together_forget), style = SkyType.button, color = Color(0xFF8E1B1B)) }
+            TextButton(onClick = onForget, enabled = !state.busy) { Text(stringResource(R.string.together_forget), style = SkyType.button, color = SkyInk.danger) }
         }
     }
 }

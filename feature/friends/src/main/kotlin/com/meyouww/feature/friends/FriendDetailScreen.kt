@@ -680,7 +680,7 @@ private fun SkyFriendPage(
             .skyGlass(999.dp, crayon.card, crayon.hardShadow, Color.Transparent, 0f)
             .padding(horizontal = 6.dp),
     ) {
-        val danger = Color(0xFF8E1B1B)
+        val danger = SkyInk.danger
         TextButton(onClick = onRemove, enabled = state.busy == null) { Text(stringResource(R.string.detail_remove), style = SkyType.button, color = danger) }
         TextButton(onClick = onBlock, enabled = state.busy == null) { Text(stringResource(R.string.detail_block), style = SkyType.button, color = danger) }
     }

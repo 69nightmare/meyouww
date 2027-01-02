@@ -122,6 +122,9 @@ internal object CycleColors {
     val goInk = Color(0xFF1F7355)
     val ink = Color(0xFF3A2A32)
     val inkSoft = Color(0xFF5E4853)
+    /** Words on a pastel card, which turns dark with the night. The ones above stand on the phase colours, which do not. */
+    val onTone: Color @Composable get() = SkyInk.onPastel
+    val onToneSoft: Color @Composable get() = SkyInk.onPastelSoft
 }
 
 /** Living Sky type on the boards, the app's own type in the other looks. */
@@ -800,15 +803,15 @@ private fun NextPeriodCard(outlook: CycleOutlook, title: String, learnedPill: Bo
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconCoin(CycleIcons.Drop, face = Color.White, edge = CycleColors.periodSoft, tint = CycleColors.periodInk)
             Column(Modifier.weight(1f)) {
-                Text(title, style = CycleType.label, color = CycleColors.inkSoft)
-                Text(dateRange(outlook.nextStart, outlook.nextEnd), style = CycleType.big, color = CycleColors.ink)
+                Text(title, style = CycleType.label, color = CycleColors.onToneSoft)
+                Text(dateRange(outlook.nextStart, outlook.nextEnd), style = CycleType.big, color = CycleColors.onTone)
                 val soon = when {
                     outlook.lateBy > 0 -> pluralStringResource(R.plurals.cycle_late_by, outlook.lateBy, outlook.lateBy)
                     outlook.daysUntil <= 0 -> stringResource(R.string.cycle_due_today)
                     else -> pluralStringResource(R.plurals.cycle_in_days, outlook.daysUntil, outlook.daysUntil)
                 }
-                Text(soon + " · " + pluralStringResource(R.plurals.cycle_usually, outlook.periodDays, outlook.periodDays), style = CycleType.body, color = CycleColors.ink)
-                if (outlook.lateBy == 0) Text(pluralStringResource(R.plurals.cycle_give_or_take, outlook.spread, outlook.spread), style = CycleType.tiny, color = CycleColors.inkSoft)
+                Text(soon + " · " + pluralStringResource(R.plurals.cycle_usually, outlook.periodDays, outlook.periodDays), style = CycleType.body, color = CycleColors.onTone)
+                if (outlook.lateBy == 0) Text(pluralStringResource(R.plurals.cycle_give_or_take, outlook.spread, outlook.spread), style = CycleType.tiny, color = CycleColors.onToneSoft)
             }
         }
         if (learnedPill) {
@@ -934,10 +937,10 @@ private fun PhaseCard(outlook: CycleOutlook) {
     val tone = phaseTone(outlook.phase)
     CrayonCard(modifier = Modifier.fillMaxWidth(), fill = tone.fill(), level = CardLevel.Flat, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconCoin(phaseIcon(outlook.phase), face = tone.fill(), edge = MeyouwwTheme.crayon.pressShadowFor(tone.fill()), tint = CycleColors.ink)
+            IconCoin(phaseIcon(outlook.phase), face = tone.fill(), edge = MeyouwwTheme.crayon.pressShadowFor(tone.fill()), tint = CycleColors.onTone)
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.cycle_phase_title, phaseName(outlook.phase)), style = CycleType.item, color = CycleColors.ink)
-                Text(tip, style = CycleType.body, color = CycleColors.ink)
+                Text(stringResource(R.string.cycle_phase_title, phaseName(outlook.phase)), style = CycleType.item, color = CycleColors.onTone)
+                Text(tip, style = CycleType.body, color = CycleColors.onTone)
             }
         }
     }

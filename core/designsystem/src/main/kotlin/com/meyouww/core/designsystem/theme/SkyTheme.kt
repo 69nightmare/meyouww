@@ -102,7 +102,15 @@ internal fun skyCrayon(c: SkyColors, dark: Boolean): CrayonColors = (if (dark) D
     isDark = dark,
     living = true,
     sunX = c.sunX,
-)
+).let { day ->
+    if (!dark) return@let day
+    // After dark every pastel box is the dark one of its pair, with light words on it.
+    fun night(pastel: Long) = Color(Palette.pairs.first { it.day == pastel }.night)
+    day.copy(
+        bubblegum = night(Palette.Strawberry), yellow = night(Palette.Butter), green = night(Palette.Mint), blue = night(Palette.Cloud),
+        lilac = night(Palette.Lavender), peach = night(Palette.Apricot), tangerine = night(Palette.Melon), onFill = Color(Palette.OnNightBox),
+    )
+}
 
 /** Material's colours for a phase: text on the sky, cards, and dark-berry text buttons that read on both. */
 internal fun skyScheme(c: SkyColors, dark: Boolean): ColorScheme = (if (dark) DarkScheme else LightScheme).copy(

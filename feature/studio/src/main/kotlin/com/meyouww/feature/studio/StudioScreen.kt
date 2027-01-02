@@ -443,7 +443,7 @@ private fun RowScope.ToolItem(emoji: String, label: String, chosen: Boolean, nar
         verticalArrangement = Arrangement.Center,
     ) {
         Text(emoji, style = MaterialTheme.typography.titleLarge)
-        if (!narrow) Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        if (!narrow) Text(label, style = MaterialTheme.typography.labelSmall, color = if (chosen) MeyouwwTheme.crayon.onFill else MaterialTheme.colorScheme.onBackground, maxLines = 1)
     }
 }
 

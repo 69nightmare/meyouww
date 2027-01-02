@@ -77,7 +77,7 @@ internal fun TrendCard(cycles: List<CycleRecord>, logs: List<CycleLog>) {
                 Text(pluralStringResource(R.plurals.trend_middle, trend.spread, trend.spread), style = CycleType.small, color = MeyouwwTheme.crayon.textSoft)
             }
             val regular = trend.spread <= 9 && trend.points.count { it.outside } < 2
-            Text(stringResource(if (regular) R.string.trend_regular else R.string.trend_irregular), style = CycleType.tiny, color = CycleColors.ink, modifier = Modifier.background((if (regular) SkyTone.Mint else SkyTone.Butter).fill(), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
+            Text(stringResource(if (regular) R.string.trend_regular else R.string.trend_irregular), style = CycleType.tiny, color = CycleColors.onTone, modifier = Modifier.background((if (regular) SkyTone.Mint else SkyTone.Butter).fill(), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
         }
         val most = maxOf(trend.points.maxOf { it.cycle.length!! }, trend.middle.roundToInt() + 4).coerceAtMost(90)
         val rest = MeyouwwTheme.crayon.line.copy(alpha = 0.45f)
@@ -239,7 +239,7 @@ private fun Result(text: com.meyouww.core.model.CheckText, result: CheckResult) 
         Match.None -> SkyTone.Blue to stringResource(R.string.match_none_body)
     }
     ToneCard(tone) {
-        Text(stringResource(R.string.checks_from), style = CycleType.label, color = CycleColors.inkSoft)
+        Text(stringResource(R.string.checks_from), style = CycleType.label, color = CycleColors.onToneSoft)
         Text(stringResource(matchName(result.match)), style = CycleType.big, modifier = Modifier.semantics { heading() })
         Text(words, style = CycleType.body)
     }

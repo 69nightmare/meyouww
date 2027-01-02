@@ -65,6 +65,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import com.meyouww.core.designsystem.component.liquidGlass
+import com.meyouww.core.designsystem.component.skyHalo
 import com.meyouww.core.designsystem.component.PersonAvatar
 import com.meyouww.core.designsystem.component.SkyCard
 import com.meyouww.core.designsystem.component.SkyChip
@@ -93,7 +99,7 @@ import com.meyouww.core.model.RelationshipLevel
  * "Send Riya something" sheet with its tiles and stickers.
  */
 
-/** The board's chat header (.hd): back, their coin with the online dot, name and relationship, "tap for more", search. */
+/** The top of a chat, straight on the sky: back, who it is (tap for everything about them), and the two ways to call. */
 @Composable
 internal fun SkyChatHeader(
     name: String,
@@ -105,62 +111,38 @@ internal fun SkyChatHeader(
     groupSubtitle: String?,
     onBack: () -> Unit,
     onSheet: () -> Unit,
-    onSearch: () -> Unit,
 ) {
-    val crayon = MeyouwwTheme.crayon
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp)
-            .snowLedge(36.dp, 10f)
-            .skyGlass(36.dp, crayon.card, crayon.hardShadow, crayon.shadow, crayon.sunX)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        SkyIconButton(SkyIcons.Back, stringResource(R.string.chat_back), onBack, size = SkyIconSize.Small)
-        // Their coin, name and relationship: tap for the relationship, profile and chat options.
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)) {
+        PlainSkyIcon(SkyIcons.Back, stringResource(R.string.chat_back), onClick = onBack)
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(22.dp))
-                .clickable(enabled = peerId != null, onClickLabel = stringResource(R.string.chat_open_menu), role = Role.Button, onClick = onSheet),
+                .clip(RoundedCornerShape(26.dp))
+                .clickable(enabled = peerId != null, onClickLabel = stringResource(R.string.chat_open_menu), role = Role.Button, onClick = onSheet)
+                .padding(4.dp),
         ) {
-            Box {
-                if (groupSubtitle != null) {
-                    IconCoin(SkyIcons.Group, SkyTone.Butter.fill(), 44.dp)
-                } else {
-                    PersonAvatar(name.take(1).uppercase(), (peerId ?: name).hashCode(), size = 44.dp, photo = peer?.avatar, tint = peer?.let { skyLevelTone(it.levelValue).fill() })
-                }
-                if (online) OnlineDot(Modifier.align(Alignment.BottomEnd))
-            }
+            val tone = if (groupSubtitle != null) SkyTone.Butter else peer?.let { skyLevelTone(it.levelValue) }
+            RingedCoin(name, peerId ?: name, tone, peer?.avatar.takeIf { groupSubtitle == null }, 44.dp, icon = if (groupSubtitle != null) SkyIcons.Group else null, online = online)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        name,
-                        style = SkyType.tt,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        name, style = SkyType.h3.copy(shadow = skyHalo()), color = SkyInk.onSky, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).semantics { heading() },
                     )
-                    if (peer != null && groupSubtitle == null) SkyLevelPill(peer, name)
+                    if (muted) Icon(SkyIcons.Mute, contentDescription = stringResource(R.string.people_sky_muted), tint = SkyInk.onSkySoft, modifier = Modifier.size(16.dp))
                 }
-                val tap = stringResource(if (muted) R.string.chat_sky_muted_tap else R.string.chat_sky_tap)
-                Text(
-                    listOfNotNull(groupSubtitle ?: status, tap).joinToString(" · "),
-                    style = SkyType.sb,
-                    color = crayon.textSoft,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                val line = groupSubtitle ?: status ?: peer?.card?.handle?.takeIf { it.isNotEmpty() }
+                if (line != null) {
+                    Text(
+                        line, style = SkyType.sb.copy(shadow = skyHalo()), color = SkyInk.onSkySoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         }
-        com.meyouww.core.calls.CallButtons(peerId, name, groupSubtitle != null)
-        SkyIconButton(SkyIcons.Search, stringResource(R.string.chat_search), onSearch, size = SkyIconSize.Small)
+        CompositionLocalProvider(LocalContentColor provides SkyInk.onSky) { com.meyouww.core.calls.CallButtons(peerId, name, groupSubtitle != null) }
     }
 }
 
@@ -333,9 +315,8 @@ internal fun SkyWallpaperBubble(
 }
 
 /**
- * The traffic light in the Living Sky look: three lamps in a small glossy capsule, the current one
- * lit and glowing (red = not delivered yet, yellow = delivered, green = read), the others dimmed but
- * still showing their colour so you can tell which is which on any sky. [lamps] is colour to lit.
+ * How far a message came, as one small lamp: red = not delivered yet, yellow = delivered, green = read.
+ * The newest one says it in a word as well ([label]). [lamps] is colour to lit.
  */
 @Composable
 internal fun SkyDeliveryLight(lamps: List<Pair<Color, Boolean>>, label: String, color: Color, error: Boolean) {
@@ -344,37 +325,10 @@ internal fun SkyDeliveryLight(lamps: List<Pair<Color, Boolean>>, label: String, 
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier.semantics(mergeDescendants = true) { },
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xFF2A2238))
-                .padding(horizontal = 4.dp, vertical = 3.dp),
-        ) {
-            lamps.forEach { (lamp, on) ->
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(if (on) 12.dp else 8.dp)
-                        .background(if (on) lamp.copy(alpha = 0.35f) else Color.Transparent, CircleShape),
-                ) {
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .background(if (on) lamp else lamp.copy(alpha = 0.32f), CircleShape),
-                    ) {
-                        // A tiny shine on the lit lamp.
-                        if (on) {
-                            Box(
-                                Modifier
-                                    .padding(start = 1.5.dp, top = 1.5.dp)
-                                    .size(2.5.dp)
-                                    .background(Color.White.copy(alpha = 0.85f), CircleShape),
-                            )
-                        }
-                    }
-                }
+        val lit = lamps.firstOrNull { it.second }?.first
+        if (lit != null) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(13.dp).background(lit.copy(alpha = 0.28f), CircleShape)) {
+                Box(Modifier.size(9.dp).background(lit, CircleShape))
             }
         }
         if (label.isNotEmpty()) {
@@ -387,169 +341,40 @@ internal fun SkyDeliveryLight(lamps: List<Pair<Color, Boolean>>, label: String, 
     }
 }
 
-/** The board's composer (.cmp): a glass capsule with the pink +, the message well (stickers inside it), and the round mic or send. */
+/** Where you write: one clear well of glass with the + and the stickers in it, and beside it the mic or send. */
 @Composable
 internal fun SkyComposerBar(
     text: String,
     onTextChange: (String) -> Unit,
-    onPencil: (() -> Unit)?,
     onFocused: () -> Unit,
     trayOpen: Boolean,
     onPlus: () -> Unit,
     onStickers: () -> Unit,
     action: @Composable () -> Unit,
 ) {
-    val crayon = MeyouwwTheme.crayon
+    val ink = MaterialTheme.colorScheme.onSurface
     val hint = stringResource(R.string.chat_message_hint)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .snowLedge(36.dp, 10f)
-            .skyGlass(36.dp, crayon.card, crayon.hardShadow, crayon.shadow, crayon.sunX)
-            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 3.dp),
-    ) {
-        SkyIconButton(
-            SkyIcons.Plus,
-            stringResource(R.string.chat_attach),
-            onPlus,
-            size = SkyIconSize.Small,
-            tone = if (crayon.isDark) com.meyouww.core.designsystem.component.SkyIconTone.Berry else com.meyouww.core.designsystem.component.SkyIconTone.Pink,
-            modifier = Modifier.graphicsLayer { rotationZ = if (trayOpen) 45f else 0f },
-        )
-        SkyField(
-            value = text,
-            onValueChange = onTextChange,
-            placeholder = hint,
-            singleLine = false,
-            maxLines = 5,
-            minHeight = 48.dp,
-            corner = 24.dp,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            trailing = {
-                Icon(
-                    SkyIcons.Smile,
-                    contentDescription = stringResource(R.string.chat_sky_stickers),
-                    tint = crayon.textSoft,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onStickers)
-                        .padding(4.dp),
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.weight(1f).snowLedge(26.dp, 8f).liquidGlass(26.dp).heightIn(min = 52.dp).padding(horizontal = 2.dp),
+        ) {
+            PlainSkyIcon(SkyIcons.Plus, stringResource(R.string.chat_attach), Modifier.padding(vertical = 2.dp).graphicsLayer { rotationZ = if (trayOpen) 45f else 0f }, ink, onPlus)
+            Box(Modifier.weight(1f).heightIn(min = 52.dp).padding(vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+                if (text.isEmpty()) Text(hint, style = SkyType.body, color = MeyouwwTheme.crayon.textSoft, modifier = Modifier.clearAndSetSemantics { })
+                BasicTextField(
+                    value = text,
+                    onValueChange = onTextChange,
+                    textStyle = SkyType.body.copy(color = ink),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MeyouwwTheme.crayon.focus),
+                    maxLines = 5,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocused() }.semantics { contentDescription = hint },
                 )
-            },
-            modifier = Modifier
-                .weight(1f)
-                .padding(bottom = 5.dp)
-                .onFocusChanged { if (it.isFocused) onFocused() }
-                .semantics { contentDescription = hint },
-        )
-        if (onPencil != null) {
-            SkyIconButton(SkyIcons.Pencil, stringResource(R.string.chat_draw_here), onPencil, size = SkyIconSize.Small)
+            }
+            PlainSkyIcon(SkyIcons.Smile, stringResource(R.string.chat_sky_stickers), Modifier.padding(vertical = 2.dp), ink, onStickers)
         }
         action()
-    }
-}
-
-/** One tile in the chat-actions sheet (.tl): an icon over a short name, on a pastel. */
-internal class SkyTrayTile(val label: String, val icon: ImageVector, val tone: SkyTone, val onClick: () -> Unit)
-
-/**
- * The board's chat-actions sheet (.sh3): "Send Riya something", a grid of tiles (photo, file,
- * doodle, wallpaper, alarm, reminder, or a poll in a group), the sticker packs and their
- * stickers, and a line about where things go. [extra] holds anything more (her phone's sound).
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun SkyChatTray(
-    title: String,
-    tiles: List<SkyTrayTile>,
-    hint: String,
-    onSticker: (WhitySticker) -> Unit,
-    onPlace: (WhitySticker) -> Unit,
-    onDismiss: () -> Unit,
-    drag: StickerDrag? = null,
-    onDropped: () -> Unit = {},
-    extra: @Composable ColumnScope.() -> Unit = {},
-) {
-    val crayon = MeyouwwTheme.crayon
-    // While a sticker is carried to the chat the tray is see-through. It stays: the finger's drag belongs to it.
-    val carrying = drag?.sticker != null
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (carrying) Color.Transparent else crayon.card,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        scrimColor = if (carrying) Color.Transparent else androidx.compose.material3.BottomSheetDefaults.ScrimColor,
-        modifier = Modifier.graphicsLayer { alpha = if (carrying) 0f else 1f },
-        shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
-        dragHandle = {
-            Box(Modifier.padding(top = 12.dp, bottom = 10.dp).size(width = 46.dp, height = 5.dp).background(crayon.line, RoundedCornerShape(3.dp)))
-        },
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, end = 18.dp, bottom = 26.dp)
-                .navigationBarsPadding(),
-        ) {
-            Text(title, style = SkyType.h3, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
-            tiles.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).height(IntrinsicSize.Max)) {
-                    row.forEach { tile ->
-                        SkyCard(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            tone = tile.tone,
-                            padding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
-                            corner = 22.dp,
-                            onClick = tile.onClick,
-                            onClickLabel = tile.label,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                Icon(tile.icon, contentDescription = null, tint = SkyInk.onPastel, modifier = Modifier.size(24.dp))
-                                Text(tile.label, style = SkyType.cap.copy(fontSize = 13.sp, lineHeight = 16.sp), color = SkyInk.onPastel, textAlign = TextAlign.Center)
-                            }
-                        }
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            // Stickers: a chip per pack, then that pack's stickers four to a row.
-            val packs = WhityPacks.all
-            var selected by rememberSaveable { mutableStateOf(packs.first().first) }
-            val current = packs.firstOrNull { it.first == selected }?.second ?: packs.first().second
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).horizontalScroll(rememberScrollState()),
-            ) {
-                Text(stringResource(R.string.chat_sky_stickers), style = SkyType.t, modifier = Modifier.padding(end = 2.dp).semantics { heading() })
-                packs.forEach { (pack, _) ->
-                    SkyChip(stringResource(WhityPacks.title(pack)), selected = pack == selected, height = 34.dp, onClick = { selected = pack })
-                }
-            }
-            Text(stringResource(R.string.chat_sticker_gesture), style = SkyType.hp, modifier = Modifier.padding(top = 6.dp))
-            current.chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { sticker ->
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Sticker(
-                                sticker,
-                                size = 72.dp,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .pickSticker(sticker, drag, stringResource(sticker.label), stringResource(R.string.chat_place_sticker), onPlace = { onPlace(sticker) }, onDropped = onDropped, onPick = { onSticker(sticker) }),
-                            )
-                        }
-                    }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            Text(hint, style = SkyType.hp, color = crayon.textSoft, modifier = Modifier.padding(top = 8.dp))
-            extra()
-        }
     }
 }
 

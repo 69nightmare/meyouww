@@ -20,6 +20,13 @@ object SkyIcons {
     val FlipCamera by lazy { icon("FlipCamera","M4 11a8 8 0 0 1 15-3M19 4v5h-5M20 13a8 8 0 0 1-15 3M5 20v-5h5") }
     val Speaker by lazy { icon("Speaker","M4 10v4h4l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12") }
     val Back by lazy { icon("Back", "M15 5l-7 7 7 7", autoMirror = true) }
+    val Sound by lazy { icon("Sound", "M4 10v4h4l5 4V6L8 10zM16 9q3 3 0 6M19 6q6 6 0 12") }
+    val Copy by lazy { icon("Copy", "M9 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM4 16V5a2 2 0 0 1 2-2h9") }
+    val Edit by lazy { icon("Edit", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4") }
+    val Reply by lazy { icon("Reply", "M10 7 4.5 12l5.5 5M5 12h9a6 6 0 0 1 6 6v1") }
+    val Star by lazy { icon("Star", "M12 3.5l2.6 5.400 5.900.800-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.800z") }
+    val CallOut by lazy { icon("CallOut", "M7 17 17 7M9 7h8v8") }
+    val CallIn by lazy { icon("CallIn", "M17 7 7 17M15 17H7V9") }
     val Next by lazy { icon("Next", "M9 5l7 7-7 7", autoMirror = true) }
     val Down by lazy { icon("Down", "M6 9l6 6 6-6") }
     val Up by lazy { icon("Up", "M6 15l6-6 6 6") }

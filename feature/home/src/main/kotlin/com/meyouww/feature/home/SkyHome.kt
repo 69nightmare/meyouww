@@ -729,7 +729,7 @@ private fun ComingUp(state: HomeUiState, onSelect: (LocalDate) -> Unit) {
                 Text(
                     (if (time != null) "$day · $time" else day).uppercase(locale),
                     style = SkyType.cap,
-                    color = Color(0xFF5E4853),
+                    color = SkyInk.onPastelSoft,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -101,12 +101,12 @@ import com.meyouww.core.designsystem.R as DesignR
 /** The way to Whity's answers. */
 @Composable
 internal fun AskCard(onAsk: () -> Unit) {
-    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Pink.fill(), contentColor = CycleColors.ink, level = CardLevel.Flat, onClick = onAsk) {
+    CrayonCard(modifier = Modifier.fillMaxWidth(), fill = SkyTone.Pink.fill(), contentColor = CycleColors.onTone, level = CardLevel.Flat, onClick = onAsk) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             WhityArt("whity_hi", Modifier.size(64.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.ask_title), style = CycleType.item)
-                Text(stringResource(R.string.ask_card), style = CycleType.small, color = CycleColors.inkSoft)
+                Text(stringResource(R.string.ask_card), style = CycleType.small, color = CycleColors.onToneSoft)
             }
         }
     }

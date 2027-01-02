@@ -21,6 +21,16 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun `every colour has a partner that reads on it, by day and by night`() {
+        Palette.pairs.forEach {
+            assertAtLeast(it.dayInk, it.day, 4.5)
+            assertAtLeast(it.nightInk, it.night, 4.5)
+            assertAtLeast(Palette.OnNightBox, it.night, 7.0)
+            assertAtLeast(Palette.Ink, it.day, 7.0)
+        }
+    }
+
+    @Test
     fun `secondary text passes on every light fill`() {
         Palette.lightFills.forEach { assertAtLeast(Palette.InkSoft, it, 4.5) }
     }

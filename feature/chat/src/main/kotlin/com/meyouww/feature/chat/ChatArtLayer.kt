@@ -132,6 +132,8 @@ internal fun ChatArtLayer(
     onEditSticker: (Int, ChatArt) -> Unit,
     carried: StickerDrag? = null,
     onDrop: (ChatArt) -> Unit = {},
+    /** The row of stickers over the chat; the Living Sky look keeps them behind the smile. */
+    shelf: Boolean = true,
 ) {
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -214,7 +216,18 @@ internal fun ChatArtLayer(
             do {
                 val event = awaitPointerEvent()
                 val move = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (move.isConsumed || event.changes.any { it.id != down.id && it.pressed }) break
+                if (event.changes.any { it.id != down.id && it.pressed }) {
+                    // Two fingers move the chat underneath; the line they began with is forgotten.
+                    draft = null
+                    var pair = event
+                    while (pair.changes.any { it.pressed }) {
+                        list.dispatchRawDelta(-pair.calculatePan().y)
+                        pair.changes.forEach { it.consume() }
+                        pair = awaitPointerEvent()
+                    }
+                    break
+                }
+                if (move.isConsumed) break
                 end = move.position
                 move.consume()
                 fun sample(at: Offset) {
@@ -324,7 +337,7 @@ internal fun ChatArtLayer(
                 IntOffset((at.x - mark.stickerSize.dp.toPx() / 2).roundToInt(), (at.y - mark.stickerSize.dp.toPx() / 2).roundToInt())
             }.graphicsLayer { rotationZ = mark.rotation.toFloat() })
         }
-        if (tool == PEN || tool == ARRANGE) {
+        if (shelf && (tool == PEN || tool == ARRANGE)) {
             // Keep the source composed while dragging so the same finger can travel onto the chat.
             LazyRow(Modifier.align(Alignment.BottomStart).fillMaxWidth().alpha(if (dragging) 0f else 1f)
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))) {

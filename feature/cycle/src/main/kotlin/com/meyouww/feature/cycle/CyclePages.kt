@@ -124,10 +124,10 @@ internal fun CyclePage(title: String, onBack: () -> Unit, colours: List<Color>? 
     }
 }
 
-/** A pastel card with dark words, the same at night. */
+/** A pastel card; at night a dark one with light words. */
 @Composable
 internal fun ToneCard(tone: SkyTone, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    CrayonCard(modifier = modifier.fillMaxWidth(), fill = tone.fill(), contentColor = CycleColors.ink, level = CardLevel.Flat, content = content)
+    CrayonCard(modifier = modifier.fillMaxWidth(), fill = tone.fill(), contentColor = CycleColors.onTone, level = CardLevel.Flat, content = content)
 
 /** A bar that says how likely something is. */
 @Composable

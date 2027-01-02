@@ -9,10 +9,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.*
@@ -72,6 +74,59 @@ val LocalCalls=staticCompositionLocalOf<CallManager?> { null }
     val dial=dialer(peer,name,group)
     IconButton({dial(false)}) { Icon(SkyIcons.Handset,"Voice call") }
     IconButton({dial(true)}) { Icon(SkyIcons.VideoCall,"Video call") }
+}
+
+/** The same two, as round buttons in the colours of the card they stand on. */
+@Composable fun CallCoins(peer:String,name:String,ink:androidx.compose.ui.graphics.Color,face:androidx.compose.ui.graphics.Color) {
+    if(LocalCalls.current==null)return
+    val dial=dialer(peer,name,false)
+    listOf(false to SkyIcons.Handset,true to SkyIcons.VideoCall).forEach { (video,icon)->
+        Box(Modifier.size(46.dp).clip(CircleShape).background(face).clickable(role=androidx.compose.ui.semantics.Role.Button) { dial(video) },contentAlignment=Alignment.Center) {
+            Icon(icon,if(video)"Video call "+name else "Call "+name,Modifier.size(21.dp),tint=ink)
+        }
+    }
+}
+
+/** A call that is over, as the server remembers it (the last hundred with this person or group). */
+data class PastCall(val id:String,val at:Long,val outgoing:Boolean,val video:Boolean,val state:String,val seconds:Long) {
+    /** They rang and nobody answered. */
+    val missed get()=state=="missed" && !outgoing
+}
+/** The calls with this person or group, newest first; empty until they are known. Looks again when a call ends. */
+@Composable fun rememberPastCalls(peer:String?,group:Boolean):List<PastCall> {
+    val calls=LocalCalls.current
+    var list by remember(peer) { mutableStateOf<List<PastCall>>(emptyList()) }
+    if(calls==null || peer.isNullOrBlank())return list
+    val active by calls.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(peer,active.active) {
+        if(!active.active) runCatching {
+            val r=calls.repo.rpc("history",peer=peer,arg=buildJsonObject { put("group",group) })
+            check(r.state=="ok")
+            list=r.rows("items").mapNotNull { row->
+                val at=runCatching { Instant.parse(row.str("created")).toEpochMilli() }.getOrNull()?:return@mapNotNull null
+                PastCall(row.str("id"),at,row.str("outgoing")=="true",row.str("video")=="true",row.state,row.str("seconds").toDoubleOrNull()?.toLong()?:0)
+            }
+        }
+    }
+    return list
+}
+/** Calls this person or group. */
+@Composable fun rememberDial(peer:String,name:String,group:Boolean):(Boolean)->Unit=dialer(peer,name,group)
+
+/** While a call with them is on: the way back to it. */
+@Composable fun OngoingCall() {
+    val calls=LocalCalls.current?:return
+    val ctx=LocalContext.current
+    val active by calls.ui.collectAsStateWithLifecycle()
+    if(!active.active)return
+    Surface(onClick={ctx.startActivity(ctx.callIntent(active.id))},modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=3.dp),
+        color=MaterialTheme.colorScheme.secondaryContainer,shape=RoundedCornerShape(22.dp)) {
+        Row(Modifier.padding(horizontal=14.dp).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+            Icon(SkyIcons.Handset,null)
+            Text("Return to "+active.name+" · "+active.status,Modifier.padding(horizontal=10.dp).weight(1f),maxLines=1,style=MaterialTheme.typography.labelLarge)
+            Icon(SkyIcons.Next,"Resume call")
+        }
+    }
 }
 
 @Composable fun CallHistory(peer:String,name:String,group:Boolean) {

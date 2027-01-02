@@ -45,7 +45,12 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -137,6 +142,10 @@ fun SkyTone.fill(): Color {
     }
 }
 
+/** The partner of a pastel: words and icons on it. */
+@Composable
+fun SkyTone.ink(): Color = MeyouwwTheme.crayon.inkOn(fill())
+
 /** Text on the sky (white after dark) and its soft version. */
 object SkyInk {
     val onSky: Color @Composable get() = if (LocalOnCard.current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onBackground
@@ -147,9 +156,14 @@ object SkyInk {
         if (LocalOnCard.current) MeyouwwTheme.crayon.link else LocalSky.current?.colors?.link?.let { Color(it) } ?: MeyouwwTheme.crayon.link
     val ink: Color @Composable get() = MaterialTheme.colorScheme.onSurface
     val soft: Color @Composable get() = MeyouwwTheme.crayon.textSoft
-    val onPastel: Color get() = Color(Palette.Cocoa)
-    /** The berry used for icons and text on a pink pastel (.berry-on-pink). */
-    val berryOnPink: Color get() = Color(Palette.BerryDeep)
+    /** Words on any pastel box: dark by day; light after dark, when the boxes are dark. */
+    val onPastel: Color @Composable get() = if (MeyouwwTheme.crayon.living) MeyouwwTheme.crayon.onFill else Color(Palette.Cocoa)
+    /** The quieter words on a pastel box. */
+    val onPastelSoft: Color @Composable get() = if (MeyouwwTheme.crayon.living && MeyouwwTheme.crayon.isDark) Color(0xFFD9CBD3) else Color(0xFF5E4853)
+    /** Words for what can't be taken back, on a card: a red that is not the pink. */
+    val danger: Color @Composable get() = if (MeyouwwTheme.crayon.isDark) Color(0xFFFFA587) else Color(0xFF8E1B1B)
+    /** The berry used for icons and text on a pink box (.berry-on-pink). */
+    val berryOnPink: Color @Composable get() = if (MeyouwwTheme.crayon.living && MeyouwwTheme.crayon.isDark) Color(0xFFFFC4D6) else Color(Palette.BerryDeep)
 }
 
 /** The board's puffy card (.c3): 28 dp corners, 16 dp padding, an edge and a shadow; [level] sets how high it floats. */
@@ -421,7 +435,8 @@ fun SkyPill(
     icon: ImageVector? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val face = tone?.fill() ?: Color.White
+    // Without a colour: white paper, or a lighter patch of a dark card.
+    val face = tone?.fill() ?: if (MeyouwwTheme.crayon.isDark) Color.White.copy(alpha = 0.16f) else Color.White
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -634,6 +649,40 @@ fun SkyDateChip(small: String, big: String, modifier: Modifier = Modifier, tone:
 /** The board's glass capsule (.hd, .cmp, .dock): the card colour, see-through, on an edge with a shadow. */
 fun Modifier.skyGlass(radius: Dp, fill: Color, edge: Color, shadow: Color, sunX: Float): Modifier =
     this.skySurface(fill.copy(alpha = 0.86f), edge, shadow, sunX, cornerRadius = radius, depth = 4.dp, lift = 18.dp, blur = 30.dp, belly = false)
+
+/**
+ * Liquid glass: a clear sheet over the sky with a bright upper rim, light gathered along its lower edge and a soft
+ * shadow. [tint] colours it (the closest person's card). The website's is the same (--glassy in web/sky.css); there the
+ * browser also blurs what is behind, here a little of the card's own colour keeps words readable over stars and beams.
+ */
+@Composable
+fun Modifier.liquidGlass(radius: Dp, tint: Color? = null): Modifier {
+    val crayon = MeyouwwTheme.crayon
+    val dark = crayon.isDark
+    val base = tint ?: crayon.card.copy(alpha = if (dark) 0.52f else 0.58f)
+    val shade = crayon.shadow.copy(alpha = if (dark) 0.55f else crayon.shadow.alpha)
+    return this.drawBehind {
+        val r = CornerRadius(minOf(radius.toPx(), size.height / 2))
+        // The shadow lies below, as on the boards, and never shows through the glass.
+        drawIntoCanvas { canvas ->
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.TRANSPARENT; setShadowLayer(11.dp.toPx(), 0f, 7.dp.toPx(), shade.toArgb()) }
+            val outline = androidx.compose.ui.graphics.Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), r)) }
+            clipPath(outline, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) { canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r.x, r.y, paint) }
+        }
+        drawRoundRect(base, cornerRadius = r)
+        val white = if (dark) 1f else 2.6f
+        drawRoundRect(
+            Brush.linearGradient(0f to Color.White.copy(alpha = (0.15f * white).coerceAtMost(0.6f)), 0.42f to Color.White.copy(alpha = 0.05f * white), 1f to Color.White.copy(alpha = 0.09f * white), start = Offset.Zero, end = Offset(size.width, size.height * 1.6f)),
+            cornerRadius = r,
+        )
+        drawRoundRect(Brush.verticalGradient(0.62f to Color.Transparent, 1f to Color.White.copy(alpha = if (dark) 0.13f else 0.30f)), cornerRadius = r)
+        val line = 1.dp.toPx()
+        drawRoundRect(
+            Brush.verticalGradient(0f to Color.White.copy(alpha = if (dark) 0.58f else 0.95f), 0.5f to Color.White.copy(alpha = if (dark) 0.14f else 0.5f), 1f to Color.White.copy(alpha = if (dark) 0.26f else 0.7f)),
+            topLeft = Offset(line / 2, line / 2), size = Size(size.width - line, size.height - line), cornerRadius = r, style = Stroke(line),
+        )
+    }
+}
 
 /** A Living Sky screen's floating main button (.b3.fab), placed at the bottom right of a box. */
 @Composable

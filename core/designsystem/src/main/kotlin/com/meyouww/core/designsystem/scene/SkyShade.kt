@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.annotation.DrawableRes
 import androidx.collection.LruCache
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -16,6 +18,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.ObserverModifierNode
@@ -28,6 +31,17 @@ import kotlin.math.roundToInt
 
 /** What throws shadows through the light of the 3D sky, or null where there is no such sky. */
 internal val LocalSkyShade = staticCompositionLocalOf<SkyShade?> { null }
+
+/** The list of chats: on a phone the sun and moon stand beside the title, as on the website (beside() in web/sky.mjs). */
+@Composable
+fun SkyBesideTitle() {
+    val shade = LocalSkyShade.current ?: return
+    if (LocalConfiguration.current.screenWidthDp > 800) return
+    DisposableEffect(shade) {
+        shade.titles++
+        onDispose { shade.titles-- }
+    }
+}
 
 /** One thing in the light's way. */
 private class Caster(var corner: Dp, var picture: Int, var paint: ((Canvas, Paint) -> Unit)?) {
@@ -47,6 +61,9 @@ internal class SkyShade {
 
     /** Where a chat's messages are: the sun and moon stand in it, so their light falls past the bubbles. */
     var stage: LayoutCoordinates? = null
+
+    /** Shown while a page keeps the sun and moon beside its title, never behind it ([SkyBesideTitle]). */
+    var titles = 0
 
     /** How many opaque pages lie over the sky. It needn't move behind them. */
     var covers = 0

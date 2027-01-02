@@ -161,7 +161,7 @@ internal fun PeerSheet(
 }
 
 @Composable
-private fun levelName(level: RelationshipLevel, label: String?): String = when (level) {
+internal fun levelName(level: RelationshipLevel, label: String?): String = when (level) {
     RelationshipLevel.Friend -> stringResource(R.string.chat_level_friend)
     RelationshipLevel.BestFriend -> stringResource(R.string.chat_level_bestie)
     RelationshipLevel.Partner -> stringResource(R.string.chat_level_partner, label?.ifBlank { null } ?: stringResource(R.string.chat_level_partner_default))

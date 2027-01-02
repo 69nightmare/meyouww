@@ -92,8 +92,12 @@ data class CrayonColors(
     fun pressShadowFor(fill: Color): Color {
         if (fill == red) return berryDeep
         val match = Palette.pastelShadows.firstOrNull { (light, _) -> c(light) == fill }
-        return match?.let { c(it.second) } ?: hardShadow
+        return match?.let { c(it.second) } ?: Palette.pairs.firstOrNull { c(it.night) == fill }?.let { c(it.nightDeep) } ?: hardShadow
     }
+
+    /** What words and icons on [fill] are drawn in: its partner, or [onFill] for a colour that has none. */
+    fun inkOn(fill: Color): Color =
+        Palette.pairs.firstNotNullOfOrNull { if (c(it.day) == fill) c(it.dayInk) else if (c(it.night) == fill) c(it.nightInk) else null } ?: onFill
 }
 
 internal val LightCrayon = CrayonColors(

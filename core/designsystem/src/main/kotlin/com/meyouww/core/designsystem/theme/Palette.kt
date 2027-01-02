@@ -43,6 +43,24 @@ object Palette {
 
     const val White = 0xFFFFFFFF
 
+    /**
+     * A colour and its partner: what words and icons on it are drawn in. By night the pair turns round,
+     * a dark box with light words. The website has the same ones (--pink and --pink-ink in web/sky.css).
+     */
+    class Partners(val day: Long, val dayInk: Long, val night: Long, val nightInk: Long, val nightDeep: Long)
+
+    val pairs = listOf(
+        Partners(Strawberry, 0xFF8A1F4B, 0xFF4D1F38, Strawberry, 0xFF2B0F1F),
+        Partners(Butter, 0xFF5F4400, 0xFF453508, Butter, 0xFF261D03),
+        Partners(Mint, 0xFF145A32, 0xFF14402A, Mint, 0xFF092215),
+        Partners(Cloud, 0xFF174A80, 0xFF173A5E, Cloud, 0xFF0B2035),
+        Partners(Lavender, 0xFF4B2E91, 0xFF3D2F72, Lavender, 0xFF221A45),
+        Partners(Apricot, 0xFF7D3312, 0xFF54301C, Apricot, 0xFF2F190D),
+        Partners(Melon, 0xFF6B3B00, 0xFF4F2E0A, Melon, 0xFF2C1804),
+    )
+    /** Words on any of the dark boxes. */
+    const val OnNightBox = 0xFFFFF3EC
+
     // Older names, now pastel (kept so callers compile).
     const val Sky = Milk
     const val Paper = Sticker
