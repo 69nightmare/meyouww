@@ -7,6 +7,7 @@ import com.meyouww.core.data.common.rpcBody
 import com.meyouww.core.data.common.statusOf
 import com.meyouww.core.data.di.SupabaseProvider
 import com.meyouww.core.data.prefs.AppPreferences
+import com.meyouww.core.model.TogetherAll
 import com.meyouww.core.model.TogetherState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.add
@@ -28,7 +29,7 @@ data class TogetherFriends(val on: Boolean = false, val friends: List<TogetherFr
 /** What one look says about one friend: this phone's square and those around it, as tags only the two can make. */
 class TogetherLook(val friendId: String, val tag: String, val near: List<String>)
 
-/** Time together: both agreed, the phones look every 15 minutes, and the server keeps when, never where. */
+/** Time together: everyone who said yes counts with each friend who did too. Phones look every 15 minutes, and the server keeps when, never where. */
 @Singleton
 class TogetherRepository @Inject constructor(
     private val supabase: SupabaseProvider,
@@ -39,6 +40,22 @@ class TogetherRepository @Inject constructor(
             .also { check(it.status == "ok") { it.status } }
     }
 
+    /** Every friend at a glance. */
+    suspend fun all(): Outcome<TogetherAll> = outcomeOf {
+        RpcJson.decodeFromString<TogetherAll>(supabase.rpcBody("together_all", buildJsonObject { put("p_installation_id", prefs.installationId()) }))
+            .also { check(it.status == "ok") { it.status } }
+    }
+
+    /** One yes (or no) for all friends, those to come included. Those left out with [set] stay left out. */
+    suspend fun everyone(on: Boolean): Outcome<Boolean> = outcomeOf {
+        val params = buildJsonObject {
+            put("p_on", on)
+            put("p_installation_id", prefs.installationId())
+        }
+        statusOf(supabase.rpcBody("together_everyone", params)) == "ok"
+    }
+
+    /** Leaves one friend out, or takes them in again. They aren't told. */
     suspend fun set(friendId: String, on: Boolean): Outcome<Boolean> = outcomeOf {
         val params = buildJsonObject {
             put("p_friend", friendId)

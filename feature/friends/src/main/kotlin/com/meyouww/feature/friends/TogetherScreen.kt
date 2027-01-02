@@ -10,19 +10,32 @@ import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,7 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
@@ -50,8 +66,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -60,9 +83,11 @@ import androidx.lifecycle.viewModelScope
 import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.common.messageRes
 import com.meyouww.core.data.friends.FriendsRepository
+import com.meyouww.core.data.profile.ProfileRepository
 import com.meyouww.core.data.together.TogetherRepository
 import com.meyouww.core.designsystem.component.CardLevel
 import com.meyouww.core.designsystem.component.CrayonScreen
+import com.meyouww.core.designsystem.component.PersonAvatar
 import com.meyouww.core.designsystem.component.SkyButton
 import com.meyouww.core.designsystem.component.SkyButtonTone
 import com.meyouww.core.designsystem.component.SkyCard
@@ -74,22 +99,26 @@ import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkyPill
 import com.meyouww.core.designsystem.component.SkyTone
 import com.meyouww.core.designsystem.component.SkyType
+import com.meyouww.core.designsystem.component.Sticker
 import com.meyouww.core.designsystem.component.SwitchRow
 import com.meyouww.core.designsystem.component.WhityLoading
+import com.meyouww.core.designsystem.component.WhitySticker
+import com.meyouww.core.designsystem.component.fill
+import com.meyouww.core.designsystem.component.ink
+import com.meyouww.core.designsystem.component.liquidGlass
+import com.meyouww.core.designsystem.component.skyHalo
+import com.meyouww.core.designsystem.theme.LocalReducedMotion
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
+import com.meyouww.core.model.Friend
+import com.meyouww.core.model.Profile
+import com.meyouww.core.model.RelationshipLevel
+import com.meyouww.core.model.TogetherAll
 import com.meyouww.core.model.TogetherDay
 import com.meyouww.core.model.TogetherState
 import com.meyouww.core.model.TogetherSummary
 import com.meyouww.core.notifications.together.TogetherWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -101,6 +130,13 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class TogetherUiState(
     val name: String = "",
@@ -108,6 +144,11 @@ data class TogetherUiState(
     val loading: Boolean = true,
     val busy: Boolean = false,
     @param:StringRes val message: Int? = null,
+    /** All my friends, and how long I have been with each. */
+    val all: TogetherAll? = null,
+    val friends: List<Friend> = emptyList(),
+    val friend: Friend? = null,
+    val me: Profile? = null,
     /** This phone may read its precise place, and also while meyouww is closed. */
     val precise: Boolean = false,
     val background: Boolean = false,
@@ -118,12 +159,14 @@ class TogetherViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val together: TogetherRepository,
     private val friends: FriendsRepository,
+    profiles: ProfileRepository,
 ) : ViewModel() {
     private val local = MutableStateFlow(TogetherUiState())
     private var id: String? = null
 
-    val state: StateFlow<TogetherUiState> = combine(local, friends.friends) { s, list ->
-        s.copy(name = list?.firstOrNull { it.id == id }?.card?.name.orEmpty())
+    val state: StateFlow<TogetherUiState> = combine(local, friends.friends, profiles.profile) { s, list, me ->
+        val friend = list?.firstOrNull { it.id == id }
+        s.copy(name = friend?.card?.name.orEmpty(), friend = friend, friends = list.orEmpty(), me = me)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TogetherUiState())
 
     fun load(friendId: String) {
@@ -145,9 +188,24 @@ class TogetherViewModel @Inject constructor(
             }
         }
         // Switched on here before, perhaps while the phone was off.
-        if (outcome is Outcome.Success && outcome.value.mine && outcome.value.thisPhone && TogetherWorker.allowed(context)) TogetherWorker.start(context)
+        if (outcome is Outcome.Success && outcome.value.run { mine || everyone } && outcome.value.thisPhone && TogetherWorker.allowed(context)) TogetherWorker.start(context)
+        (together.all() as? Outcome.Success)?.value?.let { all -> local.update { it.copy(all = all) } }
     }
 
+    /** One yes for every friend, this one included even if it was left out before. */
+    fun yes() = change { friend ->
+        val outcome = together.everyone(true)
+        if (outcome is Outcome.Success && outcome.value) {
+            TogetherWorker.start(context)
+            if (local.value.together?.run { everyone && !mine } == true) return@change together.set(friend, true)
+        }
+        outcome
+    }
+
+    /** With nobody any more, until I say yes again. */
+    fun stop() = change { together.everyone(false) }
+
+    /** Leaves this friend out, or takes them in again. */
     fun set(on: Boolean) = change {
         val outcome = together.set(it, on)
         if (on && outcome is Outcome.Success && outcome.value) TogetherWorker.start(context)
@@ -176,49 +234,25 @@ class TogetherViewModel @Inject constructor(
     }
 }
 
-/** How long two friends have been close to each other, and on which dates. Never where. */
+/**
+ * The way to a yes: Android's question for the precise place first, then the one for "all the time", which has to be
+ * explained. Returns what to do on a tap. Ask only after saying what it is for ([R.string.together_disclosure]).
+ */
 @Composable
-fun TogetherScreen(friendId: String, onBack: () -> Unit, viewModel: TogetherViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+internal fun rememberTogetherYes(onYes: () -> Unit, onRefused: () -> Unit): () -> Unit {
     val context = LocalContext.current
-    // Also after coming back from Android's settings.
-    LifecycleResumeEffect(friendId) {
-        viewModel.load(friendId)
-        onPauseOrDispose { }
-    }
     var askAlways by rememberSaveable { mutableStateOf(false) }
-    var askForget by rememberSaveable { mutableStateOf(false) }
-
     val always = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // Without "all the time" it stays switched on, and the screen says what is missing.
-        viewModel.set(true)
-        if (!granted) viewModel.refused()
+        onYes()
+        if (!granted) onRefused()
     }
     val precise = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         when {
-            !TogetherWorker.precise(context) -> viewModel.refused()
+            !TogetherWorker.precise(context) -> onRefused()
             !TogetherWorker.background(context) -> askAlways = true
-            else -> viewModel.set(true)
+            else -> onYes()
         }
-    }
-    fun switchOn() = when {
-        !TogetherWorker.precise(context) -> precise.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        !TogetherWorker.background(context) -> askAlways = true
-        else -> { viewModel.set(true); Unit }
-    }
-
-    CrayonScreen(title = stringResource(R.string.together_title), onBack = onBack) {
-        TogetherPage(
-            state = state,
-            onSwitch = { on -> if (on) switchOn() else viewModel.set(false) },
-            onFix = {
-                // Android asks for each only once or twice; after that only its settings can change it.
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-            },
-            onForget = { askForget = true },
-            onRetry = { viewModel.load(friendId) },
-            onMessageShown = viewModel::messageShown,
-        )
     }
     if (askAlways) {
         ConfirmDialog(
@@ -230,6 +264,44 @@ fun TogetherScreen(friendId: String, onBack: () -> Unit, viewModel: TogetherView
                 askAlways = false
                 if (Build.VERSION.SDK_INT >= 29) always.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             },
+        )
+    }
+    return {
+        when {
+            !TogetherWorker.precise(context) -> precise.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            !TogetherWorker.background(context) -> askAlways = true
+            else -> onYes()
+        }
+    }
+}
+
+/** How long two friends have been close to each other, and on which dates. Never where. */
+@Composable
+fun TogetherScreen(friendId: String, onBack: () -> Unit, onOpenFriend: (String) -> Unit = {}, viewModel: TogetherViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // Also after coming back from Android's settings.
+    LifecycleResumeEffect(friendId) {
+        viewModel.load(friendId)
+        onPauseOrDispose { }
+    }
+    var askForget by rememberSaveable { mutableStateOf(false) }
+    val sayYes = rememberTogetherYes(onYes = { viewModel.yes() }, onRefused = viewModel::refused)
+
+    CrayonScreen(title = stringResource(R.string.together_title), onBack = onBack) {
+        TogetherPage(
+            state = state,
+            onYes = sayYes,
+            onEveryone = { on -> if (on) sayYes() else viewModel.stop() },
+            onSwitch = { on -> if (on && (!state.precise || !state.background)) sayYes() else viewModel.set(on) },
+            onFix = {
+                // Android asks for each only once or twice; after that only its settings can change it.
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            },
+            onForget = { askForget = true },
+            onRetry = { viewModel.load(friendId) },
+            onMessageShown = viewModel::messageShown,
+            onOpenFriend = onOpenFriend,
         )
     }
     if (askForget) {
@@ -250,11 +322,14 @@ private fun alwaysLabel(context: Context): String =
 @Composable
 internal fun TogetherPage(
     state: TogetherUiState,
+    onYes: () -> Unit,
+    onEveryone: (Boolean) -> Unit,
     onSwitch: (Boolean) -> Unit,
     onFix: () -> Unit,
     onForget: () -> Unit,
     onRetry: () -> Unit,
     onMessageShown: () -> Unit,
+    onOpenFriend: (String) -> Unit,
     zone: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zone),
 ) {
@@ -273,51 +348,149 @@ internal fun TogetherPage(
         return
     }
     val summary = remember(together, zone) { TogetherSummary(together.spans, zone) }
-    if (summary.days.isNotEmpty() || together.running) Total(together, summary, name, today)
-    // Something keeps this phone from counting.
+    val met = summary.days.isNotEmpty()
+    Hero(state, together, summary, name, today)
+    // Nobody is asked by a friend: each person says yes once, for all of them.
+    if (!together.mine && !together.everyone) Ask(state.busy, onYes)
     if (together.mine) {
         when {
-            !together.thisPhone -> Notice(R.string.together_other_phone, R.string.together_use_this, state.busy) { onSwitch(true) }
+            !together.thisPhone -> Notice(R.string.together_other_phone, R.string.together_use_this, state.busy, onYes)
             !state.precise -> Notice(R.string.together_need_precise, R.string.together_open_settings, false, onFix)
             !state.background -> Notice(R.string.together_need_always, R.string.together_open_settings, false, onFix)
-            together.running && together.myPhoneOk && !together.theirPhoneOk ->
-                Text(stringResource(R.string.together_their_phone, name), style = SkyType.sm, color = SkyInk.onSkySoft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            !together.theirs -> Soft(stringResource(R.string.together_not_yet, name))
+            together.myPhoneOk && !together.theirPhoneOk -> Soft(stringResource(R.string.together_their_phone, name))
         }
     }
-    if (!together.mine) Ask(together, name, state.busy) { onSwitch(true) }
-    if (summary.days.isNotEmpty()) Month(summary, today, zone)
+    if (met) {
+        Next(summary)
+        Week(summary, today)
+        Month(summary, today, zone)
+    }
+    Others(state, today, zone, onOpenFriend)
     SkyCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-        if (together.mine) {
+        if (together.everyone || together.mine) {
             SwitchRow(
-                title = stringResource(R.string.together_switch),
-                detail = stringResource(if (together.theirs) R.string.together_both_on else R.string.together_waiting, name),
-                checked = true,
+                title = stringResource(R.string.together_switch_all),
+                detail = stringResource(R.string.together_switch_all_detail),
+                checked = together.everyone,
+                enabled = !state.busy,
+                onCheckedChange = onEveryone,
+            )
+            SwitchRow(
+                title = stringResource(R.string.together_switch, name),
+                detail = stringResource(R.string.together_switch_detail),
+                checked = together.mine,
                 enabled = !state.busy,
                 onCheckedChange = onSwitch,
             )
         }
         Text(stringResource(R.string.together_how), style = SkyType.sb, color = crayon.textSoft, modifier = Modifier.padding(vertical = 8.dp))
-        if (summary.days.isNotEmpty()) {
+        if (met) {
             TextButton(onClick = onForget, enabled = !state.busy) { Text(stringResource(R.string.together_forget), style = SkyType.button, color = SkyInk.danger) }
         }
     }
 }
 
-/** What it does, before anything is switched on: Android's permission questions come only after this. */
+/** A photo or letter in a ring, as on Your people. */
 @Composable
-private fun Ask(together: TogetherState, name: String, busy: Boolean, onYes: () -> Unit) {
-    SkyCard(modifier = Modifier.fillMaxWidth(), tone = SkyTone.Pink, level = CardLevel.Raised, spacing = 10.dp) {
-        Text(
-            stringResource(if (together.theirs) R.string.together_asked_title else R.string.together_intro_title, name),
-            style = SkyType.h2,
-            color = SkyInk.onPastel,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(stringResource(R.string.together_intro, name), style = SkyType.sb, color = SkyInk.onPastel)
-        Text(stringResource(R.string.together_disclosure), style = SkyType.sb, color = SkyInk.onPastel)
-        SkyButton(stringResource(if (together.theirs) R.string.together_yes else R.string.together_ask, name), onYes, block = true, loading = busy)
+private fun Coin(name: String, id: String, photo: String?, tone: SkyTone, size: Dp, modifier: Modifier = Modifier) {
+    val edge = if (MeyouwwTheme.crayon.isDark) tone.ink() else MeyouwwTheme.crayon.pressShadowFor(tone.fill())
+    Box(modifier.size(size).clip(CircleShape).background(tone.fill()), contentAlignment = Alignment.Center) {
+        if (photo != null) {
+            PersonAvatar(name.take(1).uppercase(), id.hashCode(), size = size, photo = photo, tint = tone.fill())
+        } else {
+            Text(name.take(1).uppercase(), style = SkyType.h1.copy(fontSize = (size.value * 0.42f).sp, lineHeight = (size.value * 0.5f).sp), color = tone.ink())
+        }
+        Box(Modifier.matchParentSize().border(3.dp, edge, CircleShape))
     }
 }
+
+private fun toneOf(level: RelationshipLevel?): SkyTone = when (level) {
+    RelationshipLevel.Partner -> SkyTone.Pink
+    RelationshipLevel.BestFriend -> SkyTone.Lilac
+    else -> SkyTone.Mint
+}
+
+/** The two of them, side by side while apart and overlapping while together, over all their hours. */
+@Composable
+private fun Hero(state: TogetherUiState, together: TogetherState, summary: TogetherSummary, name: String, today: LocalDate) {
+    val tone = toneOf(state.friend?.levelValue)
+    val ink = tone.ink()
+    val met = summary.days.isNotEmpty()
+    val gap by animateDpAsState(if (together.now) (-20).dp else 78.dp, if (LocalReducedMotion.current) snap() else spring(stiffness = Spring.StiffnessLow), label = "apart")
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .fillMaxWidth()
+            .liquidGlass(34.dp, tone.fill().copy(alpha = if (MeyouwwTheme.crayon.isDark) 0.86f else 0.92f))
+            .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 14.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                val mine = state.me?.let { it.nickname ?: it.displayName }.orEmpty().ifBlank { "M" }
+                Coin(mine, state.me?.id.orEmpty(), state.me?.avatarPath, SkyTone.Blue, 84.dp)
+                Coin(name, state.friend?.id.orEmpty(), state.friend?.card?.avatar, tone, 84.dp)
+            }
+            // A dotted way between the two, which closes when they meet; the heart is on it either way.
+            if (gap > 10.dp) {
+                Canvas(Modifier.size(width = gap - 8.dp, height = 4.dp)) {
+                    drawLine(ink, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 3.dp.toPx(), StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(0.1f, 9.dp.toPx())), alpha = 0.7f)
+                }
+            }
+            Box(
+                Modifier.offset(y = if (together.now) 32.dp else 0.dp).size(32.dp).clip(CircleShape).background(MeyouwwTheme.crayon.red),
+                contentAlignment = Alignment.Center,
+            ) { Icon(SkyIcons.Heart, contentDescription = null, tint = MeyouwwTheme.crayon.onRed, modifier = Modifier.size(18.dp)) }
+        }
+        val status = when {
+            together.now -> R.string.together_now
+            together.running -> R.string.together_counting
+            else -> R.string.together_paused
+        }
+        Box(Modifier.padding(top = if (together.now) 18.dp else 14.dp, bottom = 6.dp)) {
+            SkyPill(stringResource(status), tone = if (together.now) SkyTone.Mint else null, icon = if (together.now) SkyIcons.Heart else null)
+        }
+        if (!met) {
+            Text(stringResource(R.string.together_none_yet), style = SkyType.h1, color = ink, modifier = Modifier.semantics { heading() })
+            Text(stringResource(if (together.running) R.string.together_none_yet_body else R.string.together_start_body, name), style = SkyType.body, color = ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+            return@Column
+        }
+        val spoken = lengthText(summary.total)
+        Text(bigLength(summary.total), style = SkyType.big, color = ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading(); contentDescription = spoken })
+        Text(stringResource(R.string.together_total, name), style = SkyType.body, color = ink)
+        val date = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(IntrinsicSize.Max)) {
+            Fact(stringResource(R.string.together_this_month), lengthText(summary.monthTotal(YearMonth.from(today))), ink, Modifier.weight(1f).fillMaxHeight())
+            Fact(stringResource(R.string.together_days), pluralStringResource(R.plurals.together_days_count, summary.days.size, summary.days.size), ink, Modifier.weight(1f).fillMaxHeight())
+            summary.longestDay?.let { Fact(stringResource(R.string.together_longest), lengthText(it.total), ink, Modifier.weight(1f).fillMaxHeight()) }
+        }
+        if (!together.now) summary.lastDay?.let {
+            Text(if (it == today) stringResource(R.string.together_last_today) else stringResource(R.string.together_last, date.format(it)), style = SkyType.sm, color = ink, modifier = Modifier.padding(top = 10.dp))
+        }
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String, ink: Color, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(ink.copy(alpha = 0.11f)).padding(horizontal = 11.dp, vertical = 10.dp)) {
+        Text(value, style = SkyType.tt, color = ink)
+        Text(label, style = SkyType.sm, color = ink)
+    }
+}
+
+/** What it does, before anything is switched on: Android's permission questions come only after this. */
+@Composable
+private fun Ask(busy: Boolean, onYes: () -> Unit) {
+    SkyCard(modifier = Modifier.fillMaxWidth(), level = CardLevel.Raised, spacing = 10.dp) {
+        Text(stringResource(R.string.together_ask_title), style = SkyType.h2, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.together_ask_body), style = SkyType.sb)
+        Text(stringResource(R.string.together_disclosure), style = SkyType.sb)
+        SkyButton(stringResource(R.string.together_yes), onYes, block = true, loading = busy)
+    }
+}
+
+@Composable
+private fun Soft(text: String) = Text(text, style = SkyType.sm.copy(shadow = skyHalo()), color = SkyInk.onSkySoft, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
 
 @Composable
 private fun Notice(@StringRes text: Int, @StringRes button: Int, busy: Boolean, onClick: () -> Unit) {
@@ -327,41 +500,94 @@ private fun Notice(@StringRes text: Int, @StringRes button: Int, busy: Boolean, 
     }
 }
 
+/** Something to look forward to: the next round number of hours. */
 @Composable
-private fun Total(together: TogetherState, summary: TogetherSummary, name: String, today: LocalDate) {
-    SkyCard(modifier = Modifier.fillMaxWidth(), tone = SkyTone.Pink, level = CardLevel.Raised, spacing = 6.dp) {
-        val status = when {
-            together.now -> R.string.together_now
-            together.running -> R.string.together_counting
-            else -> R.string.together_paused
-        }
-        SkyPill(stringResource(status), tone = if (together.now) SkyTone.Mint else null, icon = if (together.now) SkyIcons.Heart else null)
-        if (summary.days.isEmpty()) {
-            Text(stringResource(R.string.together_none_yet), style = SkyType.h2, color = SkyInk.onPastel)
-            Text(stringResource(R.string.together_none_yet_body, name), style = SkyType.sb, color = SkyInk.onPastel)
-        } else {
-            Text(lengthText(summary.total), style = SkyType.h1, color = SkyInk.onPastel, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.together_total, name), style = SkyType.sb, color = SkyInk.onPastel)
-            val date = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Fact(stringResource(R.string.together_this_month), lengthText(summary.monthTotal(YearMonth.from(today))), Modifier.weight(1f))
-                Fact(stringResource(R.string.together_days), pluralStringResource(R.plurals.together_days_count, summary.days.size, summary.days.size), Modifier.weight(1f))
-            }
-            summary.longestDay?.let {
-                Text(stringResource(R.string.together_longest, date.format(it.date), lengthText(it.total)), style = SkyType.sm, color = SkyInk.onPastel)
-            }
-            if (!together.now) summary.lastDay?.let {
-                Text(stringResource(R.string.together_last, date.format(it)), style = SkyType.sm, color = SkyInk.onPastel)
+private fun Next(summary: TogetherSummary) {
+    val next = summary.milestone
+    val ink = SkyTone.Butter.ink()
+    SkyCard(modifier = Modifier.fillMaxWidth(), tone = SkyTone.Butter, padding = PaddingValues(start = 10.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Sticker(WhitySticker.Love, size = 78.dp, decorative = true)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.together_next, lengthText(Duration.ofHours(next.hours))), style = SkyType.h3, color = ink)
+                Box(Modifier.fillMaxWidth().padding(vertical = 3.dp).height(10.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(next.part.coerceAtLeast(0.04f)).clip(CircleShape).background(ink))
+                }
+                Text(stringResource(R.string.together_next_left, lengthText(next.left)), style = SkyType.sb, color = ink)
             }
         }
     }
 }
 
+/** The last seven dates as bars. */
 @Composable
-private fun Fact(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(MaterialTheme.shapes.medium).background(Color.White.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 9.dp)) {
-        Text(label, style = SkyType.sm, color = SkyInk.onPastel)
-        Text(value, style = SkyType.tt, color = SkyInk.onPastel)
+private fun Week(summary: TogetherSummary, today: LocalDate) {
+    val crayon = MeyouwwTheme.crayon
+    val locale = LocalLocale.current.platformLocale
+    val week = remember(summary, today) { summary.week(today) }
+    val sum = week.fold(Duration.ZERO) { a, b -> a + b.second }
+    val most = week.maxOf { it.second }.coerceAtLeast(Duration.ofHours(1))
+    SkyCard(modifier = Modifier.fillMaxWidth(), spacing = 10.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.together_week), style = SkyType.h3, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(lengthText(sum), style = SkyType.tt)
+        }
+        Row(Modifier.fillMaxWidth().height(126.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            week.forEach { (date, length) ->
+                val said = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).format(date) + ", " + lengthText(length)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
+                    modifier = Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { contentDescription = said },
+                ) {
+                    val part = length.toMinutes().toFloat() / most.toMinutes()
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier.fillMaxWidth().fillMaxHeight(if (length.isZero) 0.04f else part.coerceAtLeast(0.08f)).clip(RoundedCornerShape(10.dp))
+                                .background(if (length.isZero) crayon.line else if (length == most) crayon.red else crayon.red.copy(alpha = 0.55f)),
+                        )
+                    }
+                    Text(date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).take(3), style = if (date == today) SkyType.cap else SkyType.hp, color = if (date == today) MaterialTheme.colorScheme.onSurface else crayon.textSoft)
+                }
+            }
+        }
+    }
+}
+
+/** The other friends, the longest first. A tap opens the page with them. */
+@Composable
+private fun Others(state: TogetherUiState, today: LocalDate, zone: ZoneId, onOpen: (String) -> Unit) {
+    val crayon = MeyouwwTheme.crayon
+    val rows = remember(state.all, state.friends, state.friend) {
+        state.all?.friends.orEmpty().filter { it.id != state.friend?.id && (it.seconds > 0 || it.mine && it.theirs) }
+            .mapNotNull { one -> state.friends.firstOrNull { it.id == one.id }?.let { it to one } }
+    }
+    if (rows.isEmpty()) return
+    val date = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
+    SkyCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(top = 14.dp, bottom = 6.dp), spacing = 2.dp) {
+        Text(stringResource(R.string.together_others), style = SkyType.h3, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp).semantics { heading() })
+        rows.forEach { (friend, one) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(friend.id) }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                Coin(friend.card.name, friend.id, friend.card.avatar, toneOf(friend.levelValue), 46.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(friend.card.name, style = SkyType.tt, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val last = one.last?.let { runCatching { Instant.parse(it).atZone(zone).toLocalDate() }.getOrNull() }
+                    Text(
+                        when {
+                            one.now -> stringResource(R.string.together_now)
+                            last == null -> stringResource(R.string.together_none_yet)
+                            last == today -> stringResource(R.string.together_last_today)
+                            else -> stringResource(R.string.together_last, date.format(last))
+                        },
+                        style = SkyType.sb, color = crayon.textSoft,
+                    )
+                }
+                Text(lengthText(one.total), style = SkyType.tt)
+                Icon(SkyIcons.Next, contentDescription = null, tint = crayon.textSoft, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 
@@ -468,5 +694,16 @@ private fun lengthText(length: Duration): String {
         hours == 0 -> stringResource(R.string.together_minutes, minutes)
         minutes == 0 || hours >= 100 -> stringResource(R.string.together_hours, hours)
         else -> stringResource(R.string.together_hours_minutes, hours, minutes)
+    }
+}
+
+/** The same with its numbers large and the units small. */
+@Composable
+private fun bigLength(length: Duration): AnnotatedString {
+    val words = lengthText(length)
+    return buildAnnotatedString {
+        Regex("[0-9]+|[^0-9]+").findAll(words).forEach { part ->
+            if (part.value.first().isDigit()) append(part.value) else withStyle(SpanStyle(fontSize = 22.sp)) { append(part.value) }
+        }
     }
 }

@@ -82,6 +82,7 @@ import com.meyouww.feature.friends.AddFriendScreen
 import com.meyouww.feature.friends.BlockedScreen
 import com.meyouww.feature.friends.ContactPermissionsScreen
 import com.meyouww.feature.friends.FriendDetailScreen
+import com.meyouww.feature.friends.TogetherPrompt
 import com.meyouww.feature.friends.TogetherScreen
 import com.meyouww.feature.friends.FriendsScreen
 import com.meyouww.feature.home.AddEventScreen
@@ -275,6 +276,10 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
     val updates: UpdateViewModel = hiltViewModel()
     UpdatePrompt(updates)
     WhatsNewPrompt(updates)
+    // After this update: one question, for all friends, and never over another one or a call.
+    val news by updates.whatsNew.collectAsStateWithLifecycle()
+    val updating by updates.prompt.collectAsStateWithLifecycle()
+    TogetherPrompt(active = onTabs && tabs.currentPage == TAB_HOME && news == null && !updating && share == null && !com.meyouww.core.calls.InCall())
     // Friends see "online" while the app is on screen, "last seen" after.
     val presence: PresenceViewModel = hiltViewModel()
     // Sending a doodle or setting a reminder or alarm earns Whity a treat (one of each a day).
@@ -427,6 +432,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                             onAlarm = { nav.navigate(SendAlarmRoute(it)) },
                             onReminder = { nav.navigate(AddEventRoute(LocalDate.now().toString())) },
                             onOpenFriend = { nav.navigate(FriendDetailRoute(it)) },
+                            onTogether = { nav.navigate(TogetherRoute(it)) },
                         )
                     }
                     if (!wide) {
@@ -490,7 +496,7 @@ private fun MainNav(pendingDestination: MutableStateFlow<String?>, pendingShare:
                         onTogether = { nav.navigate(TogetherRoute(it)) },
                     )
                 }
-                composable<TogetherRoute> { entry -> TogetherScreen(friendId = entry.toRoute<TogetherRoute>().id, onBack = { back() }) }
+                composable<TogetherRoute> { entry -> TogetherScreen(friendId = entry.toRoute<TogetherRoute>().id, onBack = { back() }, onOpenFriend = { nav.navigate(TogetherRoute(it)) }) }
                 composable<PermissionsRoute> { entry ->
                     ContactPermissionsScreen(contactId = entry.toRoute<PermissionsRoute>().id, onBack = { back() })
                 }

@@ -246,6 +246,8 @@ fun ChatScreen(
     onReminder: ((String) -> Unit)? = null,
     /** Their profile: relationship (Best Friend, girlfriend / boyfriend) and settings. */
     onOpenFriend: (String) -> Unit = {},
+    /** The page with the hours they have been together. */
+    onTogether: (String) -> Unit = {},
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(conversationId, peerId) { viewModel.open(conversationId, peerId) }
@@ -257,6 +259,7 @@ fun ChatScreen(
     var showGallery by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val disappearing by viewModel.disappearing.collectAsStateWithLifecycle()
+    val togetherFor by viewModel.together.collectAsStateWithLifecycle()
     val peerPresence by viewModel.peerPresence.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val loadedTimeline by viewModel.timeline.collectAsStateWithLifecycle()
@@ -381,6 +384,8 @@ fun ChatScreen(
             onCalls = { showSheet = false; showCalls = true },
             onNickname = { showNickname = true },
             onBond = { showSheet = false; showBond = true },
+            together = togetherFor,
+            onTogether = { showSheet = false; onTogether(conversation.peerId) },
             onSafety = { showSheet = false; onOpenSafety(conversation.peerId) },
             onProfile = { showSheet = false; onOpenFriend(conversation.peerId) },
             onClear = { showSheet = false; confirmClear = true },
@@ -477,7 +482,7 @@ fun ChatScreen(
     val pastCalls = if (crayon.living) com.meyouww.core.calls.rememberPastCalls(conversation?.peerId, isGroup) else emptyList()
     var jumpTo by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(jumpTo) { if (jumpTo != null) { kotlinx.coroutines.delay(1_900); jumpTo = null } }
-    if (showCalls && conversation != null) CallsSheet(name, pastCalls, onDismiss = { showCalls = false }) { video -> showCalls = false; dial?.invoke(video) }
+    if (showCalls && conversation != null) CallsSheet(name, conversation.peerId, isGroup, pastCalls, onDismiss = { showCalls = false }) { video -> showCalls = false; dial?.invoke(video) }
     peer?.let { friend -> if (showBond) BondSheet(name, friend, onDismiss = { showBond = false }, onMore = { showBond = false; onOpenFriend(friend.id) }) }
     // Photos and videos come from the system picker (no storage permission needed); PDFs from Files.
     val pickerContext = LocalContext.current

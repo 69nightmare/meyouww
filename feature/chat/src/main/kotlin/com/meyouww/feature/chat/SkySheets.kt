@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.meyouww.core.calls.CallTimes
 import com.meyouww.core.calls.PastCall
 import com.meyouww.core.chat.MediaKind
 import com.meyouww.core.designsystem.component.SkyIcons
@@ -294,13 +295,14 @@ internal fun CallLine(call: PastCall, last: Boolean, onOpen: () -> Unit, onAgain
 }
 
 @Composable
-internal fun CallsSheet(name: String, calls: List<PastCall>, onDismiss: () -> Unit, onCall: (Boolean) -> Unit) {
-    RiseSheet(onDismiss) { CallsContent(name, calls, onCall) }
+internal fun CallsSheet(name: String, peerId: String, group: Boolean, calls: List<PastCall>, onDismiss: () -> Unit, onCall: (Boolean) -> Unit) {
+    val times = com.meyouww.core.calls.rememberCallTimes(peerId, group)
+    RiseSheet(onDismiss) { CallsContent(name, calls, onCall, times) }
 }
 
 /** Every call with them, by day: which way it went, when, how long; missed ones in red. */
 @Composable
-internal fun CallsContent(name: String, calls: List<PastCall>, onCall: (Boolean) -> Unit) {
+internal fun CallsContent(name: String, calls: List<PastCall>, onCall: (Boolean) -> Unit, times: CallTimes? = null) {
     val crayon = MeyouwwTheme.crayon
     var only by rememberSaveable { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
@@ -313,6 +315,7 @@ internal fun CallsContent(name: String, calls: List<PastCall>, onCall: (Boolean)
     ) {
         item {
             Text(stringResource(R.string.calls_title, name), style = SkyType.h2, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp).semantics { heading() })
+            if (times != null && times.seconds > 0) TalkTime(times)
             Segments(listOf(stringResource(R.string.calls_all), stringResource(R.string.calls_missed)), if (only) 1 else 0) { only = it == 1 }
         }
         if (days.isEmpty()) {
@@ -349,6 +352,58 @@ internal fun CallsContent(name: String, calls: List<PastCall>, onCall: (Boolean)
                 }
             }
         }
+    }
+}
+
+/** "9 h 24 min", "48 min", "35 s". */
+@Composable
+internal fun spell(seconds: Long): String = when {
+    seconds < 60 -> stringResource(R.string.call_seconds, seconds)
+    seconds < 3600 -> stringResource(R.string.call_minutes, seconds / 60)
+    seconds % 3600 < 60 || seconds >= 360_000 -> stringResource(R.string.call_whole_hours, seconds / 3600)
+    else -> stringResource(R.string.call_hours, seconds / 3600, seconds % 3600 / 60)
+}
+
+/** All the time on calls with them: the sum, this month and the longest, and the last six months as bars. */
+@Composable
+internal fun TalkTime(times: CallTimes) {
+    val ink = SkyTone.Pink.ink()
+    val locale = LocalConfiguration.current.locales[0]
+    Column(Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(SkyTone.Pink.fill()).padding(16.dp)) {
+        Text(spell(times.seconds), style = SkyType.h1, color = ink, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.calls_total), style = SkyType.body, color = ink)
+        val most = times.months.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(112.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            times.months.forEachIndexed { i, (month, seconds) ->
+                val at = remember(month) { runCatching { java.time.YearMonth.parse(month) }.getOrNull() } ?: return@forEachIndexed
+                val said = at.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, locale) + ", " + spell(seconds)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight().clearAndSetSemantics { contentDescription = said },
+                ) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier.fillMaxWidth().fillMaxHeight(if (seconds == 0L) 0.04f else (seconds.toFloat() / most).coerceAtLeast(0.08f)).clip(RoundedCornerShape(10.dp))
+                                .background(if (i == times.months.lastIndex) MeyouwwTheme.crayon.red else ink.copy(alpha = if (seconds == 0L) 0.2f else 0.42f)),
+                        )
+                    }
+                    Text(at.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, locale), style = if (i == times.months.lastIndex) SkyType.cap else SkyType.hp, color = ink)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TalkFact(spell(times.months.lastOrNull()?.second ?: 0), stringResource(R.string.calls_this_month), ink)
+            TalkFact(spell(times.longest), stringResource(R.string.calls_longest), ink)
+            TalkFact((times.voice + times.video).toString(), stringResource(R.string.calls_count), ink)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.TalkFact(value: String, label: String, ink: Color) {
+    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(ink.copy(alpha = 0.11f)).padding(horizontal = 11.dp, vertical = 9.dp)) {
+        Text(value, style = SkyType.tt, color = ink)
+        Text(label, style = SkyType.sm, color = ink)
     }
 }
 
@@ -469,12 +524,13 @@ internal fun ContactSheet(
     onDismiss: () -> Unit, onPhoto: () -> Unit, onSearch: () -> Unit, onToggleMute: () -> Unit, onTogglePin: () -> Unit, onGallery: () -> Unit, onCalls: () -> Unit,
     onNickname: () -> Unit, onBond: () -> Unit, onSafety: () -> Unit, onProfile: () -> Unit, onClear: () -> Unit,
     onInvite: (RelationshipLevel, String?) -> Unit, onAnswerInvite: (Boolean) -> Unit, onCancelInvite: () -> Unit,
+    together: java.time.Duration? = null, onTogether: () -> Unit = {},
 ) {
     val dial = com.meyouww.core.calls.rememberDial(peerId, name, false)
     RiseSheet(onDismiss) {
         ContactContent(
             peer, peerId, name, nickname, muted, pinned, shared, busy, onPhoto, { video -> onDismiss(); dial(video) }, onSearch, onToggleMute, onTogglePin, onGallery, onCalls,
-            onNickname, onBond, onSafety, onProfile, onClear, onInvite, onAnswerInvite, onCancelInvite,
+            onNickname, onBond, onSafety, onProfile, onClear, onInvite, onAnswerInvite, onCancelInvite, together, onTogether,
         )
     }
 }
@@ -485,6 +541,7 @@ internal fun ContactContent(
     onPhoto: () -> Unit, onCall: (Boolean) -> Unit, onSearch: () -> Unit, onToggleMute: () -> Unit, onTogglePin: () -> Unit, onGallery: () -> Unit, onCalls: () -> Unit,
     onNickname: () -> Unit, onBond: () -> Unit, onSafety: () -> Unit, onProfile: () -> Unit, onClear: () -> Unit,
     onInvite: (RelationshipLevel, String?) -> Unit, onAnswerInvite: (Boolean) -> Unit, onCancelInvite: () -> Unit,
+    together: java.time.Duration? = null, onTogether: () -> Unit = {},
 ) {
     val crayon = MeyouwwTheme.crayon
     val ink = MaterialTheme.colorScheme.onSurface
@@ -518,6 +575,7 @@ internal fun ContactContent(
         Shared(shared, onGallery)
         Spacer(Modifier.height(18.dp))
         SheetLines {
+            SheetRow(SkyIcons.Together, stringResource(R.string.contact_together), onTogether, value = together?.let { spell(it.seconds) })
             SheetRow(SkyIcons.Clock, stringResource(R.string.contact_calls), onCalls)
             if (peer != null) {
                 SheetRow(SkyIcons.Heart, stringResource(R.string.contact_bond, name), onBond)

@@ -27,6 +27,7 @@ object SkyIcons {
     val Star by lazy { icon("Star", "M12 3.5l2.6 5.400 5.900.800-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.800z") }
     val CallOut by lazy { icon("CallOut", "M7 17 17 7M9 7h8v8") }
     val CallIn by lazy { icon("CallIn", "M17 7 7 17M15 17H7V9") }
+    val Together by lazy { icon("Together", "M3 12a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0M10 12a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0") }
     val Next by lazy { icon("Next", "M9 5l7 7-7 7", autoMirror = true) }
     val Down by lazy { icon("Down", "M6 9l6 6 6-6") }
     val Up by lazy { icon("Up", "M6 15l6-6 6 6") }

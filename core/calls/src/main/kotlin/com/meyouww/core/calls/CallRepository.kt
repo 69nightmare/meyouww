@@ -31,6 +31,16 @@ internal class CallRepository @Inject constructor(private val backend: SupabaseP
             Json.parseToJsonElement(reply.data).jsonObject
         }
 
+    /** How long I have talked with this person or group. */
+    suspend fun times(peer:String,group:Boolean):CallTimes = withTimeout(7500) {
+        val reply=Json.parseToJsonElement(backend.client().postgrest.rpc("call_times",buildJsonObject {
+            put("p_peer",peer);put("p_group",group);put("p_zone",java.time.ZoneId.systemDefault().id)
+        }).data).jsonObject
+        check(reply.str("status")=="ok")
+        fun number(key:String)=reply.str(key).toDoubleOrNull()?.toLong()?:0
+        CallTimes(number("seconds"),number("longest"),number("voice").toInt(),number("video").toInt(),reply["months"]?.jsonArray.orEmpty().map { it.jsonArray }.map { it[0].jsonPrimitive.content to (it[1].jsonPrimitive.content.toDoubleOrNull()?.toLong()?:0) })
+    }
+
     suspend fun post(id:String,to:String,body:JsonObject) {
         val packet = buildJsonObject {
             put("to",to)

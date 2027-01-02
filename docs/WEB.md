@@ -23,7 +23,8 @@ Choose **Profile → Back up now** and pick the Google account you use for Andro
 | Drawings and stickers on chat | Hang from the same message, at phone size, in both, with the same Whity. To remove one, open the message’s menu or **+ → Drawings here**. Everyone needs Android v0.38.0 or later. |
 | Living Sky | The same colours, hours, buttons and cards. Choose a sky or its motion in **Profile → Look**. |
 | Wallpapers | Send a sketch or photo from **Create**. The Android app applies it on your friend’s phone, following their permissions. The chat shows the picture if this browser sent it, the server still has it or your Drive backup includes it. Backups include wallpapers from Android v0.39.0. |
-| Time together | Android phones count it once both friends say yes. See it, stop it or clear it in either place. |
+| Time together | Android phones count it between friends who have each said yes once. See it, leave someone out, stop or clear it in either place; saying yes needs the phone. |
+| Time on calls | In all and by month, the same in both, on the page with the calls. |
 | Profile photo, name, friends and permissions | One account. Change them in either place. |
 | Cycle, calendar and alarms | One database and the same cycle calculation. The cycle has the same four parts as in the app (Today, Calendar, Insights, Learn), with stories, self-checks, courses, the pill and pregnancy. Reminders and the fingerprint lock are in the app only. |
 | Ask Whity | The same page, answers and stickers. Each browser and phone asks for a yes of its own. |

@@ -396,6 +396,11 @@
     <string name="call_incoming">Incoming</string>
     <string name="calls_open">Call history</string>
     <string name="calls_title">Calls with %1$s</string>
+    <string name="calls_total">on calls together</string>
+    <string name="calls_this_month">This month</string>
+    <string name="calls_longest">Longest call</string>
+    <string name="calls_count">Calls</string>
+    <string name="call_whole_hours">%1$d h</string>
     <string name="calls_all">All</string>
     <string name="calls_missed">Missed</string>
     <string name="calls_none">No calls yet.</string>
@@ -410,6 +415,7 @@
     <string name="contact_search">Search</string>
     <string name="contact_shared">Photos and links</string>
     <string name="contact_all">See all</string>
+    <string name="contact_together">Time together</string>
     <string name="contact_calls">Call history</string>
     <string name="contact_bond">What %1$s can do on my phone</string>
     <string name="contact_relation">Relationship</string>

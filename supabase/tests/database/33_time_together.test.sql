@@ -29,16 +29,16 @@ select is(public.together_set(pg_temp.u(3), true, 'install-0001') ->> 'status', 
 select is(public.together_set(pg_temp.u(2), true, null) ->> 'status', 'needs_phone', 'a browser can''t switch it on');
 select is(public.together_set(pg_temp.u(2), true, 'install-0002') ->> 'status', 'needs_phone', 'nor can it name someone else''s phone');
 select is(public.together_set(pg_temp.u(2), true, 'install-0001') ->> 'status', 'ok', 'one switches it on');
-select is((select kind from public.activity where recipient_id = pg_temp.u(2)), 'together_invite', 'the other is asked');
-select is(public.together_state(pg_temp.u(2), 'install-0001') - 'times' - 'since', '{"status":"ok","mine":true,"theirs":false,"this_phone":true,"my_phone_ok":false,"their_phone_ok":false,"now":false}'::jsonb, 'and nothing runs yet');
+select is((select count(*)::int from public.activity where recipient_id = pg_temp.u(2)), 0, 'the other isn''t asked');
+select is(public.together_state(pg_temp.u(2), 'install-0001') - 'times' - 'since', '{"status":"ok","mine":true,"theirs":false,"everyone":false,"this_phone":true,"my_phone_ok":false,"their_phone_ok":false,"now":false}'::jsonb, 'and nothing runs yet');
 select is(public.together_friends('install-0001'), '{"on":true,"friends":[]}'::jsonb, 'the phone has nobody to look out for');
 select is(pg_temp.look(1, 2, 'a', array['a']) ->> 'together', '0', 'a look before the other agreed counts for nothing');
 select is((select count(*)::int from private.together_pings), 0, 'and isn''t kept');
 select pg_temp.be(1) is null; select public.together_set(pg_temp.u(2), false) is null; select public.together_set(pg_temp.u(2), true, 'install-0001') is null;
-select is((select count(*)::int from public.activity where recipient_id = pg_temp.u(2)), 1, 'switching back and forth asks once');
+select is((select count(*)::int from public.activity where recipient_id = pg_temp.u(2)), 0, 'nor by switching back and forth');
 select pg_temp.be(2) is null;
 select is(public.together_set(pg_temp.u(1), true, 'install-0002') ->> 'status', 'ok', 'the other agrees');
-select is((select kind from public.activity where recipient_id = pg_temp.u(1)), 'together_on', 'and the first one hears of it');
+select is((select count(*)::int from public.activity where recipient_id = pg_temp.u(1)), 0, 'without a message');
 select is(public.together_friends('install-0002') -> 'friends' -> 0 ->> 'key', 'key-1' || repeat('k', 40), 'each phone gets the other''s public key');
 
 select is(pg_temp.look(1, 2, 'a', array['a', 'b']) ->> 'together', '0', 'the first look finds nobody');

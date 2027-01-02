@@ -4,7 +4,7 @@ import {$,$$,esc,btn,ib,icon,face,avatar,empty,modal,sheet,note,opt,toggle,bondO
 import {me} from './api.mjs'
 import {mediaUrl,fileOf} from './media.mjs'
 import {startCall} from './calls.mjs'
-import {timeTogether} from './together.mjs'
+import {timeTogether,bars,facts,length} from './together.mjs'
 const row=(act,i,label,more='')=>'<button type="button" class="line-row" data-act="'+act+'">'+icon(i)+'<span class="grow">'+label+'</span>'+more+icon('next')+'</button>'
 const disc=(act,i,label,on)=>'<button type="button" class="round-one" data-act="'+act+'"'+(on==null?'':' aria-pressed="'+on+'"')+'><i>'+icon(i)+'</i><span>'+label+'</span></button>'
 const pictureIn=r=>{const o=r.content,f=fileOf(r);return f&&/^image/.test(f.mime)?mediaUrl(r.id)||(/^data:image\/jpeg;base64,/.test(o.photo||'')?o.photo:''):/^data:image\/(jpeg|png|webp);base64,/.test(o.photo||'')?o.photo:''}
@@ -16,7 +16,7 @@ export function about(p,{name,self,rows,go,find,jump,pinned,pinChat}){
  modal('About','<div class="about"><div class="who">'+(self?'<span class="avatar notes" data-tone="butter">'+icon('draw')+'</span>':face(p))+'<h2>'+esc(name)+'</h2><p>'+(self?'Only you':p.group?p.members.length+' members':'@'+esc(p.username)+(bond?' · '+esc(bond):''))+'</p></div>'+
   '<div class="rounds">'+(self?'':disc('voice','calls','Call')+disc('video','video','Video'))+disc('find','search','Search')+disc('pinchat','pin',pinned?'Unpin':'Pin',!!pinned)+'</div>'+
   '<div class="shared"><header class="row between"><h3>Photos and links</h3>'+(shared.length||links.length?btn('all','See all','plain'):'')+'</header>'+(strip?'<div class="strip">'+strip+'</div>':empty(links.length?links.length+(links.length===1?' link':' links')+' in this chat':'Nothing shared here yet.'))+'</div>'+
-  (self?'':'<div class="lines">'+row('calls','clock','Call history')+(p.group?'':row('bond','hearts','Relationship and permissions')+row('together','calendar','Time together'))+'</div>')+'</div>',
+  (self?'':'<div class="lines">'+(p.group?'':row('together','together','Time together','<span class="tg-hours"></span>'))+row('calls','clock','Call history')+(p.group?'':row('bond','hearts','Relationship and permissions'))+'</div>')+'</div>',
   (a,id)=>{
    if(a==='voice'||a==='video'){sheet.close();return startCall(p,a==='video')}
    if(a==='find'){sheet.close();return find()}
@@ -28,6 +28,7 @@ export function about(p,{name,self,rows,go,find,jump,pinned,pinChat}){
    if(a==='all')return modal('Shared with '+name,(shared.length?'<div class="strip all">'+shared.map(r=>'<button type="button" data-act="show:'+r.id+'" aria-label="Shared picture"><img alt="" loading="lazy" src="'+esc(pictureIn(r))+'"></button>').join('')+'</div>':'')+
     (links.length?'<h3>Links</h3><div class="lines">'+links.flatMap(r=>linksIn(r).map(l=>'<a class="line-row" target="_blank" rel="noopener noreferrer" href="'+esc(l)+'">'+icon('share')+'<span class="grow">'+esc(l.replace(/^https?:\/\//,''))+'</span></a>')).join('')+'</div>':''),(_,id)=>{sheet.close();jump(id)},null,'fullpage')
   },null,'fullpage')
+ if(!self&&!p.group)rpc('together_all').then(r=>{const one=r?.friends?.find(f=>f.id===p.id),at=$('.tg-hours',sheet);if(at&&one?.seconds)at.textContent=length(one.seconds*1000)}).catch(()=>{})
 }
 // Calls
 const spell=s=>{s=Number(s)||0;return s<60?s+' s':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min'}
@@ -43,6 +44,11 @@ export async function pastCalls(p){
 export const callLine=(c,last)=>'<div class="call-line'+(missed(c)?' missed':'')+'"><button type="button" class="plain" data-act="calls" aria-label="Call history">'+icon(c.video?'video':'calls')+esc(missed(c)?'Missed '+kind(c):big(kind(c))+(ended(c)?', '+ended(c).toLowerCase():''))+'</button>'+(last?btn('callagain'+(c.video?':video':''),c.outgoing?'Call again':'Call back','plain'):'')+'</div>'
 export async function callsWith(p,name){
  const list=(await pastCalls(p)).reverse().map(x=>x.call);let only=false
+ // How long you have talked: in all and by month, as on the phone.
+ const t=await rpc('call_times',{p_peer:p.id,p_group:!!p.group,p_zone:Intl.DateTimeFormat().resolvedOptions().timeZone}).catch(()=>null),talked=s=>length(s*1000)
+ const sum=t?.status==='ok'&&t.seconds?'<section class="tg-talked" data-tone="pink"><strong class="tg-sum">'+talked(t.seconds)+'</strong><span>on calls together</span>'+
+  bars(t.months.map(([m,s],i)=>{const d=new Date(m+'-15T12:00');return [d.toLocaleDateString([],{month:'short'}),s,d.toLocaleDateString([],{month:'long'})+', '+talked(s),i===t.months.length-1]}))+
+  facts([[talked(t.months.at(-1)[1]),'This month'],[talked(t.longest),'Longest call'],[t.voice+t.video,'Calls']])+'</section>':''
  const clock=new Intl.DateTimeFormat([],{hour:'numeric',minute:'2-digit'}),today=new Date(),before=new Date();before.setDate(today.getDate()-1)
  const day=d=>d.toDateString()===today.toDateString()?'Today':d.toDateString()===before.toDateString()?'Yesterday':d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})
  const body=()=>{
@@ -50,7 +56,7 @@ export async function callsWith(p,name){
   for(const c of list)if(!only||missed(c)){const k=day(new Date(c.created));days.set(k,[...days.get(k)||[],c])}
   return [...days].map(([k,l])=>'<section><h3>'+esc(k)+'</h3><div class="lines">'+l.map(c=>'<div class="line-row'+(missed(c)?' missed':'')+'">'+icon(c.outgoing?'callOut':'callIn').replace('aria-hidden="true"','role="img" aria-label="'+(c.outgoing?'Outgoing':'Incoming')+'"')+'<span class="grow"><strong>'+(missed(c)?'Missed '+kind(c):big(kind(c)))+'</strong><small>'+clock.format(new Date(c.created))+(ended(c)?' · '+ended(c):'')+'</small></span>'+ib(c.video?'video':'voice',c.video?'video':'calls',(c.video?'Video call ':'Call ')+name)+'</div>').join('')+'</div></section>').join('')||empty(only?'No missed calls.':'No calls yet.')
  }
- modal('Calls with '+name,'<div class="segments" role="group" aria-label="Show">'+btn('all','All')+btn('missed','Missed')+'</div><div class="calls-list"></div>',a=>{
+ modal('Calls with '+name,sum+'<div class="segments" role="group" aria-label="Show">'+btn('all','All')+btn('missed','Missed')+'</div><div class="calls-list"></div>',a=>{
   if(a==='all'||a==='missed'){only=a==='missed';return draw()}
   sheet.close();return startCall(p,a==='video')
  },null,'fullpage')

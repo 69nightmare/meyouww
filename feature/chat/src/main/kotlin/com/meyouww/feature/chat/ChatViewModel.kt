@@ -17,6 +17,8 @@ import com.meyouww.core.data.auth.AuthRepository
 import com.meyouww.core.data.common.AppError
 import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.friends.FriendsRepository
+import java.time.Duration
+import com.meyouww.core.data.together.TogetherRepository
 import com.meyouww.core.data.prefs.AppPreferences
 import com.meyouww.core.data.presence.Presence
 import com.meyouww.core.data.presence.PresenceRepository
@@ -105,6 +107,7 @@ class ChatViewModel @Inject constructor(
     private val presence: PresenceRepository,
     private val inbox: ChatInbox,
     private val saved: androidx.lifecycle.SavedStateHandle,
+    private val timeTogether: TogetherRepository,
     prefs: AppPreferences,
 ) : ViewModel() {
 
@@ -574,8 +577,17 @@ class ChatViewModel @Inject constructor(
     fun noteShown() = _state.update { it.copy(note = null) }
 
     /** The menu under their name opened: make sure the relationship shown is the latest. */
+    private val _together = MutableStateFlow<Duration?>(null)
+
+    /** How long we have been together, for the contact page; null while unknown or not counted yet. */
+    val together: StateFlow<Duration?> = _together.asStateFlow()
+
     fun refreshPeer() {
         viewModelScope.launch { friends.refreshFriends() }
+        val peer = _state.value.conversation?.takeIf { !it.isGroup }?.peerId ?: return
+        viewModelScope.launch {
+            (timeTogether.all() as? Outcome.Success)?.value?.friends?.firstOrNull { it.id == peer }?.let { one -> _together.value = one.total.takeIf { !it.isZero } }
+        }
     }
 
     /** Ask them to be a Best Friend or girlfriend / boyfriend (they have to say yes). */

@@ -110,6 +110,16 @@ data class PastCall(val id:String,val at:Long,val outgoing:Boolean,val video:Boo
     }
     return list
 }
+/** How long we have talked: in all, the longest call, and the last six months ("2027-01" to seconds), this one last. */
+data class CallTimes(val seconds:Long,val longest:Long,val voice:Int,val video:Int,val months:List<Pair<String,Long>>)
+@Composable fun rememberCallTimes(peer:String?,group:Boolean):CallTimes? {
+    val calls=LocalCalls.current
+    var times by remember(peer) { mutableStateOf<CallTimes?>(null) }
+    if(calls==null || peer.isNullOrBlank())return times
+    val active by calls.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(peer,active.active) { if(!active.active) runCatching { calls.repo.times(peer,group) }.getOrNull()?.let { times=it } }
+    return times
+}
 /** Calls this person or group. */
 @Composable fun rememberDial(peer:String,name:String,group:Boolean):(Boolean)->Unit=dialer(peer,name,group)
 

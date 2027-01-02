@@ -16,7 +16,9 @@
  --lift:var(--sunx) 14px 26px var(--shade);--curve:20px;
  background:linear-gradient(var(--top),var(--middle) 50%,var(--bottom)) fixed;color:var(--ink);color-scheme:light;font-weight:600;
 }
-:root[data-sky=night]{--quiet:var(--card-edge);--face:color-mix(in srgb,var(--card),#fff 9%);color-scheme:dark}
+/* What a group of rows lies on, on a sheet: a step darker by day, a step lighter by night. */
+:root{--well:color-mix(in srgb,var(--card),#3a2a32 5.5%)}
+:root[data-sky=night]{--quiet:var(--card-edge);--face:color-mix(in srgb,var(--card),#fff 9%);--well:var(--face);color-scheme:dark}
 /* Every pastel has a partner for the words and icons on it. By night the pair turns round: a dark box, light words.
    scripts/test_web.mjs holds each pair to 4.5:1, and core/designsystem Palette.kt has the same ones. */
 :root{--cocoa-soft:#5a4650;--pink-ink:#8a1f4b;--butter-ink:#5f4400;--mint-ink:#145a32;--blue-ink:#174a80;--lilac-ink:#4b2e91;--peach-ink:#7d3312}
@@ -783,8 +785,19 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 @media(prefers-reduced-motion:reduce){.shot::after{animation:none!important}}
 /* The download page, and the word to whoever has an old app */
 .get ol{display:grid;gap:10px;padding-left:22px}.get .primary{display:inline-flex}.old-phone{display:grid;gap:14px;justify-items:center;text-align:center}.old-phone .sticker{width:130px;height:auto}.old-phone a.primary{display:inline-flex;align-items:center;gap:8px}
-/* Time together: darker the longer they met */
-.together{display:grid;gap:16px}.together .total{display:grid;gap:6px;padding:18px;border-radius:24px;background:var(--pink);color:var(--cocoa)}.together .met-now{justify-self:start;display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--cocoa);border-radius:99px;padding:3px 12px;font-size:13px}.together .big{font:600 34px/1.1 Fredoka,system-ui}.together .total .row>div{flex:1;display:grid;padding:9px 12px;border-radius:16px;background:#ffffff8c}
+/* Time together: two coins that meet, the hours, and the month darker the longer they met */
+.together{display:grid;gap:14px}.together section:not(.tg-hero){padding:16px;border-radius:26px;background:var(--well)}.together h3{margin:0}
+.tg-hero,.tg-talked{display:grid;justify-items:center;gap:4px;padding:22px 14px 14px;border-radius:32px;background:var(--tone);color:var(--tone-ink);text-align:center}.tg-hero>span,.tg-talked>span{color:var(--tone-ink)}.tg-talked{justify-items:start;text-align:left;padding:16px;margin-bottom:14px}
+.tg-two{display:flex;align-items:center;justify-content:center;position:relative}.tg-two .avatar{width:84px;height:84px;font-size:34px;border:3px solid var(--tone-ink);background-color:color-mix(in srgb,var(--tone),var(--card) 55%);color:var(--tone-ink);box-shadow:none}.tg-two .avatar:first-child{border-color:var(--blue-ink);background-color:var(--blue);color:var(--blue-ink)}.tg-two>i{display:grid;place-items:center;width:32px;height:32px;margin:0 22px;border-radius:50%;background:var(--accent);color:var(--on-accent);box-shadow:-16px 0 0 -14px var(--tone-ink),16px 0 0 -14px var(--tone-ink)}.tg-two>i svg{width:18px;height:18px}
+.tg-two.met-up .avatar:last-child{margin-left:-20px}.tg-two.met-up>i{position:absolute;bottom:-14px;margin:0;z-index:2;box-shadow:none}
+.met-now{display:inline-flex;align-items:center;gap:6px;margin:16px 0 4px;padding:4px 13px;border-radius:99px;background:color-mix(in srgb,var(--tone-ink) 13%,transparent);font-size:14px;font-weight:700}.met-now.on{background:var(--mint);color:var(--mint-ink)!important}.met-now svg{width:15px;height:15px}
+.tg-hero .tg-sum,.tg-talked .tg-sum{font:600 46px/1.1 Fredoka,system-ui}.tg-talked .tg-sum{font-size:32px}.tg-hero .tg-sum small{display:inline;font-size:22px;color:inherit}.tg-hero .none{font:600 28px/1.2 Fredoka,system-ui}
+.tg-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin-top:12px;text-align:left}.tg-facts div{display:grid;align-content:start;gap:1px;padding:10px 11px;border-radius:19px;background:color-mix(in srgb,var(--tone-ink) 11%,transparent)}.tg-facts small{color:inherit;font-size:14px}.tg-hero>small{margin-top:10px;color:var(--tone-ink);font-size:14px}
+.together .tg-soft{margin:0;text-align:center;font-size:14px;color:var(--card-soft)}
+.together section.tg-next{display:flex;align-items:center;gap:14px;background:var(--butter);color:var(--butter-ink);padding:10px 16px 10px 10px}.tg-next img{width:82px;height:66px;object-fit:contain}.tg-next>div{flex:1}.tg-next :is(h3,span){color:var(--butter-ink)}.tg-way{height:10px;margin:7px 0 5px;border-radius:5px;background:color-mix(in srgb,var(--butter-ink) 20%,transparent)}.tg-way i{display:block;height:10px;border-radius:5px;background:var(--butter-ink)}
+.tg-bars{display:flex;gap:9px;width:100%;height:126px;margin-top:12px}.tg-bars span{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%}.tg-bars i{display:block;width:100%;border-radius:10px;background:color-mix(in srgb,var(--accent) 52%,transparent)}.tg-bars .most{background:var(--accent)}.tg-bars .none{background:var(--line)}.tg-bars small{color:inherit;font-size:13px}.tg-bars .now small{font-weight:800}
+.tg-talked .tg-bars i{background:color-mix(in srgb,var(--tone-ink) 42%,transparent)}.tg-talked .tg-bars .most{background:var(--accent)}.tg-talked .tg-bars .none{background:color-mix(in srgb,var(--tone-ink) 20%,transparent)}
+.together section.tg-others{padding:16px 0 4px}.tg-others h3{padding:0 16px 4px}.tg-others .lines{background:none}.tg-others .avatar{width:46px;height:46px;font-size:19px;box-shadow:none}.tg-others .line-row>strong{white-space:nowrap}.line-row .tg-hours{color:var(--card-soft)}
 .met-month{display:grid;gap:12px}.met-month .item small{display:block}.month .met{background:color-mix(in srgb,var(--accent) 28%,transparent)}.month .met2{background:color-mix(in srgb,var(--accent) 50%,transparent)}.month .met3,.month .met4{color:var(--on-accent);background:color-mix(in srgb,var(--accent) 78%,transparent)}.month .met4{background:var(--accent)}.month .met:hover:not(:disabled){background:var(--hover);color:var(--ink)}
 /* The four parts of My cycle (cycle-pages.mjs) */
 .cytabs{max-width:760px;margin:0 auto 16px}.segments.cytabs{flex-wrap:nowrap}.cytabs button{padding:6px 4px;min-width:0}.cytab{display:grid;gap:16px}.cytab[hidden]{display:none}.cytab>*:empty{display:none}
@@ -932,7 +945,7 @@ button.rolled:not(.primary,.light,.pill,.chosen,.icon,[aria-pressed=true],[aria-
 .round-one[aria-pressed=true] i{background:var(--accent);color:var(--on-accent)}
 .round-one svg{width:24px;height:24px}
 #sheet h3{margin:12px 0 4px;color:var(--ink);font:600 18px/1.3 Fredoka,Nunito,system-ui}
-#sheet .lines{border-radius:24px;background:var(--face);overflow:hidden}
+#sheet .lines{border-radius:24px;background:var(--well);overflow:hidden}
 .line-row,.line-row:hover{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:6px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:start;text-decoration:none;font:650 16px/1.3 Nunito,system-ui}
 .lines>:last-child{border-bottom:0}
 .line-row>svg{flex:none;width:22px;height:22px}.line-row>svg:last-child{width:18px;height:18px;color:var(--card-soft)}

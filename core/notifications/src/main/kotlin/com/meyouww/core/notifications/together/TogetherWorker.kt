@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Looks about every 15 minutes whether a friend is close, for time together. Runs only after its person switched it on,
- * and asks for the place only while at least one friend has agreed too. The place itself goes nowhere: see [TogetherGrid].
+ * and asks for the place only while at least one friend has said yes too. The place itself goes nowhere: see [TogetherGrid].
  */
 @HiltWorker
 class TogetherWorker @AssistedInject constructor(
@@ -120,6 +120,13 @@ class TogetherWorker @AssistedInject constructor(
         fun background(context: Context): Boolean = Build.VERSION.SDK_INT < 29 || has(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
 
         private fun has(context: Context, permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+        /** The question after the update is asked once for each account; its answer can change on the Time together page. */
+        fun asked(context: Context, account: String): Boolean = ask(context).getBoolean(account, false)
+
+        fun setAsked(context: Context, account: String) = ask(context).edit().putBoolean(account, true).apply()
+
+        private fun ask(context: Context) = context.getSharedPreferences(PREFS + "_asked", Context.MODE_PRIVATE)
 
         /** Its person switched it on, for one friend at least. */
         fun start(context: Context) {

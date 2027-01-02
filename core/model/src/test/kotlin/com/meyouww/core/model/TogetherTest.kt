@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.cos
 
 class TogetherTest {
@@ -16,7 +17,7 @@ class TogetherTest {
     private fun close(lat: Double, lon: Double, north: Double, east: Double, friendSlot: Int = slot, friendKey: ByteArray = key): Boolean {
         val me = checkNotNull(TogetherGrid.spot(lat, lon))
         val friend = checkNotNull(TogetherGrid.spot(lat + north / 111_320, lon + east / (111_320 * cos(Math.toRadians(lat)))))
-        return TogetherGrid.tag(friendKey, friendSlot, friend) in TogetherGrid.near(key, slot, me)
+        return TogetherGrid.tag(friendKey, friendSlot, friend).take(TogetherGrid.START) in TogetherGrid.near(key, slot, me)
     }
 
     @Test
@@ -72,5 +73,26 @@ class TogetherTest {
         assertThat(summary.longestDay?.date).isEqualTo(LocalDate.of(2026, 12, 25))
         assertThat(TogetherSummary(emptyList(), ZoneId.of("UTC")).longestDay).isNull()
         assertThat(TogetherGrid.slot(Instant.ofEpochSecond(1800))).isEqualTo(2)
+    }
+
+    @Test
+    fun `the next round number is always ahead`() {
+        fun at(minutes: Long) = TogetherSummary(listOf(TogetherSpan(Instant.EPOCH, Instant.EPOCH.plusSeconds(minutes * 60))), ZoneOffset.UTC).milestone
+        assertThat(TogetherSummary(emptyList(), ZoneOffset.UTC).milestone).isEqualTo(Milestone(1, Duration.ofHours(1), 0f))
+        assertThat(at(30).part).isWithin(0.001f).of(0.5f)
+        assertThat(at(60).hours).isEqualTo(5)
+        assertThat(at(126 * 60 + 24).let { it.hours to it.left }).isEqualTo(150L to Duration.ofMinutes(23 * 60 + 36))
+        assertThat(at(1000 * 60).let { Triple(it.hours, it.left, it.part) }).isEqualTo(Triple(1500L, Duration.ofHours(500), 0f))
+        assertThat(at(1750 * 60).let { it.hours to it.part }).isEqualTo(2000L to 0.5f)
+    }
+
+    @Test
+    fun `a week ends today`() {
+        val today = LocalDate.of(2027, 1, 2)
+        val noon = today.minusDays(1).atTime(12, 0).toInstant(ZoneOffset.UTC)
+        val week = TogetherSummary(listOf(TogetherSpan(noon, noon.plusSeconds(5400))), ZoneOffset.UTC).week(today)
+        assertThat(week.map { it.first }).isEqualTo((6L downTo 0L).map { today.minusDays(it) })
+        assertThat(week[5].second).isEqualTo(Duration.ofMinutes(90))
+        assertThat(week[6].second).isEqualTo(Duration.ZERO)
     }
 }

@@ -22,6 +22,15 @@ _Updated 2 January 2027._
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
 
+## v0.51.0: time together with every friend
+
+- One yes per person (`together_everyone`) instead of one for each friend. It switches on that person's side of every friendship, and of new ones (`together_new_friend`). A pair counts only when both sides are on, as before, and no phone looks for its place before its own person said yes.
+- Anyone can be left out (`together_set`, `a_off`/`b_off`). Saying yes to everyone again doesn't bring them back. `together_invite` and `together_on` messages are no longer sent; older ones can still be read.
+- Asked once for each account on a phone, on Home, after the release notes are closed (`TogetherPrompt`): first what it is for, then Android's two questions. Not on tablets, which mostly stay at home.
+- A look sends only the first ten characters of the tags around it, so it stays small with many friends. The server compares the start of a tag, and still takes whole ones from older apps.
+- Every table has row level security, also the two that only the server's own functions could reach (`whity`, `rate_limit_counters`). `38_row_security.test.sql` fails if a new table forgets it.
+- Time on calls by month comes from `call_times`: one's own answered calls, in the caller's time zone.
+
 ## v0.50.0: a calmer chat, pins for everyone, and black nights
 
 - Only the Living Sky look changes; Crayon and Pastel Whity keep their screens. The website (`web/contact.mjs`, `chat.mjs`, `ink.mjs`, `sky.css`) and the app (`SkyPeople`, `SkyChat`, `SkySheets`, `SkyDraw`, `BondSheet`, `SheetParts`) share one design.
