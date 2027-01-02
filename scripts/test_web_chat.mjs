@@ -116,7 +116,7 @@ drops=1;await write('Three');await until(async()=>sentRows.length===3,'sent agai
 // The server says no: the words come back to the box.
 refuse=true;await write('Four');await until(async()=>await p.inputValue('.composer textarea')==='Four','back in the box');assert.equal(await mine('Four').count(),0);refuse=false;await p.fill('.composer textarea','')
 // A heart shows before the server has it, and goes if it can't.
-const heart=async()=>{await click('#m'+last+' [data-act^=actions]');await click('#sheet [data-act="react:❤️"]')},hearts=()=>p.locator('#m'+last+' .felt:has-text("❤️")').count()
+const heart=async()=>{await click('#m'+last+' [data-act^=actions]');await click('#sheet [data-act="react:❤️"]')},hearts=()=>p.locator('#m'+last+' .feels:has-text("❤️")').count()
 wait=new Promise(ok=>{go=ok});await heart();await until(async()=>await hearts()===1,'at once');assert.equal(reacted.length,0);refuse=true;go();wait=null;await until(async()=>await hearts()===0,'taken back');refuse=false
 sentRows.length=0;keep=false;console.log('Sent messages and hearts show at once, in order, and never twice')
 // Low voices move the bars on the left, high ones on the right.

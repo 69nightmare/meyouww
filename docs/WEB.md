@@ -27,6 +27,7 @@ Choose **Profile → Back up now** and pick the Google account you use for Andro
 | Profile photo, name, friends and permissions | One account. Change them in either place. |
 | Cycle, calendar and alarms | One database and the same cycle calculation. The cycle has the same four parts as in the app (Today, Calendar, Insights, Learn), with stories, self-checks, courses, the pill and pregnancy. Reminders and the fingerprint lock are in the app only. |
 | Ask Whity | The same page, answers and stickers. Each browser and phone asks for a yes of its own. |
+| Pinned messages | Shared: pinned for everyone in the chat, at most three, in the app from 0.50 on. A pinned chat is yours alone, on each browser and phone. |
 | Online and typing | Shared both ways. |
 
 Videos sent from a phone show a preview, and play once your Drive backup has brought them here. Still Android only: sending videos, documents, poll timers, reminders for everyone, nicknames, applying wallpapers, full-screen alarms and the home-screen widget.

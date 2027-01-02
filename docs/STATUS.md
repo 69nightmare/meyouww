@@ -1,6 +1,6 @@
 # Status
 
-_Updated 30 December 2026._
+_Updated 2 January 2027._
 
 | Phase | Scope | State |
 |---|---|---|
@@ -21,6 +21,15 @@ _Updated 30 December 2026._
 - Your own second phone gets copies of what you send from v0.45.0 on, sealed with its device key rather than Signal (see `E2EE.md`).
 - High frame rates, background ringing and multi-device calls still need testing on physical phones.
 - The closed-app device matrix (brief §24.4) has not been run on real phones; no results are claimed.
+
+## v0.50.0: a calmer chat, pins for everyone, and black nights
+
+- Only the Living Sky look changes; Crayon and Pastel Whity keep their screens. The website (`web/contact.mjs`, `chat.mjs`, `ink.mjs`, `sky.css`) and the app (`SkyPeople`, `SkyChat`, `SkySheets`, `SkyDraw`, `BondSheet`, `SheetParts`) share one design.
+- Pins: `message_pins` keeps which messages are pinned in a chat, at most three, never what they say. It also marks the browsers' own copies, so the website shows the same. The words come from the message on the device; one that isn't there any more is not shown.
+- Calls are read from the same history as before (`rememberPastCalls`, `web/contact.mjs`) and put between the messages by their time.
+- One time per run of messages from the same person within five minutes (`skyRows`, `follows` in `web/chat.mjs`). A message that didn't go out always says so.
+- Colour pairs: every pastel has a partner for its words, and at night the pair turns round (`Palette.pairs`, `--pink-ink` and the others in `sky.css`). `PaletteContrastTest` and `scripts/test_web.mjs` hold them at 4.5:1 and keep both lists equal. Words on a pastel use `SkyInk.onPastel`, never a fixed colour.
+- The moon: its shape from the date (Meeus), light that falls in broad shafts, and no light at all around the new moon. Over the list of chats it stands beside the title (`SkyBesideTitle`, `beside` in `web/sky.mjs`).
 
 ## v0.49.1: steady filters, and a camera that gives up later
 

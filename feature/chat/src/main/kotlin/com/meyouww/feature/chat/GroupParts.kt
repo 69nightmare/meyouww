@@ -73,6 +73,10 @@ import com.meyouww.core.designsystem.component.CrayonCard
 import com.meyouww.core.designsystem.component.CrayonChip
 import com.meyouww.core.designsystem.component.CrayonTextField
 import com.meyouww.core.designsystem.component.PersonAvatar
+import androidx.compose.ui.text.style.TextAlign
+import com.meyouww.core.designsystem.component.SkyType
+import com.meyouww.core.designsystem.component.SkyTone
+import com.meyouww.core.designsystem.component.SkyIcons
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.Friend
 import java.time.Instant
@@ -206,6 +210,9 @@ internal fun GroupSheet(
     pinned: Boolean? = null,
     onTogglePin: () -> Unit = {},
     onClearChat: (() -> Unit)? = null,
+    onSearch: () -> Unit = {},
+    onCalls: () -> Unit = {},
+    onCall: (Boolean) -> Unit = {},
 ) {
     val crayon = MeyouwwTheme.crayon
     val amAdmin = members.any { it.userId == myId && it.admin }
@@ -215,17 +222,20 @@ internal fun GroupSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = if (crayon.living) crayon.card else MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = if (crayon.living) 16.dp else 20.dp)
                 .padding(bottom = 16.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (crayon.living) {
+                GroupTop(name, groupId, members.size, muted, onCall, onToggleMute, onSearch, onOpenGallery, onCalls, onRename, pinned == true, onTogglePin)
+            } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 PersonAvatar(name.take(1).uppercase(), groupId.hashCode(), size = 76.dp)
                 Column(Modifier.weight(1f)) {
@@ -241,6 +251,7 @@ internal fun GroupSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CrayonButton(stringResource(R.string.group_rename), onClick = onRename, kind = ButtonKind.Quiet, modifier = Modifier.weight(1f))
                 CrayonButton(stringResource(if (muted) R.string.chat_unmute else R.string.chat_mute), onClick = onToggleMute, kind = ButtonKind.Quiet, modifier = Modifier.weight(1f))
+            }
             }
             Text(stringResource(R.string.group_members_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             if (onAddPeople != null && members.size < GROUP_MAX) {
@@ -280,13 +291,18 @@ internal fun GroupSheet(
                     }
                 }
             }
-            if (pinned != null) {
+            if (crayon.living) {
+                SheetLines {
+                    if (onClearChat != null) SheetRow(SkyIcons.Trash, stringResource(R.string.chat_clear), onClearChat, color = alertInk, end = {})
+                    SheetRow(SkyIcons.SignOut, stringResource(R.string.group_leave), { leaving = true }, last = true, color = alertInk, end = {})
+                }
+            } else if (pinned != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CrayonButton(stringResource(if (pinned) R.string.chat_unpin else R.string.chat_pin), onClick = onTogglePin, kind = ButtonKind.Quiet, modifier = Modifier.weight(1f))
                     if (onClearChat != null) CrayonButton(stringResource(R.string.chat_clear), onClick = onClearChat, kind = ButtonKind.Quiet, modifier = Modifier.weight(1f))
                 }
             }
-            CrayonButton(stringResource(R.string.group_leave), onClick = { leaving = true }, kind = ButtonKind.Quiet, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            if (!crayon.living) CrayonButton(stringResource(R.string.group_leave), onClick = { leaving = true }, kind = ButtonKind.Quiet, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             Text(stringResource(R.string.group_e2ee_hint), style = MaterialTheme.typography.bodySmall, color = crayon.textSoft)
         }
     }
@@ -638,3 +654,28 @@ private fun stringListSaver() = listSaver<SnapshotStateList<String>, String>(
     save = { it.toList() },
     restore = { it.toMutableStateList() },
 )
+
+/** The top of a group's page, as on a person's: who it is, four round buttons, then the quieter things. */
+@Composable
+internal fun GroupTop(
+    name: String, groupId: String, people: Int, muted: Boolean, onCall: (Boolean) -> Unit, onToggleMute: () -> Unit, onSearch: () -> Unit,
+    onGallery: () -> Unit, onCalls: () -> Unit, onRename: () -> Unit, pinned: Boolean, onTogglePin: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        RingedCoin(name, groupId, SkyTone.Butter, null, 92.dp, icon = SkyIcons.Group)
+        Text(name, style = SkyType.h2, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp).semantics { heading() })
+        Text(pluralStringResource(R.plurals.group_people, people, people), style = SkyType.body, color = MeyouwwTheme.crayon.textSoft)
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+            RoundAction(SkyIcons.Handset, stringResource(R.string.contact_call), { onCall(false) }, Modifier.weight(1f))
+            RoundAction(SkyIcons.VideoCall, stringResource(R.string.contact_video), { onCall(true) }, Modifier.weight(1f))
+            RoundAction(if (muted) SkyIcons.Bell else SkyIcons.Mute, stringResource(if (muted) R.string.contact_unmute else R.string.contact_mute), onToggleMute, Modifier.weight(1f), on = muted)
+            RoundAction(SkyIcons.Search, stringResource(R.string.contact_search), onSearch, Modifier.weight(1f))
+        }
+    }
+    SheetLines {
+        SheetRow(SkyIcons.Image, stringResource(R.string.contact_shared), onGallery)
+        SheetRow(SkyIcons.Clock, stringResource(R.string.contact_calls), onCalls)
+        SheetRow(SkyIcons.Edit, stringResource(R.string.group_rename), onRename)
+        SheetRow(SkyIcons.Pin, stringResource(if (pinned) R.string.chat_unpin else R.string.contact_pin), onTogglePin, last = true)
+    }
+}

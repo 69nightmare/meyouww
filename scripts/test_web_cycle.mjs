@@ -91,8 +91,12 @@ try{
  {
   const {p,c,tab}=await open({width:393,height:852,sky:'night'});await p.waitForSelector('.pregnant h2:has-text("Week 21")');assert.match(await p.locator('.pregnant').innerText(),/as big as a carrot/);if(shots)await p.screenshot({path:shots+'/cyw-3.png'})
   assert.equal(await p.locator('.cycles,.minis:not(.two)').count(),0);goal='track';since=null;await p.evaluate(()=>document.querySelector('[data-act="goal:track"]').click());await tab('insights');await p.waitForSelector('.cycles');assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),393)
-  // Dark words on every pastel card, also at night.
-  for(const n of ['today','insights']){await tab(n);const pale=await p.evaluate(()=>[...document.querySelectorAll('.petals :is(strong,p,h2,small),.tone :is(strong,p,h2,small)')].filter(e=>e.offsetParent&&e.textContent.trim()&&Math.min(...getComputedStyle(e).color.match(/\d+/g).slice(0,3).map(Number))>150).map(e=>e.textContent));assert.deepEqual(pale,[],'too pale to read')}
+  // At night the pastel cards are dark and their words light: each pair far enough apart to read.
+  for(const n of ['today','insights']){await tab(n);const pale=await p.evaluate(()=>{
+   const rgb=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data]},lum=c=>{const f=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4;return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])}
+   const ground=e=>{for(;e;e=e.parentElement){const c=rgb(getComputedStyle(e).backgroundColor);if(c[3]>200)return c}return [0,0,0]}
+   return [...document.querySelectorAll('.petals :is(strong,p,h2,small),.tone :is(strong,p,h2,small)')].filter(e=>e.offsetParent&&e.textContent.trim()).filter(e=>{const a=lum(rgb(getComputedStyle(e).color)),b=lum(ground(e));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)<4.5}).map(e=>e.textContent)
+  });assert.deepEqual(pale,[],'too pale to read')}
   const press=await p.locator('.cycles [data-act=report]').evaluate(e=>{const r=e.getBoundingClientRect();return [r.height,getComputedStyle(e).borderRadius]});assert.ok(press[0]>=44&&parseFloat(press[1])>14,'a button like every other: '+press)
   if(shots){await p.locator('.cycles').scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/cyw-4.png'})}
   await tab('today');const hits=await p.evaluate(()=>[...document.querySelectorAll('.days7 button')].map(b=>b.getBoundingClientRect()).every(r=>r.width>=40&&r.height>=44));assert.ok(hits,'big enough for a finger');await c.close()

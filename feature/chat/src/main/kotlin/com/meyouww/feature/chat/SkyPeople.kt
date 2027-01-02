@@ -277,7 +277,7 @@ private fun ChatCard(conversation: ChatConversation, friend: Friend?, online: Bo
     val name = conversationName(conversation, friend)
     var menu by remember { mutableStateOf(false) }
     var two by remember { mutableStateOf(false) }
-    val pinLabel = stringResource(if (conversation.pinned) R.string.chat_unpin else R.string.chat_pin)
+    val pinLabel = stringResource(if (conversation.pinned) R.string.chat_unpin else R.string.contact_pin)
     val unread = conversation.unread > 0
     val tone = if (conversation.isGroup) SkyTone.Butter else friend?.let { skyLevelTone(it.levelValue) }
     val ink = if (closest) SkyTone.Pink.ink() else MaterialTheme.colorScheme.onSurface

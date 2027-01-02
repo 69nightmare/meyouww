@@ -139,6 +139,17 @@ adb shell cmd uimode night no
 for look in Sky Pastel Crayon; do
   adb shell am start -S -W -n "$PKG/.DesignPreviewActivity" --es look "$look" >/dev/null
   sleep 3
+  if [ "$look" = "Sky" ]; then
+    # A held message lifts up with everything you can do under it.
+    said=$(tap_text "Bring the umbrella, it might rain") || { echo "$said"; exit 1; }
+    read -r hx hy <<< "${said##* at }"
+    adb shell input swipe "$hx" "$hy" "$hx" "$hy" 900
+    sleep 1
+    shot 24_message_menu 1
+    tap_text "Reply" exact || exit 1
+    tap_text "Open chat actions" exact || exit 1
+    shot 24_chat_actions 1
+  fi
   tap_text "Draw on chat" exact || exit 1
   if [ "$look" = "Pastel" ]; then
     read -r sw sh < <(adb shell wm size | tr -d '\r' | tail -1 | awk '{print $NF}' | tr x ' ')
@@ -156,10 +167,20 @@ for look in Sky Pastel Crayon; do
     python3 scripts/check_partial_eraser.py "$OUT/26_drawing_partial_erase.png" "$stroke_y" || exit 1
   fi
   shot "24_drawing_${look}_eraser" 1
-  tap_text "Pen" exact || exit 1
+  # The Living Sky bar has no pen button: a colour is the pen.
+  if [ "$look" = "Sky" ]; then tap_text "Rose" exact || exit 1; else tap_text "Pen" exact || exit 1; fi
   shot "25_drawing_${look}_pen" 1
   tap_text "Colour wheel" exact || exit 1
   tap_text "Use colour" exact || exit 1
+  if [ "$look" = "Sky" ]; then
+    tap_text "Stickers" exact || exit 1
+    shot 26_sticker_sheet 1
+    tap_text "Whity says hi" exact || exit 1
+    read -r sw sh < <(adb shell wm size | tr -d '\r' | tail -1 | awk '{print $NF}' | tr x ' ')
+    adb shell input tap "$((sw / 2))" "$((sh / 2))"
+    shot 27_drawing_sky_sticker 1
+    tap_text "Drag Whity to move her" || exit 1
+  fi
   if [ "$look" = "Pastel" ]; then
     tap_text "Whity says hi" exact || exit 1
     sleep 1

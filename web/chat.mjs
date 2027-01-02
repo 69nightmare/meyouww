@@ -209,7 +209,7 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
   return '<article class="bubble '+(simple?'simple ':'')+(row.by===me.id?'mine ':'')+(row.sending?'sending ':'')+(joined?'joined':'')+'" id="m'+row.id+'">'+
    (peer.group&&!joined&&row.by!==me.id?'<small class="author">'+esc(who(row.by))+'</small>':'')+
    (o.reply?'<blockquote>'+esc(o.reply)+'</blockquote>':'')+(o.text?'<div class="words">'+esc(o.text)+'</div>':'')+
-   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+(Object.keys(row.reactions).length?'<small class="felt">'+esc([...new Set(Object.values(row.reactions))].join(' '))+(Object.keys(row.reactions).length>1?' '+Object.keys(row.reactions).length:'')+'</small>':'')+
+   (o.sticker?pictureOf(o.sticker)?whity(o.sticker,true):'<div class="words"><i>A new Whity sticker. Reload to see it.</i></div>':'')+poll+picture+audio+(Object.keys(row.reactions).length?'<small class="feels">'+esc([...new Set(Object.values(row.reactions))].join(' '))+(Object.keys(row.reactions).length>1?' '+Object.keys(row.reactions).length:'')+'</small>':'')+
    '<div class="stamp'+(tail?'':' quiet')+'">'+(row.pinned?'<i class="pin-mark" title="Pinned">'+icon('pin')+'</i>':'')+(tail?'<small>'+(row.edited?'edited · ':'')+clock.format(new Date(row.at))+'</small>'+(row.by===me.id&&!self?light(stateOf(row,marks,answered),newest):''):'')+(row.sending?'':ib('actions:'+row.id,'more','Message actions'))+'</div></article>'
  }
  /** Replaces only the rows that changed, and keeps the row being read in place. */
@@ -459,11 +459,12 @@ export function conversation({key,peer,id,share,roomFilter,go,opened,syncChats,r
    const tall=lift.offsetHeight,want=spot.top-(feel?feel.offsetHeight+10:0)
    lift.style.top=Math.max(12,Math.min(want,innerHeight-tall-12))+'px'
    if(own)lift.style.right=Math.max(10,innerWidth-spot.right)+'px';else lift.style.left=Math.max(10,Math.min(spot.left,innerWidth-lift.offsetWidth-10))+'px'
-  }
+  }else{const box=$('.thread').getBoundingClientRect();lift.style.left=Math.max(10,box.left+(box.width-lift.offsetWidth)/2)+'px'}
  }
  function jump(id){
   const target=$('#m'+id)||$('.line[data-id="'+id+'"]')
-  if(target){target.scrollIntoView({block:'center'});target.classList.add('jumped');setTimeout(()=>target.classList.remove('jumped'),1800)}
+  // No longer at the newest one, even before the page has told us that it moved.
+  if(target){stuck=false;target.scrollIntoView({block:'center'});target.classList.add('jumped');setTimeout(()=>target.classList.remove('jumped'),1800)}
   else if(cache.has(id))options(cache.get(id))
  }
  function find(){

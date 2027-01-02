@@ -67,6 +67,8 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?, drawing: Boolea
     var tool by remember { mutableStateOf(if (drawing) PEN else null) }
     var ink by remember { mutableStateOf(if (living) skyInks.first().first else com.meyouww.core.chat.ChatArt.DEFAULT_INK) }
     var width by remember { mutableStateOf(4) }
+    var stickers by remember { mutableStateOf(false) }
+    if (stickers) StickerSheet({ stickers = false; tool = "whity:" + it.name }, { stickers = false; tool = "whity:" + it.name }, null, {}, { stickers = false })
     val draft = remember { androidx.compose.runtime.mutableStateListOf<com.meyouww.core.chat.ChatArt>() }
     val mood = chatMood(level)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -110,7 +112,7 @@ fun ChatDesignSample(level: RelationshipLevel, wallpaper: File?, drawing: Boolea
             onSave = {},
             modifier = Modifier.weight(1f).fillMaxWidth(),
         )
-        if (tool != null && living) DrawBar(tool, ink, false, { tool = it }, { ink = it }, { tool = ARRANGE })
+        if (tool != null && living) DrawBar(tool, ink, false, { tool = it }, { ink = it }, { stickers = true })
         else if (tool != null) DrawingToolbar(tool, ink, width, draft.size, false, { tool = it }, { ink = it }, { width = it },
             { draft.clear() }, { tool = null }, { draft.clear(); tool = null })
         else Composer(

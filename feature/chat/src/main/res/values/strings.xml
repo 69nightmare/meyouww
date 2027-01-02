@@ -404,6 +404,9 @@
     <string name="calls_again_video">Video call %1$s</string>
     <string name="contact_call">Call</string>
     <string name="contact_video">Video</string>
+    <string name="contact_pin">Pin chat</string>
+    <string name="contact_mute">Mute</string>
+    <string name="contact_unmute">Unmute</string>
     <string name="contact_search">Search</string>
     <string name="contact_shared">Photos and links</string>
     <string name="contact_all">See all</string>

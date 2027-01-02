@@ -501,7 +501,7 @@ internal fun ContactContent(
         val line = listOfNotNull(peer?.card?.handle?.takeIf { it.isNotEmpty() }, peer?.let { skyLevelLabel(it) }).joinToString(" · ")
         if (line.isNotEmpty()) Text(line, style = SkyType.body, color = crayon.textSoft)
         InviteCard(peer, name, busy, onAnswerInvite, onCancelInvite)
-        val mute = stringResource(if (muted) R.string.chat_unmute else R.string.chat_mute)
+        val mute = stringResource(if (muted) R.string.contact_unmute else R.string.contact_mute)
         Box(Modifier.padding(top = 18.dp)) {
             Column {
                 Rounds(
@@ -527,7 +527,7 @@ internal fun ContactContent(
                 }
             }
             SheetRow(SkyIcons.Edit, stringResource(R.string.chat_nickname), onNickname, value = nickname)
-            SheetRow(SkyIcons.Pin, stringResource(if (pinned) R.string.chat_unpin else R.string.chat_pin), onTogglePin)
+            SheetRow(SkyIcons.Pin, stringResource(if (pinned) R.string.chat_unpin else R.string.contact_pin), onTogglePin)
             SheetRow(SkyIcons.Lock, stringResource(R.string.contact_safety), onSafety)
             SheetRow(SkyIcons.Info, stringResource(R.string.sheet_profile), onProfile, last = true)
         }

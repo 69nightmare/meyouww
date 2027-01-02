@@ -51,7 +51,7 @@ export function historyCard(o,days,diary,today,all){
 export function patternCard(o,days,diary){
  const list=patterns(days,diary.logs,o).filter(p=>p.total>1&&felt(p.name));if(!list.length)return ''
  return '<section class="stack"><h2>Your patterns</h2><p>When in your cycle things came up, from what you wrote down.</p><table class="patterns"><thead><tr><td></td>'+Object.values(parts).map(n=>'<th scope="col">'+n+'</th>').join('')+'</tr></thead><tbody>'+
-  list.map(p=>{const w=felt(p.name),top=Math.max(...Object.keys(parts).map(k=>p[k]));return '<tr><th scope="row">'+w[2]+' '+esc(w[1])+'</th>'+Object.keys(parts).map(k=>'<td data-part="'+k+'" style="--much:'+(p[k]?Math.round(30+70*p[k]/top):10)+'%">'+(p[k]||'')+'</td>').join('')+'</tr>'}).join('')+'</tbody></table></section>'
+  list.map(p=>{const w=felt(p.name),top=Math.max(...Object.keys(parts).map(k=>p[k]));return '<tr><th scope="row">'+w[2]+' '+esc(w[1])+'</th>'+Object.keys(parts).map(k=>'<td data-part="'+k+'"'+(p[k]/top<.35?' class="faint"':'')+' style="--much:'+(p[k]?Math.round(30+70*p[k]/top):10)+'%">'+(p[k]||'')+'</td>').join('')+'</tr>'}).join('')+'</tbody></table></section>'
 }
 const series=[['temperature','Temp.','°C',2],['weight','Weight','kg',1],['sleep','Sleep','h',1]]
 export function chartCard(days,diary,today,picked){

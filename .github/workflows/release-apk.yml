@@ -197,7 +197,28 @@ jobs:
           set -euo pipefail
           sha256sum -c *.sha256
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
-          if [[ "$GITHUB_REF_NAME" == v0.49.1 ]]; then
+          if [[ "$GITHUB_REF_NAME" == v0.50.0 ]]; then
+            cat > notes.md <<'NOTES'
+          ### A calmer, clearer Meyouww
+
+          Chats have a new, tidier design, the same in the app and on the website.
+
+          - **Your people:** everyone on a card of glass, your pinned person first and bigger, with Call and Video right there. The colour of the ring shows what you are to each other. Search and **+** are at the top.
+          - **Press and hold a message:** the chat steps back, the message lifts up, and everything you can do with it is in one place.
+          - **Pin a message** for both of you, or for the whole group. Up to three stay at the top of the chat; tap to jump to them.
+          - **Calls stand quietly between your messages.** Tap one for the whole call history, with missed calls in red.
+          - **A cleaner chat:** one time for messages sent together, one light for how far yours came, stickers behind the smile, everything you can send behind the **+**.
+          - **Drawing on the chat:** one slim bar. Two fingers move the chat, and holding undo clears the drawing.
+          - **You and your person:** four simple switches for what they may do on your phone.
+          - **Nights are really black now,** with soft moonlight that follows the real moon. On a night without a moon only the stars are left.
+          - **Easier to read at night:** boxes turn dark and their words light, in the whole app.
+
+          Back up your chats and install **meyouww-v0.50.0.apk** over your current app on Android 9 or later. Choose **Update** and keep the existing app installed.
+
+          [Web guide](https://github.com/69nightmare/meyouww/blob/v0.50.0/docs/WEB.md) · [Privacy notice](https://github.com/69nightmare/meyouww/blob/v0.50.0/docs/legal/PRIVACY.md)
+          NOTES
+          printf '\nAPK SHA-256 `%s`\n' "$(sha256sum "meyouww-$GITHUB_REF_NAME.apk" | cut -d' ' -f1)" >> notes.md
+          elif [[ "$GITHUB_REF_NAME" == v0.49.1 ]]; then
             cat > notes.md <<'NOTES'
           ### Steady filters, and a camera that doesn't give up
 

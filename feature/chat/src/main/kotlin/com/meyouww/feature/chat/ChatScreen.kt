@@ -329,6 +329,7 @@ fun ChatScreen(
     } }
     val name = conversation?.peerName?.ifBlank { null } ?: stringResource(if (isGroup) R.string.group_default_name else R.string.chat_friend)
     val amAdmin = members.any { it.userId == myId && it.admin }
+    val dial = conversation?.let { com.meyouww.core.calls.rememberDial(it.peerId, name, isGroup) }
     if (showPhoto) FullPhotoDialog(photo = peer?.avatar, caption = name, onDismiss = { showPhoto = false })
     if (showSheet && conversation != null && isGroup) {
         GroupSheet(
@@ -357,6 +358,9 @@ fun ChatScreen(
                 showSheet = false
                 confirmClear = true
             }) else null,
+            onSearch = { showSheet = false; searching = true },
+            onCalls = { showSheet = false; showCalls = true },
+            onCall = { video -> showSheet = false; dial?.invoke(video) },
         )
     } else if (showSheet && conversation != null && crayon.living) {
         ContactSheet(
@@ -471,7 +475,6 @@ fun ChatScreen(
     // Living Sky: what is pinned, the calls between the messages, and a page for each.
     val pins by viewModel.pins.collectAsStateWithLifecycle()
     val pastCalls = if (crayon.living) com.meyouww.core.calls.rememberPastCalls(conversation?.peerId, isGroup) else emptyList()
-    val dial = conversation?.let { com.meyouww.core.calls.rememberDial(it.peerId, name, isGroup) }
     var jumpTo by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(jumpTo) { if (jumpTo != null) { kotlinx.coroutines.delay(1_900); jumpTo = null } }
     if (showCalls && conversation != null) CallsSheet(name, pastCalls, onDismiss = { showCalls = false }) { video -> showCalls = false; dial?.invoke(video) }
@@ -1177,7 +1180,9 @@ private fun skyRows(timeline: List<TimelineItem>, group: Boolean, calls: List<co
             (waiting.isNotEmpty() && waiting.first().at <= next.at)
         rows += ChatRow.Item(item, tail = tail, first = first)
         broken = false
-        if (tail && item is TimelineItem.Message && item.message.kind != ChatRepository.KIND_SYSTEM) rows += ChatRow.Stamp(item.message, item.key)
+        // One that didn't go out says so itself, wherever it stands.
+        val own = item is TimelineItem.Message && (tail || item.message.status == ChatRepository.STATUS_FAILED) && item.message.kind != ChatRepository.KIND_SYSTEM
+        if (own && item is TimelineItem.Message) rows += ChatRow.Stamp(item.message, item.key)
     }
     waiting.forEach {
         day(it.at)
