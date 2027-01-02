@@ -25,7 +25,7 @@ jobs:
           python3 -m http.server 4173 --bind 127.0.0.1 -d web >/dev/null 2>&1 &
           node scripts/test_web_ui.mjs & main=$!
           # Two groups side by side; each test has its own browser. A failure in either one fails the check.
-          (set -e; for t in cycle ask media old_phone together pet; do node scripts/test_web_$t.mjs; done) & side=$!
+          (set -e; for t in cycle ask media old_phone together pet hostile; do node scripts/test_web_$t.mjs; done) & side=$!
           for t in screens chat install calendar google invite pin; do node scripts/test_web_$t.mjs; done
           sudo -E env "PATH=$PATH" NET=1 node scripts/test_web_calls.mjs
           wait $main

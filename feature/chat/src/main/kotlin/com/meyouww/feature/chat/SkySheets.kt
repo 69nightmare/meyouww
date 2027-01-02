@@ -41,7 +41,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -76,6 +75,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.meyouww.core.calls.CallTimes
 import com.meyouww.core.calls.PastCall
 import com.meyouww.core.chat.MediaKind
+import com.meyouww.core.designsystem.component.RisingSheet
 import com.meyouww.core.designsystem.component.SkyIcons
 import com.meyouww.core.designsystem.component.SkyInk
 import com.meyouww.core.designsystem.component.SkyTone
@@ -104,7 +104,7 @@ internal class MenuAct(val icon: ImageVector, val label: String, val action: () 
 @Composable
 private fun RiseSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, clear: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val crayon = MeyouwwTheme.crayon
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = if (clear) Color.Transparent else crayon.card,

@@ -21,7 +21,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import androidx.lifecycle.viewModelScope
 import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.common.messageRes
 import com.meyouww.core.data.friends.FriendsRepository
+import com.meyouww.core.designsystem.component.RisingSheet
 import com.meyouww.core.designsystem.component.SkyIcons
 import com.meyouww.core.designsystem.component.SkySwitch
 import com.meyouww.core.designsystem.component.SkyTone
@@ -57,6 +57,7 @@ import com.meyouww.core.model.Friend
 import com.meyouww.core.model.RelationshipLevel
 import com.meyouww.core.model.WallpaperMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,7 +66,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import javax.inject.Inject
 
 /** What they may do on this phone. Each switch is saved on its own, at once. */
 internal data class BondState(val permissions: ContactPermissions? = null, val saving: Boolean = false, val message: Int? = null)
@@ -140,7 +140,7 @@ internal fun BondSheet(name: String, friend: Friend, onDismiss: () -> Unit, onMo
     val crayon = MeyouwwTheme.crayon
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(friend.id) { viewModel.load(friend.id) }
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = crayon.card,

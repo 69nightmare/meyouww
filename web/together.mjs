@@ -27,7 +27,7 @@ export function milestone(ms){
 }
 /** Bars next to each other: [label, size, what is read out, whether it is the one now]. */
 export const bars=(list,strong)=>{const most=Math.max(1,...list.map(x=>x[1]));return '<div class="tg-bars">'+list.map(([label,n,said,now])=>'<span role="img" aria-label="'+esc(said)+'"'+(now?' class="now"':'')+'><i class="'+(n?(strong==='most'?n===most:now)?'most':'':'none')+'" style="height:'+(n?Math.max(8,Math.round(100*n/most)):4)+'%"></i><small>'+esc(label)+'</small></span>').join('')+'</div>'}
-export const facts=list=>'<div class="tg-facts">'+list.map(([value,label])=>'<div><strong>'+value+'</strong><small>'+label+'</small></div>').join('')+'</div>'
+export const facts=list=>'<div class="tg-facts">'+list.map(([value,label])=>'<div><strong>'+esc(value)+'</strong><small>'+esc(label)+'</small></div>').join('')+'</div>'
 const toneOf=p=>p.level==='partner'?'pink':p.level==='best_friend'?'lilac':'mint'
 export async function timeTogether(p){
  const [s,all,friends]=await Promise.all([rpc('together_state',{p_friend:p.id}),rpc('together_all').catch(()=>null),rpc('list_friends').catch(()=>[])])

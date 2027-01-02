@@ -44,5 +44,13 @@ export async function openBox(row,secret){
  const data=await subtle.decrypt(cipher(bytes(row.iv),row.id,row.by),key,bytes(row.box))
  const obj=JSON.parse(new TextDecoder().decode(data))
  if(!obj||typeof obj!=='object')throw Error('Invalid message')
- return obj
+ return shaped(obj)
+}
+const words=['text','poll','sticker','photo','audio','art','anchor','side','reply','replyId','media','name']
+/** Only its sender knows what is inside until now. One field of the wrong kind must not keep the whole chat from showing. */
+export function shaped(o){
+ for(const k of words)if(k in o&&typeof o[k]!=='string'){if(typeof o[k]==='number')o[k]=String(o[k]);else delete o[k]}
+ if('options' in o)o.options=Array.isArray(o.options)?o.options.filter(x=>typeof x==='string'||typeof x==='number').map(String):undefined
+ if('drawing' in o){const marks=Array.isArray(o.drawing?.marks)?o.drawing.marks.filter(m=>m&&typeof m==='object'&&!Array.isArray(m)&&(m.anchor==null||typeof m.anchor==='string')&&(m.sticker==null||typeof m.sticker==='string')):[];if(marks.length)o.drawing.marks=marks;else delete o.drawing}
+ return o
 }

@@ -29,6 +29,9 @@ _Updated 2 January 2027._
 - Asked once for each account on a phone, on Home, after the release notes are closed (`TogetherPrompt`): first what it is for, then Android's two questions. Not on tablets, which mostly stay at home.
 - A look sends only the first ten characters of the tags around it, so it stays small with many friends. The server compares the start of a tag, and still takes whole ones from older apps.
 - Every table has row level security, also the two that only the server's own functions could reach (`whity`, `rate_limit_counters`). `38_row_security.test.sql` fails if a new table forgets it.
+- Pages that rise from below (`RisingSheet`) stay put when a quick swipe reaches their end. Material's sheet took what was left of the swipe and shot up past the status bar.
+- Checked for bugs and security: a message that makes no sense, or is thousands of brackets deep, no longer stops a chat on the website (`shaped`) or closes the app at every look (`understood`). `test_web_hostile.mjs` sends hostile names, messages, plans, alarms and diaries through every page; none may become page code.
+- Files shared into the app are only taken from a provider, never from a plain path. Requests wait up to five seconds while an expired sign-in is renewed, instead of going out as nobody's.
 - Time on calls by month comes from `call_times`: one's own answered calls, in the caller's time zone.
 
 ## v0.50.0: a calmer chat, pins for everyone, and black nights

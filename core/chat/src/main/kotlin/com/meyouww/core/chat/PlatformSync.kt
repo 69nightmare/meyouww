@@ -227,8 +227,7 @@ internal class PlatformSync(
                         // Reactions and ticks come with Signal too, so only a changed text matters here.
                         if (r.flag("native") && previous != null && previous.editedAt == r.millis("edited")) continue
                         if (previous != null && (previous.conversationId != chat.id || previous.senderId != r.s("by") || previous.deleted)) continue
-                        val data = key.open(r)
-                        val msg = parse(chat, owner, r, data, previous) ?: continue
+                        val msg = understood { parse(chat, owner, r, key.open(r), previous) } ?: continue
                         check(keys.ownerId() == owner)
                         db.withTransaction {
                             val now = dao.message(msg.id)
@@ -310,6 +309,21 @@ internal class PlatformSync(
         val meta = Attachment(sender + "/" + chat + "/" + id, "", "", mime, name, bytes.size.toLong())
         return StoredAttachment(meta, name).encode()
     }
+}
+
+/**
+ * What [read] makes of a message, or null when it can't be understood. What is inside was written by someone else's
+ * browser, perhaps a broken or a spiteful one: thousands of brackets inside each other use up the stack, which is no
+ * Exception, and would close the app at every look. No room on the phone, or a key that won't work, is not its fault.
+ */
+internal inline fun <T : Any> understood(read: () -> T?): T? = try {
+    read()
+} catch (_: StackOverflowError) {
+    null
+} catch (_: NoSuchElementException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
 }
 
 private const val LARGEST = 815_000L

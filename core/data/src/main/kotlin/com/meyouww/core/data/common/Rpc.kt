@@ -1,7 +1,10 @@
 package com.meyouww.core.data.common
 
 import com.meyouww.core.data.di.SupabaseProvider
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -15,9 +18,17 @@ internal val RpcJson = Json {
     coerceInputValues = true
 }
 
-/** Calls a Postgres function and returns the raw JSON body. */
-internal suspend fun SupabaseProvider.rpcBody(function: String, params: JsonObject = buildJsonObject { }): String =
-    client().postgrest.rpc(function, params).data
+/**
+ * Calls a Postgres function and returns the raw JSON body. Right after the app opens, an expired sign-in is still being
+ * renewed: what is asked before that is done goes out as nobody's, and is refused. So it waits, but never for long.
+ */
+internal suspend fun SupabaseProvider.rpcBody(function: String, params: JsonObject = buildJsonObject { }): String {
+    val client = client()
+    if (client.auth.sessionStatus.value is SessionStatus.Initializing) withTimeoutOrNull(SIGN_IN_WAIT_MS) { client.auth.awaitInitialization() }
+    return client.postgrest.rpc(function, params).data
+}
+
+private const val SIGN_IN_WAIT_MS = 5_000L
 
 /** Reads `status` from a `{ "status": ... }` reply. */
 internal fun statusOf(body: String): String? =

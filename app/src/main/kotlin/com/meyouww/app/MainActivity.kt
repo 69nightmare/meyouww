@@ -1,6 +1,7 @@
 package com.meyouww.app
 
 import android.animation.ObjectAnimator
+import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -169,8 +170,11 @@ class MainActivity : ComponentActivity() {
             } else {
                 listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
             }
+            // Only what a provider hands out. A plain path could be one of this app's own private files: meyouww may open
+            // it, the app that names it may not. (Our own provider stays: doodles from Create are shared back into a chat.)
+            val theirs = uris.filter { it.scheme == ContentResolver.SCHEME_CONTENT }
             val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(4000)
-            if (uris.isNotEmpty() || !text.isNullOrBlank()) pendingShare.value = IncomingShare(uris, text)
+            if (theirs.isNotEmpty() || !text.isNullOrBlank()) pendingShare.value = IncomingShare(theirs, text)
             return
         }
         intent?.getStringExtra(AndroidPushNotifications.EXTRA_DESTINATION)?.let { pendingDestination.value = it }

@@ -1,14 +1,12 @@
 package com.meyouww.feature.chat
 
-import com.meyouww.core.designsystem.component.PastelIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -27,10 +25,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -59,6 +57,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -72,11 +71,12 @@ import com.meyouww.core.designsystem.component.CrayonButton
 import com.meyouww.core.designsystem.component.CrayonCard
 import com.meyouww.core.designsystem.component.CrayonChip
 import com.meyouww.core.designsystem.component.CrayonTextField
+import com.meyouww.core.designsystem.component.PastelIcons
 import com.meyouww.core.designsystem.component.PersonAvatar
-import androidx.compose.ui.text.style.TextAlign
-import com.meyouww.core.designsystem.component.SkyType
-import com.meyouww.core.designsystem.component.SkyTone
+import com.meyouww.core.designsystem.component.RisingSheet
 import com.meyouww.core.designsystem.component.SkyIcons
+import com.meyouww.core.designsystem.component.SkyTone
+import com.meyouww.core.designsystem.component.SkyType
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.model.Friend
 import java.time.Instant
@@ -219,7 +219,7 @@ internal fun GroupSheet(
     var promoting by remember { mutableStateOf<ChatGroupMember?>(null) }
     var removing by remember { mutableStateOf<ChatGroupMember?>(null) }
     var leaving by rememberSaveable { mutableStateOf(false) }
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = if (crayon.living) crayon.card else MaterialTheme.colorScheme.surface,

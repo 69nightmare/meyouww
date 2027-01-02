@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(5);
+select plan(6);
 
 create temporary view ours as
   select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity as safe
@@ -16,6 +16,9 @@ select is((select string_agg(name, ', ' order by name) from ours o where has_tab
              and not exists (select 1 from pg_policy p where p.polrelid = o.oid)), null, 'what signed-in people may read has a rule');
 select is((select string_agg(tablename || ': ' || policyname, ', ') from pg_policies
             where schemaname in ('public', 'private', 'web_rooms') and coalesce(qual, '') || coalesce(with_check, '') !~ 'auth\.uid\(\)'), null, 'every rule asks who it is');
+
+-- Row security doesn't hold back these three.
+select is((select string_agg(distinct name, ', ') from ours, unnest(array['anon', 'authenticated']) r where has_table_privilege(r, oid, 'truncate, references, trigger')), null, 'nobody can empty a table');
 
 select * from finish();
 rollback;

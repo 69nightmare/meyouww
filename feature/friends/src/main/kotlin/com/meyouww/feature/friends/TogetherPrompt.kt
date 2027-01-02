@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -39,6 +38,7 @@ import com.meyouww.core.data.common.Outcome
 import com.meyouww.core.data.common.messageRes
 import com.meyouww.core.data.friends.FriendsRepository
 import com.meyouww.core.data.together.TogetherRepository
+import com.meyouww.core.designsystem.component.RisingSheet
 import com.meyouww.core.designsystem.component.SkyButton
 import com.meyouww.core.designsystem.component.SkyButtonTone
 import com.meyouww.core.designsystem.component.SkyType
@@ -48,13 +48,13 @@ import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import com.meyouww.core.notifications.together.TogetherWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 internal data class TogetherPromptState(val show: Boolean = false, val busy: Boolean = false, val message: Int? = null)
 
@@ -135,7 +135,7 @@ fun TogetherPrompt(active: Boolean) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TogetherSheet(state: TogetherPromptState, onYes: () -> Unit, onLater: () -> Unit, onFix: () -> Unit) {
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onLater,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MeyouwwTheme.crayon.card,

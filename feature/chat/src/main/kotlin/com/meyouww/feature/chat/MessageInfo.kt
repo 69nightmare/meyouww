@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -49,17 +48,18 @@ import com.meyouww.core.chat.ChatRepository
 import com.meyouww.core.chat.MemberReceipt
 import com.meyouww.core.chat.PollState
 import com.meyouww.core.designsystem.component.PersonAvatar
+import com.meyouww.core.designsystem.component.RisingSheet
 import com.meyouww.core.designsystem.component.SkyButton
 import com.meyouww.core.designsystem.component.SkyButtonTone
 import com.meyouww.core.designsystem.component.SkyChip
 import com.meyouww.core.designsystem.component.SkyDivider
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.delay
 
 // Who has seen my messages, each message's info, and poll votes and timers. Everything here comes
 // from receipts and votes that travel inside the encryption; the server never sees any of it.
@@ -199,7 +199,7 @@ internal fun MessageInfoSheet(message: ChatMessage, people: ChatPeople, onDismis
     val seen = receipts.filterValues { it.read }.toList().sortedBy { it.second.readAt ?: Long.MAX_VALUE }
     val reached = receipts.filterValues { it.delivered && !it.read }.toList().sortedBy { it.second.deliveredAt ?: Long.MAX_VALUE }
     val waiting = receipts.filterValues { !it.delivered }.keys.toList()
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -292,7 +292,7 @@ internal fun PollVotesSheet(question: String, poll: PollState, people: ChatPeopl
     val crayon = MeyouwwTheme.crayon
     val counts = poll.counts()
     val now = pollNow(poll)
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -332,7 +332,7 @@ internal fun PollVotesSheet(question: String, poll: PollState, people: ChatPeopl
 @Composable
 internal fun PollTimerSheet(poll: PollState, onDismiss: () -> Unit, onSet: (Long) -> Unit) {
     val crayon = MeyouwwTheme.crayon
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,

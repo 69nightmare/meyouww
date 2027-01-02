@@ -24,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -45,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.meyouww.core.designsystem.component.RisingSheet
 import com.meyouww.core.designsystem.component.SkyIconButton
 import com.meyouww.core.designsystem.component.SkyIconSize
 import com.meyouww.core.designsystem.component.SkyIcons
@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun LogSheet(log: CycleLog, last: CycleLog?, pill: Boolean, busy: Boolean, onDismiss: () -> Unit, onSave: (CycleLog) -> Unit) {
     val crayon = MeyouwwTheme.crayon
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = if (crayon.living) crayon.card else MaterialTheme.colorScheme.surface,

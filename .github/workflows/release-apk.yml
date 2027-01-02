@@ -207,6 +207,8 @@ jobs:
           - **All your friends in one place:** see how long you have been with each of them.
           - **You decide:** leave out any friend, or stop with everyone, at any time.
           - **Time on calls:** the page with your calls now shows how long you have talked, by month, and your longest call.
+          - **Fixed:** pages that rise from below no longer jump when you scroll to their end.
+          - **Safer:** broken or hostile messages can't stop a chat or close the app.
 
           After this update Meyouww asks once whether to count. For this it needs your phone's precise location, also while the app is closed. Friends see how long and when you were together, never where.
 

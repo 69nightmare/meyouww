@@ -1,42 +1,19 @@
 package com.meyouww.core.designsystem.pet
 
-import com.meyouww.core.designsystem.component.skySurface
-import com.meyouww.core.designsystem.component.skyHalo
-import com.meyouww.core.designsystem.component.skyGlass
-import com.meyouww.core.designsystem.component.SkyType
-import com.meyouww.core.designsystem.component.SkyTone
-import com.meyouww.core.designsystem.component.SkyPill
-import com.meyouww.core.designsystem.component.SkyInk
-import com.meyouww.core.designsystem.component.SkyIcons
-import com.meyouww.core.designsystem.component.SkyIconSize
-import com.meyouww.core.designsystem.component.SkyIconButton
-import com.meyouww.core.designsystem.component.SkyCard
-import com.meyouww.core.designsystem.component.SkyButtonTone
-import com.meyouww.core.designsystem.component.SkyButton
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.clip
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.horizontalScroll
-import com.meyouww.core.designsystem.theme.LocalSky
-import com.meyouww.core.designsystem.component.kasukabeBackdrop
-import com.meyouww.core.designsystem.component.skyCloudSeat
-import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -48,11 +25,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -65,6 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -76,18 +57,37 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.meyouww.core.designsystem.R
 import com.meyouww.core.designsystem.component.ButtonKind
 import com.meyouww.core.designsystem.component.CrayonButton
 import com.meyouww.core.designsystem.component.CrayonCard
+import com.meyouww.core.designsystem.component.RisingSheet
+import com.meyouww.core.designsystem.component.SkyButton
+import com.meyouww.core.designsystem.component.SkyButtonTone
+import com.meyouww.core.designsystem.component.SkyCard
+import com.meyouww.core.designsystem.component.SkyIconButton
+import com.meyouww.core.designsystem.component.SkyIconSize
+import com.meyouww.core.designsystem.component.SkyIcons
+import com.meyouww.core.designsystem.component.SkyInk
+import com.meyouww.core.designsystem.component.SkyPill
+import com.meyouww.core.designsystem.component.SkyTone
+import com.meyouww.core.designsystem.component.SkyType
 import com.meyouww.core.designsystem.component.TapeLabel
+import com.meyouww.core.designsystem.component.kasukabeBackdrop
+import com.meyouww.core.designsystem.component.skyCloudSeat
+import com.meyouww.core.designsystem.component.skyGlass
+import com.meyouww.core.designsystem.component.skyHalo
+import com.meyouww.core.designsystem.component.skySurface
 import com.meyouww.core.designsystem.crayon.crayonSurface
 import com.meyouww.core.designsystem.theme.LocalReducedMotion
+import com.meyouww.core.designsystem.theme.LocalSky
 import com.meyouww.core.designsystem.theme.MeyouwwTheme
 import java.time.LocalDate
 
@@ -105,7 +105,7 @@ fun WhityCorner(onDismiss: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     var cue by remember { mutableStateOf<WhityCue?>(null) }
     val today = LocalDate.now()
-    ModalBottomSheet(
+    RisingSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = LocalSky.current?.let { Color(it.colors.top) } ?: MaterialTheme.colorScheme.background,
