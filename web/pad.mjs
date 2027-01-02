@@ -50,7 +50,7 @@ function sheetOf(idx,events){
  let role='under',locked=false,copied=false
  const sign=()=>s.side==='r'?1:-1,pivot=t=>s.side==='r'?s.w*(1-t):s.w*t,reach=()=>Math.max(150,Math.min(260,Math.hypot(s.w,s.h)*.36))
  /** The loose part is a still copy, made when it is first needed. */
- const copy=()=>{if(copied)return;copied=true;loose.replaceChildren(...[...face.childNodes].map(n=>n.cloneNode(true)));for(const b of $$('button,textarea',loose))b.tabIndex=-1}
+ const copy=()=>{if(copied)return;copied=true;loose.replaceChildren(...[...face.childNodes].map(n=>n.cloneNode(true)));for(const r of $$('.roll',loose))r.replaceWith(r.textContent);for(const b of $$('.rolled',loose))b.classList.remove('rolled');for(const b of $$('button,textarea',loose))b.tabIndex=-1}
  function begin(side){s.side=side;s.crumbAt=pivot(0);stub.firstChild.style.clipPath=events.stub();copy()}
  function crumbs(){
   const x=pivot(s.t);if(Math.abs(x-s.crumbAt)<24)return

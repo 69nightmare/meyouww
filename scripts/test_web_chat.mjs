@@ -174,7 +174,8 @@ for(const [width,tabs] of [[1280,['home','people','calendar','draw','calls','sti
     for(const s of b.querySelectorAll('.roll')){const c=getComputedStyle(s);if(c.overflowY!=='clip'||Math.abs(s.offsetHeight-parseFloat(c.getPropertyValue('--line')))>1)bad.push(['both copies show '+text])}
     if(b.textContent!==text)bad.push(['text '+text]);unroll(b)
    }
-   await new Promise(ok=>setTimeout(ok,750))
+   // The plain text comes back after about 0.6 s; a busy machine takes longer, but it must come back.
+   for(const end=performance.now()+6000;document.querySelector('.roll')&&performance.now()<end;)await new Promise(ok=>setTimeout(ok,50))
    return {n,bad,left:document.querySelectorAll('.roll').length}
   })
   assert.deepEqual(r.bad,[],tab+' at '+width);assert.equal(r.left,0);tried+=r.n
